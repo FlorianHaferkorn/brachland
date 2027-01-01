@@ -20,7 +20,7 @@ import { baueLidschlag } from '../spieler/lidschlag.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { benutzeSteuerung } from '../spieler/steuerung.js';
 import { RENNEN } from '../spieler/tempo.js';
-import { bildzeiten, gehSchritt, KAMERAFELD, lenkeSaalweg, neuerGang, neuerSaalweg, saalwegAn, sperreSpruenge, START } from '../world/saalgang.js';
+import { bildzeiten, gehSchritt, KAMERAFELD, lenkeSaalweg, neuerGang, neuerSaalweg, saalprobeAn, saalwegAn, START } from '../world/saalgang.js';
 import { loeseVorschau, useVorschauBereit } from './Figurenbilder.js';
 
 /** Kamera: Brusthöhe, Arm und kürzester Arm in m, Bildwinkel in Grad, Blick beim Eintreten leicht von oben. */
@@ -29,12 +29,14 @@ const boden = () => 0;
 /** Messweg: So lange steht die sichtbare Figur, bevor er beginnt; so zählt ihr erstes Zeichnen nicht als Gehen. */
 const WARTE_S = 1;
 
-function Figur({ wahl }: { wahl: HeldWahl }) {
+function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
   const { scene } = useGLTF(gestaltPfad(wahl));
   useBilderBereit(scene);
   const bank = useGLTF(HELD_CLIPS).animations;
   const gl = useThree(s => s.gl);
-  const eingabe = benutzeSteuerung(gl.domElement);
+  const holen = useThree(s => s.get);
+  // Erst im Raum hört die Figur mit: Davor gehört die Tastatur der Welt.
+  const eingabe = benutzeSteuerung(aktiv ? gl.domElement : null);
   const figur = useMemo(() => bereiteSkelett(klonSkelett(scene), wahl.koerper), [scene, wahl.koerper]);
   const huelle = useRef<THREE.Group>(null);
   const spiel = useMemo(() => {
@@ -71,20 +73,29 @@ function Figur({ wahl }: { wahl: HeldWahl }) {
     return () => { spiel.mixer.stopAllAction(); loeseVorschau(figur); };
   }, [figur, spiel]);
   useVorschauBereit(figur);
-  useEffect(() => sperreSpruenge(window), []);
+  useEffect(() => {
+    if (!saalprobeAn(location.search)) return;
+    const w = window as unknown as { __saalgang?: object };
+    w.__saalgang = {
+      gl, szene: holen().scene,
+      lage: () => ({ x: spiel.gang.x, z: spiel.gang.z, v: Math.hypot(spiel.gang.vx, spiel.gang.vz), gier: spiel.gier, neigung: spiel.neigung, sichtbar: figur.visible, zyklus: spiel.zyklus }),
+      stelle: (x: number, z: number, gier: number) => { Object.assign(spiel.gang, { x, z, vx: 0, vz: 0 }); spiel.gier = gier; spiel.richtung = gier; },
+    };
+    return () => { delete w.__saalgang; };
+  }, [gl, holen, spiel, figur]);
   // Das Ergebnis des Messwegs steht auf dem Bild, damit es sich auch ohne Konsole ablesen lässt.
   const anzeige = useRef<HTMLDivElement | null>(null);
   useEffect(() => () => anzeige.current?.remove(), []);
 
   useFrame(({ camera, scene: szene }, delta) => {
-    // Solange die Figur noch nicht zu sehen ist, steht alles.
-    const dt = figur.visible ? Math.min(delta, .1) : 0;
+    // Solange der Raum verdeckt oder die Figur noch nicht zu sehen ist, steht alles.
+    const dt = aktiv && figur.visible ? Math.min(delta, .1) : 0;
     const s = spiel, e = eingabe.current, g = s.gang;
     let vor = e.vor, seit = e.seit;
     if (s.weg) {
       // Messweg: Die Eingabe gilt nicht. Gezählt wird jedes Bild vom ersten Schritt bis zum Stillstand.
       s.gewartet += dt; vor = 0; seit = 0;
-      if (s.gewartet > WARTE_S) {
+      if (dt > 0 && s.gewartet > WARTE_S) {
         const l = lenkeSaalweg(s.weg, g, dt); vor = l.vor; s.gier = l.gier;
         if (s.weg.teil !== 'fertig') s.zeiten.push(delta * 1000);
         else if (!s.gemeldet) {
@@ -138,6 +149,6 @@ function Figur({ wahl }: { wahl: HeldWahl }) {
   return <group ref={huelle} name="saalfigur"><primitive object={figur} /></group>;
 }
 
-export default function Saalgang() {
-  return <Figur wahl={useHeldWahl() ?? STANDARD_HELD} />;
+export default function Saalgang({ aktiv }: { aktiv: boolean }) {
+  return <Figur wahl={useHeldWahl() ?? STANDARD_HELD} aktiv={aktiv} />;
 }

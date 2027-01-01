@@ -6,7 +6,7 @@ const s: any = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimiti
 (globalThis as any).document ??= { createElement: () => ({ getContext: () => s }) };
 const THREE = await import('three');
 const { raumteile, LANGSAAL } = await import('../tools/mess/stubenstuecke.js'), { baueLangenSaal } = await import('../src/world/saal.js');
-const { gehSchritt, HINDERNISSE, KAMERAFELD, neuerGang, RADIUS, saalgangAn, sperreSpruenge, START, bildzeiten, BODEN, lenkeSaalweg, neuerSaalweg, saalwegAn, TEMPO, WEG } = await import('../src/world/saalgang.js');
+const { gehSchritt, HINDERNISSE, KAMERAFELD, neuerGang, RADIUS, saalgangAn, saalprobeAn, START, bildzeiten, BODEN, lenkeSaalweg, neuerSaalweg, saalwegAn, TEMPO, WEG } = await import('../src/world/saalgang.js');
 const { BALKEN, LATERNEN, SAAL } = await import('../src/world/saalmass.js');
 const { SPIELER_RADIUS: R } = await import('../src/spieler/kollision.js'), { GEHEN } = await import('../src/spieler/tempo.js'), { Bewegung } = await import('../src/data/schema.js');
 
@@ -72,17 +72,8 @@ test('die Kamera kommt nicht durch Wand, Decke, Balken oder Laterne, darf aber �
   for (const [x, z] of LATERNEN) assert.equal(trifft(x, 2.0, z), true, 'Laterne');
 });
 
-test('Springen, Rolle und Rennen erreichen die Welt nicht, solange man im Saal geht', () => {
-  const fenster = new EventTarget(), an: string[] = [], taste = (code: string) => fenster.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code }));
-  const loese = sperreSpruenge(fenster);
-  fenster.addEventListener('keydown', e => an.push((e as unknown as { code: string }).code)); // wie die Steuerung der Welt
-  for (const code of ['Space', 'KeyW', 'Escape', 'ShiftLeft']) taste(code);
-  assert.deepEqual(an, ['KeyW', 'Escape']);
-  loese(); taste('Space'); assert.deepEqual(an, ['KeyW', 'Escape', 'Space']);
-});
-
 test('der Messweg geht bis z −5, wendet und kommt bis z 5 zurück', () => {
-  assert.equal(saalwegAn('?saal=1&saalgang=1&saalweg=1'), true); assert.equal(saalwegAn('?saal=1&saalweg=1'), false);
+  assert.equal(saalwegAn('?saal=1&saalgang=1&saalweg=1'), true); assert.equal(saalprobeAn('?saal=1&saalgang=1&saalprobe=1'), true); assert.equal(saalprobeAn('?saalprobe=1'), false); assert.equal(saalwegAn('?saal=1&saalweg=1'), false);
   const w = neuerSaalweg(), g = neuerGang(); let tiefstes = 9, sekunden = 0;
   for (; w.teil !== 'fertig' && sekunden < 40; sekunden += 1 / 60) { const l = lenkeSaalweg(w, g, 1 / 60); gehSchritt(g, l.vor, 0, l.gier, 1 / 60); frei(g.x, g.z, 'Messweg'); tiefstes = Math.min(tiefstes, g.z); }
   assert.equal(w.teil, 'fertig'); assert.ok(Math.abs(tiefstes - WEG.hinten) < .08, `hinten nur z ${tiefstes.toFixed(2)}`);
@@ -93,4 +84,32 @@ test('der Messweg geht bis z −5, wendet und kommt bis z 5 zurück', () => {
 test('Bildzeiten: Mittel, p95, längstes', () => {
   const z = bildzeiten([...Array(19).fill(10), 90]);
   assert.deepEqual([z.bilder, z.mittel, z.p95, z.laengstes], [20, 14, 10, 90]);
+});
+
+test('Ortstasten: Wer geht, bekommt nur die Gehtasten, und nach dem Schließen hält die Welt nichts mehr', async () => {
+  const { OrtsEingabe } = await import('../src/ui/ortsEingabe.js');
+  const lauf = (geht: boolean) => {
+    const ziel = new EventTarget(), ein = new OrtsEingabe(), welt: string[] = []; let zu = 0;
+    ein.binde(ziel, { fundAktiv: () => false, oeffne: () => {}, kannOeffnen: () => false, schliesse: () => { zu++; ein.schliesst(); }, geht: () => geht,
+      fokus: { anfang() {}, wechsle() {}, bestaetige() {}, blaettere: () => false } });
+    ziel.addEventListener('keydown', e => welt.push('+' + (e as KeyboardEvent).code));
+    ziel.addEventListener('keyup', e => welt.push('-' + (e as KeyboardEvent).code));
+    const taste = (art: string, code: string, repeat = false) => ziel.dispatchEvent(Object.assign(new Event(art, { cancelable: true }), { code, repeat, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false }));
+    const bilder: FrameRequestCallback[] = [];
+    ein.sichtbar({ requestAnimationFrame: (f: FrameRequestCallback) => bilder.push(f), cancelAnimationFrame: () => {} });
+    while (bilder.length) bilder.shift()!(0);
+    return { welt, taste, zu: () => zu };
+  };
+  const ohne = lauf(false);
+  for (const code of ['KeyW', 'ArrowUp', 'Space', 'Escape']) ohne.taste('keydown', code);
+  assert.deepEqual(ohne.welt, []); assert.equal(ohne.zu(), 1);
+  const m = lauf(true);
+  for (const code of ['Space', 'ShiftLeft', 'KeyF']) m.taste('keydown', code);
+  assert.deepEqual(m.welt, [], 'andere Tasten bleiben beim Ort');
+  for (const code of ['KeyW', 'ArrowLeft']) m.taste('keydown', code);
+  assert.deepEqual(m.welt, ['+KeyW', '+ArrowLeft']);
+  m.taste('keydown', 'Escape'); assert.equal(m.zu(), 1);
+  assert.deepEqual(m.welt.slice(2), ['-KeyW', '-ArrowLeft'], 'gehaltene Tasten werden losgelassen');
+  m.taste('keydown', 'KeyW', true); m.taste('keydown', 'KeyW', true);
+  assert.equal(m.welt.length, 4, 'die noch gehaltene Taste geht die Welt nicht an');
 });

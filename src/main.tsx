@@ -53,7 +53,8 @@ import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, revier
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
-import { hatEinblick, OBERFLAECHE, ORTSBLICK, verdecktWelt } from './ui/oberflaeche.js';
+import { hatEinblick, OBERFLAECHE, ORTSBLICK, verdecktWelt, wirksameRaumart } from './ui/oberflaeche.js';
+import { saalgangAn } from './world/saalgang.js';
 import { Einblick } from './ui/einblick.js';
 import { mitPlatzvorschau, uebernimmSpielzeit } from './ui/Spielbildspeicher.js';
 import { vermerkeWeg } from './ui/kartendruck.js';
@@ -492,6 +493,8 @@ function App() {
   const [reist, setReist] = useState(false);
   const ortRueckkehr = useRef<string | null>(null);
   const [orttasten] = useState(() => new OrtsEingabe());
+  /** D1832: Man geht gerade im langen Saal (`?saal=1&saalgang=1`). */
+  const saalgehen = useRef(false);
   const [ortfokus] = useState(() => ortsFokus(
     () => Array.from((aufwachdialog.current ?? ortdialog.current)
       ?.querySelectorAll<HTMLElement>('button, a[data-aufwachaktion], summary[data-stubensatz]') ?? []),
@@ -581,6 +584,7 @@ function App() {
         else schliesseOrtsfenster();
       },
       fokus: ortfokus,
+      geht: () => saalgehen.current,
       regentenPad: {
         runter: (code, bereit) => regentenPad.runter(code, bereit, regentenangebot),
         hoch: code => regentenPad.hoch(code),
@@ -2387,6 +2391,8 @@ function App() {
   const drinnen = !!innenOrt?.innen;
   const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
   const stubenbild = zeigtRaum && verdecktWelt(innenOrt?.id);
+  // D1832: Im begehbaren Saal geht man, statt im Ortsfenster zu wählen. Rasten dort folgt später.
+  saalgehen.current = zeigtRaum && !!innenOrt && saalgangAn(location.search) && wirksameRaumart(innenOrt) === 'saal-lang';
   const stubenort = zeigtRaum ? innenOrt : ortVon(vorbau);
   // Schon vor der Tür derselbe Spind wie drinnen, sonst baute das Eintreten den Raum neu.
   const stubenspind = spindImSpiel && stand ? tauchzeugSpind(stubenort?.id, stand) : undefined;
@@ -2780,7 +2786,7 @@ function App() {
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
             onSchliessen={schliesseOrtsfenster} />}
-          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && !blicktHinein && (
+          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && !blicktHinein && !saalgehen.current && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}

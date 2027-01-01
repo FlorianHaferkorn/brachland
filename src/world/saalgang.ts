@@ -1,7 +1,6 @@
 /** D1832, Versuch „begehbar“ (Flo, 01.01.2027): Hindernisse, Schritt, Messweg und Kamerawände des langen Saals, ohne three.js.
  * Alles in Saalkoordinaten. Nichts davon gehört in die Weltposition oder den Spielstand. */
 import { BEWEGUNG, lenkeSprint } from '../spieler/tempo.js';
-import { aktionenVon } from '../spieler/eingabe.js';
 import { BALKEN, BANK, BETT, LATERNE, LATERNEN, REIHEN, SAAL, STUEHLE, TISCH } from './saalmass.js';
 
 /** Nur zusammen mit dem Saal selbst, Vorgabe aus. */
@@ -9,14 +8,6 @@ export const saalgangAn = (suche: string) => { const p = new URLSearchParams(suc
 
 /** Wie `SPIELER_RADIUS` in `spieler/kollision.ts`. Von dort geholt, käme three.js mit; der Test hält beide gleich. */
 export const RADIUS = .35;
-/** Die Welt steht, hört aber am Fenster mit: Ein Sprung oder das Umschalten aufs Rennen bliebe liegen und käme nach dem Hinausgehen.
- * Im Saal gibt es beides nicht, darum fängt diese Sperre die Tasten vorher ab. */
-export function sperreSpruenge(fenster: EventTarget): () => void {
-  const halt = (e: Event) => { if (aktionenVon((e as KeyboardEvent).code).some(a => a === 'springen' || a === 'rolle' || a === 'rennen')) { e.preventDefault(); e.stopImmediatePropagation(); } };
-  fenster.addEventListener('keydown', halt, { capture: true });
-  return () => fenster.removeEventListener('keydown', halt, { capture: true });
-}
-
 /** In der Tür, sie sitzt in der Mitte; Blick in den Saal (nach −z). */
 export const START = { x: 0, z: 5.35, gier: 0 } as const;
 /** Für den Schrittklang: Im Saal liegen überall Dielen. */
@@ -76,6 +67,8 @@ export function gehSchritt(g: Gang, vor: number, seit: number, gier: number, dt:
 }
 
 /** Fester Messweg `saalweg=1`: vom Start bis z −5, wenden, zurück bis z 5. Der M1 misst mit derselben Adresse. */
+/** Nur für Messläufe: Figur versetzen und Werte ablesen. */
+export const saalprobeAn = (suche: string) => saalgangAn(suche) && new URLSearchParams(suche).get('saalprobe') === '1';
 export const saalwegAn = (suche: string) => saalgangAn(suche) && new URLSearchParams(suche).get('saalweg') === '1';
 export const WEG = { hinten: -5, vorn: 5, wendeS: 1 } as const;
 export interface Saalweg { teil: 'hin' | 'wenden' | 'zurueck' | 'fertig'; gewendet: number }
