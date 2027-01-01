@@ -15,6 +15,8 @@ export interface Umgebungsplan {
   steine: { zahl: number; von: number; bis: number };
   /** Steine in den zwei Bacharmen: Höchstzahl, so weit ragen sie höchstens heraus, so viele breiter als 75 cm je Arm. Ohne Trefferkörper. */
   wassersteine: { zahl: number; ueber: number; gross: number };
+  /** Geröll in den Wehrfeldern, das nach dem Auslaufen die glatte Uferstufe bricht: Anzahl je Feld, kleinste und grösste Breite. Ohne Trefferkörper. */
+  feldsteine: { zahl: number; von: number; bis: number };
   /** Blöcke: Ort, Modell aus `VARIANTEN.findling`, Größe. */
   bloecke: readonly (readonly [x: number, z: number, variante: number, groesse: number])[];
   /** Angeschwemmtes Holz: Ort, Modell aus `VARIANTEN.totholz`, Drehung, Größe. */
@@ -86,6 +88,19 @@ export function wassersteine(plan: Umgebungsplan, hoehe: (x: number, z: number) 
     aus.push({ art: 0, x, y: hoehe(x, z) - .05 * hoch, z, winkel, breite, hoehe: hoch * 1.05, tiefe: breite * schmal });
   }
   return aus;
+}
+/**
+ * Geröll auf der Sohle und an der Böschung in den Feldern. Vor dem Bruch liegt es unter dem Stau, danach bricht es die Stufe zwischen Seegrund und Bach. Am steilen Hang liegt es dicht und steckt tiefer,
+ * auf dem Weg durch die Feldmitte bleibt es klein. Eigener Würfel; `achse`: x der Mauer, `weite`: lichte Weite.
+ */
+export function feldsteine(plan: Umgebungsplan, hoehe: (x: number, z: number) => number, achse: number, felder: readonly number[], weite: number): SaumInstanz[] {
+  const w = mulberry(178_802), { zahl, von, bis } = plan.feldsteine;
+  return felder.flatMap(m => { const aus: SaumInstanz[] = [];
+    for (let i = 0; i < zahl * 30 && aus.length < zahl; i++) {
+      const ab = -3.4 + 5 * w(), q = (w() * 2 - 1) * (weite / 2 - .12), los = w(), x = achse + ab, z = m + q, y = hoehe(x, z), hang = Math.min(1.6, Math.hypot(hoehe(x + .3, z) - hoehe(x - .3, z), hoehe(x, z + .3) - hoehe(x, z - .3)) / .6), breite = von + (bis - von) * w() ** 2.4, hoch = breite * (.5 + .3 * w()), winkel = w() * 6.28, schmal = .6 + .35 * w();
+      if (los > .22 + .6 * hang || breite > .34 && Math.abs(q) < .9 + breite / 2 || Math.abs(q) + breite / 2 > weite / 2 || aus.some(s => Math.hypot(s.x - x, s.z - z) < .4 * (s.breite + breite))) continue;
+      aus.push({ art: 0, x, y: y - hoch * (.25 + .2 * Math.min(1, hang)), z, winkel, breite, hoehe: hoch, tiefe: breite * schmal });
+    } return aus; });
 }
 /** Bestand am Wehr: ohne die Bäume vor dem Bauwerk und ohne Büsche im Kies, dazu Blöcke und Treibholz. Reihenfolge und Lage aller übrigen bleiben. */
 export function wehrbestand(plan: Umgebungsplan, props: readonly PropInstanz[], hoehe: (x: number, z: number) => number): PropInstanz[] {

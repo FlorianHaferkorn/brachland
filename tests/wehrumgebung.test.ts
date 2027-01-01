@@ -2,7 +2,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&wehrziel=1&welslang=1'), configurable: true });
 const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { treibholz } = await import('../src/world/treibholz.js'), { mitWehr } = await import('../src/world/staubecken.js');
-const { kiesanteil, wassersteine, wehrbestand, wehrsteine } = await import('../src/world/wehrumgebung.js'), { propsWieSzene } = await import('../src/world/szenenprops.js'), { baueTerrain } = await import('../src/world/terrain.js'), { WELSFELD } = await import('../src/world/welslang.js'), { FELDSTROM } = await import('../src/world/flutpegel.js');
+const { feldsteine, kiesanteil, wassersteine, wehrbestand, wehrsteine } = await import('../src/world/wehrumgebung.js'), { propsWieSzene } = await import('../src/world/szenenprops.js'), { baueTerrain } = await import('../src/world/terrain.js'), { WELSFELD } = await import('../src/world/welslang.js'), { FELDSTROM } = await import('../src/world/flutpegel.js');
+const { trittsteine } = await import('../src/world/lesesteine.js'), { trittflaeche } = await import('../src/world/trittflaeche.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt), roh = JSON.parse(readFileSync('content/staubecken.json', 'utf8'));
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, W = becken.plan.wehr!, Z = W.ziel!, P = Z.umgebung, X = becken.plan.damm.linie[0]![0], boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
 
@@ -21,6 +22,15 @@ test('Kies endet vor Straße und Hütte, Steine liegen nur im Kies', () => {
   // Im Bach stehen sie auf dem Grund und schauen heraus; wo nach dem Bruch der Weg durch die Felder führt, steht kein grosser.
   const nass = wassersteine(P, boden, feld.wasserTiefe, X, W.felder); assert(nass.length > 120 && nass.length <= P.wassersteine.zahl);
   for (const s of nass) { const g = boden(s.x, s.z), spiegel = g + feld.wasserTiefe(s.x, s.z), oben = s.y + s.hoehe; assert(s.y <= g && oben > spiegel && oben < spiegel + P.wassersteine.ueber + .1, `${s.x}/${s.z}: ${oben - spiegel}`); assert(s.breite <= 1.25); if (s.breite > .75 && s.x < X + 5) assert(W.felder.every(m => Math.abs(s.z - m) > s.breite / 2 + .5)); }
+});
+test('Geröll bricht die Uferstufe in den Feldern: liegt auf, bleibt zwischen den Pfeilern und lässt den Weg durch die Mitte frei', () => {
+  const st = feldsteine(P, boden, X, W.felder, W.weite); assert(st.length > 150 && st.length <= P.feldsteine.zahl * 3, `${st.length}`); const stufe = st.filter(s => Math.abs(boden(s.x + .3, s.z) - boden(s.x - .3, s.z)) > .4);
+  assert(stufe.length > 25, `${stufe.length} auf der Stufe`); for (const s of st) { const g = boden(s.x, s.z), m = W.felder.reduce((a, b) => (Math.abs(b - s.z) < Math.abs(a - s.z) ? b : a)), q = Math.abs(s.z - m); assert(s.y < g && s.y + s.hoehe > g); assert(q + s.breite / 2 <= W.weite / 2 + 1e-9); assert(s.breite <= .34 || q >= .9 + s.breite / 2); }
+});
+test('Die Sohle steht auf den Steinen am Wehr, nicht darin, und keine Stufe ist höher als ein Schritt', () => {
+  const netz = trittsteine(feld), lot = trittflaeche(feld), ab = lot.anmelden(netz, true), lagen = [...wehrsteine(P, boden, feld.wasserTiefe), ...feldsteine(P, boden, X, W.felder, W.weite)].filter(s => s.hoehe > .2); let hoch = 0;
+  for (const s of lagen) { const h = lot.hoehe(s.x, s.z) - boden(s.x, s.z); assert(h < .45, `${h}`); if (h > .07) hoch++; }
+  assert(hoch > lagen.length * .8, `${hoch} von ${lagen.length}`); ab(); assert(Math.abs(lot.hoehe(lagen[0]!.x, lagen[0]!.z) - boden(lagen[0]!.x, lagen[0]!.z)) < 1e-6);
 });
 test('Was in den äusseren Feldern klemmt, bricht mit ihnen; Verhau und Treibholz nicht', () => {
   const holz = treibholz(feld, WELSFELD, true), b = holz.filter(h => h.bricht); assert(b.length > 60); assert.equal(FELDSTROM.length, 3);

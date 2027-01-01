@@ -84,9 +84,14 @@ function strahlstoff(spiegel: number, feldgrenzen: readonly [number, number], ti
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLauf; varying vec2 vStrahl; varying float vFeldZ; varying float vBreit; uniform float wehrOffen[3]; uniform float wehrUhr; uniform float wehrPegel[2]; uniform float wehrTiefe;${RAUSCHEN}`).replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
       { float druck = smoothstep(.0,.55,${spiegel.toFixed(2)}-wehrPegel[1]-vLauf.x), quer = abs(vStrahl.x-.5)*2., a; druck *= 1.-smoothstep(.02,.20,vFeldZ > ${feldgrenzen[0].toFixed(2)} ? wehrOffen[0] : vFeldZ > ${feldgrenzen[1].toFixed(2)} ? wehrOffen[1] : wehrOffen[2]); if (druck < .01) discard;
         if (vLauf.y < .5) { // Das Muster hängt an der Flugzeit: Es läuft mit dem Wasser und streckt sich, je schneller es fällt.
-          float w = vLauf.z, t = vStrahl.y-wehrUhr, faden = wehrN(vec2(vStrahl.x*(2.+11.*vBreit)+vStrahl.y*.1,t*4.))*.5+wehrN(vec2(vStrahl.x*(5.+30.*vBreit),t*9.))*.5;
-          a = smoothstep(mix(.12,.42,w),mix(.48,.84,w),faden+.16*(1.-quer))*(1.-smoothstep(.45,1.,quer+.55*(faden-.5)))*smoothstep(0.,.07,w+.06*(faden-.5))*(1.-smoothstep(.80,1.,w+.3*(faden-.5)))*.86;
-          diffuseColor.rgb = mix(vec3(.30,.34,.34), vec3(.94), smoothstep(.36,.72,faden)*mix(.55,1.,w)); }
+          // Schleier (Art 0,25) lösen sich breit und dünn vom Holz, haben Löcher und lassen die Stämme durchscheinen.
+          float w = vLauf.z, schl = step(.2,vLauf.y), rinn = step(.06,vLauf.y)*(1.-schl), t = vStrahl.y-wehrUhr, riss = wehrN(vec2(vStrahl.x*(1.+7.*vBreit)+vLauf.x*9.,t*2.3))*.6+wehrN(vec2(vStrahl.x*(3.+16.*vBreit)-vLauf.x*5.,t*5.7))*.4, faden = wehrN(vec2(vStrahl.x*(2.+11.*vBreit)+vStrahl.y*.1,t*4.))*.5+wehrN(vec2(vStrahl.x*(5.+30.*vBreit),t*9.))*.5;
+          // Strahl (Art 0): oben schmal und klar, ab einem Drittel fasert er auf, unten breit, weiss und halb durchsichtig mit Lücken.
+          float auf = mix(smoothstep(.22,.62,w+.16*(riss-.5)),w,schl);
+          a = smoothstep(mix(.02,.42,auf),mix(.38,.84,auf),faden+.16*(1.-quer))*(1.-smoothstep(.45,1.,quer+.55*(faden-.5)))*smoothstep(0.,mix(.16,.24,schl),w+.18*(faden-.35))*(1.-smoothstep(.80,1.,w+.3*(faden-.5)))*smoothstep(mix(-.3,.34,auf)+.08*schl,mix(.0,.62,auf)+.06*schl,riss)*mix(mix(.50,.80,auf),.62,schl);
+          // Rinnsal (Art 0,12): dünner Faden, der in Tropfen zerreisst.
+          a *= 1.-rinn*(1.-.62*smoothstep(.34,.60,wehrN(vec2(vLauf.x*13.,t*11.))*.6+.4*riss));
+          diffuseColor.rgb = mix(vec3(.30,.34,.34), vec3(.94), smoothstep(.36,.72,faden)*mix(mix(.10,1.,auf),.72*w+.12,schl)); }
         else if (vLauf.y < 1.5) { float n = wehrN(vec2(vStrahl.x*4.1+vLauf.z*9.,vStrahl.y*2.6-wehrUhr*1.3))*.6+wehrN(vec2(vStrahl.x*11.-vLauf.z*5.,vStrahl.y*7.-wehrUhr*2.6))*.4;
           a = smoothstep(.34,.78,n+.30*(1.-vStrahl.y)-.1)*(1.-smoothstep(.30,1.,quer+.35*vStrahl.y))*pow(1.-vStrahl.y,1.1)*smoothstep(0.,.08,vStrahl.y)*.85; }
         else { float n = wehrN(vec2(vStrahl.x*1.7+vLauf.z*7.,vStrahl.y*1.2-wehrUhr*.22))*.65+wehrN(vec2(vStrahl.x*4.3-vLauf.z*3.,vStrahl.y*3.1-wehrUhr*.47))*.35;

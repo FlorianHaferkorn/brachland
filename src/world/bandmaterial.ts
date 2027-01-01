@@ -164,15 +164,17 @@ const TALWASSER = `
   if (!steht && wehrTal > .01 && vWasserPos.x < 1112.) {
     vec2 wp = vWasserPos.xz; float ab = wp.x-1087.; bool sued = wp.y > 858.; vec2 lauf = sued ? vec2(.92,-.39) : vec2(1.,0.), quer = vec2(-lauf.y,lauf.x);
     float mitte = sued ? 866.-.42*max(ab-1.,0.) : 852., q = abs(wp.y-mitte), fern = length(fwidth(wp)), voll = 1.-smoothstep(.1,.7,flutPegel[1]), nah = 1.-smoothstep(14.,25.,ab);
-    float kuppe = flutRauschen(wp*1.25)*.62+flutRauschen(wp*3.3)*.38; dicke = mix(dicke,min(dicke,mix(.42,.09,smoothstep(.30,.62,kuppe))),.92*nah);
+    float kuppe = flutRauschen(wp*1.25)*.62+flutRauschen(wp*3.3)*.38; dicke = mix(dicke,min(dicke,mix(.42,.09,smoothstep(.30,.62,kuppe))),.92*nah*(1.-.9*smoothstep(.45,.85,dicke)));
     // Zwei überblendete Phasen: Das Muster zieht mit dem Wasser, ohne zu zerreissen.
     float p0 = fract(zeit*.45), p1 = fract(p0+.5), blende = abs(2.*p0-1.), tempo = mix(1.1,2.2,1.-smoothstep(2.,7.,ab)); vec2 o = vec2(dot(wp,lauf),dot(wp,quer));
     #define TALZUG(f) mix(flutRauschen((o-vec2(tempo*p0/.45,0.))*(f)),flutRauschen((o-vec2(tempo*p1/.45,0.))*(f)+19.),blende)
     float grob = TALZUG(vec2(.9,2.6)), fein = mix(.5,TALZUG(vec2(3.1,8.)),1.-smoothstep(.03,.10,fern)), zug = grob*.6+fein*.4;
     float kessel = voll*(1.-smoothstep(2.6,5.4,ab+1.6*(kuppe-.5)))*(1.-smoothstep(1.9,3.2,q)), talab = voll*(1.-smoothstep(4.,15.,ab));
     talschaum = max(kessel*smoothstep(.34,.62,zug+.22*kessel), .75*talab*smoothstep(.58,.74,zug)); talschaum = max(talschaum,.55*nah*smoothstep(.60,.72,zug)*smoothstep(.56,.70,kuppe))*smoothstep(.0,.05,dicke);
+    // Nach dem Auslaufen schiesst der Bach über die Schwelle im Feld: weisse Zungen statt einer glatten Scheibe, am Fuss ein kleiner Kessel.
+    float sturz = smoothstep(1.4,2.6,flutPegel[1])*smoothstep(-.7,.1,ab+.5*(kuppe-.5))*(1.-smoothstep(1.5,3.6,ab+1.4*(kuppe-.5))); talschaum = max(talschaum,sturz*smoothstep(.40,.64,zug+.10*smoothstep(1.1,1.5,ab)));
     // Weiter unten zerfällt der Schaum in Blasen und Fäden; ganze Placken sähen aus wie Milch.
-    float blasen = mix(.5,TALZUG(vec2(5.5,13.))*.55+TALZUG(vec2(14.,23.))*.45,1.-smoothstep(.015,.06,fern)); talschaum *= mix(.8*smoothstep(.36,.64,blasen),1.,clamp(kessel*1.6,0.,1.));
+    float blasen = mix(.5,TALZUG(vec2(5.5,13.))*.55+TALZUG(vec2(14.,23.))*.45,1.-smoothstep(.015,.06,fern)); talschaum *= mix(.8*smoothstep(.36,.64,blasen),1.,clamp(max(kessel,sturz)*1.6,0.,1.));
     vec2 e = vec2(.11,0.); float h0 = TALZUG(vec2(1.6,3.2)); o += e.xy; float hx = TALZUG(vec2(1.6,3.2)); o += e.yx-e.xy; float hz = TALZUG(vec2(1.6,3.2)); vec2 g = lauf*(h0-hx)+quer*(h0-hz);
     talwelle = vec3(g.x,0.,g.y)*(.9+1.6*kessel)*nah*(1.-smoothstep(.06,.25,fern));
     #undef TALZUG

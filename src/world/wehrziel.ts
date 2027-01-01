@@ -14,7 +14,7 @@ import { mulberry } from './props.js';
 import { treibholz, treibplatte } from './treibholz.js';
 import { baueWehr, Netz, recht, type P, type Tafelmass, type Wehrbau } from './wehrbau.js';
 
-export interface Strahl { /** Letzte Lücke zwischen den Stämmen und Auftreffen auf Bach oder Kies. */ von: P; nach: P; /** Geschwindigkeit am Austritt in m/s, Flugzeit in s. */ v: P; zeit: number; breit: number }
+export interface Strahl { /** Letzte Lücke zwischen den Stämmen und Auftreffen auf Bach oder Kies. */ von: P; nach: P; /** Geschwindigkeit am Austritt in m/s, Flugzeit in s. */ v: P; zeit: number; breit: number; /** Läuft erst über dieses Stück Stamm, ehe es fällt: nicht der Druck des Sees, sondern das Gefälle treibt es. */ stamm?: P[]; /** Endet auf dem nächsten Stamm statt im Bach. */ trifft?: boolean }
 /** Beiwert der Austrittsgeschwindigkeit: kurzes Rohrstück, nicht scharfkantiges Loch (0,97). Der Weg durch das Holz kostet Druck. */
 export const AUSTRITT = .82;
 /** Triebe in den Fugen, aus dem Strauchbestand der Region: `art` zählt ab `STRAUCH_BEGINN` (Hasel, je Art drei Grössen), `lage` steht in der Welt. */
@@ -233,21 +233,38 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
   const strahl: Strahl[] = [], w = mulberry(178_620), stamm = treibholz(feld, felder[mitte]!, true).filter(h => h.bricht && (h.art === 'bruch' || h.art === 'moder')).map(h => ({ a: [h.a[0] - X, h.a[1], h.a[2]] as P, b: [h.b[0] - X, h.b[1], h.b[2]] as P, r: h.r }));
   const luft = (q: P) => Math.min(...stamm.map(({ a, b: e, r }) => { const d = [0, 1, 2].map(i => e[i]! - a[i]!), t = klemme(d.reduce((s, v, i) => s + v * (q[i]! - a[i]!), 0) / d.reduce((s, v) => s + v * v, 0)); return Math.hypot(...d.map((v, i) => q[i]! - a[i]! - v * t)) - r; }));
   const ziel = (ab: number, z: number) => { const g = grund(ab, z), t = ab > 1.3 ? feld.wasserTiefe(X + ab, z) : 0; return t > 0 ? g + t - .04 : g; };
-  felder.forEach((m, i) => { if (i === mitte) return; const n = 12, tief = .58 * (S - ziel(2.6, m)) - .35;
+  felder.forEach((m, i) => { if (i === mitte) return; /* Wenige kräftige Strahlen, viele Rinnsale. */ const stark = 4, n = 16, tief = .58 * (S - ziel(2.6, m)) - .35;
     for (let k = 0; k < n; k++) for (let versuch = 0; versuch < 240; versuch++) {
       // Quer gleichmässig verteilt, die Höhen gewürfelt: keine gemeinsame Oberkante.
-      const z = m + (((k * 5 + .15 + .7 * w()) % n) / n * 2 - 1) * (b - .3), h = .25 + (tief - .25) * ((k * .618 + .5 * w()) % 1), y = S - h, kopf = stamm.reduce((q, s) => { const t = (z - s.a[2]) / (s.b[2] - s.a[2]); return t < 0 || t > 1 || Math.abs(s.a[1] + (s.b[1] - s.a[1]) * t - y) > s.r + .3 ? q : Math.max(q, s.a[0] + (s.b[0] - s.a[0]) * t); }, .45);
-      const von: P = [kopf, y, z], v0 = AUSTRITT * Math.sqrt(2 * 9.81 * h), gier = (w() - .5) * .6, nick = (w() - .6) * .35, breit = k % 3 === 0 ? .11 + .10 * w() : .03 + .06 * w();
+      const z = m + (((k * 5 + .15 + .7 * w()) % n) / n * 2 - 1) * (b - .3), h = .25 + (tief - .25) * ((k * .618 + .3 * w()) % 1), y = S - h, kopf = stamm.reduce((q, s) => { const t = (z - s.a[2]) / (s.b[2] - s.a[2]); return t < 0 || t > 1 || Math.abs(s.a[1] + (s.b[1] - s.a[1]) * t - y) > s.r + .3 ? q : Math.max(q, s.a[0] + (s.b[0] - s.a[0]) * t); }, .45);
+      const von: P = [kopf, y, z], v0 = AUSTRITT * Math.sqrt(2 * 9.81 * h), gier = (w() - .5) * .6, nick = (w() - .6) * .35, breit = k < stark ? .15 + .10 * w() : .012 + .03 * w() ** 1.5;
       if (luft(von) < .03) continue;
       // Ein Austritt zerfällt in Strähnen, die etwas auseinanderlaufen.
       const buendel: Strahl[] = [];
-      for (let j = 0, zahl = k % 3 === 0 ? 3 : 1 + (k % 2); j < zahl; j++) {
+      for (let j = 0, zahl = k < stark ? 2 : 1; j < zahl; j++) {
         const g = gier + (j - (zahl - 1) / 2) * .17, e = nick + (j ? (w() - .5) * .14 : 0), v: P = [v0 * Math.cos(e) * Math.cos(g), v0 * Math.sin(e), v0 * Math.cos(e) * Math.sin(g)], am = (t: number): P => [von[0] + v[0] * t, y + v[1] * t - 4.905 * t * t, z + v[2] * t];
         let zeit = 0, frei = true; for (; zeit < 2; zeit += .02) { const q = am(zeit); if (q[1] <= ziel(q[0], q[2])) break; if (luft(q) < .02) { frei = false; break; } }
         if (!frei) { if (j) continue; break; } for (let q = am(zeit); zeit > 0 && q[1] < ziel(q[0], q[2]); q = am(zeit)) zeit -= .002;
         buendel.push({ von, nach: am(zeit), v, zeit, breit: breit * (j ? .6 : 1) });
       }
       if (buendel.length && Math.abs(buendel[0]!.nach[2] - m) < b + .6) { strahl.push(...buendel); break; }
+    }
+    // Schleier: Was oben durch den Verhau sickert, hat seinen Druck verloren. Es läuft ein Stück am Stamm hinab, löst sich von seiner Rundung und fällt auf den nächsten, bis es unten ist.
+    const hier = stamm.filter(s => Math.abs((s.a[2] + s.b[2]) / 2 - m) < b && Math.abs(s.a[2] - s.b[2]) > .8);
+    const am = (s: (typeof stamm)[number], t: number): P => [s.a[0] + (s.b[0] - s.a[0]) * t + .82 * s.r + .012, s.a[1] + (s.b[1] - s.a[1]) * t + .6 * s.r, s.a[2] + (s.b[2] - s.a[2]) * t];
+    for (let k = 0, versuch = 0; k < 7 && versuch < 400; versuch++) {
+      let s = hier[Math.floor(w() * hier.length)]!, t = .08 + .84 * w(); const kette: Strahl[] = [], breit = .16 + .34 * w() ** 1.5; if (strahl.some(o => o.stamm && Math.abs(o.von[2] - am(s, t)[2]) < .22 && Math.abs(o.von[1] - am(s, t)[1]) < .5)) continue;
+      for (let stufe = 0; stufe < 4; stufe++) {
+        const ab = s.a[1] > s.b[1] ? 1 : -1, lang = Math.hypot(...[0, 1, 2].map(i => s.b[i]! - s.a[i]!)), neigt = Math.abs(s.a[1] - s.b[1]) / lang, weg = Math.min(.25 + 1.1 * w(), 1.6 * neigt + .12) * (stufe ? .4 : 1), t1 = Math.max(.03, Math.min(.97, t + ab * weg / lang)), p0 = am(s, t), von = am(s, t1);
+        if (p0[1] > S - .12 || [0, .5, 1].some(u => luft(am(s, t + (t1 - t) * u)) < .004)) break;
+        // Am Stamm schneller, je steiler er liegt; Reibung an der Rinde hält es langsam.
+        const tempo = .5 + 1.3 * Math.sqrt(neigt), v: P = [.55 + .35 * w(), 0, ab * Math.sign(s.b[2] - s.a[2]) * tempo * .55]; let zeit = 0, trifft = false;
+        const fall = (u: number): P => [von[0] + v[0] * u, von[1] - 4.905 * u * u, von[2] + v[2] * u];
+        for (; zeit < 2; zeit += .01) { const q = fall(zeit); if (q[1] <= ziel(q[0], q[2])) break; if (zeit > .04 && luft(q) < .015) { trifft = true; break; } } zeit -= .01; if (zeit < .09 || Math.abs(fall(zeit)[2] - m) > b - .12) break;
+        kette.push({ von, nach: fall(zeit), v, zeit, breit: breit * (1 + .25 * stufe), stamm: [p0, am(s, (t + t1) / 2), von], trifft }); if (!trifft) break;
+        const q = fall(zeit), naechster = hier.map(n => { const c = Math.max(.03, Math.min(.97, (q[2] - n.a[2]) / (n.b[2] - n.a[2]))); return { n, c, d: Math.hypot(...am(n, c).map((x, i) => x - q[i]!)) }; }).sort((x, y) => x.d - y.d)[0]!; if (naechster.d > .45) break; s = naechster.n; t = naechster.c;
+      }
+      if (kette.length) { strahl.push(...kette); k++; }
     } });
   // Büsche auf den Köpfen der mittleren Pfeiler, kleine Triebe an den Flanken und aussen.
   const busch = (art: number, ab: number, y: number, z: number, h: number, breit: number, dreh: number, neig = 0): Bewuchs => ({ art, lage: new THREE.Matrix4().compose(new THREE.Vector3(X + ab, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, dreh, neig)), new THREE.Vector3(h * breit, h, h * breit)) });
@@ -260,18 +277,22 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
 
 /**
  * Alle Strähnen, ihre Spritzer und der Sprühnebel in einem Netz. `position` ist die Mitte, der Eckenschattierer zieht jede Bahn quer zum Blick auf: `zug` trägt Laufrichtung (Null: steht aufrecht)
- * und Breite. `uv`: quer 0 bis 1, längs bei Strähnen die Flugzeit in Sekunden, sonst die Höhe 0 bis 1. `lauf`: Höhe des Austritts, Art (0 Strähne, 1 Spritzer, 2 Nebel), Weg 0 bis 1 oder Würfel.
+ * und Breite. `uv`: quer 0 bis 1, längs bei Strähnen die Flugzeit in Sekunden, sonst die Höhe 0 bis 1. `lauf`: Höhe des Austritts, Art (0 Strähne, 0,25 Schleier am Stamm, 1 Spritzer, 2 Nebel), Weg 0 bis 1 oder Würfel.
  */
 function strahlnetz(strahl: readonly Strahl[], X: number, felder: readonly number[]): THREE.BufferGeometry {
   const ort: number[] = [], uv: number[] = [], lauf: number[] = [], zug: number[] = [], n = 8, w = mulberry(178_621);
   const ecke = (p: P, u: number, v: number, l: P, z: readonly [number, number, number, number]) => { ort.push(X + p[0], p[1], p[2]); uv.push(u, v); lauf.push(...l); zug.push(...z); };
   const tafel = (p: P, breit: number, hoch: number, l: P) => { for (const [s, g] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const) ecke([p[0], p[1] + hoch * g, p[2]], s, g, l, [0, 0, 0, breit]); };
-  strahl.forEach(({ von, nach, v, zeit, breit }, nr) => {
-    // Die Strähne zerfällt im Fall: Sie wird breiter, während das Wasser schneller und damit dünner wird.
-    const reihe = Array.from({ length: n + 1 }, (_, i) => { const t = zeit * i / n; return { p: [von[0] + v[0] * t, von[1] + v[1] * t - 4.905 * t * t, von[2] + v[2] * t] as P, z: [v[0], v[1] - 9.81 * t, v[2], breit + (.26 + 1.3 * breit) * t ** 1.3] as const, t: t + nr * 3.7, w: i / n }; });
-    for (let i = 0; i < n; i++) for (const [k, s] of [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]] as const) { const r = reihe[k]!; ecke(r.p, s, r.t, [von[1], 0, r.w], r.z); }
-    tafel([nach[0], nach[1] - .05, nach[2]], .6 + 2.6 * breit, .5 + 1.6 * breit, [von[1], 1, nr * .37]);
+  strahl.forEach(({ von, nach, v, zeit, breit, stamm, trifft }, nr) => {
+    // Im ersten Drittel bleibt der Strahl geschlossen und wird mit dem Tempo schmaler, dann reisst er auf und fächert weit aus.
+    const faechert = (t: number, u: number) => breit * (1 - .25 * Math.min(1, u * 3)) + (.10 + 3.2 * breit) * Math.max(0, u - .28) ** 1.25 * Math.sqrt(t / .6);
+    const m = stamm || breit < .06 ? Math.max(3, Math.min(6, Math.ceil(zeit * 10))) : n, reihe = Array.from({ length: m + 1 }, (_, i) => { const t = zeit * i / m; return { p: [von[0] + v[0] * t, von[1] + v[1] * t - 4.905 * t * t, von[2] + v[2] * t] as P, z: [v[0], v[1] - 9.81 * t, v[2], stamm ? breit + (.16 + .9 * breit) * t ** 1.3 : faechert(t, i / m)] as const, t: t + nr * 3.7, w: i / m }; });
+    // Am Stamm liegt das Band quer zum Weg über die Rundung; mit 1 m/s gerechnet.
+    if (stamm) { const weg = Math.hypot(...stamm[0]!.map((x, i) => x - stamm[2]![i]!)), z = [v[0] * .5, -.35, v[2] * 1.6] as const, l = Math.hypot(...z); reihe.forEach(r => { r.w = .3 + .7 * r.w; }); reihe[0]!.z = [v[0], -.3, v[2], breit]; reihe.unshift(...stamm.slice(0, 2).map((p, i) => ({ p, z: [z[0] / l, z[1] / l, z[2] / l, breit * (.45 + .3 * i)] as const, t: nr * 3.7 - weg * (1 - i / 2), w: .15 * i }))); }
+    const art = stamm ? .25 : breit < .06 ? .12 : 0;
+    for (let i = 0; i < reihe.length - 1; i++) for (const [k, s] of [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]] as const) { const r = reihe[k]!; ecke(r.p, s, r.t, [von[1], art, r.w], r.z); }
+    if (!trifft) tafel([nach[0], nach[1] - .05, nach[2]], .34 + 4 * Math.min(.16, breit), .3 + 2.6 * Math.min(.16, breit), [von[1], 1, nr * .37]);
   });
-  for (const m of felder) { const hier = strahl.filter(s => Math.abs(s.von[2] - m) < 2.8); for (let k = 0; k < 6 && hier.length; k++) { const s = hier[Math.floor((k + w()) / 6 * hier.length)]!; tafel([s.nach[0] + .5 * w(), s.nach[1] - .1, s.nach[2] + (w() - .5)], 2.3 + 1.2 * w(), 1.3 + 1.1 * w(), [s.von[1], 2, k + w()]); } }
+  for (const m of felder) { const hier = strahl.filter(s => !s.trifft && Math.abs(s.von[2] - m) < 2.8); for (let k = 0; k < 6 && hier.length; k++) { const s = hier[Math.floor((k + w()) / 6 * hier.length)]!; tafel([s.nach[0] + .5 * w(), s.nach[1] - .1, s.nach[2] + (w() - .5)], 2.3 + 1.2 * w(), 1.3 + 1.1 * w(), [s.von[1], 2, k + w()]); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('lauf', new THREE.Float32BufferAttribute(lauf, 3)); g.setAttribute('zug', new THREE.Float32BufferAttribute(zug, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(ort.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.computeBoundingSphere(); g.boundingSphere!.radius += 2; return g;
 }

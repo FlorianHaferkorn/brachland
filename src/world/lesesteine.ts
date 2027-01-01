@@ -7,7 +7,9 @@ import type { Bandsatz } from './baender.js';
 import { mulberry, type PropInstanz } from './props.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { WEHRZIEL_AN } from './echt.js';
-import { wassersteine, wehrsteine } from './wehrumgebung.js';
+import { trittnetz } from './trittflaeche.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { feldsteine, wassersteine, wehrsteine } from './wehrumgebung.js';
 
 export interface SaumInstanz {
   art: number;
@@ -63,9 +65,7 @@ export function lesesteine(props: readonly PropInstanz[], feld: HoehenFeld, baec
       setze(stein);
     }
   }
-  const umgebung = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
-  if (umgebung) for (const s of wehrsteine(umgebung, (x, z) => hoeheAufFlaeche(feld, x, z), feld.wasserTiefe)) setze(s);   // D1788
-  if (umgebung) for (const s of wassersteine(umgebung, (x, z) => hoeheAufFlaeche(feld, x, z), feld.wasserTiefe, feld.staubecken!.plan.damm.linie[0]![0], feld.staubecken!.plan.wehr!.felder)) setze(s);
+  for (const s of wehrgeroell(feld)) setze(s);   // D1788
   if (baeche)
     for (const teile of baeche.values())
       for (const b of teile) {
@@ -146,6 +146,25 @@ export function lesesteine(props: readonly PropInstanz[], feld: HoehenFeld, baec
   return zellen;
 }
 
+/** D1788: Alles Geröll am Wehr, leer ohne `?wehrziel=1`. */
+function wehrgeroell(feld: HoehenFeld): SaumInstanz[] {
+  const plan = WEHRZIEL_AN ? feld.staubecken?.plan : undefined, umgebung = plan?.wehr?.ziel?.umgebung; if (!umgebung) return [];
+  const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z), achse = plan!.damm.linie[0]![0], { felder, weite } = plan!.wehr!;
+  return [...wehrsteine(umgebung, boden, feld.wasserTiefe), ...wassersteine(umgebung, boden, feld.wasserTiefe, achse, felder), ...feldsteine(umgebung, boden, achse, felder, weite)];
+}
+/** Ab dieser Höhe über dem Boden steckte der Stiefel sichtbar im Stein; darüber hinaus steigt niemand ohne Klettern. */
+const TRITT = { ab: .07, bis: .42, flach: .45 } as const;
+/**
+ * D1788: Oberseiten der Steine am Wehr als Trittfläche, damit die Sohle auf dem Stein steht und nicht darin. Kein Trefferkörper, kein Weg wird gesperrt.
+ * Hohe Blöcke im tiefen Bach fehlen hier: Dort steht der Fuss unter Wasser. In den Feldern zählt der Stau nicht, dort geht man erst nach dem Auslaufen.
+ */
+export function trittsteine(feld: HoehenFeld): THREE.BufferGeometry[] {
+  const plan = WEHRZIEL_AN ? feld.staubecken?.plan : undefined; if (!plan) return [];
+  const lage = new THREE.Object3D(), form = steinform(0), achse = plan.damm.linie[0]![0];
+  const aus = wehrgeroell(feld).filter(s => { const ueber = s.y + .96 * s.hoehe - hoeheAufFlaeche(feld, s.x, s.z); return ueber > TRITT.ab && ueber < TRITT.bis && (s.x < achse + 1.7 || feld.wasserTiefe(s.x, s.z) < TRITT.flach); }).map(s => {
+    lage.position.set(s.x, s.y, s.z); lage.rotation.y = s.winkel; lage.scale.set(s.breite, s.hoehe, s.tiefe); lage.updateMatrix(); return trittnetz(form, lage.matrix); });
+  form.dispose(); if (!aus.length) return []; const eins = mergeGeometries(aus); for (const g of aus) g.dispose(); return eins ? [eins] : [];
+}
 export function steinform(art: number, fern = false) {
   const zufall = mulberry(173801 + art),
     seiten = art === 1 ? 6 : 9;

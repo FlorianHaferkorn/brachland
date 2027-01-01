@@ -148,7 +148,7 @@ import { begrenzeSonnenwerfer, dreheSchattenmuster, kuerzeSonnenlicht, legePcfKa
 import { haengeNebelEin } from './nebel.js';
 import { baueRoehricht } from '../world/roehricht.js';
 import { baueWehrsaum } from '../world/wehrsaum.js';
-import { baueSteinsaum } from '../world/lesesteine.js';
+import { baueSteinsaum, trittsteine } from '../world/lesesteine.js';
 import { baueUferholz, inWehrmauer } from '../world/uferholz.js';
 import { holzkontakt, treibholz, treibholzSperren, treibschritt, type Treibstamm } from '../world/treibholz.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
@@ -4836,6 +4836,7 @@ function Steinsaum({ props,feld,ziel,baeche }: {
 }) {
   const material = useMemo(() => felsoberflaeche('lesestein'), []);
   const saum = useMemo(() => baueSteinsaum(props,feld,material,baeche), [props,feld,material,baeche]);
+  useLayoutEffect(() => { if (!WEHRZIEL_AN) return; const tritt = trittsteine(feld), ab = trittflaeche(feld).anmelden(tritt, true); return () => { ab(); for (const g of tritt) g.dispose(); }; }, [feld]);
   useEffect(() => () => saum.entsorge(), [saum]);
   useEffect(() => () => entsorgeFelsoberflaeche(material), [material]);
   useFrame(({camera,gl}) => { const p=ziel.current?.position; if (p) saum.aktualisiere(p.x,p.z,camera,gl.domElement.height); },.75);

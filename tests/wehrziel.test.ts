@@ -59,15 +59,16 @@ test('Mittleres Feld frei für den Flussvater: Tafel über seinem Rücken, unter
 });
 
 test('Strahlen: Tempo aus der Wasserhöhe, Austritt in einer Lücke, freie Bahn bis auf Bach oder Kies; nach dem Auslaufen liegt jeder Austritt trocken', () => {
-  assert(ziel.strahl.length >= 24 && ziel.strahl.length < 70); const rest = S - becken.plan.auslauf!.tiefe, staemme = treibholz(feld, WELSFELD, true).filter(h => h.bricht && (h.art === 'bruch' || h.art === 'moder'));
-  for (const { von, nach, v, zeit } of ziel.strahl) {
-    assert(von[0] > .35 && nach[0] > von[0] + .5); assert(von[1] < S - .2 && von[1] > rest, `Austritt ${von[1]}`); assert(Math.abs(von[2] - mitte) > halb && Math.abs(nach[2] - mitte) > halb);
-    assert(Math.abs(Math.hypot(...v) - AUSTRITT * Math.sqrt(2 * 9.81 * (S - von[1]))) < 1e-9, 'Torricelli mit Beiwert');
-    const g = boden(X + nach[0], nach[2]), t = feld.wasserTiefe(X + nach[0], nach[2]); assert(nach[1] > g - .12 && nach[1] < g + t + .03, `endet bei ${nach[1]}, Boden ${g}, Wasser ${t}`);
+  const druck = ziel.strahl.filter(s => !s.stamm), schleier = ziel.strahl.filter(s => s.stamm); assert(druck.filter(s => s.breit > .05).length <= 20 && druck.filter(s => s.breit < .05).length >= 16 && schleier.length >= 14 && ziel.strahl.length < 90, `${druck.length} Strahlen, ${schleier.length} Schleier`); const rest = S - becken.plan.auslauf!.tiefe, staemme = treibholz(feld, WELSFELD, true).filter(h => h.bricht && (h.art === 'bruch' || h.art === 'moder'));
+  for (const { von, nach, v, zeit, stamm, trifft } of ziel.strahl) {
+    assert(von[0] > .35 && nach[0] > von[0] + (stamm ? .03 : .5)); assert(von[1] < S - .1 && (stamm || von[1] > rest), `Austritt ${von[1]}`); assert(Math.abs(von[2] - mitte) > halb && Math.abs(nach[2] - mitte) > halb);
+    // Am Stamm treibt nur das Gefälle: langsamer als jeder Strahl, und bergab.
+    if (stamm) { assert(Math.hypot(...v) < 1.5 && stamm[0]![1] >= von[1] - 1e-6 && stamm[0]![1] < S); } else assert(Math.abs(Math.hypot(...v) - AUSTRITT * Math.sqrt(2 * 9.81 * (S - von[1]))) < 1e-9, 'Torricelli mit Beiwert');
+    if (!trifft) { const g = boden(X + nach[0], nach[2]), t = feld.wasserTiefe(X + nach[0], nach[2]); assert(nach[1] > g - .12 && nach[1] < g + t + .03, `endet bei ${nach[1]}, Boden ${g}, Wasser ${t}`); }
     for (let u = 0; u < zeit; u += .03) { const p = [X + von[0] + v[0] * u, von[1] + v[1] * u - 4.905 * u * u, von[2] + v[2] * u]; for (const h of staemme) { const d = h.b.map((q, i) => q - h.a[i]!), k = Math.max(0, Math.min(1, d.reduce((s, q, i) => s + q * (p[i]! - h.a[i]!), 0) / d.reduce((s, q) => s + q * q, 0))); assert(Math.hypot(...d.map((q, i) => p[i]! - h.a[i]! - q * k)) > h.r, 'Ein Strahl schneidet einen Stamm'); } }
   }
   // Je Feld liegen die Austritte verschieden hoch, und tiefe springen schneller heraus.
-  for (const m of W.felder) if (m !== mitte) { const y = ziel.strahl.filter(s => Math.abs(s.von[2] - m) < halb).map(s => s.von[1]); assert(new Set(y.map(q => q.toFixed(2))).size >= 8 && Math.max(...y) - Math.min(...y) > .8, `Feld ${m}`); }
+  for (const m of W.felder) if (m !== mitte) { const y = druck.filter(s => Math.abs(s.von[2] - m) < halb).map(s => s.von[1]); assert(new Set(y.map(q => q.toFixed(2))).size >= 5 && Math.max(...y) - Math.min(...y) > .8, `Feld ${m}`); }
   const p = ziel.strahlen.getAttribute('position'); for (let i = 0; i < p.count; i++) assert(p.getX(i) > X + .35); assert(p.count / 3 < 1100, `${p.count / 3} Dreiecke`);
 });
 

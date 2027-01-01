@@ -60,7 +60,7 @@
           "grundlage": "D1788, Leitung 31.12.2026 nach Bildern vom M1. Talseite nach ort-wehr-hinten.jpg: Kies, Blöcke, Treibholz statt Wiese. Die Fläche endet vor der Straße (OSM, z 868 bis 872) und dem Zufahrtsweg (x 1107 bis 1115) und liegt südlich der Hütte. `lichten`: Stammfüsse aus stauwehr-baeume.json, die in einem der zwei Blicke vor dem Bauwerk stehen oder dahinter die Krone füllen.",
           "kiesbett": { "umriss": [[1087.4, 849.2], [1091, 848.3], [1096, 847.4], [1102, 847.6], [1106.6, 849.5], [1108.4, 854], [1108.8, 860], [1106.5, 863.4], [1101, 865.6], [1095, 867.6], [1087.4, 868.8]], "saum": 1.3, "nass": 0.86 },
           "steine": { "zahl": 520, "von": 0.09, "bis": 0.62 },
-          "wassersteine": { "zahl": 190, "ueber": 0.24, "gross": 5 },
+          "wassersteine": { "zahl": 190, "ueber": 0.24, "gross": 5 }, "feldsteine": { "zahl": 70, "von": 0.1, "bis": 0.72 },
           "bloecke": [[1091.6, 855.6, 0, 0.8], [1093.9, 862.6, 1, 0.62], [1096.8, 855.2, 0, 1.05], [1098.6, 862.2, 0, 0.9], [1101.4, 853.9, 1, 0.7], [1104.3, 860.6, 0, 0.75], [1090.3, 849.9, 1, 0.55], [1105.9, 852.6, 0, 0.8]],
           "holz": [[1096.2, 864.6, 0, 0.5, 1.5], [1099.3, 856.6, 2, 2.2, 1.3], [1092.8, 851.2, 6, 4.1, 0.7], [1103.0, 862.4, 0, 2.7, 1.2]],
           "pfosten": { "grundlage": "D1788, nach ort-wehr.jpg: Reste eines Weidezauns zwischen See und kartiertem Weg am Südufer. Ort, Höhe über dem Boden, Neigung nach Osten und Süden je Meter. Die Weide des Welt-Chats (D1817, x 1067, z 852) bleibt frei.", "stehend": [[1064.5, 881.5, 1.3, 0.06, -0.10], [1068, 879.8, 1.35, -0.05, -0.16], [1071.6, 879, 1.28, 0.14, -0.22], [1076, 873.2, 1.08, -0.08, -0.06], [1079, 871.2, 0.55, 0.05, 0.10], [1083, 869.8, 1.02, 0.18, -0.14]] },
