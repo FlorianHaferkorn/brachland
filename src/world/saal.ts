@@ -198,7 +198,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   b.holz.color.set(0xf2dcc0); b.putz.color.set(0xe9e2d4); b.putz.userData.glatt = b.putz.userData.dunkelgrund = true;
   // Das Himmelslicht in der Laibung: Dort trifft es die Mauer fast streifend, als eigenes Licht wäre es teurer als alles andere im Raum.
   const helligkeit = 4.5 * licht.licht * (1 - .7 * licht.nacht), himmel = licht.farbe.clone().lerp(new THREE.Color(0xa9bce8), .5), daemmer = blaueStunde(licht.nacht);
-  const laibung = new THREE.MeshStandardMaterial({ color: 0xcfc6b6, roughness: 1, emissive: himmel, emissiveIntensity: .014 * helligkeit + .016 * daemmer }); laibung.userData.art = 'putz' satisfies Alterart; laibung.userData.glatt = laibung.userData.dunkelgrund = true;
+  const laibung = new THREE.MeshStandardMaterial({ color: 0xcfc6b6, roughness: 1, emissive: himmel, emissiveIntensity: 0.0182 * helligkeit + 0.0208 * daemmer }); laibung.userData.art = 'putz' satisfies Alterart; laibung.userData.glatt = laibung.userData.dunkelgrund = true;
   boden(b, w); yield b;
   bretterhimmel(b, w); yield b;
   waende(b, w, laibung); yield b;
@@ -228,7 +228,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   stelle(b, [tx + .4, 0, 5.54], Math.PI / 2, () => geschirrtuch(b, 0, H, .34, .2, .25));
   yield b;
 
-  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, [1.79, 1.86, 1.97][i]!, z, SAAL.h - BALKEN.hoch, [1.25, 1.12, 2.7][i]!, { farbe: 0xffc48c, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24 });
+  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, [1.79, 1.86, 1.97][i]!, z, SAAL.h - BALKEN.hoch, [0.96, 0.45, 2.45][i]!, { farbe: 0xffc48c, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24 });
   teileWerkstoffe(b);
   for (const o of b.gruppe.children) if (o instanceof THREE.PointLight && o.castShadow) { o.shadow.camera.far = 9; o.shadow.mapSize.set(1024, 1024); o.shadow.camera.near = .32; o.shadow.autoUpdate = false; } // Der Tank läge sonst als harter Ring auf dem Boden.
 
@@ -278,8 +278,8 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   // --- Licht: Am Tag kommt es durch die Fenster, in der Dämmerung bleibt davon ein kühler Rest.
   { const l = new THREE.PointLight(himmel, 1.6 * helligkeit, 9, 2); l.position.set(-X + 1.3, 1.7, -.9); l.name = 'Fensterlicht'; b.gruppe.add(l); }
   // Aus der offenen Tür im Rücken: Ohne diesen Schein stünde alles, was zum Auge schaut, schwarz gegen die Laterne.
-  { const l = new THREE.PointLight(0xffcf9e, 4, 7, 2); l.position.set(-1.3, 2.1, 5.7); l.name = 'Türlicht'; b.gruppe.add(l); }
-  const streu = new THREE.HemisphereLight(himmel.clone().lerp(new THREE.Color(0xffe0c0), .35), 0x75675a, .21 + .175 * helligkeit); streu.name = 'Streulicht'; b.gruppe.add(streu);
+  { const l = new THREE.PointLight(0xffcf9e, 5.2, 7, 2); l.position.set(-1.3, 2.1, 5.7); l.name = 'Türlicht'; b.gruppe.add(l); }
+  const streu = new THREE.HemisphereLight(himmel.clone().lerp(new THREE.Color(0xffe0c0), .35), 0x75675a, 0.273 + 0.227 * helligkeit); streu.name = 'Streulicht'; b.gruppe.add(streu);
 
   const lage: Raumlage = { mass: [SAAL.b + .12, SAAL.t + .12, SAAL.h], fenster: [99, 0, .1, .1], russ: b.gruppe.userData.russ ?? [], stark: .9, tuer: 0 };
   return { bau: b, plaetze, stand: plaetze.map(([, x, y, z]) => neigung(feld, x, y, z)), fensterstand: new THREE.Matrix4(), lage, karte, nacht: licht.nacht, laibung, hoelzer: [dielen, deckenbrett], ausblick, male };
