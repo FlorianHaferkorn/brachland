@@ -209,6 +209,13 @@ function teileWerkstoffe(b: Stubenbau) {
 
 export interface Langsaal extends Einrichtung { karte: THREE.CanvasTexture; nacht: number; laibung: THREE.MeshStandardMaterial; /** Boden und Decke: dasselbe Holz, anderer Glanz. */ hoelzer: THREE.MeshStandardMaterial[]; ausblick: THREE.MeshBasicMaterial; male: (schrift: string) => void }
 
+/** Lichtrunde D1832, Stärken je Satz als Vielfache der Startwerte: Laternen von vorn nach hinten, Fensterlicht und Streulicht; `tuer` in Candela.
+ * Aus Einzelaufnahmen gerechnet: Türlicht ×0,7 und Streulicht ×1,3, beides am Rand der erlaubten Spanne. */
+export const LICHT = {
+  bild: { laternen: [1, 1, 1], tuer: 3.64, fenster: 1, streu: 1.3 },
+  gang: { laternen: [1, 1, 1], tuer: 3.64, fenster: 1, streu: 1.3 },
+};
+
 /** Baut den Raum in kurzen Schritten. Jeder Schritt gibt den Bau heraus, damit ein Abbruch ihn freigeben kann. */
 export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehbar = false): Generator<Stubenbau, Langsaal> {
   // Wer geht, sieht die Fuge zwischen Wand und Decke: Dann reicht der Putz 3 cm hinein.
@@ -247,7 +254,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehb
   stelle(b, [tx + .4, 0, 5.54], Math.PI / 2, () => geschirrtuch(b, 0, H, .34, .2, .25));
   yield b;
 
-  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, LATERNE.unten[i]!, z, SAAL.h - BALKEN.hoch, [0.96, 0.45, 2.45][i]!, { farbe: 0xffc48c, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24 });
+  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, LATERNE.unten[i]!, z, SAAL.h - BALKEN.hoch, [0.96, 0.45, 2.45][i]!, { farbe: 0xffc48c, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24, rundum: begehbar });
   teileWerkstoffe(b);
   for (const o of b.gruppe.children) if (o instanceof THREE.PointLight && o.castShadow) { o.shadow.camera.far = 9; o.shadow.mapSize.set(1024, 1024); o.shadow.camera.near = .32; o.shadow.autoUpdate = false; } // Der Tank läge sonst als harter Ring auf dem Boden.
 
@@ -301,10 +308,16 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehb
   tafel.name = 'Ausblick'; b.gruppe.add(tafel);
 
   // --- Licht: Am Tag kommt es durch die Fenster, in der Dämmerung bleibt davon ein kühler Rest.
-  { const l = new THREE.PointLight(himmel, 1.6 * helligkeit, 9, 2); l.position.set(-X + 1.3, 1.7, -.9); l.name = 'Fensterlicht'; b.gruppe.add(l); }
+  // Zwei Sätze (D1832): die Ansicht aus der offenen Tür und der begehbare Saal mit geschlossener Tür.
+  const satz = begehbar ? LICHT.gang : LICHT.bild;
+  { let i = 0; for (const o of b.gruppe.children) if (o instanceof THREE.PointLight) o.intensity *= satz.laternen[i++]!; }
+  // Bei geschlossener Tür gibt es kein Türlicht ohne Quelle: Es geht in der vorderen Laterne auf, knapp unter ihrem Fuß (26 cm unter der Flamme, benannte Vereinfachung).
+  // Gehäuse und Bügel werfen dann keinen Schlagschatten an die Decke.
+  if (begehbar) for (const o of b.gruppe.children) if (o instanceof THREE.PointLight && o.castShadow) { o.position.set(LATERNEN[0][0], 1.75, LATERNEN[0][1]); o.intensity += satz.tuer; o.shadow.camera.near = .5; }
+  { const l = new THREE.PointLight(himmel, 1.6 * helligkeit * satz.fenster, 9, 2); l.position.set(-X + 1.3, 1.7, -.9); l.name = 'Fensterlicht'; b.gruppe.add(l); }
   // Aus der offenen Tür im Rücken: Ohne diesen Schein stünde alles, was zum Auge schaut, schwarz gegen die Laterne.
-  { const l = new THREE.PointLight(0xffcf9e, 5.2, 7, 2); l.position.set(-1.3, 2.1, 5.7); l.name = 'Türlicht'; b.gruppe.add(l); }
-  const streu = new THREE.HemisphereLight(himmel.clone().lerp(new THREE.Color(0xffe0c0), .35), 0x75675a, 0.273 + 0.227 * helligkeit); streu.name = 'Streulicht'; b.gruppe.add(streu);
+  if (!begehbar) { const l = new THREE.PointLight(0xffcf9e, satz.tuer, 7, 2); l.position.set(-1.3, 1.45, 5.7); l.name = 'Türlicht'; b.gruppe.add(l); }
+  const streu = new THREE.HemisphereLight(himmel.clone().lerp(new THREE.Color(0xffe0c0), .2), 0x6a6478, (0.273 + 0.227 * helligkeit) * satz.streu); streu.name = 'Streulicht'; b.gruppe.add(streu);
 
   const lage: Raumlage = { mass: [SAAL.b + .12, SAAL.t + .12, SAAL.h], fenster: [99, 0, .1, .1], russ: b.gruppe.userData.russ ?? [], stark: .9, tuer: 0 };
   return { bau: b, plaetze, stand: plaetze.map(([, x, y, z]) => neigung(feld, x, y, z)), fensterstand: new THREE.Matrix4(), lage, karte, nacht: licht.nacht, laibung, hoelzer: [dielen, deckenbrett], ausblick, male };

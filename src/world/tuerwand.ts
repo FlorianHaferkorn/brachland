@@ -83,11 +83,11 @@ export function bindevorhang(b: Stubenbau, { oben = 2.19, unten = .2, bund = 1.2
   const rechts = (y: number) => y >= bund ? .66 + .02 * (y - bund) / (oben - bund) : .66 + .06 * glatt((bund - y) / .45);
   const g = bahn(36, 64, (u, v) => {
     const y = unten + (oben - unten) * v, l = links(y), r = rechts(y), offen = (r - l) / .39;
-    const tief = .010 + .016 * Math.min(1, offen), falte = Math.sin(u * Math.PI * 7 + .7 * Math.sin(2.3 * y)) + .35 * Math.sin(u * 17 + 4 * y);
+    const tief = .003 + .003 * Math.min(1, offen), falte = Math.sin(u * Math.PI * 7 + .7 * Math.sin(2.3 * y)) + .2 * Math.sin(u * 17 + 4 * y);
     return [l + (r - l) * u, y - .012 * Math.sin(9 * u) * (1 - glatt(v * 12)), .095 + tief * falte];
   });
   const p = g.attributes.position!, f = new Float32Array(p.count * 3), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i), rot = y > .34 && y < .385 || y > .44 && y < .462; c.set(rot ? 0x6e2a22 : 0x8c7f66).toArray(f, 3 * i); }
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), rot = y > .34 && y < .385 || y > .44 && y < .462; c.set(rot ? 0x4a1f1e : 0x605f58).toArray(f, 3 * i); }
   g.setAttribute('color', new THREE.BufferAttribute(f, 3));
   b.teil(tuch(b, 0xffffff, 'leinen', 1.4), g, 0, 0, 0).name = 'Bindevorhang';
   gardinenstange(b, .26, .72, oben + .025, .095);

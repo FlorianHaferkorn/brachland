@@ -180,3 +180,20 @@ test('übersetzt werden darf erst nach der Meldung: Dann ist zusammengefasst und
   assert.ok(gemeldet);
   e.bau.loese();
 });
+
+test('zwei Lichtsätze: bei geschlossener Tür kein Licht ohne Quelle, der Schein der Laternen steht aus jeder Richtung vor dem Glas', () => {
+  const lichter = (begehbar: boolean) => { const e = baueLangenSaal(.79, 0, false, begehbar); return { e, punkte: e.bau.gruppe.children.filter((o): o is InstanceType<typeof THREE.PointLight> => o instanceof THREE.PointLight) }; };
+  const tuer = lichter(false), gang = lichter(true), name = (l: { name: string }) => l.name;
+  assert.equal(tuer.punkte.filter(l => l.name === 'Türlicht').length, 1); assert.equal(tuer.punkte.find(l => l.name === 'Türlicht')!.position.y, 1.45);
+  assert.deepEqual(gang.punkte.map(name).filter(Boolean), ['Fensterlicht']);
+  assert.equal(gang.punkte.filter(l => !l.name).length, LATERNEN.length);
+  // Die vordere Laterne trägt das Türlicht mit.
+  const vorn = (e: typeof tuer) => e.punkte.find(l => l.castShadow)!;
+  assert.ok(Math.abs(vorn(gang).position.y - 1.75) < .05, `${vorn(gang).position.y}`); assert.ok(vorn(gang).intensity > vorn(tuer).intensity);
+  // Beim Gehen sitzt der Schein mittig und rückt je Bild zum Auge, sonst bleibt er zur Tür hin versetzt.
+  const schein = (e: typeof tuer) => e.e.bau.gruppe.children.filter((o): o is InstanceType<typeof THREE.Sprite> => o instanceof THREE.Sprite);
+  const s = schein(gang).at(-1)!, mitte = s.position.clone(), auge = new THREE.PerspectiveCamera();
+  assert.equal(schein(gang).length, 2 * LATERNEN.length); assert.ok(schein(tuer).at(-1)!.position.z > mitte.z + .05);
+  for (const richtung of [1, -1]) { auge.position.set(mitte.x, mitte.y, mitte.z + 3 * richtung); auge.updateMatrixWorld(); s.onBeforeRender(null as never, null as never, auge, null as never, null as never, null as never);
+    assert.ok((s.matrixWorld.elements[14]! - mitte.z) * richtung > .05, `Schein steht bei ${s.matrixWorld.elements[14]}, Mitte ${mitte.z}`); }
+});
