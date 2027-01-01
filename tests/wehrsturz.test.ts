@@ -62,7 +62,7 @@ function kante(neu: boolean, richtung: number, start: number, ufer: number | nul
   let x = start; zug.x = neu ? soganteil(x, ENDE) * 6.21 + (1 - soganteil(x, ENDE)) * (ufer ?? 0) : x <= ENDE ? 6.21 : 0;
   for (let i = 0; i < 600; i++) {
     lenkeSprint(lauf, richtung * 1.9, 0, dt, false); let dx = lauf.x * dt, mit = 0, eigen: number, geschoben: number;
-    if (neu) { zieheWasser(zug, soganteil(x, ENDE), SOG, schub, dt); mit = zug.x * dt; eigen = dx / dt; geschoben = zug.x; }
+    if (neu) { zieheWasser(zug, soganteil(x, ENDE), SOG, schub, dt, ufer === null); mit = zug.x * dt; eigen = dx / dt; geschoben = zug.x; }
     else if (x <= ENDE) { driftSchritt(zug, SOG, dt); mit = zug.x * dt; eigen = dx / dt; geschoben = zug.x; }
     else { zug.x = 0; eigen = dx / dt; geschoben = ufer ?? 0; dx += geschoben * dt; }
     x += dx + mit; v.push((dx + mit) / dt); lauf.x = ohneSchub((dx + mit) / dt, geschoben, eigen);
@@ -81,4 +81,16 @@ test('Eine Übergabe statt zwei Kanten: an der Sogkante kein Sprung, kein Zitter
     if (ufer !== null) assert.equal(n.wechsel, 0, was); else assert(n.wechsel <= 1 && n.zurueck <= .3 && n.ruhe < .1, `${was}, zurück ${n.zurueck.toFixed(2)} m/s, am Ende ${n.ruhe.toFixed(2)}`);
   }
   const alt = kante(false, -1, 17, null); console.log('Gegenprobe alt', alt.sprung.toFixed(2), alt.wechsel); assert(alt.sprung > .3, 'die alte Kante springt');
+});
+
+test('D1788: Auf trockenem Kies steht man nach Reibung µ·g, nicht erst nach dem Wasserwiderstand', () => {
+  for (const v0 of [3.2, 6.21]) {
+    const zug = { x: v0, z: 0 }, dt = 1 / 60; let t = 0, weit = 0;
+    while (zug.x && t < 5) { zieheWasser(zug, 0, [6.21, 0], null, dt, true); weit += zug.x * dt; t += dt; }
+    const soll = v0 / (.5 * 9.81);
+    console.log(`Aus ${v0} m/s an Land: ${t.toFixed(2)} s, ${weit.toFixed(2)} m`);
+    assert(Math.abs(t - soll) < 2 * dt && Math.abs(weit - v0 * soll / 2) < .1); assert(t <= 1.5); assert.deepEqual(zug, { x: 0, z: 0 });
+  }
+  // Im Strom bleibt es beim Wasser, auch mit Stand.
+  const a = { x: 0, z: 0 }, b = { x: 0, z: 0 }; zieheWasser(a, .5, [6.21, 0], null, 1 / 60, true); zieheWasser(b, .5, [6.21, 0], null, 1 / 60); assert.deepEqual(a, b);
 });

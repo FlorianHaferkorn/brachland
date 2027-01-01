@@ -3705,7 +3705,7 @@ export const Physik = z.object({
     wolkenfaktor: positivSI, moorfaktor: positivSI,
   }).strict().refine(w => Math.hypot(w.x, w.z) > 0, 'Windrichtung fehlt'),
   laterne: z.object({ masse: positivSI, widerstandsflaeche: positivSI, daempfung: positivSI }).strict(),
-  weg: z.object({ stufenhoehe: positivSI, ebeneArbeit: positivSI, eimermasse: positivSI, stromflaeche: positivSI }).strict(),
+  weg: z.object({ stufenhoehe: positivSI, ebeneArbeit: positivSI, eimermasse: positivSI, stromflaeche: positivSI, bodenreibung: positivSI }).strict(),
   quelle: z.string().min(1),
 }).strict().refine(p => p.holzdichte < p.wasserdichte, 'Treibholz muss schwimmen');
 export type Physik = z.infer<typeof Physik>;

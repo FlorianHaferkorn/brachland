@@ -8,6 +8,7 @@
  *   Grenztiefe (q²/g)^(1/3) auf der Sohle, Energie bis zum Fuss erhalten, gegenseitige Tiefe des Wechselsprungs nach Bélanger,
  *   Tiefe weiter unten nach Strickler über die Breite des Kiesbetts. Bei 50 m³/s: 2,1 m und 4,5 m/s auf der Sohle, 1,3 m und 7 m/s am Fuss.
  */
+import { PHYSIK } from '../engine/physik.js';
 import { driftSchritt } from '../spieler/wegphysik.js';
 export const G = 9.81;
 /** Spielmeter. `sohle` unter dem Spiegel (Schwelle des Tiere-Chats in der Mitte), `bett` am Fuss des Wehrs, `gefaelle` und `breit` des Kiesbetts, `rauh` nach Strickler. */
@@ -63,9 +64,14 @@ export function sturzschub(x: number, z: number, y: number): [number, number] | 
 export const ohneSchub = (gemessen: number, schub: number, eigen: number): number => (schub === 0 ? gemessen : Math.max(Math.min(0, eigen), Math.min(Math.max(0, eigen), gemessen - schub)));
 /** Eine Übergabe statt zwei Kanten: Anteil des Durchlass-Sogs `ab` Meter hinter dem Mund, voll bis 1,5 m vor seinem `ende`, null ab 1,5 m dahinter. Der Rest ist Sturzbach. */
 export const soganteil = (ab: number, ende: number, halb = 1.5): number => { const t = Math.max(0, Math.min(1, (ende + halb - ab) / (2 * halb))); return t * t * (3 - 2 * t); };
-/** An der Figur ist es ein Wasser: Sog und Sturzbach nach Anteil gemischt, nie beide ganz. Der Körper läuft mit Wasserwiderstand auf dieses Tempo zu, auch wenn es null ist; `zug` ist sein Tempo (m/s). */
-export function zieheWasser(zug: { x: number; z: number }, g: number, sog: readonly [number, number], schub: readonly [number, number] | null, dt: number): void {
+/** An der Figur ist es ein Wasser: Sog und Sturzbach nach Anteil gemischt, nie beide ganz. Der Körper läuft mit Wasserwiderstand auf dieses Tempo zu, auch wenn es null ist; `zug` ist sein Tempo (m/s).
+ * `land`: Die Füsse stehen auf trockenem Grund ohne Strom. Dann bremst nicht Wasser, sondern die Haftreibung µ·g (Coulomb, unabhängig vom Tempo). */
+export function zieheWasser(zug: { x: number; z: number }, g: number, sog: readonly [number, number], schub: readonly [number, number] | null, dt: number, land = false): void {
   const x = g * sog[0] + (1 - g) * (schub?.[0] ?? 0), z = g * sog[1] + (1 - g) * (schub?.[1] ?? 0);
+  if (land && !x && !z) {
+    const v = Math.hypot(zug.x, zug.z), rest = v && Math.max(0, v - PHYSIK.weg.bodenreibung * PHYSIK.schwerkraft * dt) / v;
+    zug.x *= rest; zug.z *= rest; return;
+  }
   driftSchritt(zug, [x, z], dt);
   // Der quadratische Widerstand läuft nur langsam auf null zu: den Rest nimmt der Stand der Füsse.
   if (!x && !z && Math.hypot(zug.x, zug.z) < .05) zug.x = zug.z = 0;

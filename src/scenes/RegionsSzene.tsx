@@ -5980,7 +5980,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
         sog.current.x = sog.current.z = 0;
         if (schub) { eigenX = dx / dt; eigenZ = dz / dt; schubX = schub[0]; schubZ = schub[1]; dx += schub[0] * dt; dz += schub[1] * dt; }
       } else {
-        zieheWasser(sog.current, g, SOG, schub, dt);
+        zieheWasser(sog.current, g, SOG, schub, dt, amBoden && !klettert.current && !schwimmt && tiefe < .05);
         if (amBoden && !klettert.current && !schwimmt) hangfest(sog.current, trittflaeche(feld).hoehe, p.x, p.z, TAST_WEITE, grenze);
         sogX = sog.current.x * dt; sogZ = sog.current.z * dt;
         // Die Watbremse des Durchlasses läuft mit demselben Anteil aus.

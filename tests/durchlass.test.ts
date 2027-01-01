@@ -106,7 +106,7 @@ test('D1788: Wer ohne Strömung steht, rutscht nicht', () => {
   for (let x = wx! + 1; x <= wx! + 30; x += 3) for (let z = 850; z <= 870; z += 2) { const aus: [number, number] = [0, 0]; assert.equal(durchlassstrom(x - X, hoehe(x, z) - Y, z - Z, 1, aus), false); assert.equal(sturzschub(x, z, hoehe(x, z)), null); }
   for (let i = 0; i < 600; i++) { zieheWasser(zug, 0, [6.21, 0], null, 1 / 60); hangfest(zug, hoehe, wx! + 5, 855, TAST_WEITE, STEIGUNG_MAX); }
   assert.deepEqual(zug, { x: 0, z: 0 });
-  // Was noch Schwung hat, kommt ganz zum Stehen.
+  // Was im Wasser noch Schwung hat, kommt ganz zum Stehen: erst schnell, dann ein langer Auslauf.
   zug.x = 3; zug.z = -1; let t = 0; while ((zug.x || zug.z) && t < 30) { zieheWasser(zug, 0, [0, 0], null, 1 / 60); t += 1 / 60; }
-  console.log(`Aus ${Math.hypot(3, -1).toFixed(1)} m/s steht man nach ${t.toFixed(1)} s`); assert(t < 12); assert.deepEqual(zug, { x: 0, z: 0 });
+  console.log(`Im Wasser aus ${Math.hypot(3, -1).toFixed(1)} m/s unter 0,05 m/s nach ${t.toFixed(1)} s`); assert(t < 12); assert.deepEqual(zug, { x: 0, z: 0 });
 });
