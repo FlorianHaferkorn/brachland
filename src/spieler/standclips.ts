@@ -13,13 +13,13 @@ const hin = (a: T.Vector3, b: T.Vector3) => new T.Quaternion().setFromUnitVector
 const S = FIGUR.standbewegung;
 const seiten = ['l', 'r'] as const;
 
-function basis(langs: T.Vector3, quer: T.Vector3) {
+export function basis(langs: T.Vector3, quer: T.Vector3) {
   const a = langs.clone().normalize(), c = v().crossVectors(a, quer).normalize();
   return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(a, v().crossVectors(c, a), c));
 }
 
 /** Kosinussatz mit Richtung für Knie bzw. Ellbogen. Knochen behalten ihre Länge. */
-function gelenk(a: T.Vector3, ziel: T.Vector3, pol: T.Vector3, oben: number, unten: number) {
+export function gelenk(a: T.Vector3, ziel: T.Vector3, pol: T.Vector3, oben: number, unten: number) {
   const achse = ziel.clone().sub(a), d = achse.length();
   achse.normalize();
   pol.addScaledVector(achse, -pol.dot(achse)).normalize();

@@ -43,6 +43,11 @@ const UMRISS = {
   'hose-m': [[582, 312, 428], [650, 316, 431], [705, 312, 431], [750, 313, 419], [800, 315, 407], [850, 313, 400], [900, 312, 398], [1000, 315, 390], [1034, 319, 385]],
   'hose-p': [[582, 436, 551], [650, 436, 547], [705, 436, 553], [750, 446, 551], [800, 455, 550], [850, 461, 550], [900, 466, 550], [1000, 473, 549], [1034, 481, 546]],
 };
+/** D1820 · Ärmel der Vorlage von der Achsel bis zur Manschette, ebenso abgelesen. Nur für die Falten. */
+const AERMEL = {
+  'aermel-m': [[291, 291, 320], [322, 277, 319], [366, 263, 316], [411, 251, 313], [455, 242, 309], [499, 236, 307], [544, 234, 306], [584, 245, 307]],
+  'aermel-p': [[291, 548, 577], [322, 549, 590], [366, 551, 606], [411, 551, 615], [455, 555, 624], [499, 558, 629], [544, 559, 633], [584, 566, 622]],
+};
 const linie = (tab, y) => {
   let k = 1; while (k < tab.length - 1 && tab[k][0] < y) k++;
   const [a, b] = [tab[k - 1], tab[k]], t = T.MathUtils.clamp((y - a[0]) / (b[0] - a[0]), 0, 1);
@@ -75,11 +80,11 @@ function texel(uv, I, ab, laenge, breite) {
 const westenbild = (() => { let quelle; const fertig = new Map(); return async (teil, sigma) => {
   const key = teil + sigma; if (fertig.has(key)) return fertig.get(key);
   quelle ??= await sharp(VORLAGE).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const { width: w, height: h } = quelle.info, maske = new Float32Array(w * h), bild = Float32Array.from(quelle.data, x => linear[x]), tab = UMRISS[teil];
-  for (let y = tab[0][0]; y <= tab.at(-1)[0]; y++) { const [l, r] = linie(tab, y); for (let x = Math.ceil(l + 1); x <= r - 1; x++) maske[y * w + x] = y < 294 && (teil === 'weste-m' ? x > 353 : x < 513) ? 0 : 1; } // Dort liegt der Hemdkragen auf.
-  for (const [[cx, cy], a, b] of teil === 'weste-m' ? KNOEPFE.map(c => [c, 8.5, 8.5]) : LOECHER.map(c => [c, 9.5, 4.5])) for (let y = Math.floor(cy - b); y <= cy + b; y++) for (let x = Math.floor(cx - a); x <= cx + a; x++) if (((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 < 1) maske[y * w + x] = 0;
+  const { width: w, height: h } = quelle.info, maske = new Float32Array(w * h), bild = Float32Array.from(quelle.data, x => linear[x]), tab = UMRISS[teil] ?? AERMEL[teil];
+  for (let y = tab[0][0]; y <= tab.at(-1)[0]; y++) { const [l, r] = linie(tab, y); for (let x = Math.ceil(l + 1); x <= r - 1; x++) maske[y * w + x] = UMRISS[teil] && y < 294 && (teil === 'weste-m' ? x > 353 : x < 513) ? 0 : 1; } // Dort liegt der Hemdkragen auf.
+  for (const [[cx, cy], a, b] of teil === 'weste-m' ? KNOEPFE.map(c => [c, 8.5, 8.5]) : teil === 'weste-p' ? LOECHER.map(c => [c, 9.5, 4.5]) : []) for (let y = Math.floor(cy - b); y <= cy + b; y++) for (let x = Math.floor(cx - a); x <= cx + a; x++) if (((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 < 1) maske[y * w + x] = 0;
   const kern = Array.from({ length: 2 * Math.ceil(3 * sigma) + 1 }, (_, i) => Math.exp(-((i - Math.ceil(3 * sigma)) ** 2) / (2 * sigma ** 2))), R = Math.ceil(3 * sigma);
-  const falte = feld => { for (const schritt of [1, w]) { const aus = new Float32Array(w * h); for (let y = 250; y < 600; y++) for (let x = 290; x < 570; x++) { let q = 0; for (let k = -R; k <= R; k++) q += kern[k + R] * feld[y * w + x + k * schritt]; aus[y * w + x] = q; } feld = aus; } return feld; };
+  const falte = feld => { for (const schritt of [1, w]) { const aus = new Float32Array(w * h); for (let y = 250; y < 600; y++) for (let x = 200; x < 660; x++) { let q = 0; for (let k = -R; k <= R; k++) q += kern[k + R] * feld[y * w + x + k * schritt]; aus[y * w + x] = q; } feld = aus; } return feld; };
   const g = falte(maske), k = [0, 1, 2].map(j => falte(maske.map((m, i) => m * bild[3 * i + j])));
   const roh = (x, y) => { let r = 0, o; do { o = -1; for (let a = -r; a <= r && o < 0; a++) for (const b of [-r, r]) { for (const i of [(y + a) * w + x + b, (y + b) * w + x + a]) if (g[i] > 1e-3) { o = i; break; } if (o >= 0) break; } r++; } while (o < 0 && r < 30); return o < 0 ? null : k.map(f => f[o] / g[o]); };
   /** Zwischen den Bildpunkten linear. */
@@ -147,10 +152,10 @@ async function abrieb(P, N, uv, I, bahnen, { farbe, orm, normale, breite }, entf
             const n = new T.Vector3().addScaledVector(N[e[0]], o).addScaledVector(N[e[1]], u).addScaledVector(N[e[2]], v).normalize();
             const hinten = name.includes('hinter'), nah = hinten ? .7 : T.MathUtils.smoothstep(-n.z, .15, .6), [bx, by] = ort(p), q = 3 * (y * breite + x);
             const s = hinten || fein ? null : probe(scharf, bx, by), g = fein ? fein(bx, by) : probe(weich, bx, by), voll = fein ? rost(fleck(bx, by)) : 0;
-            let schatten = 1;
+            let schatten = 1, zug = 0;
             if (fein) {
-              // Dunkel gleich tief: gilt bei dem weichen Frontlicht der Vorlage. Höhe der Falten in m, höchstens 2,5 mm.
-              hoehen.set(y * breite + x, nah * .0025 * Math.tanh(1.6 * Math.log(hellwert(falte[0](bx, by)) / hellwert(falte[1](bx, by)))));
+              // Dunkel gleich tief: gilt bei dem weichen Frontlicht der Vorlage. Höhe der Falten in m. D1820: 3,6 statt 2,5 mm, in der Stube war davon nichts zu sehen; dazu leicht schattiert.
+              zug = Math.log(hellwert(falte[0](bx, by)) / hellwert(falte[1](bx, by))); hoehen.set(y * breite + x, nah * .0036 * Math.tanh(1.6 * zug));
               // Schlagschatten unter Taschenleiste und Knopf, das Licht kommt von oben.
               const t = aufbaum.closestPointToPoint(p, treffer, 0, .009); if (t) schatten = 1 - (t.point.y > p.y + .0005 ? .62 : .45) * (1 - T.MathUtils.smoothstep(t.distance, .0008, t.point.y > p.y + .0005 ? .008 : .0035));
               // Gewachstes Tuch glänzt matt, abgescheuertes nicht mehr.
@@ -160,7 +165,7 @@ async function abrieb(P, N, uv, I, bahnen, { farbe, orm, normale, breite }, entf
               const hell = s ? (.2126 * s[0] + .7152 * s[1] + .0722 * s[2]) / (.2126 * g[0] + .7152 * g[1] + .0722 * g[2]) : 1; // Farbe nur aus dem weichen Bild, sonst streut das Bildrauschen bunt
               // Buntheit der Vorlage nur zur Hälfte: In den dunklen Flächen ist sie meist Bildrauschen (D1737).
               let wert = T.MathUtils.clamp((nah * bunt(g, voll)[j] * hell + (1 - nah) * (hinten ? mittel[j] : .6 * bunt(g, voll)[j] + .4 * mittel[j])) / mittel[j], .35, 2.6);
-              if (fein) wert = abnutzung(wert) * schatten ** (1 / HAERTE);
+              if (fein) wert = abnutzung(wert) * (schatten * Math.exp(.15 * nah * T.MathUtils.clamp(zug, -.9, .6))) ** (1 / HAERTE);
               // Potenz statt Umrechnung nach linear und zurück, Fehler bei diesen dunklen Tönen unter einer Stufe.
               aus[q + j] = Math.min(255, Math.round((farbe[q + j] + 14.025) * wert ** (HAERTE / 2.4) - 14.025));
             }
@@ -177,6 +182,49 @@ async function abrieb(P, N, uv, I, bahnen, { farbe, orm, normale, breite }, entf
     }
   }
   return aus;
+}
+/**
+ * D1820 · Die Falten der Ärmel nach der Vorlage. Der Fall rechnet den Stoff, aber am Förster und ohne die vielen gelegenen Knicke eines
+ * getragenen Flanells: In der Stube wirkten die Arme aufgeblasen. Die Helligkeit der Vorlage ohne ihren weichen Verlauf gilt als Höhe,
+ * um den Arm gewickelt, hinten gespiegelt (dafür gibt es kein Bild). Liefert je Punkt Höhe in m und Helligkeit gegen die Umgebung.
+ */
+const FALTENTIEFE = .0045, FALTENTON = .55;
+async function aermelfalten(P, felder) {
+  const aus = {};
+  for (const s of ['m', 'p']) {
+    const teil = 'aermel-' + s, tab = AERMEL[teil], ids = [...new Set(felder['hemd-aermel-' + s])], [fein, weit] = [await westenbild(teil, 2), await westenbild(teil, 11)];
+    const ys = ids.map(i => P[i].y).sort((a, b) => a - b), unten = ys[Math.floor(ys.length * .004)], oben = ys.at(-1), achse = [];
+    for (let k = 0; k <= 60; k++) { const y = unten + (oben - unten) * k / 60, q = ids.filter(i => Math.abs(P[i].y - y) < .02).map(i => P[i]); achse.push([0, 1].map(j => { const w = q.map(p => j ? p.z : p.x); return (Math.min(...w) + Math.max(...w)) / 2; })); }
+    const mitte = y => { const k = T.MathUtils.clamp((y - unten) / (oben - unten) * 60, 0, 59.999), i = Math.floor(k); return [0, 1].map(j => achse[i][j] + (k - i) * (achse[i + 1][j] - achse[i][j])); };
+    aus[s] = p => {
+      const [cx, cz] = mitte(p.y), w = Math.atan2(p.x - cx, cz - p.z) * 2 / Math.PI, quer = Math.abs(w) > 1 ? Math.sign(w) * (2 - Math.abs(w)) : w;
+      const y = T.MathUtils.mapLinear(p.y, oben, unten, tab[0][0] - 20, tab.at(-1)[0]), [l, r] = linie(tab, y), x = (l + r) / 2 - quer * ((r - l) / 2 - 8), zeile = T.MathUtils.clamp(y, tab[0][0] + 3, tab.at(-1)[0] - 3);
+      const f = Math.log(hellwert(fein(x, zeile)) / hellwert(weit(x, zeile))), rand = T.MathUtils.smoothstep(p.y, unten, unten + .03) * (1 - T.MathUtils.smoothstep(p.y, oben - .09, oben - .03));
+      return { hoehe: rand * FALTENTIEFE * Math.tanh(1.8 * f), ton: Math.exp(rand * FALTENTON * T.MathUtils.clamp(f, -.9, .6)) };
+    };
+  }
+  return aus;
+}
+/** Die Falten als Relief und leichte Schattierung in die Karten des Hemds rechnen, zusätzlich zum gerechneten Faltenwurf. */
+function faltenkarten(P, uv, I, bahnen, { farbe, normale, breite }, falten) {
+  for (const s of ['m', 'p']) {
+    const [ab, l] = bahnen['hemd-aermel-' + s], hoehen = new Map(), toene = new Map(); let bild = 0, stoff = 0;
+    for (let k = ab; k < ab + l; k += 3) {
+      const e = [I[k], I[k + 1], I[k + 2]], [A, B, C] = e.map(i => uv[i].map(v => v * breite)), f = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (!f) continue;
+      bild += Math.abs(f) / 2; stoff += new T.Triangle(...e.map(i => P[i])).getArea(); const luft = 1.5 / Math.sqrt(Math.abs(f));
+      for (let y = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]) - 1)); y <= Math.min(breite - 1, Math.max(A[1], B[1], C[1]) + 1); y++) for (let x = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]) - 1)); x <= Math.min(breite - 1, Math.max(A[0], B[0], C[0]) + 1); x++) {
+        const u = ((x + .5 - A[0]) * (C[1] - A[1]) - (y + .5 - A[1]) * (C[0] - A[0])) / f, v = ((B[0] - A[0]) * (y + .5 - A[1]) - (B[1] - A[1]) * (x + .5 - A[0])) / f, o = 1 - u - v; if (Math.min(u, v, o) < -luft) continue;
+        const r = falten[s](new T.Vector3().addScaledVector(P[e[0]], o).addScaledVector(P[e[1]], u).addScaledVector(P[e[2]], v)); hoehen.set(y * breite + x, r.hoehe); toene.set(y * breite + x, r.ton);
+      }
+    }
+    const schritt = Math.sqrt(stoff / bild);
+    for (const [o, z] of hoehen) {
+      const h = d => hoehen.get(o + d) ?? z, q = 3 * o, n = new T.Vector3(normale[q] / 127.5 - 1, normale[q + 1] / 127.5 - 1, Math.max(.2, normale[q + 2] / 127.5 - 1)); n.divideScalar(n.z);
+      n.x -= (h(1) - h(-1)) / (2 * schritt); n.y += (h(breite) - h(-breite)) / (2 * schritt); n.normalize();
+      for (let j = 0; j < 3; j++) { normale[q + j] = Math.round(127.5 + 127.5 * n.getComponent(j)); farbe[q + j] = T.MathUtils.clamp(Math.round((farbe[q + j] + 14.025) * toene.get(o) ** (1 / 2.4) - 14.025), 0, 255); }
+    }
+    const w = [...hoehen.values()].sort((a, b) => a - b); console.log('Ärmelfalten', s, hoehen.size, 'Bildpunkte, Höhe P5/P95', ...[.05, .95].map(f => (1000 * w[Math.floor(f * w.length)]).toFixed(1)), 'mm, Bildpunkt', (1000 * schritt).toFixed(2), 'mm');
+  }
 }
 await bereit;
 await mkdir(ziel, { recursive: true });
@@ -359,6 +407,9 @@ async function setzeTaschen() {
   }
   console.log('Schlitzbesatz an den Ärmel gebunden', zahl);
 }
+// Auch der Umriss des Ärmels bekommt die Falten, sonst bleibt er eine glatte Röhre. Die Richtungen der Ecken bleiben, das Relief steht in der Karte.
+const felder = Object.fromEntries(['m', 'p'].map(s => { const n = 'hemd-aermel-' + s, [ab, l] = extras.bahnen[n]; return [n, Array.from(kleid.getIndices().getArray().subarray(ab, ab + l))]; })), falten = await aermelfalten(stand, felder), glatt = stand.map(p => p.clone());
+for (const s of ['m', 'p']) for (const i of new Set(felder['hemd-aermel-' + s])) stand[i].addScaledVector(standN[i], falten[s](glatt[i]).hoehe);
 const { bindung, normale } = rueckbindung(rigW, stand, standN, G);
 for (const i of reihe) { P.setElement(i, bindung[i].toArray()); N.setElement(i, normale[i].toArray()); }
 const entfernt = [];
@@ -438,6 +489,7 @@ const bilder = await karten(stoffe);
 const uv = reihe.map(i => kleid.getAttribute('TEXCOORD_0').getElement(i, []));
 kartenGlatt({ I: kleid.getIndices().getArray(), uv, bahnen: extras.bahnen, gewicht: ansatz }, bilder, texel);
 bilder.farbe = await abrieb(stand, standN, uv, kleid.getIndices().getArray(), extras.bahnen, bilder, entfernt, [...besatz.taschen, ...besatz.knoepfe]);
+faltenkarten(glatt, uv, kleid.getIndices().getArray(), extras.bahnen, bilder, falten);
 const normalbild = bild(von.getNormalTexture()).setMimeType('image/webp').setImage(await sharp(bilder.normale, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 82, smartSubsample: true }).toBuffer());
 orm.setImage(await sharp(bilder.orm, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 60, smartSubsample: true }).toBuffer());
 const farbkarte = bild(von.getBaseColorTexture()).setImage(await sharp(bilder.farbe, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 84, smartSubsample: true }).toBuffer());

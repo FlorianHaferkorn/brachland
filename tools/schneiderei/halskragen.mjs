@@ -16,8 +16,8 @@ const UMBRUCH = [[0, 1.476], [2, 1.486], [4, 1.500], [6, 1.516], [9, 1.542], [12
 const HOCH = 0.006;
 /** Weiches, oft gewaschenes Leinen: Das Blatt wellt sich um 1,8 mm, statt als Platte zu liegen (Setzung nach g150-wirt-ganz-01). */
 const WELLE = .0018;
-/** Offen getragen steht der Bruch vorn weiter auf: Marke, Winkel (Grad), Abstand vom Hals (m). */
-const OFFEN = [[0, 0, 0], [2, 0, 0], [4, 4, .003], [6, 7, .006], [9, 6, .012], [12, 3, .006], [15, 1, .001], [18, 0, 0], [36, 0, 0]];
+/** Offen getragen steht der Bruch vorn weiter auf: Marke, Winkel (Grad), Abstand vom Hals (m). Mit 12 mm klaffte neben dem Hals ein schwarzes Dreieck (D1820), im Zielbild liegt der Kragen an. */
+const OFFEN = [[0, 0, 0], [2, 0, 0], [4, 4, .002], [6, 7, .003], [9, 3, .001], [12, 1, .0005], [15, 1, 0], [18, 0, 0], [36, 0, 0]];
 /** So weit rückt die Ansatznaht auf den Umbruch zu: Im Bild ist vom Steg nur ein Streifen von 14 mm zu sehen. */
 const ANSATZ = [[0, 0], [2, .3], [4, .5], [6, .52], [9, .4], [12, .2], [15, .05], [18, 0], [36, 0]];
 /** Saum des Blatts: Marke, Abstand zur Halsmitte, Höhe (vorn) oder Tiefe (ab der Schulter). Spitze 0,56 neben und 0,32 unter dem Kinn. */

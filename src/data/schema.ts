@@ -1208,7 +1208,7 @@ export const LebendigDaten = z.object({
     /** Haltungen aus `warten`, die an dieser Figur nicht passen (D1739). */
     ohne: z.array(z.string()).optional(),
     /** Verschränkte Arme: Beugung der linken Hand in Grad, bis sie am Ärmel dieser Figur aufliegt (D1739). */
-    handanlage: z.object({ arm: z.object({ upperarm: z.array(z.number().min(-15).max(15)).length(3), lowerarm: z.array(z.number().min(-15).max(15)).length(3), hand: z.array(z.number().min(-15).max(15)).length(3) }).strict().optional(), hand: z.number().min(-12).max(12), index: z.number().min(0).max(35), middle: z.number().min(0).max(35),
+    handanlage: z.object({ /** D1820: Am Tresen liegen statt verschränkter Arme beide Hände auf der Platte. */ tresen: z.literal(true).optional(), arm: z.object({ upperarm: z.array(z.number().min(-15).max(15)).length(3), lowerarm: z.array(z.number().min(-15).max(15)).length(3), hand: z.array(z.number().min(-15).max(15)).length(3) }).strict().optional(), hand: z.number().min(-12).max(12), index: z.number().min(0).max(35), middle: z.number().min(0).max(35),
       ring: z.number().min(0).max(35), pinky: z.number().min(0).max(35), thumb: z.number().min(0).max(35) }).strict().optional(),
   }).strict()),
   werkbankGrad: z.record(z.string().regex(/^62_(0[357]|11)$/), z.number().min(-180).max(180)),
