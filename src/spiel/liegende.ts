@@ -5,7 +5,7 @@
  * Spielfigur), bleibt es liegen, bis alles genommen ist. Der Eintrag steht im Spielstand: Weggehen, Rasten und Laden
  * ändern nichts daran. Getötete und Gereinigte geben ihren Lohn wie bisher sofort.
  *
- * Erlöst wird nur mit `?erloesen=1`. Lesen gilt immer: Wer den Schalter abstellt, findet das Tier noch dort.
+ * Erlöst wird, solange nicht `?erloesen=0` gilt. Lesen gilt immer: Wer den Schalter abstellt, findet das Tier noch dort.
  * Gezeichnet wird es in `kampf/Liegende.tsx`. Ohne three.js und React.
  */
 import OEKONOMIE_ROH from '../../content/oekonomie.json';

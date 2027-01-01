@@ -986,10 +986,12 @@ export function umriss(b: Stubenbau, x: number, y: number, art: 'saege' | 'beil'
   bogen(b, lack(b, 0xc9c3b2, 1), .0035, form.map(([a, c]): [number, number, number] => [x + a!, y + c!, .004]), true);
   b.walze(b.eisen, x, y + .13, .024, .004, .004, .05, 6).rotation.x = Math.PI / 2;
 }
-/** Brettertür, aufrecht um den Ursprung, Leisten zum Raum (+z). `schrift`: Pfeil und „heim“ ins Türblatt geritzt. */
-export function brettertuer(b: Stubenbau, breit: number, hoch: number, farbe: number, schrift = false) {
+/** Brettertür, aufrecht um den Ursprung, Leisten zum Raum (+z). `schrift`: Pfeil und „heim“ ins Türblatt geritzt.
+ * `nurBlatt`: nur die Bretter, Leisten und Beschlag setzt der Ort selbst; die Töne kommen aus der übergebenen Folge, damit sich im Raum sonst nichts verschiebt. */
+export function brettertuer(b: Stubenbau, breit: number, hoch: number, farbe: number, schrift = false, nurBlatt?: () => number) {
   const n = Math.round(breit / .17), w = breit / n;
-  for (let i = 0; i < n; i++) b.kasten(b.holz, -breit / 2 + (i + .5) * w, hoch / 2, 0, w - .003, hoch, .028, .002, ton(b, farbe, .8));
+  for (let i = 0; i < n; i++) b.kasten(b.holz, -breit / 2 + (i + .5) * w, hoch / 2, 0, w - .003, hoch, .028, .002, nurBlatt ? new THREE.Color(farbe).multiplyScalar(.8 + .2 * nurBlatt()).getHex() : ton(b, farbe, .8));
+  if (nurBlatt) return;
   for (const y of [.26, hoch - .3]) b.kasten(b.holz, 0, y, .026, breit - .04, .12, .024, .003, ton(b, farbe, .7));
   if (!schrift) { const l = Math.hypot(breit - .2, hoch - .68); b.kasten(b.holz, 0, (hoch - .04) / 2, .026, .11, l, .022, .003, ton(b, farbe, .7)).rotation.z = -Math.atan((breit - .2) / (hoch - .68)); }
   for (const y of [.26, hoch - .3]) { b.kasten(b.eisen, -breit / 2 + .19, y, .04, .34, .035, .005, .002); b.walze(b.eisen, -breit / 2 + .01, y, .04, .012, .012, .07, 10); }
@@ -1059,14 +1061,16 @@ export function pressheu(b: Stubenbau, x: number, z: number) {
   kern.dispose(); garn.dispose(); halme.name = 'Halme'; halme.position.set(dx, 0, dz); halme.receiveShadow = true; b.gruppe.add(halme);
 }
 /** Zufluchten: Die Flamme ist 7 cm hoch, ein dünner Draht davor wirft keinen Schlagschatten. Dazu der Rückwurf von Boden und Wänden ohne eigenen Schatten, wie im Torfstadel. */
-export function weich(b: Stubenbau, ab: number, x: number, y: number, z: number, staerke: number, klar = false, zusatz = true) {
+export function weich(b: Stubenbau, ab: number, x: number, y: number, z: number, staerke: number, klar = false, zusatz = true, rundum = false) {
   // Tank, Haube und Draht werfen keinen Schatten: Eine Flamme als Punkt zöge daraus einen harten schwarzen Kreis auf Boden und Decke. In Wahrheit streuen Glas und Haube das Licht dorthin. Vereinfachung.
   for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.PointLight) { o.shadow.intensity = .8; o.shadow.camera.near = .2; o.shadow.radius = 5; }
   if (zusatz) for (const [dx, dy, dz, teil] of klar ? [[.1, -.1, -1, .56], [.1, -.25, 1.9, .38]] as const : [[.35, -.45, 1.3, .7]] as const) { const licht = new THREE.PointLight(0xffa860, LATERNE.candela * staerke * teil, klar ? 4 : 0, 2); licht.position.set(x + dx, y + dy, z + dz); b.gruppe.add(licht); }
   // Heller Kern im verrußten Glas und ein schwacher Hof im Dunst des Raums, immer zum Auge gedreht.
   for (const [breit, hoch, hell, vor] of [[.13, .17, .95, .02], [.62, .62, klar ? .1 : .3, .1]] as const) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: schein(), color: new THREE.Color(0xffb45c).multiplyScalar(hell), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
-    s.raycast = () => {}; s.scale.set(breit, hoch, 1); s.position.set(x, y + .185, z + vor); b.gruppe.add(s);
+    s.raycast = () => {}; s.scale.set(breit, hoch, 1); s.position.set(x, y + .185, z + (rundum ? 0 : vor)); b.gruppe.add(s);
+    // Wer um die Laterne herumgeht: Der Schein rückt je Bild zum Auge, sonst stünde sie von hinten schwarz vor ihrem eigenen Hof.
+    if (rundum) s.onBeforeRender = (_r, _s, auge) => { s.updateMatrixWorld(); const m = s.matrixWorld.elements, a = auge.matrixWorld.elements, d = [a[12]! - m[12]!, a[13]! - m[13]!, a[14]! - m[14]!], l = Math.hypot(...d) || 1; for (let i = 0; i < 3; i++) m[12 + i]! += d[i]! / l * vor; };
   }
 }
 /** Runder Verlauf, weiß auf schwarz. */
@@ -1076,7 +1080,7 @@ export function schein(): THREE.DataTexture {
   const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 /** Laterne ohne Becher an einem Draht, Fuß auf `y`, Haken bei `oben`. */
-export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, oben: number, staerke = .4, { farbe, mass = 1, glut = .16, klar = false, schatten = true, zusatz = true, seg = 32 }: { /** Wirft die Flamme Schatten? Im langen Saal nur die vorderste (D1801). */ schatten?: boolean; /** Zusatzlichter für das gestreute Licht. */ zusatz?: boolean; /** Ecken je Umlauf des Gehäuses, weniger in der Ferne. */ seg?: number; /** Gehäuse lesbar statt Umriss, Kette statt Draht; das gestreute Licht geht in den Raum dahinter. */ klar?: boolean; farbe?: number; /** Größe; 1 = 34 cm hoch. */ mass?: number; /** Wie dicht das verrußte Glas leuchtet. */ glut?: number } = {}) {
+export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, oben: number, staerke = .4, { farbe, mass = 1, glut = .16, klar = false, schatten = true, zusatz = true, seg = 32, rundum = false }: { /** Blech und Schein leuchten aus jeder Richtung gleich, nicht nur zur Tür hin. */ rundum?: boolean; /** Wirft die Flamme Schatten? Im langen Saal nur die vorderste (D1801). */ schatten?: boolean; /** Zusatzlichter für das gestreute Licht. */ zusatz?: boolean; /** Ecken je Umlauf des Gehäuses, weniger in der Ferne. */ seg?: number; /** Gehäuse lesbar statt Umriss, Kette statt Draht; das gestreute Licht geht in den Raum dahinter. */ klar?: boolean; farbe?: number; /** Größe; 1 = 34 cm hoch. */ mass?: number; /** Wie dicht das verrußte Glas leuchtet. */ glut?: number } = {}) {
   const ab = b.gruppe.children.length, blech = new THREE.MeshBasicMaterial({ color: farbe === undefined ? 0x1b1410 : 0x2c1d13 }); laterneUndBecher(b, false, undefined, seg);
   // Verrußtes Blech im Gegenlicht als Umriss: Drei Zentimeter neben der Flamme überstrahlt sonst jede Farbe.
   for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = blech;
@@ -1090,14 +1094,14 @@ export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, obe
     const licht = new THREE.Vector3(x, y + .185 * mass, z), p = new THREE.Vector3(), q = new THREE.Vector3(), nm = new THREE.Matrix3(), warm = new THREE.Color(0xff9a48), m = new THREE.MeshBasicMaterial({ vertexColors: true });
     for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.Mesh && o.material === blech) {
       o.updateMatrix(); nm.getNormalMatrix(o.matrix); const g = o.geometry as THREE.BufferGeometry, n = g.attributes.normal!, f = new Float32Array(n.count * 3);
-      for (let i = 0; i < n.count; i++) { p.fromBufferAttribute(g.attributes.position!, i).applyMatrix4(o.matrix); q.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); const weg = licht.clone().sub(p), d = weg.length(), ein = Math.max(0, q.dot(weg) / d), s = .0019 * (ein + .1) / Math.max(.004, d * d) + .02 * Math.max(0, q.z) + .02 * Math.max(0, q.y); f.set([.012 + warm.r * s, .008 + warm.g * s, .006 + warm.b * s], i * 3); }
+      for (let i = 0; i < n.count; i++) { p.fromBufferAttribute(g.attributes.position!, i).applyMatrix4(o.matrix); q.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); const weg = licht.clone().sub(p), d = weg.length(), ein = Math.max(0, q.dot(weg) / d), s = .0019 * (ein + .1) / Math.max(.004, d * d) + .02 * (rundum ? Math.abs(q.z) : Math.max(0, q.z)) + .02 * Math.max(0, q.y); f.set([.012 + warm.r * s, .008 + warm.g * s, .006 + warm.b * s], i * 3); }
       g.setAttribute('color', new THREE.BufferAttribute(f, 3)); o.material = m;
     }
     const von = y + .38 * mass, n = Math.round((oben - von) / .034); for (let i = 0; i < n; i++) { const k = b.teil(b.eisen, new THREE.TorusGeometry(.017, .0036, seg < 20 ? 3 : 5, seg < 20 ? 6 : 10), x, von + (i + .5) * (oben - von) / n, z - .032 * mass); k.scale.y = 1.35; k.rotation.y = i % 2 * Math.PI / 2 + .3; k.userData.draht = true; }
   }
   else bogen(b, b.eisen, .0022, [[x, y + .38 * mass, z - .032 * mass], [x + .006, y + (mass === 1 ? .41 : .38 * mass + .02), z - .03], [x, oben - .03, z - .03]]);
   bogen(b, b.eisen, .005, [[x, oben, z - .03], [x, oben - .03, z - .03], [x + .014, oben - .045, z - .03], [x + .022, oben - .025, z - .03]]);
-  const docht = y + .185 * (mass - 1); flamme(b, x, docht, z, staerke, schatten); weich(b, ab, x, docht, z, staerke, klar, zusatz);
+  const docht = y + .185 * (mass - 1); flamme(b, x, docht, z, staerke, schatten); weich(b, ab, x, docht, z, staerke, klar, zusatz, rundum);
   if (farbe !== undefined) for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.PointLight) o.color.set(farbe);
   for (const o of b.gruppe.children.slice(ab)) o.userData.lot = [x, oben, z];
 }

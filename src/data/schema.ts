@@ -2788,7 +2788,7 @@ export const Kleintiere = z.object({
 }).strict();
 
 /**
- * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, wirksam mit `?erloesen=1`.
+ * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, Vorgabe seit 01.01.2027.
  * `zaehltAls` ist der eine Umstellpunkt: `eigen` zählt weder als geheilt noch als getötet, `gereinigt` wie geheilt,
  * `getoetet` wie getötet. Läuterung und Mönche hängen nicht daran, sie haben eigene Felder.
  */
@@ -2828,7 +2828,7 @@ export const Regentenlohn = z.object({
 }).strict();
 export type Regentenlohn = z.infer<typeof Regentenlohn>;
 
-/** D1802: Sätze, die erst mit `?erloesen=1` erscheinen. `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
+/** D1802: Sätze, die mit der Erlösen-Regel erscheinen (Vorgabe). `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
 export const Satzliste = z.array(z.object({
   datei: z.string().regex(/^(content\/.+\.json|src\/.+\.tsx?)$/),
   alt: z.string().min(1), neu: z.string().min(1),
@@ -3565,6 +3565,8 @@ export const Bewegung = z.object({
   }).strict().refine(l => l.rennen > l.gehen, 'Rennen muss schneller sein als der Laufschritt')
     .refine(l => l.rennenProbe.includes(l.rennen), 'rennenProbe enthält den Standard nicht')
     .refine(l => l.rennenProbe.every(r => r > l.gehen), 'ein Probewert liegt nicht über dem Laufschritt'),
+  /** D1832: Gehen in begehbaren Räumen. */
+  innen: z.object({ gehen: Tempo, ...Benannt }).strict(),
   schleichen: z.object({
     tempo: Tempo, duckenS: z.number().positive(), hoehe: z.number().positive(),
     beckenTiefer: z.number().positive(), vorGrad: z.number().positive().lt(90),

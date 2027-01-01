@@ -279,12 +279,67 @@
       ],
       "antworten": [
         {
+          "text": "„Wie ist er da hingekommen?“",
+          "nach": "s1-flut"
+        },
+        {
           "text": "„Wie komme ich da hin?“",
           "nach": "s1-weg"
         },
         {
           "text": "„Das ist nicht mein Wehr.“",
           "nach": "s1-nicht"
+        }
+      ]
+    },
+    "s1-flut": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Im Frühjahr ist schon einmal eine Flut durch unsere Stadt gegangen. Danach ist er im Wehr stecken geblieben, und seitdem staut er den ganzen Fluss auf."
+            },
+            {
+              "sagt": "Wenn das Wehr bricht, kommt die nächste. Darum schlafen wir alle hier oben im Saal."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was hat er mit den kranken Tieren zu tun?“",
+          "nach": "s1-tiere"
+        },
+        {
+          "text": "„Wie komme ich da hin?“",
+          "nach": "s1-weg"
+        }
+      ]
+    },
+    "s1-tiere": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Pilz, der in ihnen wächst, kommt von ihm. Wir können hundert Tiere erschlagen, und im nächsten Frühjahr sind hundert neue krank."
+            },
+            {
+              "tut": "Sie zeigt auf die Klammer an deinem Arm."
+            },
+            {
+              "sagt": "So eine hat hier sonst keiner. Bitte geh zum Wehr."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wie komme ich da hin?“",
+          "nach": "s1-weg"
+        },
+        {
+          "text": "„Ich überlege es mir.“",
+          "nach": "ende"
         }
       ]
     },
@@ -690,6 +745,10 @@
         {
           "text": "„Schreib heute nichts.“",
           "nach": "s1-nichts"
+        },
+        {
+          "text": "„Das Wehr hat gehalten.“",
+          "nach": "s1-schlafen"
         }
       ]
     },
@@ -713,6 +772,23 @@
           "zeilen": [
             {
               "sagt": "Die schauen aber alle jeden Tag her."
+            }
+          ]
+        }
+      ]
+    },
+    "s1-schlafen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Seit dem Frühjahr bin ich jede Nacht wach gelegen und hab Angst gehabt, dass es bricht."
+            },
+            {
+              "tut": "Sie nimmt deine Hand in beide Hände. An ihren Fingern ist noch Kreide."
+            },
+            {
+              "sagt": "Heute schlafe ich."
             }
           ]
         }
@@ -932,7 +1008,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis über ihre Knie."
+              "tut": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter."
             },
             {
               "sagt": "Da hat der Briefkasten gehangen."

@@ -43,6 +43,8 @@ export function ortsTastenhinweis(): string {
 const HOCH = new Set(['ArrowUp', 'ArrowLeft', 'Pad:Hoch', 'Pad:Links']);
 const RUNTER = new Set(['ArrowDown', 'ArrowRight', 'Pad:Runter', 'Pad:Rechts']);
 const BESTAETIGEN = new Set(['Enter', 'NumpadEnter', 'Space', 'Pad:A']);
+/** D1832: Diese Aktionen lenken eine Figur, die im Raum geht. */
+const GEHTASTEN = new Set(['vor', 'zurueck', 'links', 'rechts', 'drehen_links', 'drehen_rechts', 'blick_heben', 'blick_senken']);
 
 interface Ortssteuerung {
   fundAktiv: () => boolean;
@@ -51,6 +53,8 @@ interface Ortssteuerung {
   schliesse: () => void;
   /** D1782: Vor dem Gesprächsfeld läuft noch die Kamera. `true`, wenn die Taste sie beendet hat und damit verbraucht ist. */
   ueberspringe?: () => boolean;
+  /** D1832: Man geht im Raum. Dann bleiben Geh- und Blicktasten bei der Figur, alles andere bleibt beim Ort. */
+  geht?: () => boolean;
   fokus: ReturnType<typeof ortsFokus>;
   regentenPad?: {
     runter: (code: string, bereit: boolean) => 'abbrechen' | 'sperren' | undefined;
@@ -63,6 +67,9 @@ export class OrtsEingabe {
   private phase: 'welt' | 'oeffnet' | 'offen' | 'schliesst' = 'welt';
   private gedrueckt = new Set<string>();
   private verbraucht = new Set<string>();
+  /** D1832: Durchgelassene, noch gehaltene Gehtasten. Die Welt hört sie mit und muss sie beim Schließen loslassen. */
+  private durchgelassen = new Set<string>();
+  private loslassen: (() => void) | null = null;
 
   aktiv(): boolean { return this.phase !== 'welt'; }
   bereit(): boolean { return this.phase === 'offen'; }
@@ -75,6 +82,7 @@ export class OrtsEingabe {
     if (!this.aktiv()) return;
     this.phase = 'schliesst';
     verwerfePadTipp('Pad:B:tippen');
+    this.loslassen?.();
   }
   verborgen(): void { this.phase = 'welt'; }
 
@@ -116,6 +124,11 @@ export class OrtsEingabe {
       const aktionen = aktionenVon(e.code);
       const menue = e.code === 'Escape' || aktionen.includes('menue')
         || (CONTROLLER && e.code === 'Pad:B:tippen');
+      if (this.phase === 'offen' && !menue && !e.altKey && !e.ctrlKey && !e.metaKey && aktionen.some(a => GEHTASTEN.has(a)) && ort.geht?.()) {
+        this.verbraucht.delete(e.code);
+        this.durchgelassen.add(e.code);
+        return;
+      }
       const oeffnen = !this.aktiv() && !menue && aktionen.includes('interagieren') && ort.kannOeffnen()
         && !(typeof Element !== 'undefined' && e.target instanceof Element
           && e.target.closest('input, select, textarea, [contenteditable]:not([contenteditable="false"])'));
@@ -151,12 +164,21 @@ export class OrtsEingabe {
     const hoch = (e: Event) => {
       const code = (e as KeyboardEvent).code;
       this.gedrueckt.delete(code);
+      this.durchgelassen.delete(code);
       ort.regentenPad?.hoch(code);
       if (this.verbraucht.delete(code)) e.preventDefault();
     };
     const verlassen = () => {
       this.gedrueckt.clear();
       this.verbraucht.clear();
+      this.durchgelassen.clear();
+    };
+    this.loslassen = () => {
+      for (const code of [...this.durchgelassen]) {
+        // Erst loslassen, dann sperren: Wiederholungen der noch gehaltenen Taste erreichen die Welt danach nicht.
+        ziel.dispatchEvent(typeof KeyboardEvent === 'function' ? new KeyboardEvent('keyup', { code }) : Object.assign(new Event('keyup'), { code }));
+        this.verbraucht.add(code);
+      }
     };
     const capture = { capture: true };
     ziel.addEventListener('keydown', runter, capture);
@@ -167,6 +189,7 @@ export class OrtsEingabe {
       ziel.removeEventListener('keyup', hoch, capture);
       ziel.removeEventListener('blur', verlassen);
       verlassen();
+      this.loslassen = null;
     };
   }
 }

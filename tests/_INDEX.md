@@ -456,6 +456,7 @@ owns: *.test.ts
 | `stubenbild.test.ts` | D1655, D1620 · Lichtwege, Mondspalt, Torfschichten, Auflagen und Kamera, Modellgröße, örtliches Laden samt Talaufnahme, Abbruch, Freigabe und Ruhe der Außenwelt; alle acht Modelle so gepackt wie im Bau (D1746); Decke über der Unterlage des Feldbetts (D1747). |
 | `einblick.test.ts` | D1782 · Weiter Blick, Heranfahren und Gesprächsfeld: Dauer, Abbruch, einmal je Spieltag, reduzierte Bewegung, Schalter aus. |
 | `wirtsstube.test.ts` | D1782 · Vorgabe aus, unter 80.000 Dreiecken, Tresen auf Griffhöhe, Fensterlicht und Blick frei, Kameras im Raum bei 4:3 bis 21:9, Platz für den Gegenstand des Wirts. |
+| `saalgang.test.ts` | D1832 · Vorgabe aus, Hindernisse decken die gebauten Möbel, kein Durchdringen, Gleiten, Tempo 1,6 m/s, Kamera, Messweg, nur Gehtasten gehen durch die Ortstasten, nichts bleibt gedrückt, ohne three.js. |
 | `saal.test.ts` | D1801 · Vorgabe aus, unter 80.000 Dreiecken mit allen Instanzen, zwanzig Betten und genau ein freies, Gang und Abstände, eine Flamme mit Schatten, Fenster und Rückwand im Bild bei 16:10 bis 21:9, Dateiliste, `public/stuben` höchstens 8 MB. |
 | `portraet.test.ts` | D1801 · Spielerporträt im Ortsfenster: rechtzeitig, nach mehr als 4 s, Notfall nach 15 s, nach dem Schließen nichts, Fläche in Endgröße. |
 | `stubenstart.test.ts` | D1729 · Vorgabe aus, Reihenfolge Raum, Person, Programme, Frist, Abbruch, Schattenwerfer je Sorte, Dateivorrat und gleiche Dateiliste wie der Raum. |
@@ -496,12 +497,14 @@ owns: *.test.ts
 | `rueckkehrgespraeche.test.ts` | D1103: jedes Rückkehrgespräch über die echten Auftragsregeln in jeder Lage der Ziele. Jeder Weg endet, zahlt genau einmal und nimmt nur Offenes an; kein Knoten ist tot. D1726 prüft beide Fassungen. |
 | `wandergespraeche.test.ts` | D1108: jedes Gespräch einer Wanderfigur an jeder Station und in jeder erreichbaren Weltlage. Jeder Weg endet, kein Knoten ist tot, was das Heft zitiert, wird auch gesagt, und nach dem Tod des Flussvaters redet niemand mehr von ihm wie vorher. |
 | `anrede.test.ts` | D1807: Außer Pförtnerin, Küster, Bote, Prüfer, Revisor und Schreiberin siezt niemand den Spieler. Die sechs duzen nie, der Erzähler duzt auch bei ihnen. |
+| `siegesgespraeche.test.ts` | D1791: Gespräche rund um den Flussvater nach Szene 1. Schmiedin und Bursche sprechen nach dem Sieg genau einmal davon, Abholen geht vor; Pegelwartin, Zähler und Magd sagen das Nötige zur richtigen Zeit. |
 | `bildspeicher.test.ts` | D1109: Geteilte Bilder liegen einmal auf der Karte, freigegebene kommen nach verlorenem Kontext wieder, nie gezeigte bleiben liegen, verlassene Bauwerke gehen und kommen; das Spiel baut das volle Geländenetz nicht. |
 | `speicherbuch.test.mjs` | D1109: Das Speicherbuch rechnet Texturen, Mipstufen, komprimierte Formate und Puffer auf das Byte und bucht Gelöschtes aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
+| `alteregel.ts` | D1802: Erster Import der Tests, die direkt gereinigte Regenten prüfen (alte Regel, alte Stände). Stellt `?erloesen=0` ein, bevor ein Modul die Adresse liest. |
 | `erloesung.test.ts` | D1802: Wer nur noch zu erlösen ist, gleicher Griff mit anderem Ende, alle drei Zählweisen, Regent, Kleintier, Bündel, Dauersud, Speicherrunde und alter Stand, mit und ohne Regel. → `../src/spiel/erloesung.ts` |
 | `erloesen-enden.test.ts` | D1802: Für die Mönche ist Erlösen ein Eingriff wie Reinigen. Zähler, unberührte Reviere und Enden bleiben in allen vier Spielweisen gleich. → `../src/spiel/wanderfiguren.ts` |
-| `erloesen-saetze.test.ts` | D1802: Ohne `?erloesen=1` jeder geladene Text wie in der Datei, mit Schalter nur die Sätze der Liste neu; fehlender alter Satz wird rot. → `../src/spiel/saetze.ts` |
+| `erloesen-saetze.test.ts` | D1802: Mit `?erloesen=0` jeder geladene Text wie in der Datei, in der Vorgabe nur die Sätze der Liste neu; fehlender alter Satz wird rot. → `../src/spiel/saetze.ts` |
 | `erloesen-durchspielen.test.ts` | D1802: Fünf Spielweisen mit `?erloesen=1` durch alle Regionen, keine Sackgasse, alle Enden, genug rettbare Tiere je Auftrag. |
 | `regentenlohn.test.ts` | D1803: Gleiter vom Grathorn statt vom Regenten, alte Stände behalten ihn, Freigabe Wasser aus dem Sieg, mit und ohne Regel. → `../src/spiel/regentenlohn.ts` |
 | `ohne-gleiter.test.ts` | D1803: Alle Auftragsziele im Œntal, Flussvater, Quelltopf und Übergang zu Fuß vom Spielstart, ohne Schwimmen und Gleiten. |

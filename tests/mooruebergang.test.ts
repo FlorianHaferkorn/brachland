@@ -1,3 +1,4 @@
+import './alteregel.js';
 import { test } from 'node:test';
 import { equal, match } from 'node:assert/strict';
 import { mooruebergang } from '../src/spiel/mooruebergang.js';

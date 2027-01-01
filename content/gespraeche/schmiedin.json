@@ -52,6 +52,16 @@
       "einmal": true
     },
     {
+      "wenn": [
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        }
+      ],
+      "knoten": "sieg-teller",
+      "einmal": true
+    },
+    {
       "knoten": "still"
     }
   ],
@@ -656,6 +666,58 @@
           "zeilen": [
             {
               "sagt": "Ja. Und jetzt halt still, die zweite Niete hat Spiel. Da liegen zwei Verbände, die sind für darunter."
+            }
+          ]
+        }
+      ]
+    },
+    "sieg-teller": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Heute Abend stelle ich zwei Teller auf den Tisch, und die bleiben leer."
+            },
+            {
+              "sagt": "Für die zwei, die vom Wehr nicht heimgekommen sind."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Hast du sie gut gekannt?“",
+          "nach": "sieg-teller-kette"
+        },
+        {
+          "text": "„Ich komme auch.“",
+          "nach": "sieg-teller-drei"
+        }
+      ]
+    },
+    "sieg-teller-kette": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die Kette, die sie ihm umgelegt haben, war von mir. Jedes Glied so dick wie mein Daumen."
+            },
+            {
+              "tut": "Sie legt die Feile hin."
+            },
+            {
+              "sagt": "Ich hab gemeint, die hält."
+            }
+          ]
+        }
+      ]
+    },
+    "sieg-teller-drei": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Dann stelle ich drei hin. Deiner ist voll."
             }
           ]
         }

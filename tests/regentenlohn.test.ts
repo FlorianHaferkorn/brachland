@@ -31,7 +31,7 @@ const nimm = (s: Spielstand): Spielstand => ({ ...s, ...nimmVomLiegenden(s, { re
 
 test('Vorgabe aus: Sieg und Grathorn schreiben, was sie immer schrieben', () => {
   assert.equal(LOHN_AN, false);
-  assert.deepEqual(regentenfortschritt(FLUSSVATER, stand(), 'sieg'), { regenten: ['flussvater'], besiegt: ['regent:flussvater'] });
+  assert.deepEqual(regentenfortschritt(FLUSSVATER, stand(), 'sieg'), { regenten: ['flussvater'], besiegt: ['regent:flussvater'], erloest: ['regent:flussvater'] });
   const f = folgenDerBegegnung(stand(), bericht('getoetet'), { begegnung: QUELLTOPF, vorkommen: QUELLTOPF, region: 'oental', zeit: 1 });
   assert.deepEqual([f.stand.beutel, 'hinweis' in f], [stand().beutel, false]);
   assert.match(readFileSync('src/main.tsx', 'utf8'), /LOHN_AN \? gleiterNachLohn\(taten\.regenten, stand \?\? \{\}\) : gleiterOffen\(taten\.regenten\)/);

@@ -42,6 +42,16 @@
       "einmal": true
     },
     {
+      "wenn": [
+        {
+          "art": "regent",
+          "regent": "flussvater"
+        }
+      ],
+      "knoten": "sieg-heimgehen",
+      "einmal": true
+    },
+    {
       "knoten": "still"
     }
   ],
@@ -435,6 +445,58 @@
           "zeilen": [
             {
               "sagt": "Ja, nachher. Wenn der Wind weg ist."
+            }
+          ]
+        }
+      ]
+    },
+    "sieg-heimgehen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Die Schreiners gehen heim! Die haben den Wagen schon beladen."
+            },
+            {
+              "sagt": "Wir gehen auch bald. Also, wenn mein Bruder da ist. Sonst kommt der hier herauf, und keiner ist mehr da."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wo wohnt ihr denn?“",
+          "nach": "sieg-heimgehen-tor"
+        },
+        {
+          "text": "„Lass ihm einen Zettel da.“",
+          "nach": "sieg-heimgehen-zettel"
+        }
+      ]
+    },
+    "sieg-heimgehen-tor": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Das Haus mit dem grünen Tor. Kommst du uns besuchen?"
+            },
+            {
+              "tut": "Er überlegt."
+            },
+            {
+              "sagt": "Wenn das Tor noch da ist."
+            }
+          ]
+        }
+      ]
+    },
+    "sieg-heimgehen-zettel": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Ja. Also, das könnte ich machen. Was schreibt man da hin?"
             }
           ]
         }

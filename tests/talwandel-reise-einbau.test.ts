@@ -1,3 +1,4 @@
+import './alteregel.js';
 import { neueTauchluft } from '../src/spieler/tauchen.js';
 import { ausStand, mitVorrat, sturz, VOLL } from '../src/kampf/lebensvorrat.js';
 import { BEWEGUNG } from '../src/spieler/tempo.js';

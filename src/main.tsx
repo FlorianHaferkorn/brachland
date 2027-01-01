@@ -53,7 +53,8 @@ import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, revier
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
-import { hatEinblick, OBERFLAECHE, ORTSBLICK, verdecktWelt } from './ui/oberflaeche.js';
+import { hatEinblick, OBERFLAECHE, ORTSBLICK, verdecktWelt, wirksameRaumart } from './ui/oberflaeche.js';
+import { saalgangAn } from './world/saalgang.js';
 import { Einblick } from './ui/einblick.js';
 import { mitPlatzvorschau, uebernimmSpielzeit } from './ui/Spielbildspeicher.js';
 import { vermerkeWeg } from './ui/kartendruck.js';
@@ -502,6 +503,8 @@ function App() {
   const [reist, setReist] = useState(false);
   const ortRueckkehr = useRef<string | null>(null);
   const [orttasten] = useState(() => new OrtsEingabe());
+  /** D1832: Man geht gerade im langen Saal (`?saal=1&saalgang=1`). */
+  const saalgehen = useRef(false);
   const [ortfokus] = useState(() => ortsFokus(
     () => Array.from((aufwachdialog.current ?? ortdialog.current)
       ?.querySelectorAll<HTMLElement>('button, a[data-aufwachaktion], summary[data-stubensatz]') ?? []),
@@ -591,6 +594,7 @@ function App() {
         else if (!kammersteuerung.current?.zurueck()) schliesseOrtsfenster();
       },
       fokus: ortfokus,
+      geht: () => saalgehen.current,
       regentenPad: {
         runter: (code, bereit) => regentenPad.runter(code, bereit, regentenangebot),
         hoch: code => regentenPad.hoch(code),
@@ -955,7 +959,7 @@ function App() {
    * die Ausdehnung der Region — die kommt aus derselben Formel wie das Terrain.
    */
   const regentErledigt = !!stand && regentAbgeschlossen(REGENT_ID, stand);
-  // Der direkt gereinigte Flussvater lebt. Nach einem Kampfsieg und immer mit `erloesen=1`
+  // Der direkt gereinigte Flussvater lebt. Nach einem Kampfsieg und in der Vorgabe (D1802)
   // hört man am leeren Wehr das Protokoll statt ihn anzusprechen.
   const amWehrGeblieben = REGENT_ID === 'flussvater' && !!stand && regentLebt(REGENT_ID, stand);
   const regent = useMemo(() => {
@@ -2410,6 +2414,8 @@ function App() {
   const drinnen = !!innenOrt?.innen;
   const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
   const stubenbild = zeigtRaum && verdecktWelt(innenOrt?.id);
+  // D1832: Im begehbaren Saal geht man, statt im Ortsfenster zu wählen. Rasten dort folgt später.
+  saalgehen.current = zeigtRaum && !!innenOrt && saalgangAn(location.search) && wirksameRaumart(innenOrt) === 'saal-lang';
   const stubenort = zeigtRaum ? innenOrt : ortVon(vorbau);
   // Schon vor der Tür derselbe Spind wie drinnen, sonst baute das Eintreten den Raum neu.
   const stubenspind = spindImSpiel && stand ? tauchzeugSpind(stubenort?.id, stand) : undefined;
@@ -2805,7 +2811,7 @@ function App() {
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
             onSchliessen={schliesseOrtsfenster} />}
           {ortOffen && innenOrt && innenOrt === SCHIEBERORT && <Suspense fallback={null}><Wehrkammer ref={ortdialog} steuerung={kammersteuerung} huette={huetteOffen(stand)} kammer={kammerOffen(stand)} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={regionGeheilt} onSchliessen={schliesseOrtsfenster} /></Suspense>}
-          {ortOffen && innenOrt && innenOrt !== ENDORT && innenOrt !== SCHIEBERORT && !bewohner.offen && !blicktHinein && (
+          {ortOffen && innenOrt && innenOrt !== ENDORT && innenOrt !== SCHIEBERORT && !bewohner.offen && !blicktHinein && !saalgehen.current && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}

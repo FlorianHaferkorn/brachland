@@ -15,6 +15,7 @@
  *   7. Migration v3 → v4: alte `gefangen` werden zu `gereinigt`, die Marke startet voll, nichts geht verloren
  *      (auch nicht `begegnungen`/`reviere` aus D416); der Schritt ist idempotent.
  */
+import './alteregel.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import dieRunde from '../content/auftraege/die-runde.json';

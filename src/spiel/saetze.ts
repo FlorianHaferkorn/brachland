@@ -1,8 +1,8 @@
 /**
  * BRACHLAND — Alte oder neue Sätze (D1802)
  *
- * Die eine Auswahl für alle Texte, die erst mit `?erloesen=1` gelten. Die Liste steht in `content/erloesen-saetze.json`
- * (Datei, alter Satz, neuer Satz). Ohne Schalter kommt jede Datei unverändert zurück, dasselbe Objekt.
+ * Die eine Auswahl für alle Texte, die seit 01.01.2027 mit der Erlösen-Regel gelten. Die Liste steht in `content/erloesen-saetze.json`
+ * (Datei, alter Satz, neuer Satz). Mit `?erloesen=0` kommt jede Datei unverändert zurück, dasselbe Objekt.
  *
  * - `satzfassung` nimmt eine geladene Inhaltsdatei und ersetzt die Sätze darin, auch in der `questsprache`-Fassung.
  *   Alle Lader rufen sie auf dem rohen JSON auf, vor Schema und Sprachfassung.

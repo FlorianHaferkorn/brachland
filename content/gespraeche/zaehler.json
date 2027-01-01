@@ -226,7 +226,7 @@
           "nach": "s1-was"
         },
         {
-          "text": "„Der da unten setzt alles hinter dem Wehr unter Wasser.“",
+          "text": "„Der da unten staut den ganzen Fluss auf.“",
           "nach": "s1-tal"
         },
         {
@@ -317,7 +317,7 @@
       ],
       "antworten": [
         {
-          "text": "„Und das Dorf steht deswegen unter Wasser.“",
+          "text": "„Und jetzt staut er den ganzen Fluss auf.“",
           "nach": "s1-tal"
         },
         {
@@ -478,6 +478,33 @@
           "zeilen": [
             {
               "sagt": "Aufschreiben. Eine Null muss man auch hinschreiben, sonst meint man später, man hat den Tag vergessen."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Kommen wieder Fische?“",
+          "nach": "s1-forellen"
+        },
+        {
+          "text": "[Ihn schreiben lassen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "s1-forellen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Oben in den Bergbächen gibt es noch Forellen. Bis jetzt konnten sie nicht herunter, weil er im Wehr gesteckt ist."
+            },
+            {
+              "tut": "Er setzt die Mütze auf."
+            },
+            {
+              "sagt": "Morgen fange ich bei eins an."
             }
           ]
         }
@@ -766,8 +793,8 @@
           "nach": "s3-sachen"
         },
         {
-          "text": "„Muss ich ihn töten?“",
-          "nach": "s3-lieber"
+          "text": "„Kann ich ihn heilen?“",
+          "nach": "s3-heilen"
         },
         {
           "text": "„So viele Steine?“",
@@ -819,39 +846,56 @@
         }
       ]
     },
-    "s3-lieber": {
+    "s3-heilen": {
       "fassungen": [
         {
           "zeilen": [
             {
-              "sagt": "Mir wäre lieber, du gehst vorbei. Aber jetzt bist du halt schon da."
+              "sagt": "Nein, für ihn ist es zu spät. Der Pilz hält ihn am Leben. Wenn du ihm den Pilz abnimmst, stirbt er."
+            },
+            {
+              "tut": "Er schiebt zwei Kiesel hin und her."
+            },
+            {
+              "sagt": "Tu es trotzdem. Er quält sich schon viel zu lange."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Dann bleibt das Tal unter Wasser.“",
-          "nach": "s3-tal"
+          "text": "„Hast du keine Angst vor ihm?“",
+          "nach": "s3-angst"
         },
         {
           "text": "[Weitergehen.]",
-          "nach": "ende"
+          "nach": "s3-schwanz"
         }
       ]
     },
-    "s3-tal": {
+    "s3-angst": {
       "fassungen": [
         {
           "zeilen": [
             {
-              "sagt": "Ja, das stimmt schon."
-            },
+              "sagt": "Jeden Tag. Aber als Bub hab ich ihm Brot ins Wasser geworfen. Da war er noch ein ganz normaler Fisch."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "[Weitergehen.]",
+          "nach": "s3-schwanz"
+        }
+      ]
+    },
+    "s3-schwanz": {
+      "fassungen": [
+        {
+          "zeilen": [
             {
-              "tut": "Er schiebt zwei Kiesel hin und her."
-            },
-            {
-              "sagt": "Da komme ich auch nicht weiter."
+              "sagt": "Pass auf den Schwanz auf! Damit hat er das Boot von den vier Männern erwischt."
             }
           ]
         }

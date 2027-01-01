@@ -12,6 +12,7 @@
 import { LICHTABFALL_AN } from '../engine/physik.js';
 import { hatEinblick, hatEinrichtung, hatSaal, hatStubenbild, OBERFLAECHE, STUBENSTART, wirksameRaumart, WIRTSSTUBE } from './oberflaeche.js';
 import type { Einblick } from './einblick.js';
+import { saalgangAn } from '../world/saalgang.js';
 import { baueStubenmeldung, Stubengrenze, Stubentor, type Stubenstufe } from './stubenstart.js';
 import { LEBENDIG_AN, auswahl } from '../bewohner/lebendig.js';
 import type { Werkstatt } from '../spieler/werkstattaufnahme.js';
@@ -40,6 +41,7 @@ const S = PALETTE.stube;
 const Stubenbild = lazy(() => import('./Stubenbild.js'));
 const Stubenmoebel = lazy(() => import('./Stubenmoebel.js'));
 const Saalbild = lazy(() => import('./Saalbild.js'));
+const Saalgang = lazy(() => import('./Saalgang.js'));
 /** D1729: Gestalt und Haltung hängen vor dem ersten Bild, sonst steht die Person kurz mit ausgebreiteten Armen und Rohstoffen da. */
 const nutzeVorBild = STUBENSTART || WIRTSSTUBE ? useLayoutEffect : useEffect;
 
@@ -290,7 +292,9 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
     ? { standhaltung: LEBENDIG_AN ? undefined : standhaltung, ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort, standhaltung]);
   // Draußen läuft die Uhr weiter. Ein neues Licht hieße den Raum neu bauen, darum gilt die Zeit vom Beginn, bis sie zu alt ist.
   const [zeit, setZeit] = useState(jetzt), lauf = Math.abs(jetzt - zeit), alt = Math.min(lauf, 1 - lauf) > LICHT_ALT;
-  useEffect(() => { if (alt) setZeit(jetzt); }, [alt, jetzt]);
+  // D1832: `?saalgang=1`, im langen Saal geht man. Solange man drin ist, bleibt das Licht stehen.
+  const gang = wirksameRaumart(ort) === 'saal-lang' && saalgangAn(location.search);
+  useEffect(() => { if (alt && !(gang && gezeigt)) setZeit(jetzt); }, [alt, jetzt, gang, gezeigt]);
   const tageszeit = bautVorDerTuer(ort.id) ? zeit : jetzt;
   // D1729: Ohne Schalter steht die Stufe von Beginn an auf „offen“ und nichts wartet.
   const [stufe, setStufe] = useState<Stubenstufe>(bautVerdeckt(ort.id) ? 'baut' : 'offen');
@@ -321,9 +325,10 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
   // D1801: Eigener Nebel, sonst verschwände die Rückwand in 13 m. Alles steht still, ein Bild je Änderung genügt.
   if (wirksameRaumart(ort) === 'saal-lang') return (
     <div style={huelle} data-stubenstufe={stufe}>
-      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : 'demand'} camera={{ fov: 60, near: .05, far: 60 }} gl={{ ...glPruefung(), antialias: true }}
+      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : gang && gezeigt ? 'always' : 'demand'} camera={{ fov: 60, near: .05, far: 60 }} gl={{ ...glPruefung(), antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 8, 40); scene.background = new THREE.Color('#0b0d0c'); }}>
         <Suspense fallback={null}><Saalbild tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} /></Suspense>
+        {gang && gezeigt && <Suspense fallback={null}><Saalgang aktiv={stufe === 'offen'} /></Suspense>}
         {tor}
       </Canvas>
     </div>
