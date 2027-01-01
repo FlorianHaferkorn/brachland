@@ -204,7 +204,7 @@ test('D1817: Der Bruchstamm liegt westlich an der versetzten Weide, kein treiben
     const fs = await import('node:fs'), { entpackeWelt } = await import('./src/world/osm.ts'), { baueHoehenfeld } = await import('./src/world/lod.ts'), t = await import('./src/world/treibholz.ts'), { WELSFELD } = await import('./src/world/welslang.ts'), b = await import('./src/world/bauwerke.ts');
     const region = JSON.parse(fs.readFileSync('content/regions/oental.json', 'utf8')), feld = baueHoehenfeld(entpackeWelt(JSON.parse(fs.readFileSync('public/world/oental.json', 'utf8')).welt), undefined, undefined, region.nahhoehen);
     const holz = t.treibholz(feld, WELSFELD, true), w = b.WEIDENPLATZ;
-    const bahnen = holz.filter(h => h.weg && (h.art === 'bruch' || h.art === 'moder')).map(h => ({ r: h.r, von: h.weg.von, bahn: t.treibbahn(h.weg, (h.b[0] - h.a[0]) / 2, (h.b[2] - h.a[2]) / 2) }));
+    const bahnen = holz.filter(h => h.weg && (h.art === 'bruch' || h.art === 'moder')).map(h => ({ r: h.r, von: h.weg.von, nach: h.weg.nach, bahn: t.treibbahn(h.weg, (h.b[0] - h.a[0]) / 2, (h.b[2] - h.a[2]) / 2) }));
     let ring = null;
     if (w) {
       const { NodeIO } = await import('@gltf-transform/core'), { ALL_EXTENSIONS } = await import('@gltf-transform/extensions'), { MeshoptDecoder } = await import('meshoptimizer'), { Matrix4, Vector3 } = await import('three');
@@ -218,8 +218,8 @@ test('D1817: Der Bruchstamm liegt westlich an der versetzten Weide, kein treiben
       const xs = q.map(e => e[0]), zs = q.map(e => e[1]);
       ring = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2, r: (Math.max(...xs) - Math.min(...xs)) / 2 };
     }
-    const kahl = l => JSON.stringify(l.map(h => [h.art, h.a, h.b, h.r, h.rolle, h.ruht, h.schwimmt, h.weg && [h.weg.nach, h.weg.dauer, h.weg.versatz]]));
-    process.stdout.write('\\n' + JSON.stringify({ stamm: w?.stamm ?? null, ring, holz: [kahl(t.treibholz(feld)), kahl(t.treibholz(feld, WELSFELD)), kahl(holz)], bahnen, liegend: holz.filter(h => !h.weg && h.schwimmt && (h.art === 'bruch' || h.art === 'moder')).map(h => [h.a, h.b, h.r]), gut: t.weidentreibgut(feld, holz).map(h => [h.a, h.b]), ohne: t.weidentreibgut(feld, []).length }));
+    const kahl = l => JSON.stringify(l.map(h => [h.art, h.a, h.b, h.r, h.rolle, h.ruht, h.schwimmt]));
+    process.stdout.write('\\n' + JSON.stringify({ stamm: w?.stamm ?? null, ring, holz: [kahl(t.treibholz(feld)), kahl(t.treibholz(feld, WELSFELD)), kahl(holz)], bahnen, fahrten: holz.map(h => (h.weg ? JSON.stringify([h.weg.nach, h.weg.dauer, h.weg.versatz]) : null)), liegend: holz.filter(h => !h.weg && h.schwimmt && (h.art === 'bruch' || h.art === 'moder')).map(h => [h.a, h.b, h.r]), gut: t.weidentreibgut(feld, holz).map(h => [h.a, h.b]), ohne: t.weidentreibgut(feld, []).length }));
   `], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').at(-1)!);
   const neu = stand(''), alt = stand('&weidenplatz=0');
   deepStrictEqual(neu.holz, alt.holz);
@@ -230,16 +230,24 @@ test('D1817: Der Bruchstamm liegt westlich an der versetzten Weide, kein treiben
   ok(am.luft >= 0 && am.luft <= .08, 'Luft am Bruchstamm ' + am.luft.toFixed(3));
   const achse = (z: number) => am.a[0]! + (am.b[0]! - am.a[0]!) * (z - am.a[2]!) / (am.b[2]! - am.a[2]!);
   ok(achse(mz) < mx - r, 'Der Stamm liegt westlich, wo die Strömung ihn hält');
-  let geaendert = 0; const durch: number[] = [];
-  for (const [i, h] of (neu.bahnen as { r: number; von: number[]; bahn: number[][] }[]).entries()) {
+  // Ein Stamm aus Westen findet keinen freien Weg und liegt angeschwemmt; alle anderen Fahrten behalten Ziel, Dauer und Versatz.
+  const liegt = (alt.fahrten as (string | null)[]).flatMap((f, i) => (f && !neu.fahrten[i] ? [i] : []));
+  // Stamm, Wurzelteller und Aeste teilen sich einen Weg.
+  equal(new Set(liegt.map(i => alt.fahrten[i])).size, 1);
+  deepStrictEqual(neu.fahrten.map((f: string | null, i: number) => (liegt.includes(i) ? alt.fahrten[i] : f)), alt.fahrten);
+  const [ruhe] = (alt.bahnen as { nach: number[] }[]).filter(h => !(neu.bahnen as { nach: number[] }[]).some(n => n.nach[0] === h.nach[0] && n.nach[1] === h.nach[1]));
+  ok(Math.hypot(ruhe!.nach[0]! - 1080.4, ruhe!.nach[1]! - 851.4) < .1);
+  const stamm = (neu.liegend as [number[], number[], number][]).find(([a, b]) => Math.hypot((a[0]! + b[0]!) / 2 - ruhe!.nach[0]!, (a[2]! + b[2]!) / 2 - ruhe!.nach[1]!) < .01)!;
+  ok(stamm, 'liegt an der Ruhelage');
+  let geaendert = 0;
+  for (const h of neu.bahnen as { r: number; von: number[]; nach: number[]; bahn: number[][] }[]) {
     const luft = Math.min(...h.bahn.map(([a, b, c, d]) => strecke(mx, mz, a!, b!, c!, d!))) - h.r - r;
-    if (luft < .049) durch.push(luft);
-    if (JSON.stringify(h.von) !== JSON.stringify(alt.bahnen[i].von)) geaendert++;
+    ok(luft >= .049, `treibend durch die Weide: ${luft.toFixed(2)}`);
+    const vorher = (alt.bahnen as { nach: number[]; von: number[] }[]).find(x => x.nach[0] === h.nach[0] && x.nach[1] === h.nach[1])!;
+    if (JSON.stringify(h.von) !== JSON.stringify(vorher.von)) geaendert++;
   }
-  console.log('Luft am Bruchstamm', am.luft.toFixed(3), 'verlegte Wege', geaendert, 'noch durch die Weide', durch.map(v => v.toFixed(2)));
+  console.log('Luft am Bruchstamm', am.luft.toFixed(3), 'verlegte Wege', geaendert);
   equal(geaendert, 3);
-  // Offen (D1817): Für einen Stamm aus Westen gibt es keinen freien Weg ohne neuen Zusammenstoss; die Werkbank entscheidet.
-  equal(durch.length, 1);
   ok(neu.gut.length > 100 && neu.gut.length >= neu.ohne - 0, 'Treibgut');
   for (const [a, b] of neu.gut as [number[], number[]][]) for (const t of [0, .25, .5, .75, 1]) ok(strecke(a[0]! + (b[0]! - a[0]!) * t, a[2]! + (b[2]! - a[2]!) * t, am.a[0]!, am.a[2]!, am.b[0]!, am.b[2]!) >= am.dick, 'Zweig im Stamm');
 });

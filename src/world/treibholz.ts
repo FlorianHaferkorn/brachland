@@ -171,14 +171,14 @@ export function treibbahn(weg: NonNullable<Treibstamm['weg']>, dx: number, dz: n
 }
 
 /** D1817: Kein treibender Stamm fährt durch die Weide. Nur der Anfang des Wegs rückt quer, gerade so weit, dass auf dem ganzen Weg 5 cm Luft bleiben;
- * Ziel, Dauer und Versatz bleiben. `dx`, `dz`: halber Stamm. `frei` prüft den neuen Weg wie beim Erzeugen. */
-function umDieWeide(weg: NonNullable<Treibstamm['weg']>, dx: number, dz: number, r: number, frei: (vx: number, vz: number) => boolean): NonNullable<Treibstamm['weg']> {
+ * Ziel, Dauer und Versatz bleiben. Gibt es keinen freien Weg, entfällt er: Der Stamm liegt dann angeschwemmt an seiner Ruhelage. `dx`, `dz`: halber Stamm. `frei` prüft den neuen Weg wie beim Erzeugen. */
+function umDieWeide(weg: NonNullable<Treibstamm['weg']>, dx: number, dz: number, r: number, frei: (vx: number, vz: number) => boolean): Treibstamm['weg'] {
   const W = WEIDENPLATZ!.stamm, [mx, mz] = W.mitte, [nx, nz] = weg.nach;
   const luft = (vx: number, vz: number) => { let kurz = Infinity; for (const [ax, az, bx, bz] of treibbahn({ ...weg, von: [vx, vz] }, dx, dz)) kurz = Math.min(kurz, zurStrecke(mx, mz, ax, az, bx, bz)); return kurz - r - W.r; };
   const [x, z] = weg.von, lang = Math.hypot(nx - x, nz - z), qx = (z - nz) / lang, qz = (nx - x) / lang;
   if (luft(x, z) >= .05) return weg;
   for (let k = .05; k < 40; k += .05) for (const s of [k, -k]) { const vx = x + qx * s, vz = z + qz * s; if (luft(vx, vz) >= .05 && frei(vx, vz)) return { ...weg, von: [vx, vz] }; }
-  return weg;
+  return undefined;
 }
 
 /** `ohneFeld`: In diesem Durchlass des Wehrs klemmt kein Holz, weil dort der lange Flussvater steckt (D1781). `ziel`: dazu die schrägen Stämme nach dem Zielbild (D1786). */
