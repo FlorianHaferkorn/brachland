@@ -108,7 +108,7 @@
               "sagt": "Der Prüfer im Moor hat geschrieben, dass Sie kommen, aber nicht, in welchem Zustand."
             },
             {
-              "tut": "Er macht einen Strich und bietet Ihnen ein Pfefferminz an."
+              "tut": "Er macht einen Strich und bietet dir ein Pfefferminz an."
             }
           ]
         }
@@ -167,7 +167,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er geht einmal um Sie herum."
+              "tut": "Er geht einmal um dich herum."
             },
             {
               "sagt": "Gebraucht. Das ist keine schlechte Einstufung, ich habe die gleiche."
@@ -259,7 +259,7 @@
               "sagt": "Zweiundsiebzig Stunden, das war der Stand damals. Uns fehlt seitdem eigentlich nur eine Unterschrift."
             },
             {
-              "tut": "Beim Reden schaut er an Ihrem Arm vorbei auf die Tür."
+              "tut": "Beim Reden schaut er an deinem Arm vorbei auf die Tür."
             }
           ]
         }

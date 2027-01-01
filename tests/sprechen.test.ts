@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { baueSprechen, lautfolge } from '../src/spieler/sprechen.js';
 
 const dauer = (s: string) => lautfolge(s).reduce((a, l) => a + l.dauer, 0);
-const satz = 'Wenn Sie schlafen wollen, drüben im Schuppen liegt Stroh.', zeit = dauer(satz);
+const satz = 'Wenn du schlafen willst, drüben im Schuppen liegt Stroh.', zeit = dauer(satz);
 // Ruhiges Deutsch: 13 bis 18 Zeichen je Sekunde.
 assert(satz.length / zeit > 11 && satz.length / zeit < 19, `Sprechtempo: ${(satz.length / zeit).toFixed(1)} Zeichen je Sekunde`);
 assert.deepEqual(lautfolge('').length, 0); assert(lautfolge('… … —').every(l => l.offen < .05));

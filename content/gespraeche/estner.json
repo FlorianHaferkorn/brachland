@@ -58,7 +58,7 @@
       ],
       "antworten": [
         {
-          "text": "„Dann schalten Sie es doch ab!“",
+          "text": "„Dann schalt es doch ab!“",
           "nach": "stecker"
         },
         {
@@ -133,7 +133,7 @@
               "sagt": "Am anderen Ende vom Band hängt ein Block mit Wiegezetteln. Da muss draufstehen, wer das bestellt, ohne Empfänger geht bei uns keine Schaufel hinaus."
             },
             {
-              "sagt": "Ich mag da nicht hin, solange das von allein läuft. Und passen Sie mit den Ärmeln auf, das Band zieht einen hinein."
+              "sagt": "Ich mag da nicht hin, solange das von allein läuft. Und pass mit den Ärmeln auf, das Band zieht einen hinein."
             }
           ]
         }
@@ -161,7 +161,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann fragen Sie ihn gleich, wann er zahlt."
+              "sagt": "Dann frag ihn gleich, wann er zahlt."
             }
           ]
         }
@@ -192,7 +192,7 @@
               "sagt": "Ja, dann halt nicht."
             },
             {
-              "sagt": "Wollen Sie wenigstens ein Brot?"
+              "sagt": "Willst du wenigstens ein Brot?"
             }
           ]
         }
@@ -244,7 +244,7 @@
               "sagt": "Achtzehn! Und ich hab gemeint, ich kann nicht mehr zählen."
             },
             {
-              "sagt": "Da haben Sie den Branntkalk, ohne Kies kann ich den eh nicht brauchen. Und einen Sud, der hilft auch gegen Schmalzbrot."
+              "sagt": "Da hast du den Branntkalk, ohne Kies kann ich den eh nicht brauchen. Und einen Sud, der hilft auch gegen Schmalzbrot."
             }
           ]
         }
@@ -388,7 +388,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Hören Sie das? Nichts! Ich hab mir gleich noch ein Brot gemacht."
+              "sagt": "Hörst du das? Nichts! Ich hab mir gleich noch ein Brot gemacht."
             }
           ]
         }
@@ -412,7 +412,7 @@
               "sagt": "Freilich. Schmalz, was anderes hab ich nicht."
             },
             {
-              "tut": "Sie schneidet es durch und gibt Ihnen die größere Hälfte."
+              "tut": "Sie schneidet es durch und gibt dir die größere Hälfte."
             }
           ]
         }
@@ -432,7 +432,7 @@
               "sagt": "Das will ich hoffen! Jetzt hab ich halt keine Ausrede mehr, jetzt muss ich den Damm wirklich bauen."
             },
             {
-              "sagt": "Nehmen Sie die Kartusche mit, und das Wasser. Das haben Sie sich verdient."
+              "sagt": "Nimm die Kartusche mit, und das Wasser. Das hast du dir verdient."
             }
           ]
         }
@@ -462,7 +462,7 @@
     "knoten": {
       "anfang": {
         "fassungen": {"0": {"zeilen": {"0": {"sagt": "Wenn das Band läuft, versteht man hier kein Wort."}}}},
-        "antworten": {"0": {"text": "„Haben Sie es mal abgeschaltet?“"}, "1": {"text": "„Wo ist der ganze Kies hin?“"}}
+        "antworten": {"0": {"text": "„Hast du es mal abgeschaltet?“"}, "1": {"text": "„Wo ist der ganze Kies hin?“"}}
       },
       "stecker": {"antworten": {"0": {"text": "„Und wo ist der Kies hin?“"}}},
       "haufen": {
@@ -485,7 +485,7 @@
                 "sagt": "Am anderen Ende vom Band hängt ein Block mit Wiegezetteln. Da muss draufstehen, wer das bestellt hat. Ohne Empfänger geht bei uns keine Schaufel hinaus."
               },
               "1": {
-                "sagt": "Seit das von allein gelaufen ist, trau ich dem Ding nicht mehr. Passen Sie mit den Ärmeln auf. Wenn das Band läuft, zieht es einen hinein."
+                "sagt": "Seit das von allein gelaufen ist, trau ich dem Ding nicht mehr. Pass mit den Ärmeln auf. Wenn das Band läuft, zieht es einen hinein."
               }
             }
           }

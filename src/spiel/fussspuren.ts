@@ -2,6 +2,7 @@
 import type { Fussspuren, Trittart } from '../data/schema.js';
 import { PHYSIK } from '../engine/physik.js';
 import type { Biom } from '../world/osm.js';
+import { vorgabeAn } from './schalter.js';
 
 export type Spurmass = Fussspuren['arten'][string];
 export interface Sohle { lang: number; breit: number; aufsetztempo?: number }
@@ -17,7 +18,8 @@ export interface Spurgrund {
   belag?: Trittart;
 }
 
-export const untergrundAn = (suche: string) => new URLSearchParams(suche).get('untergrund') === '1';
+/** Vorgabe seit 01.01.2027 (D1831), `?untergrund=0` schaltet zurück. */
+export const untergrundAn = (suche: string) => vorgabeAn('untergrund', suche);
 export const UNTERGRUND_AN = typeof location !== 'undefined' && untergrundAn(location.search);
 
 /** D1831. Wasser ist die Tiefe ÜBER der tragenden Fläche. Unbekannte

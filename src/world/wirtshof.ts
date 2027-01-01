@@ -1,5 +1,5 @@
 /**
- * Hof des Dorfwirtshauses (D1410, `?wirtshof=1`) nach dem von Flo freigegebenen Zielbild (26.12.2026).
+ * Hof des Dorfwirtshauses (D1410, Vorgabe seit D1834, `?wirtshof=0` schaltet ab) nach dem von Flo freigegebenen Zielbild (26.12.2026).
  *
  * Lagen im Hofsystem: Ursprung in der Innenecke, `a` läuft an der niedrigen Traufwand entlang, `b` an der hohen Giebelwand.
  * Beide sind Meter; die Traufwand liegt bei b = 0, die Giebelwand bei a = 0. Kein three.js: Grasteppich, Kollision und

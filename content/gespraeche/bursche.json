@@ -54,7 +54,7 @@
               "tut": "Er steht an der Hangkante. Unten in der leeren Stadt schlägt etwas, und er hebt die Hand, man soll still sein."
             },
             {
-              "sagt": "Haben Sie das gehört?"
+              "sagt": "Hast du das gehört?"
             }
           ]
         }
@@ -82,7 +82,7 @@
       ],
       "antworten": [
         {
-          "text": "„Warten Sie auf jemanden?“",
+          "text": "„Wartest du auf jemanden?“",
           "nach": "warten"
         }
       ]
@@ -99,7 +99,7 @@
       ],
       "antworten": [
         {
-          "text": "„Warten Sie auf jemanden?“",
+          "text": "„Wartest du auf jemanden?“",
           "nach": "warten"
         }
       ]
@@ -177,7 +177,7 @@
           ]
         },
         {
-          "text": "„Kommen Sie mit?“",
+          "text": "„Kommst du mit?“",
           "nach": "mit"
         },
         {
@@ -230,7 +230,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Sie hab ich schon von der Straße her gehört. Sie treten mit dem linken Fuß fester auf, wissen Sie das?"
+              "sagt": "Dich hab ich schon von der Straße her gehört. Du trittst mit dem linken Fuß fester auf, weißt du das?"
             }
           ]
         }
@@ -285,11 +285,11 @@
       ],
       "antworten": [
         {
-          "text": "„Auf wen warten Sie denn?“",
+          "text": "„Auf wen wartest du denn?“",
           "nach": "nach-fuechse-wen"
         },
         {
-          "text": "„Schlafen Sie gut.“",
+          "text": "„Schlaf gut.“",
           "nach": "nach-fuechse-schlafen"
         }
       ]
@@ -321,7 +321,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Waren Sie im Stadel?"
+              "sagt": "Warst du im Stadel?"
             }
           ]
         }
@@ -383,7 +383,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Irgendwo müssen die wieder heraus sein. Hinten vielleicht. Haben Sie hinten geschaut?"
+              "sagt": "Irgendwo müssen die wieder heraus sein. Hinten vielleicht. Hast du hinten geschaut?"
             }
           ]
         }
@@ -406,7 +406,7 @@
               "sagt": "Dann wollte er in der Früh hinauf und gar nicht in die Stadt. Dann hab ich die ganze Zeit in die falsche Richtung gehorcht."
             },
             {
-              "sagt": "Den Verband und den Sud nehmen Sie. Das hab ich für ihn hergerichtet, aber ich kann noch mal was machen."
+              "sagt": "Den Verband und den Sud nimmst du. Das hab ich für ihn hergerichtet, aber ich kann noch mal was machen."
             }
           ]
         }
@@ -420,7 +420,7 @@
       ],
       "antworten": [
         {
-          "text": "„Rufen Sie halt einmal hinauf.“",
+          "text": "„Ruf halt einmal hinauf.“",
           "nach": "nach-stadel-rufen"
         },
         {
@@ -460,11 +460,11 @@
       "nach-stadel-da": {
         "fassungen": [
           {
-            "zeilen": [{"sagt": "Wissen Sie noch, wie wir da gestanden sind? Ich hör ihn jede Nacht. War im Stadel was von ihm?"}],
+            "zeilen": [{"sagt": "Weißt du noch, wie wir da gestanden sind? Ich hör ihn jede Nacht. War im Stadel was von ihm?"}],
             "wenn": [{"art": "merker", "merker": "mitgehorcht"}]
           },
           {
-            "zeilen": [{"sagt": "Waren Sie im Stadel?"}],
+            "zeilen": [{"sagt": "Warst du im Stadel?"}],
             "wenn": [{"art": "nicht", "b": {"art": "merker", "merker": "mitgehorcht"}}]
           }
         ],

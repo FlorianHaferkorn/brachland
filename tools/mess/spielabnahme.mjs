@@ -1720,7 +1720,7 @@ const laeufe = {
     const id = 'wenn-die-brutwaerme-nachlaesst';
     await besuch();
     const zeile = dialog.getByText('Wenn die Brutwärme nachlässt', { exact: true }).locator('..');
-    await dialog.getByText(/Sie waren drüben am Gelege/).waitFor();
+    await dialog.getByText(/Du warst drüben am Gelege/).waitFor();
     await zeile.getByRole('button', { name: 'Annehmen' }).click();
     await dialog.getByText(/Ist der Torf da drüben noch warm/).waitFor();
     await zeile.getByRole('button', { name: 'Abschließen' }).click();

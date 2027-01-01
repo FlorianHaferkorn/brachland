@@ -27,7 +27,7 @@ export function baueSpritzer() {
   gruppe.name = 'spritzer';
   const tropfen = tropfennetz(.08), mat = tropfen.material;
   gruppe.add(tropfen);
-  const ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32), ringMat);
   ring.rotation.x = -Math.PI / 2; ring.visible = false;
   gruppe.add(ring);

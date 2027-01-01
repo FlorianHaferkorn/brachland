@@ -134,14 +134,14 @@
               "sagt": "Gestern waren das noch elf Schritte."
             },
             {
-              "sagt": "Das Moor wächst, verstehen Sie, nach oben. Wie ein Teig."
+              "sagt": "Das Moor wächst, verstehst du, nach oben. Wie ein Teig."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Vielleicht machen Sie heute größere Schritte.“",
+          "text": "„Vielleicht machst du heute größere Schritte.“",
           "nach": "s1-schritte"
         },
         {
@@ -159,7 +159,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Das hat meine Frau auch gesagt. Drum hab ich mir jetzt eine Schnur zwischen die Füße gebunden, schauen Sie."
+              "sagt": "Das hat meine Frau auch gesagt. Drum hab ich mir jetzt eine Schnur zwischen die Füße gebunden, schau."
             },
             {
               "sagt": "Hingefallen bin ich schon zweimal."
@@ -264,7 +264,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Lassen Sie den stehen, der hält noch nicht."
+              "sagt": "Lass den stehen, der hält noch nicht."
             }
           ]
         }
@@ -296,18 +296,18 @@
               "tut": "Er schaut nach Westen, zu den Filzen."
             },
             {
-              "sagt": "Gehen Sie nur. Ich warte hier."
+              "sagt": "Geh nur. Ich warte hier."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Was wollen Sie denn verbrennen?“",
+          "text": "„Was willst du denn verbrennen?“",
           "nach": "s2-brennen"
         },
         {
-          "text": "„Warum gehen Sie nicht mit?“",
+          "text": "„Warum gehst du nicht mit?“",
           "nach": "s2-mit"
         },
         {
@@ -429,11 +429,11 @@
       ],
       "antworten": [
         {
-          "text": "„Was haben Sie?“",
+          "text": "„Was hast du?“",
           "nach": "s3-sitzen"
         },
         {
-          "text": "„Dann bekommen Sie Ihr Kraut.“",
+          "text": "„Dann bekommst du dein Kraut.“",
           "wenn": [
             {
               "art": "merker",
@@ -487,7 +487,7 @@
               "sagt": "Das mit den drei Proben? Das hat mir die im Kontor einmal erklärt, da bin ich eingenickt."
             },
             {
-              "sagt": "Machen Sie es, wie Sie meinen. Ich bleibe noch ein bisschen sitzen."
+              "sagt": "Mach es, wie du meinst. Ich bleibe noch ein bisschen sitzen."
             }
           ]
         }
@@ -537,11 +537,11 @@
       ],
       "antworten": [
         {
-          "text": "„Und Sie lassen sie jetzt stehen?“",
+          "text": "„Und du lässt sie jetzt stehen?“",
           "nach": "s4-stehen"
         },
         {
-          "text": "„Und Ihr Acker?“",
+          "text": "„Und dein Acker?“",
           "nach": "s4-acker"
         },
         {

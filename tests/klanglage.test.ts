@@ -54,10 +54,10 @@ test('Dieselbe Untertitelzeile kommt erst nach der Pause wieder', () => {
   assert.deepEqual(zeilen, ['a', 'b', 'a']);
 });
 
-test('D1831 · Ohne Schalter bleibt der Wegzähler, mit Schalter nur bis die Sohlen da sind', () => {
+test('D1831 · Mit untergrund=0 bleibt der Wegzähler, als Vorgabe nur bis die Sohlen da sind', () => {
   for (const suche of ['', '?untergrund=0', '?fussspuren=1', '?untergrund=1']) {
     const quelle = schrittquelle(untergrundAn(suche)), alt = new Schrittzaehler();
-    const an = suche === '?untergrund=1';
+    const an = suche !== '?untergrund=0';
     for (let i = 0; i < 10; i++) assert.equal(quelle.schritt(i*.1, 0, .06), alt.schritt(i*.1, 0, .06));
     const ab = quelle.anmelden();
     assert.equal(quelle.mitSohle(), an);

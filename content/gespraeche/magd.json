@@ -808,7 +808,7 @@
               "tut": "Sie hört auf zu schöpfen."
             },
             {
-              "sagt": "Tun Sie das weg, bitte. Ich hab hier das Wasser offen stehen."
+              "sagt": "Tu das weg, bitte. Ich hab hier das Wasser offen stehen."
             }
           ]
         },
@@ -833,23 +833,23 @@
         {
           "zeilen": [
             {
-              "tut": "Sie schaut auf Ihren Arm und dann den Weg hinauf."
+              "tut": "Sie schaut auf deinen Arm und dann den Weg hinauf."
             },
             {
-              "sagt": "Kommen Sie von da oben? Da ist seit Wochen keiner mehr heruntergekommen."
+              "sagt": "Kommst du von da oben? Da ist seit Wochen keiner mehr heruntergekommen."
             },
             {
-              "sagt": "Wenn Sie schlafen wollen, drüben im Schuppen liegt Stroh. Das vordere ist meins, nehmen Sie das an der Wand."
+              "sagt": "Wenn du schlafen willst, drüben im Schuppen liegt Stroh. Nimm das an der Wand, das vordere ist meins."
             },
             {
-              "sagt": "Und ziehen Sie den Ärmel über die Klammer. Die ist von VERIDIA, da reden die Leute sonst."
+              "sagt": "Und zieh den Ärmel über die Klammer. Die ist von VERIDIA, da reden die Leute sonst."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Was tragen Sie da?“",
+          "text": "„Was trägst du da?“",
           "nach": "ankunft-wasser"
         },
         {
@@ -867,20 +867,20 @@
         {
           "zeilen": [
             {
-              "sagt": "Wasser, für mich und die Alte. Der Wirt kriegt auch zwei Eimer. Unten am Hof nehm ich keins mehr, das schmeckt nach Keller."
+              "sagt": "Wasser. Für mich, für die Alte und zwei Eimer für den Wirt. Unten am Hof hol ich keins mehr, das schmeckt nach Keller."
             },
             {
-              "tut": "Sie hält Ihnen den einen Eimer hin."
+              "tut": "Sie hält dir den einen Eimer hin."
             },
             {
-              "sagt": "Da, probieren Sie. Das hier geht noch."
+              "sagt": "Da, probier. Das hier geht noch."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Brauchen Sie etwas?“",
+          "text": "„Brauchst du etwas?“",
           "wenn": [
             {
               "art": "auftrag",
@@ -911,7 +911,7 @@
       ],
       "antworten": [
         {
-          "text": "„Brauchen Sie etwas?“",
+          "text": "„Brauchst du etwas?“",
           "wenn": [
             {
               "art": "auftrag",
@@ -932,10 +932,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Ich brauch einen Eimer Wasser aus der Mulde oben, das ist besser als das hier."
+              "sagt": "Einen Eimer Wasser aus der Mulde oben. Das ist besser als das hier."
             },
             {
-              "sagt": "Da geht aber ein Wolf herum, immer im Kreis. Machen Sie, dass er aufhört, sonst holt da keiner was."
+              "sagt": "Da geht aber ein Wolf herum, immer im Kreis. Mach, dass er aufhört, sonst holt da keiner was."
             }
           ]
         }
@@ -960,14 +960,14 @@
         {
           "zeilen": [
             {
-              "sagt": "Der Eimer Wasser aus der Mulde wär mir immer noch recht. Falls Sie eh den Weg hinaufgehen."
+              "sagt": "Der Eimer Wasser aus der Mulde wär mir immer noch recht. Falls du eh den Weg hinaufgehst."
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Haben Sie es sich überlegt mit der Mulde? Der Bach hat jeden Tag weniger, ich bring den Eimer kaum noch ganz hinein."
+              "sagt": "Hast du es dir überlegt mit der Mulde? Der Bach hat jeden Tag weniger, ich bring den Eimer kaum noch ganz hinein."
             }
           ]
         }
@@ -992,7 +992,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der schaut einen an und geht weiter, immer dieselbe Runde. Nehmen Sie sich halt was mit, einen Stecken oder so."
+              "sagt": "Er schaut dich an und geht weiter, immer dieselbe Runde. Nimm dir halt einen Stecken mit."
             }
           ]
         }
@@ -1027,7 +1027,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Gut. Lassen Sie mich dann bitte vorbei, ich muss zum Schuppen."
+              "sagt": "Gut. Lass mich dann bitte vorbei, ich muss zum Schuppen."
             }
           ]
         }
@@ -1041,7 +1041,7 @@
               "sagt": "Den Weg da weiter, bis er aufhört, und dann auf den Fels zu. Das Becken ist gleich unten am Stein."
             },
             {
-              "sagt": "Nehmen Sie den kleinen Eimer mit, der große ist mir weggekommen. Und machen Sie ihn nur drei Viertel voll, sonst haben Sie alles in den Schuhen."
+              "sagt": "Nimm den kleinen Eimer, der große ist mir weggekommen. Und mach ihn nur drei Viertel voll, sonst hast du alles in den Schuhen."
             }
           ]
         }
@@ -1066,21 +1066,21 @@
               "tut": "Sie schaut in den kleinen Eimer."
             },
             {
-              "sagt": "Da ist ja nichts drin. Haben Sie es nicht gefunden?"
+              "sagt": "Da ist ja nichts drin. Hast du es nicht gefunden?"
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Waren Sie schon? Ach so, nein. Der ist ja leer."
+              "sagt": "Warst du schon? Ach so, nein. Der ist ja leer."
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Lassen Sie sich Zeit. Für heute hab ich noch vom Bach."
+              "sagt": "Lass dir Zeit. Für heute hab ich noch vom Bach."
             }
           ]
         }
@@ -1105,14 +1105,14 @@
         {
           "zeilen": [
             {
-              "sagt": "Den Weg hier weiter, bis er aufhört. Von da sehen Sie den Fels schon. Das Becken liegt unten dran."
+              "sagt": "Den Weg hier weiter, bis er aufhört. Von da siehst du den Fels schon. Das Becken liegt unten dran."
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Da ist so eine Kuhle mit Bäumen drum herum. Wenn es unter den Füßen weich wird, sind Sie richtig."
+              "sagt": "Da ist so eine Kuhle mit Bäumen drum herum. Wenn es unter den Füßen weich wird, bist du richtig."
             }
           ]
         }
@@ -1123,14 +1123,14 @@
         {
           "zeilen": [
             {
-              "sagt": "Macht nichts. Gehen Sie halt, bevor es dunkel wird, der Weg hat Löcher."
+              "sagt": "Macht nichts. Geh halt, bevor es dunkel wird, der Weg hat Löcher."
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Dann morgen. Aber lassen Sie mir den Eimer nicht irgendwo stehen, ich hab nur noch den und die zwei."
+              "sagt": "Dann morgen. Aber lass mir den Eimer nicht irgendwo stehen, ich hab nur noch den und die zwei."
             }
           ]
         }
@@ -1141,10 +1141,10 @@
         {
           "zeilen": [
             {
-              "tut": "Sie schaut auf Ihre Hose."
+              "tut": "Sie schaut auf deine Hose."
             },
             {
-              "sagt": "Waren Sie bei dem Wolf? Sie sind ja ganz dreckig."
+              "sagt": "Warst du bei dem Wolf? Du bist ja ganz dreckig."
             }
           ]
         },
@@ -1176,13 +1176,13 @@
         {
           "zeilen": [
             {
-              "sagt": "Auf Sie? Echt?"
+              "sagt": "Auf dich? Echt?"
             },
             {
               "tut": "Sie stellt den Eimer ab, schräg auf einen Stein, und er kippt um."
             },
             {
-              "sagt": "Mist. Hat er Sie erwischt? Zeigen Sie her, ich hab ein sauberes Tuch."
+              "sagt": "Mist. Hat er dich erwischt? Zeig her, ich hab ein sauberes Tuch."
             }
           ]
         }
@@ -1193,7 +1193,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann war der ganze Weg umsonst, das tut mir leid. Versuchen Sie es noch einmal, wenn es Ihnen nichts ausmacht."
+              "sagt": "Dann war der ganze Weg umsonst, das tut mir leid. Versuch es noch einmal, wenn es dir nichts ausmacht."
             }
           ]
         }
@@ -1207,21 +1207,21 @@
               "tut": "Sie trocknet sich die Hände ab."
             },
             {
-              "sagt": "Ist der voll? Zeigen Sie her."
+              "sagt": "Ist der voll? Zeig her."
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Sie haben ja wirklich Wasser dabei. Stellen Sie ihn her, der ist doch schwer."
+              "sagt": "Du hast ja wirklich Wasser dabei. Stell ihn her, der ist doch schwer."
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Da sind Sie ja. Obacht, da liegt der Deckel."
+              "sagt": "Da bist du ja. Obacht, da liegt der Deckel."
             }
           ]
         }
@@ -1396,7 +1396,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Da ist ja kaum noch was drin. Sind Sie gerannt?"
+              "sagt": "Da ist ja kaum noch was drin. Bist du gerannt?"
             }
           ]
         },
@@ -1495,7 +1495,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Lassen Sie sich Zeit. Langsam gehen, dann schwappt er nicht."
+              "sagt": "Lass dir Zeit. Langsam gehen, dann schwappt er nicht."
             }
           ]
         },
@@ -1516,7 +1516,7 @@
               "tut": "Sie trinkt den Rest gleich selber aus."
             },
             {
-              "sagt": "Das andere ist halt auf dem Weg geblieben. Ist der Wolf … na ja. Haben Sie sich wenigstens nicht wehgetan?"
+              "sagt": "Das andere ist halt auf dem Weg geblieben. Ist der Wolf … na ja. Hast du dir wenigstens nicht wehgetan?"
             }
           ]
         }
@@ -1653,14 +1653,14 @@
         {
           "zeilen": [
             {
-              "sagt": "Ist das noch das Wasser? Dann stellen Sie es bitte in den Schatten."
+              "sagt": "Ist das noch das Wasser? Dann stell es bitte in den Schatten."
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Der Eimer steht ja immer noch bei Ihnen."
+              "sagt": "Der Eimer steht ja immer noch bei dir."
             }
           ]
         }
@@ -1691,7 +1691,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ist das der kleine? Da sieht man ja den Boden. Lassen Sie ihn gleich da, ich nehm ihn morgen mit."
+              "sagt": "Ist das der kleine? Da sieht man ja den Boden. Lass ihn gleich da, ich nehm ihn morgen mit."
             }
           ]
         }
@@ -1722,7 +1722,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Stellen Sie ihn dazu. Ist ja eh fast leer."
+              "sagt": "Stell ihn dazu. Ist ja eh fast leer."
             }
           ]
         }
@@ -1733,7 +1733,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Danke. Den Eimer brauch ich morgen früh wieder, lassen Sie ihn gleich da."
+              "sagt": "Danke. Den Eimer brauch ich morgen früh wieder, lass ihn gleich da."
             }
           ]
         }
@@ -1744,13 +1744,13 @@
         {
           "zeilen": [
             {
-              "sagt": "He! Was machen Sie denn da?"
+              "sagt": "He! Was machst du denn da?"
             },
             {
               "tut": "Sie hält die Hand in das, was noch vom Stein läuft."
             },
             {
-              "sagt": "Das ist eine halbe Stunde Weg gewesen. Jetzt gehen Sie bitte, ich muss die Eimer da voll machen."
+              "sagt": "Das ist eine halbe Stunde Weg gewesen. Jetzt geh bitte, ich muss die Eimer da voll machen."
             }
           ]
         }
@@ -1779,14 +1779,14 @@
               "tut": "Neben ihr steht ein voller Eimer. Ein Blatt schwimmt darauf, wie sie nur oben an der Mulde liegen."
             },
             {
-              "sagt": "Morgen. Passen Sie auf, den nicht umstoßen."
+              "sagt": "Morgen. Pass auf, den nicht umstoßen."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Waren Sie oben?“",
+          "text": "„Warst du oben?“",
           "nach": "morgen-oben-gewesen"
         },
         {
@@ -1800,7 +1800,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Einer muss ja gehen. Haben Sie die Alte gesehen? Die wollte schon um sechs ihren Tee."
+              "sagt": "Einer muss ja gehen. Hast du die Alte gesehen? Die wollte schon um sechs ihren Tee."
             }
           ]
         }
@@ -1824,7 +1824,7 @@
           ],
           "zeilen": [
             {
-              "tut": "Sie nimmt Ihnen den Eimer ab und trinkt gleich daraus."
+              "tut": "Sie nimmt dir den Eimer ab und trinkt gleich daraus."
             },
             {
               "sagt": "Gut. Das ist gutes Wasser."
@@ -1837,10 +1837,10 @@
         {
           "zeilen": [
             {
-              "tut": "Sie schaut auf Ihre Hände."
+              "tut": "Sie schaut auf deine Hände."
             },
             {
-              "sagt": "Sie waren oben an der Mulde, oder? Der Bursche sagt, er hört nichts mehr."
+              "sagt": "Du warst oben an der Mulde, oder? Der Bursche sagt, er hört nichts mehr."
             }
           ]
         }
@@ -1903,7 +1903,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Heute kommen Sie ja ohne ihn. Wo ist er denn?"
+              "sagt": "Heute kommst du ja ohne ihn. Wo ist er denn?"
             }
           ]
         }
@@ -1946,7 +1946,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Sie waren oben am Becken, oder? Der Bursche hat Sie gehen sehen. Und der Wolf?"
+              "sagt": "Du warst oben am Becken, oder? Der Bursche hat dich gehen sehen. Und der Wolf?"
             }
           ]
         }
@@ -2009,13 +2009,13 @@
         {
           "zeilen": [
             {
-              "sagt": "An Ihnen ist er auch einfach vorbeigegangen?"
+              "sagt": "An dir ist er auch einfach vorbeigegangen?"
             },
             {
               "tut": "Sie nimmt den Eimer."
             },
             {
-              "sagt": "Da haben Sie Glück gehabt. Ich tu das gleich in die Kanne, bevor was hineinfällt."
+              "sagt": "Da hast du Glück gehabt. Ich tu das gleich in die Kanne, bevor was hineinfällt."
             }
           ]
         }
@@ -2026,7 +2026,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Müssen Sie nicht, das langt ein paar Tage. Danach geh ich halt selber."
+              "sagt": "Musst du nicht, das langt ein paar Tage. Danach geh ich halt selber."
             },
             {
               "tut": "Sie sucht ein Brett zum Zudecken."
@@ -2063,7 +2063,7 @@
               "tut": "Sie bückt sich nach dem Deckel."
             },
             {
-              "sagt": "Ach, was weiß ich. Haben Sie Hunger? Ich hätt Kartoffeln, die sind von gestern."
+              "sagt": "Ach, was weiß ich. Hast du Hunger? Ich hätt Kartoffeln, die sind von gestern."
             }
           ]
         }
@@ -2100,7 +2100,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ist das mit dem Wasser? Ich seh ja die Hand vor den Augen nicht. Kommen Sie in der Früh an den Bach."
+              "sagt": "Ist das mit dem Wasser? Ich seh ja die Hand vor den Augen nicht. Komm in der Früh an den Bach."
             }
           ]
         }
@@ -2138,10 +2138,10 @@
         {
           "zeilen": [
             {
-              "tut": "Sie schaut an Ihnen vorbei zum Wolf."
+              "tut": "Sie schaut an dir vorbei zum Wolf."
             },
             {
-              "sagt": "Stellen Sie den Eimer hin. Nicht näher."
+              "sagt": "Stell den Eimer hin. Nicht näher."
             }
           ]
         }
@@ -2159,7 +2159,7 @@
       ],
       "antworten": [
         {
-          "text": "„Meinen Sie mich?“",
+          "text": "„Meinst du mich?“",
           "nach": "rein-wen"
         },
         {
@@ -2272,7 +2272,7 @@
               "tut": "Sie geht außen herum, auf der Seite, wo der Wolf nicht ist."
             },
             {
-              "sagt": "Ich hab Hunde nie mögen. Stellen Sie ihn hin, ist eh fast nichts mehr drin."
+              "sagt": "Ich hab Hunde nie mögen. Stell ihn hin, ist eh fast nichts mehr drin."
             }
           ]
         },
@@ -2285,7 +2285,7 @@
               "tut": "Sie geht außen herum, auf der Seite, wo der Wolf nicht ist."
             },
             {
-              "sagt": "Ich hab Hunde nie mögen. Stellen Sie ihn einfach hin."
+              "sagt": "Ich hab Hunde nie mögen. Stell ihn einfach hin."
             }
           ]
         }
@@ -2306,7 +2306,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ist das meiner, was Sie da haben?"
+              "sagt": "Ist das meiner, was du da hast?"
             }
           ]
         }
@@ -2357,7 +2357,7 @@
               "tut": "Um den Henkel ist blaues Garn gewickelt, wie bei den zwei anderen."
             },
             {
-              "sagt": "Das ist der große. Wo haben Sie den her?"
+              "sagt": "Das ist der große. Wo hast du den her?"
             }
           ]
         }
@@ -2385,13 +2385,13 @@
               "sagt": "Oben? Da muss ich ihn …"
             },
             {
-              "tut": "Sie schaut, wo die anderen sind. Dann zeigt sie Ihnen kurz ihre Hände."
+              "tut": "Sie schaut, wo die anderen sind. Dann zeigt sie dir kurz ihre Hände."
             },
             {
               "sagt": "Das kommt vom Henkel. Das wird schon wieder."
             },
             {
-              "sagt": "Sagen Sie es der Alten nicht, die zählt sonst nach."
+              "sagt": "Sag es der Alten nicht, die zählt sonst nach."
             }
           ]
         }
@@ -2468,7 +2468,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Unterwegs, so. Dann hat ihn wohl einer mitgenommen und stehen lassen. Dank Ihnen schön."
+              "sagt": "Unterwegs, so. Dann hat ihn wohl einer mitgenommen und stehen lassen. Dank dir schön."
             },
             {
               "tut": "Sie trägt ihn gleich zum Schuppen."
@@ -2628,7 +2628,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Haben Sie kurz Zeit? Der große Eimer muss den Weg hinauf, da holt ihn der Wirt ab. Mir tut das Kreuz weh."
+              "sagt": "Hast du kurz Zeit? Der große Eimer muss den Weg hinauf, da holt ihn der Wirt ab. Mir tut das Kreuz weh."
             }
           ]
         }
@@ -2677,7 +2677,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie räumt die Eimer zusammen, als sie Sie sieht."
+              "tut": "Sie räumt die Eimer zusammen, als sie dich sieht."
             },
             {
               "sagt": "Ich muss los, der Wirt wartet auf sein Wasser."
@@ -2691,7 +2691,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Heut passt es schlecht. Fragen Sie den Burschen, wenn Sie was brauchen."
+              "sagt": "Heut passt es schlecht. Frag den Burschen, wenn du was brauchst."
             }
           ]
         },
@@ -2716,10 +2716,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Der große hängt jetzt drüben am Schuppen, falls Sie einen brauchen."
+              "sagt": "Der große hängt jetzt drüben am Schuppen, falls du einen brauchst."
             },
             {
-              "sagt": "Könnten Sie die zwei da in den Schatten stellen? Das wird sonst warm, und dann schimpft der Wirt."
+              "sagt": "Könntest du die zwei da in den Schatten stellen? Das wird sonst warm, und dann schimpft der Wirt."
             }
           ]
         }
@@ -2765,7 +2765,7 @@
               "tut": "Sie wäscht sich die Hände im Bach. Die Ärmel sind nass bis zum Ellbogen."
             },
             {
-              "sagt": "Ich bin gleich fertig. Haben Sie die Alte heut schon gesehen?"
+              "sagt": "Ich bin gleich fertig. Hast du die Alte heut schon gesehen?"
             }
           ]
         },
@@ -2803,7 +2803,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Gehen Sie ruhig vor. Der Wirt soll schon einmal Wasser aufsetzen, sagen Sie ihm das."
+              "sagt": "Geh ruhig vor. Der Wirt soll schon einmal Wasser aufsetzen, sag ihm das."
             }
           ]
         }
@@ -2814,7 +2814,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Sie sind ja voller Blut. Waschen Sie sich bitte weiter unten, hier hol ich das Trinkwasser."
+              "sagt": "Du bist ja voller Blut. Wasch dich bitte weiter unten, hier hol ich das Trinkwasser."
             }
           ]
         },
@@ -2828,7 +2828,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Haben Sie sich wehgetan? Der Wirt hat Verbandszeug, wenn Sie was brauchen."
+              "sagt": "Hast du dir wehgetan? Der Wirt hat Verbandszeug, wenn du was brauchst."
             }
           ]
         }
@@ -2842,7 +2842,7 @@
               "sagt": "Hinter dem Wehr, den Hang hinauf, steht ein Hof mit einer Saatkammer. Die hat seit achtzehn Jahren keiner mehr aufgemacht."
             },
             {
-              "sagt": "Mein Großvater hat sein Korn von dort gehabt. Ich möchte wieder Brot backen, das so schmeckt wie früher. Können Sie nachschauen, was in den Säcken ist und welches Jahr draufsteht?"
+              "sagt": "Mein Großvater hat sein Korn von dort gehabt. Ich möchte wieder Brot backen, das so schmeckt wie früher. Kannst du nachschauen, was in den Säcken ist und welches Jahr draufsteht?"
             }
           ]
         }
@@ -2853,7 +2853,7 @@
           "nach": "saat-ja"
         },
         {
-          "text": "„Warum gehen Sie nicht?“",
+          "text": "„Warum gehst du nicht?“",
           "nach": "saat-warum"
         },
         {
@@ -2867,7 +2867,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Wegen der Saatkammer, falls Sie einmal hinter dem Wehr sind. Ich muss im Frühjahr was zum Säen haben. Korn wär mir am liebsten, aber ich nehm alles."
+              "sagt": "Wegen der Saatkammer, falls du einmal hinter dem Wehr bist. Ich muss im Frühjahr was zum Säen haben. Korn wär mir am liebsten, aber ich nehm alles."
             }
           ]
         },
@@ -2923,7 +2923,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann ein andermal. Geben Sie mir gerade den Deckel her?"
+              "sagt": "Dann ein andermal. Gibst du mir gerade den Deckel her?"
             }
           ]
         }
@@ -2934,7 +2934,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Wischen Sie sich vorher die Hände ab, nasses Korn schimmelt gleich."
+              "sagt": "Wisch dir vorher die Hände ab, nasses Korn schimmelt gleich."
             }
           ]
         }
@@ -2952,7 +2952,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Waren Sie in der Kammer? Und, welches Jahr steht drauf?"
+              "sagt": "Warst du in der Kammer? Und, welches Jahr steht drauf?"
             }
           ]
         }
@@ -2994,7 +2994,7 @@
               "sagt": "Mit dem Stiel nach links? Dann war das die Schaufel von meinem Großvater, der war Linkshänder. In der Schule haben sie ihn immer auf die Finger gehauen deswegen."
             },
             {
-              "sagt": "Haben Sie sie mitgenommen? Ach, macht nichts."
+              "sagt": "Hast du sie mitgenommen? Ach, macht nichts."
             }
           ]
         }
@@ -3005,7 +3005,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der Wirt sagt, unten am Fluss ist gestern ein Fisch gesprungen. Der Wirt sagt aber viel. Haben Sie einen gesehen?"
+              "sagt": "Der Wirt sagt, unten am Fluss ist gestern ein Fisch gesprungen. Der Wirt sagt aber viel. Hast du einen gesehen?"
             }
           ]
         }
@@ -3027,17 +3027,17 @@
         {
           "zeilen": [
             {
-              "sagt": "Setzen Sie sich her, der umgedrehte Eimer hält schon. Beim Wirt drunten ist es wärmer, aber da redet die Schmiedin den ganzen Abend von Schrauben."
+              "sagt": "Setz dich her, der umgedrehte Eimer hält schon. Beim Wirt drunten ist es wärmer, aber da redet die Schmiedin den ganzen Abend von Schrauben."
             },
             {
-              "sagt": "Haben Sie schon was gegessen?"
+              "sagt": "Hast du schon was gegessen?"
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Die Alte behauptet, ich hätt heut vierzehn Mal geschöpft. Es waren zwölf, höchstens. Aber streiten Sie mal mit der."
+              "sagt": "Die Alte behauptet, ich hätt heut vierzehn Mal geschöpft. Es waren zwölf, höchstens. Aber streit mal mit der."
             }
           ]
         },
@@ -3047,7 +3047,7 @@
               "sagt": "Der Bursche hat mir gestern eine halbe Stunde lang einen Vogel nachgemacht. Ich hab Kartoffeln geschält und ja gesagt."
             },
             {
-              "sagt": "Können Sie Vögel? Er sucht einen, der sich auskennt."
+              "sagt": "Kannst du Vögel? Er sucht einen, der sich auskennt."
             }
           ]
         }
@@ -3065,21 +3065,21 @@
         {
           "zeilen": [
             {
-              "sagt": "Wenn Sie eh nichts zu tun haben, da steht noch einer. Der muss unters Dach."
+              "sagt": "Wenn du eh nichts zu tun hast, da steht noch einer. Der muss unters Dach."
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Trinken können Sie da schon, bloß ein Stück weiter oben, da steig ich nicht hinein."
+              "sagt": "Trinken kannst du da schon, bloß ein Stück weiter oben, da steig ich nicht hinein."
             }
           ]
         },
         {
           "zeilen": [
             {
-              "sagt": "Ich brauch ein neues Band für die Schürze. Falls Sie irgendwo eins liegen sehen."
+              "sagt": "Ich brauch ein neues Band für die Schürze. Falls du irgendwo eins liegen siehst."
             }
           ]
         },
@@ -3104,7 +3104,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie nickt Ihnen zu."
+              "tut": "Sie nickt dir zu."
             }
           ]
         }
@@ -3355,7 +3355,7 @@
           "0": {
             "zeilen": {
               "2": {
-                "sagt": "Die Straße rauf geht’s zum Wirtshaus. Gegenüber ist die Zufahrt zum Saal. Am Pfahl mit dem Querholz können Sie rasten."
+                "sagt": "Die Straße rauf geht’s zum Wirtshaus. Gegenüber ist die Zufahrt zum Saal. Am Pfahl mit dem Querholz kannst du rasten."
               }
             }
           }
@@ -3363,9 +3363,9 @@
       },
       "ankunft-wasser": {
         "antworten": [
-          {"text": "„Brauchen Sie etwas?“", "wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "offen"}], "nach": "bitte"},
+          {"text": "„Brauchst du etwas?“", "wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "offen"}], "nach": "bitte"},
           {
-            "text": "„Kann ich Ihnen was mitbringen?“",
+            "text": "„Kann ich dir was mitbringen?“",
             "wenn": [
               {"art": "auftrag", "auftrag": "mulde", "lage": "gesperrt"},
               {"art": "auftrag", "auftrag": "nach-vorher-schmecken", "lage": "offen"}
@@ -3379,14 +3379,14 @@
         "fassungen": {
           "0": {
             "zeilen": {
-              "0": {"sagt": "Die im Dorf. Dem Wirt ist Ihr Arm wurscht. Die Schmiedin will gleich wissen, wer die Nieten gesetzt hat."}
+              "0": {"sagt": "Die im Dorf. Dem Wirt ist dein Arm wurscht. Die Schmiedin will gleich wissen, wer die Nieten gesetzt hat."}
             }
           }
         },
         "antworten": [
-          {"text": "„Brauchen Sie etwas?“", "wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "offen"}], "nach": "bitte"},
+          {"text": "„Brauchst du etwas?“", "wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "offen"}], "nach": "bitte"},
           {
-            "text": "„Kann ich Ihnen was mitbringen?“",
+            "text": "„Kann ich dir was mitbringen?“",
             "wenn": [
               {"art": "auftrag", "auftrag": "mulde", "lage": "gesperrt"},
               {"art": "auftrag", "auftrag": "nach-vorher-schmecken", "lage": "offen"}
@@ -3415,7 +3415,7 @@
         }
       },
       "nach-rein": {
-        "fassungen": {"0": {"zeilen": {"1": {"sagt": "Stellen Sie den Eimer hin. Den Wolf lassen Sie, wo er ist."}}}},
+        "fassungen": {"0": {"zeilen": {"1": {"sagt": "Stell den Eimer hin. Den Wolf lass, wo er ist."}}}},
         "folgen": [],
         "liste": "uebergabe",
         "antworten": []
@@ -3442,11 +3442,11 @@
             }
           }
         },
-        "antworten": {"0": {"text": "„Ich geb Ihnen Bescheid.“"}}
+        "antworten": {"0": {"text": "„Ich geb dir Bescheid.“"}}
       },
-      "saat-wieder": {"antworten": {"0": {"text": "„Ich geb Ihnen Bescheid.“"}}},
+      "saat-wieder": {"antworten": {"0": {"text": "„Ich geb dir Bescheid.“"}}},
       "saat-warum": {
-        "antworten": {"0": {"text": "„Ich geb Ihnen Bescheid.“"}},
+        "antworten": {"0": {"text": "„Ich geb dir Bescheid.“"}},
         "fassungen": {
           "0": {
             "zeilen": {"0": {"sagt": "Mit den Eimern rutsch ich auf dem Uferweg aus. Und vom Geruch unten am Stau wird mir schlecht."}}
@@ -3454,14 +3454,14 @@
         }
       },
       "saat-ja": {
-        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Bringen Sie den Probenbeutel vom jüngsten Sack mit. Lassen Sie die Plombe dran."}}}}
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Bring den Probenbeutel vom jüngsten Sack mit. Lass die Plombe dran."}}}}
       },
       "saat-fertig": {
         "fassungen": {
           "0": {
             "zeilen": [
               {
-                "sagt": "Die Plombe ist noch dran. Gut. Nehmen Sie den Beutel mit ans Wehr. Ich geb Ihnen noch einen Sud und eine Reinkultur dazu."
+                "sagt": "Die Plombe ist noch dran. Gut. Nimm den Beutel mit ans Wehr. Ich geb dir noch einen Sud und eine Reinkultur dazu."
               },
               {"sagt": "Und in der Kammer? War ein neuerer Sack dabei?"}
             ]
@@ -3514,9 +3514,9 @@
           "0": {
             "zeilen": {
               "0": {
-                "sagt": "Setzen Sie sich her, der umgedrehte Eimer hält schon. Beim Wirt ist es wärmer, aber da redet die Schmiedin den ganzen Abend von Schrauben."
+                "sagt": "Setz dich her, der umgedrehte Eimer hält schon. Beim Wirt ist es wärmer, aber da redet die Schmiedin den ganzen Abend von Schrauben."
               },
-              "1": {"sagt": "Hier können Sie die Füße ausstrecken."}
+              "1": {"sagt": "Hier kannst du die Füße ausstrecken."}
             }
           }
         }

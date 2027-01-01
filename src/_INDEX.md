@@ -13,7 +13,7 @@ owns: *.ts, *.tsx
 
 | Deine Aufgabe ist … | Lies | NICHT nötig |
 |---|---|---|
-| Spielerschritte und Tropfen mit `?untergrund=1` (D1831) | `spieler/sohlenkontakt.ts`, `scenes/Fussspuren.tsx`, `spiel/fussspuren.ts`, `world/props.ts` (`wegAn`), `ton/kampfton.ts`, `ton/umwelt.ts`, `kampf/spritzer.ts` | `kampf/echtzeit.ts` |
+| Spielerschritte und Tropfen nach Untergrund (D1831, Vorgabe, `?untergrund=0` zurück) | `spieler/sohlenkontakt.ts`, `scenes/Fussspuren.tsx`, `spiel/fussspuren.ts`, `world/props.ts` (`wegAn`), `ton/kampfton.ts`, `ton/umwelt.ts`, `kampf/spritzer.ts` | `kampf/echtzeit.ts` |
 | Felskammer, Nagelfluh oder Geröll ändern | `world/biberklause.ts`, `world/felsoberflaeche.ts`, `world/lesesteine.ts` | `engine/` |
 | Figur erstellen D1601–D1608, Vorgabe, `?figureneditor=0` ohne | `ui/Figureneditor.tsx`, `ui/Figureneditor.css`, `ui/heldEditorEingabe.ts`, `ui/Figurenbuehne.tsx`, `ui/buehnenkamera.ts`, `ui/buehnengeraet.ts`, `ui/Figurenbilder.tsx`, `spieler/figurenwahl.ts`, `spieler/gesichtsform.ts`, `spieler/held.ts` | `engine/` |
 | Gemeinsame Spieloberfläche D1609–D1620, Vorgabe, `?oberflaeche=0` ohne | `ui/oberflaeche.ts`, `start.ts`, `ui/Oberflaeche.css`, `ui/klebeband.svg`, `ui/menueberg.svg`, `ui/Register.css`, `ui/Ortsbild.css`, `ui/Heftbild.tsx`, `ui/Pegelstab.tsx` | `ui/menueGestaltung.ts` (bisherige Fassung) |
@@ -155,7 +155,7 @@ owns: *.ts, *.tsx
 | `spiel/marke.ts` | D417: die Marke im Spielstand — gespeichert nur `marke.ladung` und `gereinigt`; abgeleitet `laeuterung`, `stufeDerMarke`, `markenFassung` (4 + 2 je Regent + 1 je Stufe), `markenLadung`, `fuelleMarke` (Rast); `hebeMarke` ist der idempotente Migrationsschritt v3 → v4 (alte `gefangen` → `gereinigt`). Rein |
 | `spiel/befall.ts` | G-150 · Abgestorbener Wirt am Abzweig im Œntal, frühere Stände und Talheilung. |
 | `scenes/Marionette.tsx` | G-150, D995 · Geteiltes Spürfuchsmodell in der Landschaft und im Kampf; `baueFuchs` legt die Skelette aller Netze zusammen. |
-| `scenes/Fussspuren.tsx` | D1450 · Verbindet bei `?fussspuren=1` die Auftritte mit Gelände, Torfdecke und Schlammfleck. D1831 · Ein Auftritt für Ton und Spur. Mit `?untergrund=1` allein bleiben Spurenkarte und Tiertritte aus. |
+| `scenes/Fussspuren.tsx` | D1450 · Verbindet bei `?fussspuren=1` die Auftritte mit Gelände, Torfdecke und Schlammfleck. D1831 · Ein Auftritt für Ton und Spur. Ohne `?fussspuren=1` bleiben Spurenkarte und Tiertritte aus. |
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
 | `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. D905 Regenten21 · `kampfspiel` auch für die Netzprüfung am Wehr zugänglich. D1370 · zweite Farbkarte und Wasserfilm der Haut, Vorgabe, zurück mit `?welshaut=0`. |
 | `scenes/Flutholz.tsx` | D1367 (`?flut=1`): zeichnet das Treibholz aus den vorhandenen Stammmodellen, lässt es treiben, sich am Verhau stauen und beim Auslaufen aufsetzen; `Flutgang` senkt den Pegel und meldet die Spiegelebene. |
@@ -416,7 +416,7 @@ owns: *.ts, *.tsx
 | `ton/audiogeraet.ts` | Gemeinsamer WebAudio-Kontext für Lager und Kampf. |
 | `ton/lagerton.ts` | D602 bindet den Lagerpegel auch ohne laufende Bildschleife an Gesamtlautstärke und Hintergrundschalter. Knistern und gedämpftes Murmeln an besetzten Wegelagern aus WebAudio. Der Kontext wird im Leerlauf vorbereitet und bei Eingabe entsperrt. `bildruhe=1` baut den Klanggraph bei Annäherung an ein hörbares Lager im Leerlauf auf. |
 | `ton/klanglage.ts` | D821: rein — Biomraster und Tageszeit → Pegel für Wind, Blätter, Wasser, Vögel, Grillen, Frösche; `Schrittzaehler` (Schrittfolge aus dem Weg). `../tests/klanglage.test.ts` |
-| `ton/umwelt.ts` | D821: Umgebungston und Schritte aus WebAudio, alle 60 ms aus `main.tsx`, ohne Bildtakt. Regler `lautstaerke-umgebung`. D1831 · Bei `?untergrund=1` übernimmt die montierte Sohle den Takt vom Wegzähler. |
+| `ton/umwelt.ts` | D821: Umgebungston und Schritte aus WebAudio, alle 60 ms aus `main.tsx`, ohne Bildtakt. Regler `lautstaerke-umgebung`. D1831 · Außer bei `?untergrund=0` übernimmt die montierte Sohle den Takt vom Wegzähler. |
 | `ton/stuecklage.ts` | D824: rein — Nähe zur Felsmulde und Ereignisse des Wolfs (Heulen, Knurren, Hecheln, Ausgang). `../tests/stuecklage.test.ts` |
 | `ui/gespraechsbild.ts` | D825: rein — um wie viel das Bild im Gespräch rückt, damit das Fenster niemanden verdeckt. `../tests/gespraechsbild.test.ts` |
 | `spieler/gespraechskamera.ts` | D933: rein — Platz der nahen Gesprächskamera neben der eigenen Schulter und der Bogen dorthin, `?gespraechsnah=1`. Gesetzt in `scenes/Gespraechskamera.tsx`. `../tests/gespraechskamera.test.ts` |
@@ -567,7 +567,7 @@ owns: *.ts, *.tsx
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
 | `scenes/Hofkraut.tsx` | D1635 · Hoher Saum am Wohnblock mit `dorfheute=1`. D747 zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
 | `scenes/Bergwiese.tsx` | D1461 (Vorgabe, `?bergwiese=0` aus): stellt den Bestand um die Spielfigur, 34 m weit, nah und fern getrennt. D1536 mit Grasfluss eigener Auslauf für Rispen und Altgras. |
-| `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe aus, `?wirtshof=1`). |
+| `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe seit D1834, `?wirtshof=0` schaltet ab). |
 | `engine/bachfein.ts` | D1705–D1708 · Gebietsspeicher, Abflussgrenze, Lichtverlust und Schaumtransport. |
 | `spiel/bachfein.ts` | D1705–D1708 · Sechs Messgruppen und gemeinsamer Pegel aus dem Wetterkalender. |
 | `world/bachoberflaeche.ts` | D1705–D1708 · Schaumfeld in Fließkoordinaten, Aufprall, Wellenneigung und Regenringe im Wasserband. |

@@ -277,7 +277,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
         {ort.art === 'bewohner' && !(ort.schmied && onUmbau && !auftraege.length) && (
           auftraege.length === 0 ? (
             <div {...ansicht('ort-detail', { color: NEBENTEXT, fontSize: 12, fontStyle: 'italic' })}>
-              {OBERFLAECHE ? 'Keine Aufträge.' : 'Nichts weiter. Kommen Sie wieder, wenn Sie mehr gesehen haben.'}
+              {OBERFLAECHE ? 'Keine Aufträge.' : 'Nichts weiter. Komm wieder, wenn du mehr gesehen hast.'}
             </div>
           ) : (
             <div {...ansicht('of-liste ort-auftraege', { display: 'flex', flexDirection: 'column', gap: 10 })}>

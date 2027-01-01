@@ -7,7 +7,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ladeSpielwelt } from '../tools/spielwelt.js';
 import dorf from '../content/dorfheute.json';
 
-const welt = await ladeSpielwelt('oental', 'dorfheute=1');
+// Die Wiese liegt dort, wo seit D1834 der Wirtshof steht; geprüft wird der Stand ohne ihn.
+const welt = await ladeSpielwelt('oental', 'dorfheute=1&wirtshof=0');
 const { feld, boden } = welt;
 const { DORFWIESE, blockpflanzen, blockanteil, WIESENNETZE, dorfwiesenAnteil, dorfhalm, dorfsaum } = await import('../src/world/dorfwiese.js');
 const { hofnarbe, narbenstreu, NARBENARTEN, torwegrand, scanwiese, rasenwuchs, SCANARTEN, KRAEUTER } = await import('../src/world/dorfwiese.js');
