@@ -91,7 +91,7 @@ test('Die Rast ist vom kartierten Weg erreichbar und nennt die Torfstecherin', (
 test('Hinterauer schickt zum Aushang und erkennt ein früher gelesenes Fragment nach dem Annehmen an', () => {
   assert.equal(karte.geber, hinterauer.id);
   assert.deepEqual(karte.ziel, { art: 'finde', fragment: hochrunst.id });
-  assert.match(karte.text, /offenen Türflügel.*Lesen Sie.*Norden.*links hinüber zur Diensthütte Hochrunst/);
+  assert.match(karte.text, /offenen Türflügel.*Liest du die.*Norden.*links hinüber zur Diensthütte Hochrunst/);
   assert.equal(hochrunst.leseabstandAmBauwerk, 1.75);
   const alle = [karte, gelege, brut];
   const anzeigen = (staende: Record<string, Auftragsstand>, fragmente: string[]) =>
@@ -105,7 +105,7 @@ test('Hinterauer schickt zum Aushang und erkennt ein früher gelesenes Fragment 
 
 test('Ein früher Sieg liegt vor, während gegebene Kulturen weiter einzeln abgeholt werden', () => {
   assert.deepEqual(brut.ziel, { art: 'regent', regent: brutmutter.id });
-  assert.match(brut.text, /Brutmutter.*Westen.*Gräben.*Süden.*Moor.*mit ihr fertig sind, kommen Sie wieder zu mir/);
+  assert.match(brut.text, /Brutmutter.*Westen.*Gräben.*Süden.*Moor.*mit ihr fertig bist, komm wieder zu mir/);
   assert.deepEqual(brut.belohnung, { torfkern: 1 });
   assert.deepEqual([...brutmutter.reinkulturen].sort(),
     [...Object.keys(karte.belohnung), ...Object.keys(gelege.belohnung), ...Object.keys(brut.belohnung)].sort());

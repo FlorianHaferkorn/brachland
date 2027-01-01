@@ -129,7 +129,7 @@ test('Die Stille schreibt nach dem Sieg „vielleicht“ und zeigt erst nach der
     stand = holeAb({ auftraege: stand, beutel: {} }, schalen)!.auftraege;
     weiter('nach-schalen-feder');
     assert.deepEqual(s.lauf!.fassung.zeilen, frueh ? [
-      { tut: 'Sie schreibt in den Schlamm: War vor dem Moor da. Dann zieht sie Sie am Ärmel ein Stück weiter und zeigt auf eine Spur, drei lange Zehen nach vorn.' },
+      { tut: 'Sie schreibt in den Schlamm: War vor dem Moor da. Dann zieht sie dich am Ärmel ein Stück weiter und zeigt auf eine Spur, drei lange Zehen nach vorn.' },
     ] : [
       { tut: 'Sie schreibt in den Schlamm: War vor dem Moor da. Wenn die Brutwärme aufhört, kommt es vielleicht wieder.' },
       { tut: 'Das „vielleicht“ streicht sie durch. Dann schreibt sie es noch einmal hin.' },
@@ -137,7 +137,7 @@ test('Die Stille schreibt nach dem Sieg „vielleicht“ und zeigt erst nach der
     const annahme = { art: 'auftrag', tat: 'annehmen', auftrag: feder.id };
     const abschluss = { art: 'auftrag', tat: 'abschliessen', auftrag: feder.id };
     assert.deepEqual(s.lauf!.antworten.filter(a => a.folgen?.some(f => f.art === 'auftrag'))
-      .map(a => a.text), [frueh ? '„Ein Kranich?“' : '„Ich sage es Ihnen, wenn die Wärme aufhört.“']);
+      .map(a => a.text), [frueh ? '„Ein Kranich?“' : '„Ich sage es dir, wenn die Wärme aufhört.“']);
     if (!frueh) {
       weiter('ende');
       assert.deepEqual(s.wirkungen, [annahme]);
@@ -151,7 +151,7 @@ test('Die Stille schreibt nach dem Sieg „vielleicht“ und zeigt erst nach der
     weiter('nach-spur-nickt');
     assert.deepEqual(s.wirkungen, frueh ? [annahme, abschluss] : [abschluss]);
     assert.deepEqual(s.lauf!.fassung.zeilen, [
-      { tut: 'Sie nickt, dreimal, viermal. Dann sucht sie in ihrer Tasche und gibt Ihnen eine Wurzel, die scharf riecht, und eine Flasche Wasser.' },
+      { tut: 'Sie nickt, dreimal, viermal. Dann sucht sie in ihrer Tasche und gibt dir eine Wurzel, die scharf riecht, und eine Flasche Wasser.' },
       { tut: 'Neben die Spur schreibt sie: Einer. Bitte außen herum.' },
     ]);
   }

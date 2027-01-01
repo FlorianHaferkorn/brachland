@@ -443,9 +443,9 @@
         "sagt": "Die Alte hat heut früh schon gefragt, warum ich so lang brauch. Ich hab gesagt, weil der Bach so wenig hat."
       }
     ],
-    "abschied": "Da können Sie ihn hinstellen. Danke.",
+    "abschied": "Da kannst du ihn hinstellen. Danke.",
     "ruf": "Langsam, das schwappt!",
-    "abbruch": "Dann lassen Sie ihn halt stehen, ich hol ihn nachher.",
+    "abbruch": "Dann lass ihn halt stehen, ich hol ihn nachher.",
     "nachMerker": "traegt-mit",
     "neben": {
       "abstand": 1.1,
@@ -462,7 +462,7 @@
       ],
       "zeilen": [
         {
-          "sagt": "Tun Sie das bitte weg."
+          "sagt": "Tu das bitte weg."
         }
       ]
     },

@@ -237,14 +237,14 @@ export function MenueSpielstandFrage({ frage, wartet, fehler, abbrechen, bestaet
     <section className={OBERFLAECHE ? "of-frage" : undefined} style={OBERFLAECHE ? undefined : { ...ZEILE, display: 'block', maxWidth: 460, padding: 18 }}>
       <h2 id="spielstand-frage" style={{ marginTop: 0 }}>{titel}</h2>
       <p id="spielstand-folge">{fortsetzen
-        ? `Sie wechseln von Platz ${frage.quelle} zu Platz ${frage.platz}.${frage.region ? ` Zuletzt angezeigt: ${frage.region}.` : ''}`
+        ? `Du wechselst von Platz ${frage.quelle} zu Platz ${frage.platz}.${frage.region ? ` Zuletzt angezeigt: ${frage.region}.` : ''}`
         : leerstart
           ? OBERFLAECHE ? `Spielstand auf Platz ${frage.quelle} bleibt erhalten.`
-            : `Auf Platz ${frage.platz} ein neues Spiel beginnen? Ihr bisheriges Spiel bleibt auf Platz ${frage.quelle}.`
+            : `Auf Platz ${frage.platz} ein neues Spiel beginnen? Dein bisheriges Spiel bleibt auf Platz ${frage.quelle}.`
           : <>{neu ? 'Ist der Platz belegt, wird der bisherige Stand durch ein neues Spiel ersetzt.'
           : OBERFLAECHE ? (frage.aktiv ? 'Der Spielstand geht verloren. Das Spiel startet neu.' : 'Der Spielstand geht verloren.')
           : 'Dadurch wird der Spielstand auf diesem Platz gelöscht.'}{' '}
-          {!OBERFLAECHE && (frage.stufe === 1 ? 'Möchten Sie fortfahren?' : 'Bestätigen Sie die Aktion für diesen Platz.')}</>}</p>
+          {!OBERFLAECHE && (frage.stufe === 1 ? 'Möchtest du fortfahren?' : 'Bestätige die Aktion für diesen Platz.')}</>}</p>
       {fehler && <p id="spielstand-fehler" role="alert" style={{ color: '#ffceb9' }}>{fehler}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <button type="button" style={MENUEKNOPF} data-menue-fokus="abbrechen" disabled={wartet}

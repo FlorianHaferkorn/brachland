@@ -13,7 +13,7 @@
         12.11712
       ],
       "blick": 30,
-      "text": "Sie siebt Asche in ein Tuch und redet dabei mit dem Küster über Dahlien. Als Sie dazukommen, reden die beiden weiter. Nach einer Weile hält sie Ihnen das Sieb hin. Es sind Knochen drin, kleine, von Mäusen.",
+      "text": "Sie siebt Asche in ein Tuch und redet dabei mit dem Küster über Dahlien. Als du dazukommst, reden die beiden weiter. Nach einer Weile hält sie dir das Sieb hin. Es sind Knochen drin, kleine, von Mäusen.",
       "bis": {
         "art": "finde",
         "fragment": "sterbebuch"
@@ -26,7 +26,7 @@
         12.124172
       ],
       "blick": -120,
-      "text": "Sie sitzt barfuß im Gras, wo es warm ist. „Der Zähler hat mir von Ihnen erzählt“, sagt sie, „er hat auch eine Zahl gesagt. Die hab ich vergessen. Passen Sie auf, da vorn bricht man ein.“",
+      "text": "Sie sitzt barfuß im Gras, wo es warm ist. „Der Zähler hat mir von dir erzählt“, sagt sie, „er hat auch eine Zahl gesagt. Die hab ich vergessen. Pass auf, da vorn bricht man ein.“",
       "bis": {
         "art": "regent",
         "regent": "werksleib"
@@ -39,7 +39,7 @@
         12.120619
       ],
       "blick": 160,
-      "text": "Sie hat das Sieb umgedreht und sitzt darauf. „Da drüben fragt Sie gleich einer was“, sagt sie. „Sie müssen nicht antworten.“ Dann muss sie husten, länger, und winkt ab, als Sie näher kommen."
+      "text": "Sie hat das Sieb umgedreht und sitzt darauf. „Da drüben fragt dich gleich einer was“, sagt sie. „Du musst nicht antworten.“ Dann muss sie husten, länger, und winkt ab, als du näher kommst."
     }
   ]
 }

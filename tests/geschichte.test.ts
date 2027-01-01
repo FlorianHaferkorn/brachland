@@ -95,7 +95,7 @@ async function durchgang() {
   assert(endenAktiv(ENDEN, suche));
   assert.equal(ENDEN.ort.region, regionen.at(-1));
   const fundorte = new Set<string>(), enden = new Set<string>(), knoten = new Set<string>();
-  const probenhinweis = 'Das Speisewasser, das Winterhaar und die Stammkarte heben Sie auf. Wenn er tot ist, werden die anderen Tiere damit wieder gesund.';
+  const probenhinweis = 'Das Speisewasser, das Winterhaar und die Stammkarte hebst du auf. Wenn er tot ist, werden die anderen Tiere damit wieder gesund.';
   const heizer = je.get('wo-der-dachs-war')?.geber;
   let vorDemWerksleib: Fassung | undefined;
   const heizerlagen = new Set<string>();

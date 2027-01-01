@@ -3,10 +3,10 @@
   "region": "oental",
   "geber": "werk-schichtbuch",
   "titel": "Das stehende Wasser",
-  "text": "Seit dem Frühjahr läuft das Wasser vom Wehr her in die falsche Richtung. Ich hab beide Pumpen getauscht, geholfen hat es nichts. Gehen Sie vom Werkstor nach Nordwesten zum Stauwehr und sagen Sie mir, was Sie dort sehen. Ich kann hier nicht weg, ich schreibe auf, wann die Hunde vorbeikommen.",
+  "text": "Seit dem Frühjahr läuft das Wasser vom Wehr her in die falsche Richtung. Ich hab beide Pumpen getauscht, geholfen hat es nichts. Geh vom Werkstor nach Nordwesten zum Stauwehr und sag mir, was du dort siehst. Ich kann hier nicht weg, ich schreibe auf, wann die Hunde vorbeikommen.",
   "ziel": { "art": "finde", "fragment": "stauwehr" },
   "belohnung": { "quellwasser": 2, "kraeutersud": 2 },
   "questsprache": {
-    "text": "Seit dem Frühjahr läuft das Wasser vom Wehr her in die falsche Richtung. Ich hab beide Pumpen getauscht, geholfen hat es nichts. Gehen Sie vom Werkstor nach Nordwesten zum Stauwehr und sagen Sie mir, was Sie dort sehen. Ich kann hier nicht weg, ich schreibe auf, wann die Hunde vorbeikommen."
+    "text": "Seit dem Frühjahr läuft das Wasser vom Wehr her in die falsche Richtung. Ich hab beide Pumpen getauscht, geholfen hat es nichts. Geh vom Werkstor nach Nordwesten zum Stauwehr und sag mir, was du dort siehst. Ich kann hier nicht weg, ich schreibe auf, wann die Hunde vorbeikommen."
   }
 }

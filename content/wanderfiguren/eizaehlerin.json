@@ -13,7 +13,7 @@
         12.046013
       ],
       "blick": -143,
-      "text": "Sie sitzt zwischen elf Steinen und dreht einen um, sobald der Wind wechselt. „Unten im Tal zählt der andere, hier zähle ich“, sagt sie. „Sie können sich hersetzen. Aber leise, bitte.“",
+      "text": "Sie sitzt zwischen elf Steinen und dreht einen um, sobald der Wind wechselt. „Unten im Tal zählt der andere, hier zähle ich“, sagt sie. „Du kannst dich hersetzen. Aber leise, bitte.“",
       "bis": {
         "art": "finde",
         "fragment": "leere-schalen"
@@ -26,7 +26,7 @@
         12.048152
       ],
       "blick": -143,
-      "text": "„Das Brett hab ich hingelegt“, sagt sie, „vor vier Wintern. Bei zehn hat einer nachgeholfen, die sind zu früh gekommen. Die elfte war pünktlich.“ Was Sie jetzt damit anfangen sollen, sagt sie nicht dazu.",
+      "text": "„Das Brett hab ich hingelegt“, sagt sie, „vor vier Wintern. Bei zehn hat einer nachgeholfen, die sind zu früh gekommen. Die elfte war pünktlich.“ Was du jetzt damit anfangen sollst, sagt sie nicht dazu.",
       "bis": {
         "art": "regent",
         "regent": "brutmutter"
@@ -39,7 +39,7 @@
         12.052898
       ],
       "blick": 49,
-      "text": "Sie hält sich ein Ei ans Ohr und legt es wieder hin. Von innen klopft es. „Da hilft man jetzt nicht“, sagt sie. Dann schaut sie auf Ihren Arm, so wie der andere im Tal.",
+      "text": "Sie hält sich ein Ei ans Ohr und legt es wieder hin. Von innen klopft es. „Da hilft man jetzt nicht“, sagt sie. Dann schaut sie auf deinen Arm, so wie der andere im Tal.",
       "ab": {
         "art": "heile",
         "regent": "brutmutter"
@@ -61,13 +61,13 @@
         12.045705
       ],
       "blick": -139,
-      "text": "Die elf Steine liegen alle mit der nassen Seite nach oben. „Sie waren überall“, sagt sie, „das hätte nicht sein müssen.“ Danach zählt sie weiter, und Sie stehen halt daneben."
+      "text": "Die elf Steine liegen alle mit der nassen Seite nach oben. „Du warst überall“, sagt sie, „das hätte nicht sein müssen.“ Danach zählt sie weiter, und du stehst halt daneben."
     }
   ],
   "questsprache": {
     "stationen": {
       "2": {
-        "text": "Sie hält sich ein Ei ans Ohr und legt es wieder hin. Von innen klopft es. „Da hilft man jetzt nicht“, sagt sie. Dann schaut sie auf Ihren Arm."
+        "text": "Sie hält sich ein Ei ans Ohr und legt es wieder hin. Von innen klopft es. „Da hilft man jetzt nicht“, sagt sie. Dann schaut sie auf deinen Arm."
       }
     }
   }

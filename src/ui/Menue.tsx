@@ -191,7 +191,7 @@ function Feldkarte(p: Pick<MenueProps, 'welt' | 'region' | 'ziel' | 'wegtext'> &
             display: 'flex', gap: '6px 12px', flexWrap: 'wrap', justifyContent: 'center',
             fontSize: 12, color: FARBE.text, lineHeight: 1.4,
           }}>
-            <Legende farbe="#3fd9a0" text="Sie" />
+            <Legende farbe="#3fd9a0" text="Du" />
             <Legende farbe="#7fc8a0" text="Zuflucht" />
             <Legende farbe="#c8a86b" text="Ort" />
             <Legende farbe="#8a93c8" text={`Fundstück (${marken.filter(m => m.art === 'fund').length} von ${[...FRAGMENTE.values()].filter(f => !p.region || f.region === p.region).length})`} />
@@ -199,7 +199,7 @@ function Feldkarte(p: Pick<MenueProps, 'welt' | 'region' | 'ziel' | 'wegtext'> &
             {p.ziel && <Legende id="karten-auftragsziel" farbe="#e0743f" text={p.ziel.name} lesefokus />}
           </div>
           <div id="karten-lesehinweis" className="feldbuch-kartenhinweis" style={{ fontSize: 11, color: FARBE.text, lineHeight: 1.4 }}>
-            Eingezeichnet ist nur, was Sie selbst gefunden haben. Kein Schnellreisen —
+            Eingezeichnet ist nur, was du selbst gefunden hast. Kein Schnellreisen —
             der Weg ist die Region.
           </div>
         </div>

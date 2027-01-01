@@ -3,10 +3,10 @@
   "region": "fahlmoos",
   "geber": "torfhuette-stecherin",
   "titel": "Wenn die Brutwärme nachlässt",
-  "text": "Da drüben dampft der Torf sogar im Winter. Wenn das einmal aufhört mit der Wärme, dann sagen Sie es mir.",
+  "text": "Da drüben dampft der Torf sogar im Winter. Wenn das einmal aufhört mit der Wärme, dann sag es mir.",
   "ziel": { "art": "heile", "regent": "brutmutter" },
   "belohnung": {},
   "questsprache": {
-    "text": "Letzten Winter hat es überall Schnee gehabt, bloß da hinten nicht. Am langen Stich war ich seit zwei Jahren nicht mehr. Sagen Sie mir, wenn der Torf wieder kalt ist?"
+    "text": "Letzten Winter hat es überall Schnee gehabt, bloß da hinten nicht. Am langen Stich war ich seit zwei Jahren nicht mehr. Sagst du mir, wenn der Torf wieder kalt ist?"
   }
 }
