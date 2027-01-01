@@ -52,6 +52,8 @@ export async function hautdetail(d) {
   const { data: F, info: { width: B, height: H } } = await roh(m.getBaseColorTexture()), { data: R, info } = await roh(m.getNormalTexture()); if (info.width !== B || info.height !== H) throw new Error('Kartengröße der Haut');
   const gelenk = d.getRoot().listSkins()[0].listJoints(), ort = Object.fromEntries(gelenk.map(j => [j.getName(), V(...j.getWorldTranslation())])), J = t.getAttribute('JOINTS_0'), G = t.getAttribute('WEIGHTS_0'), P = t.getAttribute('POSITION');
   const hoehe = new Map(), farbe = new Map();
+  // Die Eckfarbe trug den Schatten eines geschlossenen Ärmels, 3 cm über dem Handgelenk nur noch 40 %. Am Tresen ist die Manschette offen, dort bleibt rund die Hälfte davon.
+  { const C = t.getAttribute('COLOR_0').clone(); for (let i = 0; i < P.getCount(); i++) { const g = G.getElement(i, []), k = J.getElement(i, [])[g.indexOf(Math.max(...g))]; if (/^(lowerarm|unterarm_ende|hand)/.test(gelenk[k].getName())) C.setElement(i, C.getElement(i, []).map((x, j) => j < 3 ? Math.sqrt(x) : x)); } t.setAttribute('COLOR_0', C); }
   for (const s of ['l', 'r']) {
     const o = n => ort[`${n}_${s}`], hand = o('hand'), hin = o('middle_01').clone().sub(hand), quer = o('pinky_01').clone().sub(o('index_01'));
     // Handrücken aus der Händigkeit: Rechte Hand flach, Finger voraus, Zeigefinger links, dann zeigt er nach oben.
@@ -61,18 +63,26 @@ export async function hautdetail(d) {
     zug.push([zug[0][2], [(zug[0][3][0] + zug[1][2][0]) / 2, (zug[0][3][1] + zug[1][2][1]) / 2], zug[1][3]]); // Querast
     const zuZug = (x, y) => { let b = 1; for (const l of zug) for (let i = 1; i < l.length; i++) { const [ax, ay] = l[i - 1], dx = l[i][0] - ax, dy = l[i][1] - ay, u = T.MathUtils.clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1); b = Math.min(b, Math.hypot(x - ax - u * dx, y - ay - u * dy)); } return b; };
     const glieder = FINGER.flatMap(f => [['_01', .0075, 0], ['_02', .006, 1], ['_03', .0045, 1]].map(([k, w, falten], i) => ({ p: o(f + k), w, falten, r: o(f + (i < 2 ? `_0${i + 2}` : '_03')).clone().sub(o(f + (i < 2 ? k : '_02'))).normalize() }))).concat([{ p: o('thumb_02'), w: .007, falten: 1, r: o('thumb_03').clone().sub(o('thumb_02')).normalize() }, { p: o('thumb_03'), w: .006, falten: 1, r: o('thumb_03').clone().sub(o('thumb_02')).normalize() }]);
-    const eigen = new Set(gelenk.flatMap((j, k) => j.getName().endsWith('_' + s) && /^(hand|lowerarm|index|middle|ring|pinky|thumb)/.test(j.getName()) ? [k] : [])), meine = i => { const g = G.getElement(i, []), k = g.indexOf(Math.max(...g)); return eigen.has(J.getElement(i, [])[k]); };
+    const eigen = new Set(gelenk.flatMap((j, k) => j.getName().endsWith('_' + s) && /^(hand|lowerarm|unterarm_ende|index|middle|ring|pinky|thumb)/.test(j.getName()) ? [k] : [])), meine = i => { const g = G.getElement(i, []), k = g.indexOf(Math.max(...g)); return eigen.has(J.getElement(i, [])[k]); };
+    // Unterarm und Hand kommen aus zwei Karten, am Handgelenk stand eine Farbkante. Der Unterarm bekommt den Ton der Hand, gemessen auf dem Handrücken und je 9 mm beidseits der Naht.
+    const naht = { arm: [0, 0, 0, 0], hand: [0, 0, 0, 0] }, armknochen = new Set(gelenk.flatMap((j, k) => /^(lowerarm|unterarm_ende)/.test(j.getName()) ? [k] : [])), amArm = e => armknochen.has(J.getElement(e[0], [])[(g => g.indexOf(Math.max(...g)))(G.getElement(e[0], []))]);
+    for (const [k, nimm] of [['arm', e => e.every(meine) && amArm(e)], ['hand', e => e.every(meine) && !amArm(e)]]) flaeche(t, B, H, nimm, (i, p, n) => { if (Math.abs(eben(p)[0]) > .009 || n.dot(ruecken) < .35) return; for (let j = 0; j < 3; j++) naht[k][j] += linear(F[3 * i + j] / 255); naht[k][3]++; });
+    const gleich = [0, 1, 2].map(j => naht.hand[j] / naht.hand[3] * naht.arm[3] / naht.arm[j]); console.log('Ton am Handgelenk', s, gleich.map(x => x.toFixed(2)).join(' '));
+    const unterarm = new Set(); flaeche(t, B, H, e => e.every(meine) && amArm(e), i => unterarm.add(i));
+    // Nägel: im Bestand weiß mit hellem Rand. Auf haltung-wirt sind sie kaum heller als die Haut.
+    const kuppen = [...FINGER, 'thumb'].map(f => o(f + '_04_leaf')).filter(Boolean), haut = [0, 0, 0, 0]; flaeche(t, B, H, e => e.every(meine) && !amArm(e), (i, p) => { if (eben(p)[0] < laenge) return; for (let j = 0; j < 3; j++) haut[j] += linear(F[3 * i + j] / 255); haut[3]++; });
+    const hautton = [0, 1, 2].map(j => haut[j] / haut[3]);
     flaeche(t, B, H, e => e.every(meine), (i, p, n, mass) => {
       const aussen = stufe(-.05, .45, n.dot(ruecken)), [x, y] = eben(p), fl = stufe(-.03, .005, x) * (1 - stufe(laenge - .022, laenge - .006, x)), vorn = stufe(laenge - .015, laenge + .03, x), c = HANDTON.map((k, j) => k * (1 + (FINGERTON[j] - 1) * vorn)); let z = 0;
       const ader = aussen * fl * glocke(zuZug(x, y), .0011), sehne = aussen * fl * stufe(.02, .05, x) * Math.max(...kn.map(k => glocke(y - k[1] * x / k[0], .0022)));
-      z += .0004 * ader + .0003 * sehne; const kalt = .55 * ader; c[0] *= 1 - .20 * kalt; c[1] *= 1 - .06 * kalt; c[2] *= 1 + .04 * kalt; for (let j = 0; j < 3; j++) c[j] *= 1 + .05 * sehne;
+      z += .0007 * ader + .0005 * sehne; const kalt = .55 * ader; c[0] *= 1 - .20 * kalt; c[1] *= 1 - .06 * kalt; c[2] *= 1 + .04 * kalt; for (let j = 0; j < 3; j++) c[j] *= 1 + .05 * sehne;
       for (const g of glieder) {
         const r = p.clone().sub(g.p), l = r.dot(g.r), w = aussen * glocke(l, g.w) * glocke(r.addScaledVector(g.r, -l).length(), .013); if (w < .01) continue;
         c[1] *= 1 - .12 * w; c[2] *= 1 - .12 * w; if (g.falten) { const f = Math.max(0, Math.sin(l / .0019 * Math.PI + 1.3 * wolke(p.x * 300, p.y * 300))) ** 4 * w; z -= .0003 * f; for (let j = 0; j < 3; j++) c[j] *= 1 - .28 * f; } else z += .0008 * w;
       }
       // Schmutz: feine Wolken, zu den Fingerkuppen und an den Handkanten dichter. Dunkel und gelblich, nicht schwarz.
       const weit = stufe(laenge + .02, laenge + .075, x), dreck = stufe(.46, .82, .6 * wolke(p.x * 160 + 9, (p.y + p.z) * 160) + .4 * wolke(p.x * 620, (p.y - p.z) * 620)) * (.15 + .13 * weit), ton = .93 + .14 * wolke(p.x * 90, (p.y + p.z) * 90);
-      [1, 1.06, 1.12].forEach((k, j) => { c[j] *= (1 - dreck * k) * ton; }); farbe.set(i, c); hoehe.set(i, [z, mass]);
+      [1, 1.06, 1.12].forEach((k, j) => { c[j] *= (1 - dreck * k) * ton; }); if (unterarm.has(i)) for (let j = 0; j < 3; j++) c[j] *= gleich[j]; if (kuppen.some(k => k.distanceTo(p) < .019)) { const q = [0, 1, 2].map(j => linear(F[3 * i + j] / 255)), hell = (q[1] + q[2]) / (hautton[1] + hautton[2]), zu = stufe(1.12, 1.5, hell); for (let j = 0; j < 3; j++) c[j] *= 1 + zu * (1.12 * hautton[j] / q[j] - 1); } farbe.set(i, c); hoehe.set(i, [z, mass]);
     });
   }
   // Hals: zwei Hautstränge von der Kinnseite zur Grube und drei Querfalten (g150-wirt-vorn-01).

@@ -8,7 +8,7 @@ import { auswahl, hoertZu, neueFolge, sanft, type Phase } from '../bewohner/lebe
 import { LAGE } from '../bewohner/gang.js';
 import { blickWinkel } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
-import { halteNaht, lebendigClips, liesClips, platzfest, tischErreichbar, type Clipdaten, type Handanlage } from './lebendigclips.js';
+import { halteNaht, lebendigClips, liesClips, platzfest, tischErreichbar, tresenvorbild, type Clipdaten, type Handanlage } from './lebendigclips.js';
 import PLAN from '../../content/lebendig.json';
 import { leseBindung } from './koerpermass.js';
 
@@ -78,16 +78,51 @@ function handhalt(scene: T.Object3D) {
   };
 }
 
+/** D1844: Wie beim Armzug den gebackenen Versatz vor dem Skinning
+ * anwenden. Nur das eigene Netz der Tresenaufnahme trägt die zusätzliche
+ * Form. Der gemeinsame Vorrat für draußen bleibt unberührt. */
+export function tresenform(scene: T.Object3D) {
+  const netz = scene.getObjectByName('SchneiderKleid');
+  if (!(netz instanceof T.SkinnedMesh)) return;
+  const g = netz.geometry, formen = g.morphAttributes.position, feld = g.getAttribute('_tresen');
+  if (!feld || !formen || !g.userData.aermelEigen) return;
+  const nr = g.userData.tresenform ?? formen.length;
+  if (nr === formen.length) {
+    const d = new Float32Array(feld.count * 3);
+    for (let i = 0; i < feld.count; i++) for (let j = 0; j < 3; j++)
+      d[3*i+j] = feld.getComponent(i,j) * feld.getW(i) / 1e7;
+    formen.push(new T.BufferAttribute(d, 3));
+    // Dieselbe Einblendung für die im Fall geglätteten Normalen.
+    // Ältere Formen ohne Normalen teilen sich ein einziges Nullfeld.
+    const n = g.getAttribute('_falln');
+    if (n) {
+      const leer = new T.BufferAttribute(new Float32Array(d.length), 3);
+      const glatt = new Float32Array(d.length);
+      for (let i = 0; i < n.count; i++) if (n.getW(i)) {
+        for (let j = 0; j < 3; j++) glatt[3*i+j] = n.getComponent(i,j)/127 - g.attributes.normal.getComponent(i,j);
+      }
+      g.morphAttributes.normal = Array(nr).fill(leer).concat(new T.BufferAttribute(glatt, 3));
+    }
+    g.userData.tresenform = nr;
+  }
+  const gewichte = netz.morphTargetInfluences!;
+  gewichte[nr] = 0;
+  return (anteil: number) => { gewichte[nr] = anteil; };
+}
+
 /** Einheitliches Raster, deshalb keine Suche nach Schlüsseln beim Abspielen.
  * An der Naht zwei aufgezeichnete Posen, beim Losgehen die Mixerpose beimischen. */
 export function baueAufnahme(daten: Clipdaten, scene: T.Object3D, bank: T.AnimationClip[], id: string, innen: boolean, tisch?: number, werk?: Werkstatt) {
-  const anlage = (PLAN.bewohner as Record<string, { handanlage?: Handanlage }>)[id]?.handanlage, halt = anlage?.tresen && tisch !== undefined ? handhalt(scene) : undefined;
+  const anlage = (PLAN.bewohner as Record<string, { handanlage?: Handanlage }>)[id]?.handanlage, halt = anlage?.tresen && tisch !== undefined ? handhalt(scene) : undefined, vorbild = tresenvorbild(anlage, tisch);
   const passend = lebendigClips(daten, scene, bank, auswahl(id, innen), tisch, anlage).filter(c => tischErreichbar(c) && platzfest(c));
   werk?.binde(scene, passend);
   const clips = passend.filter(c => werk ? werk.erlaubt(c.name) : !c.name.startsWith('62_'));
   const folge = neueFolge(id, innen, Object.fromEntries(clips.map(c => [c.name, daten.clips[c.name]])));
   if (!folge) return null;
+  const stoff = vorbild && innen && id === 'dorf-wirt' ? tresenform(scene) : undefined;
   const blicke = blickZu(scene), ziel = new T.Vector3();
+  // D1844: Die Haltung ist mit kleineren Händen gelöst. Das Maß sitzt am Handknochen, damit Fingergelenke und Haut zusammenbleiben.
+  const handmass = vorbild?.handmass ?? 1, haende = handmass === 1 ? [] : ['hand_l', 'hand_r'].map(n => scene.getObjectByName(n)!.scale);
   const spuren = new Map(clips.map(c => [c.name, c.tracks]));
   const becken = scene.getObjectByName('pelvis')!.position, vorher = becken.clone();
   const gelenke = clips[0].tracks.slice(1).map(t => {
@@ -111,6 +146,8 @@ export function baueAufnahme(daten: Clipdaten, scene: T.Object3D, bank: T.Animat
   return {
     loese() {
       if (!gestellt) return;
+      stoff?.(0);
+      for (const m of haende) m.setScalar(1);
       becken.copy(vorher);
       for (const k of gelenke) k.q.copy(k.alt);
       gestellt = false;
@@ -135,8 +172,10 @@ export function baueAufnahme(daten: Clipdaten, scene: T.Object3D, bank: T.Animat
       ziel.copy(gegenueber);
       if (!innen) ziel.y += AKTION.augenhoehe;
       halt?.merke();
-      blicke(ziel, phase, gewicht);
+      if (!vorbild) blicke(ziel, phase, gewicht); // D1844: Im Zielbild ist der Kopf dem Gast schon zugewandt.
       halt?.setze();
+      stoff?.(gewicht);
+      for (const m of haende) m.setScalar(T.MathUtils.lerp(1, handmass, gewicht));
       werk?.schritt(phase);
       gestellt = true;
       return phase;

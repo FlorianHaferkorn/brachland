@@ -28,7 +28,7 @@ import { altere, fadenlauf, nagelschritte, naegel, neigung, putzflaeche, rauschk
 import { mulberry } from './wandschaden.js';
 
 /** Wie ein Stoff aussieht und liegt. `muster`: 1 Streifen, 2 Karo in der Farbe `streif`. `mass` streckt das Modell, `tief: -1` spiegelt es für einen zweiten Faltenwurf. */
-export interface Tuchwahl { gewebe?: Gewebe; /** Fadenstärke, 1.8 = Loden der Remise. */ grob?: number; muster?: 0 | 1 | 2 | 3; streif?: number; flicken?: number; mass?: [number, number, number]; tief?: -1 }
+export interface Tuchwahl { gewebe?: Gewebe; /** Fadenstärke, 1.8 = Loden der Remise. */ grob?: number; muster?: 0 | 1 | 2 | 3 | 4; streif?: number; flicken?: number; mass?: [number, number, number]; tief?: -1 }
 /** Stellplatz eines Modells; bei `tuch/…` dazu die Farbe des Stoffs. */
 export type Platz = [name: string, x: number, y: number, z: number, winkel?: number, farbe?: number, wie?: Tuchwahl];
 /** Lage eines Modells im Raum, ohne die Neigung des Hauses (`stand`). */

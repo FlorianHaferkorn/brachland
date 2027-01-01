@@ -9,7 +9,7 @@ import { Bewohner, Ort } from '../../src/data/schema.js';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, gestaltPfad, HELD_CLIPS } from '../../src/spieler/held.js';
 import { haltungFuer, menschlicheMasse } from '../../src/spieler/koerpermass.js';
 import { bereiteGelenke, stelleGelenke } from '../../src/spieler/gelenkbindung.js';
-import { TRESEN, WERKBANK } from '../../src/world/stube.js';
+import { tresenhoehe, WERKBANK } from '../../src/world/stube.js';
 import { drehtMit } from '../../src/spieler/unterarm.js';
 
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -18,6 +18,8 @@ lader.register(parser => {
   return { name: 'Standprobe' };
 });
 const lade = (pfad: string) => lader.parseAsync(Uint8Array.from(readFileSync('public' + pfad)).buffer, '');
+/** Ein einzelnes Figurenpaket ohne Bilder, etwa das Tresenkleid (D1844). */
+export const ladePaket = async (pfad: string) => (await lader.parseAsync(Uint8Array.from(readFileSync(pfad)).buffer, '')).scene;
 let bank: Promise<T.AnimationClip[]> | undefined;
 const personen = ['dorf-wirt', 'dorf-alte', 'dorf-bursche', 'dorf-magd', 'dorf-schmied', 'dorf-foerster'];
 
@@ -238,7 +240,7 @@ async function vergleiche(id: string) {
   const mm = (x: number) => +(x * 1000).toFixed(1);
   const winkel = (x: number) => +x.toFixed(1);
   const tresen = process.argv.includes('--draussen') ? undefined
-    : haltung === 'werkbank' ? WERKBANK.hoehe : haltung === 'tresen' ? TRESEN.hoehe : undefined;
+    : haltung === 'werkbank' ? WERKBANK.hoehe : haltung === 'tresen' ? tresenhoehe(process.argv.includes('--schneider')) : undefined;
   const zeilen = [];
   let fehler = false;
   for (const stand of ['Ruhe', 'bisher', 'neu'] as const) {

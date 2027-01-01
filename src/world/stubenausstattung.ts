@@ -1,6 +1,7 @@
 /** D1647–D1649. Tragende Teile und Ausstattung, alle Maße in m als Setzung.
  * Ursprung unter den Füßen der Figur bzw. neben der Mitte des Feldbetts. */
-import { FEILE, TRESEN, WERKBANK, feilenteile } from './stube.js';
+import { SCHNEIDER_AN } from '../spieler/schneiderstoff.js';
+import { FEILE, TRESEN, WERKBANK, feilenteile, tresenhoehe } from './stube.js';
 import * as THREE from 'three';
 import { stoff, type Stubenbau } from './stubenbau.js';
 
@@ -121,7 +122,7 @@ function tisch(b: Stubenbau, y: number, z: number, breite: number, tiefe: number
 }
 
 export function schenke(b: Stubenbau) {
-  const y = TRESEN.hoehe;
+  const y = tresenhoehe(SCHNEIDER_AN);
   tisch(b, y, TRESEN.mitte, 2.12, TRESEN.tiefe, true);
   const chrom = stoff(0xb8b8b2, .26, .69), bakelit = stoff(0x1d1b19, .29);
   rohr(b, chrom, .032, [[.438, y, .428], [.438, 1.335, .428], [.429, 1.382, .428],

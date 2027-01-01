@@ -5,11 +5,12 @@
  * Alle Längen in m im Binderaum, vorn −Z.
  */
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
-import { compactPrimitive } from '@gltf-transform/functions';
+import { compactPrimitive, quantize } from '@gltf-transform/functions';
 import * as T from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { BAUTEN } from '../../src/spieler/koerpermass.ts';
@@ -23,10 +24,10 @@ import { koerperweg } from './koerperweg.mjs';
 import { fernform, kopfform, kopforte } from './kopfform.mjs';
 import { KNOEPFE, LOECHER, knopfloecher, setzeKnoepfe, traeger } from './knopfleiste.mjs';
 import { taschen } from './taschen.mjs';
-import { aermelstand, bereit, einkleiden, fernfassung, io, karten, knoten, matrizen, netz, normiere, rueckbindung, schnitt, skelett, trenneStiefel, vektor, vorbereiten } from './einkleiden.mjs';
+import { aermelstand, bereit, einkleiden, fernfassung, io, karten, knoten, matrizen, netz, normiere, rueckbindung, schnitt, skelett, trenneStiefel, vektor, vorbereiten, vereinfache } from './einkleiden.mjs';
 
 const HELD = 'public/figuren/held/', BAU = 'wirtSchneider', LAGER = '.cache/schneiderei/';
-/** Der Wirt misst 1,70 statt 1,83 m (content/koerpergroessen.json). Höhen aus den Bauten vor der Umstellung gelten mal MAL. */
+/** Der Wirt misst mit dem kleineren Kopf 1,666 m (content/koerpergroessen.json). Höhen aus den Bauten vor der Umstellung gelten mal MAL. */
 const MAL = BAUTEN[BAU].mal ?? 1;
 const ziel = process.argv[2] ?? '.cache/schneiderei/wirt', stoffe = process.argv[3] ?? '.cache/schneiderei/wirt-kleid/tragbar';
 
@@ -37,6 +38,15 @@ const HAERTE = .7;
 const VORLAGE = 'docs/bilder/zielbild/g150-wirt-ganz-01.jpg';
 /** Sohle als Zeile der Vorlage und Meter je Bildpunkt bei 1,70 m (tools/mess/koerperbild.json). */
 const SOHLE = 1114, BILDPUNKT = .001646;
+/** D1844: Die Vorderseite liegt näher an der Kamera als die Körpermitte. Knöpfe, Taschen und Abnutzung saßen deshalb 13 Bildpunkte zu hoch. */
+const VORN = 1101;
+/** D1844, je Bildzeile von g150-wirt-ganz-01: Vorderkante und Seite der Weste zur Mitte hin, in Bildpunkten. */
+const WESTE = {
+  m: { kante: [[285, 7], [320, 10], [345, 14], [400, 7], [450, 6], [500, 7], [520, 12], [540, 18], [592, 15]], seite: [[255, 11], [300, 9], [345, 8], [375, 0], [525, 0], [550, 12], [592, 9]] },
+  p: { kante: [[285, 0], [320, 5], [345, 9], [400, 6], [450, 7], [500, 5], [520, 8], [540, 11], [592, 11]], seite: [[255, 5], [300, 2], [345, 2], [375, 0], [525, 0], [550, 12], [592, 9]] },
+};
+/** D1844: So weit reichen Manschette und Hosensaum in der Vorlage weiter nach unten. Der Saum liegt vorn auf dem Rist, hinten tiefer (Meter über der Sohle). */
+const AERMELLAENGE = .041, SAUM = { vorn: .1, hinten: .085 };
 const UMRISS = {
   'weste-m': [[268, 322, 352], [300, 318, 384], [350, 317, 393], [400, 315, 389], [450, 314, 382], [500, 311, 374], [550, 311, 366], [578, 330, 358]],
   'weste-p': [[268, 510, 543], [300, 482, 545], [350, 473, 549], [400, 477, 550], [450, 483, 551], [500, 489, 552], [550, 501, 553], [578, 506, 534]],
@@ -47,6 +57,11 @@ const UMRISS = {
 const AERMEL = {
   'aermel-m': [[291, 291, 320], [322, 277, 319], [366, 263, 316], [411, 251, 313], [455, 242, 309], [499, 236, 307], [544, 234, 306], [584, 245, 307]],
   'aermel-p': [[291, 548, 577], [322, 549, 590], [366, 551, 606], [411, 551, 615], [455, 555, 624], [499, 558, 629], [544, 559, 633], [584, 566, 622]],
+};
+/** D1844 · [Zeile der Vorlage, fehlende mm je Seite außen], gemessen mit `rand` aus koerperbild.ts gegen den freigestellten Umriss des Fotos. */
+const WEITE = {
+  arm: [[470, 0], [506, 6], [528, 12], [550, 25], [572, 18], [590, 6], [632, 5]],
+  hose: [[575, 0], [612, 7], [700, 7], [726, 9], [770, 18], [814, 22], [925, 22], [968, 16], [1034, 10]],
 };
 const linie = (tab, y) => {
   let k = 1; while (k < tab.length - 1 && tab[k][0] < y) k++;
@@ -105,10 +120,10 @@ function bildlage(teil, P, ids) {
   // Über 5 cm gemittelt und dazwischen linear, sonst springt das Bild an jeder Zeile.
   const reihe = k => { let a = 0, b = 0, n = 0; for (let j = -2; j <= 2; j++) { const q = raster.get(k + j); if (q) { a += q[0]; b += q[1]; n++; } } return n ? [a / n, b / n] : null; };
   const rand = y => { const k = Math.floor(y * 100), t = y * 100 - k, u = reihe(k) ?? reihe(k + 1), o = reihe(k + 1) ?? u; return [u[0] + t * (o[0] - u[0]), u[1] + t * (o[1] - u[1])]; };
-  const zeile = y => SOHLE - y / BILDPUNKT;
+  const zeile = y => VORN - y / BILDPUNKT;
   const ort = p => { const y = T.MathUtils.clamp(zeile(p.y), tab[0][0], tab.at(-1)[0]), [l, r] = linie(tab, y), [a, b] = rand(p.y); return [T.MathUtils.clamp(T.MathUtils.mapLinear(p.x, b, a, l, r), l + 2, r - 2), y]; };
   /** Umkehrung, nur Weste. */
-  const lage = (x, z) => { const y = (SOHLE - z) * BILDPUNKT, [l, r] = linie(tab, z), [a, b] = rand(y); return [T.MathUtils.mapLinear(x, l, r, b, a), y]; };
+  const lage = (x, z) => { const y = (VORN - z) * BILDPUNKT, [l, r] = linie(tab, z), [a, b] = rand(y); return [T.MathUtils.mapLinear(x, l, r, b, a), y]; };
   return { ort, lage };
 }
 
@@ -188,11 +203,13 @@ async function abrieb(P, N, uv, I, bahnen, { farbe, orm, normale, breite }, entf
  * getragenen Flanells: In der Stube wirkten die Arme aufgeblasen. Die Helligkeit der Vorlage ohne ihren weichen Verlauf gilt als Höhe,
  * um den Arm gewickelt, hinten gespiegelt (dafür gibt es kein Bild). Liefert je Punkt Höhe in m und Helligkeit gegen die Umgebung.
  */
-const FALTENTIEFE = .0045, FALTENTON = .55;
+// Ganzbild ab Zeile 455: etwa doppelt so kräftige Knicke wie am Oberarm.
+// Am aufgestützten Arm laufen sie quer, haltung-wirt.jpg (x 130–250, y 665–823).
+const FALTENTIEFE = .006, FALTENTON = 1.15;
 async function aermelfalten(P, felder) {
   const aus = {};
   for (const s of ['m', 'p']) {
-    const teil = 'aermel-' + s, tab = AERMEL[teil], ids = [...new Set(felder['hemd-aermel-' + s])], [fein, weit] = [await westenbild(teil, 2), await westenbild(teil, 11)];
+    const teil = 'aermel-' + s, tab = AERMEL[teil], ids = [...new Set(felder['hemd-aermel-' + s])], [fein, weit] = [await westenbild(teil, 1.4), await westenbild(teil, 9)];
     const ys = ids.map(i => P[i].y).sort((a, b) => a - b), unten = ys[Math.floor(ys.length * .004)], oben = ys.at(-1), achse = [];
     for (let k = 0; k <= 60; k++) { const y = unten + (oben - unten) * k / 60, q = ids.filter(i => Math.abs(P[i].y - y) < .02).map(i => P[i]); achse.push([0, 1].map(j => { const w = q.map(p => j ? p.z : p.x); return (Math.min(...w) + Math.max(...w)) / 2; })); }
     const mitte = y => { const k = T.MathUtils.clamp((y - unten) / (oben - unten) * 60, 0, 59.999), i = Math.floor(k); return [0, 1].map(j => achse[i][j] + (k - i) * (achse[i + 1][j] - achse[i][j])); };
@@ -200,7 +217,19 @@ async function aermelfalten(P, felder) {
       const [cx, cz] = mitte(p.y), w = Math.atan2(p.x - cx, cz - p.z) * 2 / Math.PI, quer = Math.abs(w) > 1 ? Math.sign(w) * (2 - Math.abs(w)) : w;
       const y = T.MathUtils.mapLinear(p.y, oben, unten, tab[0][0] - 20, tab.at(-1)[0]), [l, r] = linie(tab, y), x = (l + r) / 2 - quer * ((r - l) / 2 - 8), zeile = T.MathUtils.clamp(y, tab[0][0] + 3, tab.at(-1)[0] - 3);
       const f = Math.log(hellwert(fein(x, zeile)) / hellwert(weit(x, zeile))), rand = T.MathUtils.smoothstep(p.y, unten, unten + .03) * (1 - T.MathUtils.smoothstep(p.y, oben - .09, oben - .03));
-      return { hoehe: rand * FALTENTIEFE * Math.tanh(1.8 * f), ton: Math.exp(rand * FALTENTON * T.MathUtils.clamp(f, -.9, .6)) };
+      // Abstand der Faltentäler entlang der sichtbaren Außenkante, in m ab Ellbogen.
+      // Breiten und Tiefe als Übertragung der weichen 6–12 px breiten Schatten, keine Stoffsimulation.
+      const druck = T.MathUtils.smoothstep(y, 385, 455);
+      let knick = 0;
+      if (s === 'm' && druck) {
+        const lauf = (470 - y) * BILDPUNKT + .021 * quer;
+        for (const [lage, breite] of [[.102,.008],[.059,.007],[.027,.006],[.003,.006],[-.024,.009],[-.062,.007],[-.108,.01],[-.142,.006]]) {
+          const t = (lauf - lage) / breite;
+          knick += .55 * Math.exp(-((t - 1.5) ** 2) / 2) - Math.exp(-t*t/2);
+        }
+      }
+      const relief = (1 + .65 * druck) * f + .6 * knick;
+      return { hoehe: rand * FALTENTIEFE * Math.tanh(1.6 * relief), ton: Math.exp(rand * FALTENTON * T.MathUtils.clamp(relief, -1.2, .75)) };
     };
   }
   return aus;
@@ -226,13 +255,274 @@ function faltenkarten(P, uv, I, bahnen, { farbe, normale, breite }, falten) {
     const w = [...hoehen.values()].sort((a, b) => a - b); console.log('Ärmelfalten', s, hoehen.size, 'Bildpunkte, Höhe P5/P95', ...[.05, .95].map(f => (1000 * w[Math.floor(f * w.length)]).toFixed(1)), 'mm, Bildpunkt', (1000 * schritt).toFixed(2), 'mm');
   }
 }
+/** Flächengewichtet, auch über getrennte UV-Inseln einer Naht. Die
+ * Faltenbrüche über 40° behalten die Normale ihrer jeweiligen Seite. */
+function fallnormalen(P,I) {
+  const kanten = new Map(), gruppe = P.map(p=>{
+    const id=p.toArray().map(x=>Math.round(x*1e5)).join('/');
+    if (!kanten.has(id)) kanten.set(id,[]);
+    return kanten.get(id);
+  });
+  const n=P.map(()=>new T.Vector3());
+  for (let k=0;k<I.length;k+=3) {
+    const [a,b,c]=I.subarray(k,k+3);
+    const f=P[b].clone().sub(P[a]).cross(P[c].clone().sub(P[a]));
+    for (const i of [a,b,c]) { n[i].add(f); gruppe[i].push(f); }
+  }
+  return n.map((q,i)=>{
+    const sum=new T.Vector3();
+    for (const f of gruppe[i]) if (q.angleTo(f)<40*Math.PI/180) sum.add(f);
+    return sum.lengthSq()?sum.normalize():q.normalize();
+  });
+}
+
+/** D1844: Begutachtete Haltung aus lebendig.json. Die Rückbindung
+ * geschieht nach dem Umhängen der Ärmel auf ihre B-Spline-Knochen. */
+async function tresenzug(d, datei) {
+  const { ladeStand } = await import('../mess/standmasse.ts');
+  const { baueAufnahme } = await import('../../src/spieler/bewohneraufnahme.ts');
+  const { liesClips } = await import('../../src/spieler/lebendigclips.ts');
+  const { standkoerper } = await import('./koerperweg.mjs');
+  const { scene, clips } = await ladeStand('dorf-wirt', true, false, datei);
+  const daten = liesClips(Uint8Array.from(await readFile(HELD+'lebendig.bin')).buffer);
+  const aufnahme = baueAufnahme(daten,scene,clips,'dorf-wirt',true,.94);
+  const mixer = new T.AnimationMixer(scene);
+  mixer.clipAction(clips.find(c => c.name === 'Idle_Ruhig')).play();
+  mixer.update(1/30); aufnahme.schritt(1/30,true,new T.Vector3()); scene.updateMatrixWorld(true);
+  const m = scene.getObjectByName('SchneiderKleid'), g = m.geometry, I = g.index.array;
+  const kleid = netz(d,'SchneiderKleid'), zahl = g.attributes.position.count;
+  assert.equal(kleid.getAttribute('POSITION').getCount(),zahl);
+  const v = () => new T.Vector3(), lage = () => Array.from({length:zahl}, (_,i)=>m.getVertexPosition(i,v()).applyMatrix4(m.matrixWorld));
+  const P = lage(), matrix = matrizen(m);
+  const knochen = m.skeleton.bones.filter(b=>!/^aermel_|hosensaum_/.test(b.name));
+  const zielpose = knochen.map(b=>[b.position.clone(),b.quaternion.clone()]);
+  aufnahme.loese(); mixer.stopAllAction();
+  mixer.clipAction(clips.find(c=>c.name==='Idle')).play(); mixer.setTime(0);
+  scene.updateMatrixWorld(true);
+  const start = knochen.map(b=>[b.position.clone(),b.quaternion.clone()]);
+  // Die vollständige Haut aus der Anprobe, einschließlich Hände und Handgelenke.
+  const koerper = join(stoffe,'../koerper.glb'), haut = await standkoerper(koerper);
+  const dreiecke = (await io.read(koerper)).getRoot().listMeshes()[0].listPrimitives()[0].getIndices().getArray();
+  const nr = new Map(m.skeleton.bones.map((b,i)=>[b.name,i]));
+  const gewichte = haut.G.map(g=>g.map(([name,w])=>[nr.get(name),w]));
+  const gelenke = () => m.skeleton.bones.map((b,i)=>b.matrixWorld.clone().multiply(m.skeleton.boneInverses[i]).elements);
+  const M = new T.Matrix4();
+  function bindung(feld,i) {
+    M.elements.fill(0);
+    for (const [k,w] of gewichte[i]) for(let j=0;j<16;j++) M.elements[j]+=feld[k][j]*w;
+    return M;
+  }
+  const stand = gelenke(), ruhe = haut.P.map((q,i)=>q.clone().applyMatrix4(bindung(stand,i).invert()));
+  const bahnen = m.userData.bahnen, flach = Array.from({length:zahl},(_,i)=>kleid.getAttribute('TEXCOORD_1').getElement(i,[]));
+  for (const [name,[ab,l]] of Object.entries(bahnen)) {
+    if (!/^hemd-(aermel|manschette|vorderteil|passe|ruecken)/.test(name)) continue;
+    // Das Gitter der Farbkarte wurde vergrößert. Die Schnittmeter wiederherstellen.
+    for (const i of new Set(I.subarray(ab,ab+l))) flach[i]=flach[i].map(u=>u/(name.includes('aermel')?.28:.38));
+  }
+  const schritte = 64; // hemd.WECHSEL bei 30 Hz
+  const schnittDaten=JSON.stringify({bahnen,flach,schritte,haut:haut.P.length,
+    stoff:Array.from(I),koerper:Array.from(dreiecke),wirt:zahl});
+  const folge = new Float32Array((schritte+1)*(zahl+haut.P.length)*3);
+  let ab=0;
+  for(let k=0;k<=schritte;k++) {
+    const t=T.MathUtils.smoothstep(k,0,schritte);
+    knochen.forEach((b,i)=>{
+      b.position.lerpVectors(start[i][0],zielpose[i][0],t);
+      b.quaternion.slerpQuaternions(start[i][1],zielpose[i][1],t);
+    });
+    scene.updateMatrixWorld(true);
+    const feld=gelenke();
+    for(const q of k===schritte ? P : lage()) { q.toArray(folge,ab); ab+=3; }
+    for(const [i,q] of ruhe.entries()) { q.clone().applyMatrix4(bindung(feld,i)).toArray(folge,ab); ab+=3; }
+  }
+  if(process.argv.includes('--gefallen')) {
+    assert(schnittDaten===await readFile(join(ziel,'schnitt.json'),'utf8'),'Anderer Schnitt');
+    assert(Buffer.from(folge.buffer).equals(await readFile(join(ziel,'wechsel.bin'))),'Andere Haltung');
+  } else {
+    await writeFile(join(ziel,'schnitt.json'),schnittDaten);
+    await writeFile(join(ziel,'wechsel.bin'),folge);
+    execFileSync(process.env.PYTHON ?? 'python3',['-B','tools/schneiderei/fall.py',ziel],{stdio:'inherit'});
+  }
+  const aus=await readFile(join(ziel,'fall.bin')), neu = new Float32Array(aus.buffer,aus.byteOffset,aus.length/4);
+  assert.equal(neu.length,3*zahl);
+  const delta=new Int16Array(zahl*4), normal=new Int8Array(zahl*4);
+  const kleidpunkte = new Set();
+  for (const [name,[start,l]] of Object.entries(bahnen)) {
+    if (/^(hemd|weste)-/.test(name)) for (const i of I.subarray(start,start+l)) kleidpunkte.add(i);
+  }
+  const zielP=P.map((p,i)=>kleidpunkte.has(i)?v().fromArray(neu,3*i):p);
+  // Den Flächenzuwachs der Korrektur gegenüber der gebeugten Bindung
+  // begrenzen. Die drei Ecken teilen sich die Reaktion nach dem jeweiligen
+  // Flächengradienten. Nur die Ausgleichsform bewegt sich, der Stand bleibt.
+  const matr = P.map((_,i)=>new T.Matrix3().setFromMatrix4(matrix(i).multiply(m.bindMatrix)));
+  const inv = matr.map(m=>m.clone().invert());
+  const a=v(),b=v(),c=v(),achse=v(),u=v(),w=v(),q=v();
+  const fest = new Set(), flaechen=[], kanten=[], stiche=new Map();
+  const hemd=[], weste=[], besatz=[], saum=[];
+  for(const [name,[start,l]] of Object.entries(bahnen)) {
+    const leinen=/^hemd-(vorderteil|ruecken|passe|aermel|manschette)/.test(name);
+    const loden=/^weste-(vorderteil|ruecken|seite)/.test(name);
+    if (!leinen && !loden) {
+      // Der auf fast null Dicke gepresste obere Abschluss der
+      // Übertrittsleiste sitzt im Knopfloch. Er bleibt an der Bindung.
+      if (name.startsWith('hemd-besatz-uebertritt')) {
+        for(const i of I.subarray(start,start+l)) {
+          if(Math.abs(folge[3*i])<.05 && folge[3*i+1]>1.265) fest.add(i);
+        }
+      }
+      if(name.startsWith('weste-')) besatz.push(...I.subarray(start,start+l));
+      if(name.startsWith('hemd-besatz') || name==='hemd-leistenansatz') saum.push(...I.subarray(start,start+l));
+      continue;
+    }
+    const bahn=I.subarray(start,start+l);
+    (leinen?hemd:weste).push(...bahn);
+    for(const i of new Set(bahn)) {
+      // Gleicher gefallener Ort bedeutet gleicher Stich. Den Nahtpunkt
+      // über die UV-Inseln hinweg nur einmal bewegen.
+      const id=zielP[i].toArray().join('/');
+      if(!stiche.has(id)) stiche.set(id,zielP[i]);
+      zielP[i]=stiche.get(id);
+    }
+    for(let i=0;i<l;i+=3) for(let h=0;h<3;h++) {
+      const j=bahn[i+h],k=bahn[i+(h+1)%3];
+      const d=Math.hypot(flach[j][0]-flach[k][0],flach[j][1]-flach[k][1]);
+      if(d>0) kanten.push([j,k,d]);
+    }
+  }
+  for(let i=0;i<I.length;i+=3) {
+    const [j,k,l]=I.subarray(i,i+3);
+    if(!kleidpunkte.has(j)) continue;
+    const vorher=achse.crossVectors(u.subVectors(P[k],P[j]),w.subVectors(P[l],P[j])).length();
+    if(vorher<1e-7 && vorher>0) for(const n of [j,k,l]) fest.add(n);
+    flaechen.push([j,k,l,vorher]);
+  }
+  for(const i of fest) zielP[i].copy(P[i]);
+  // Die letzte Auflage auch zwischen den Abtastpunkten prüfen.
+  // Reaktion am Loden entlang der äußeren Richtung des Rumpfs.
+  const baum = index=>new MeshBVH(new T.BufferGeometry().setFromPoints(zielP).setIndex(index.slice()));
+  const innen=baum(hemd), aussen=baum(weste);
+  // Die Ärmelauflage und Leiste haben sich gegenüber der Bindung
+  // bewegt. Der Saum folgt der tatsächlichen Bahn, ohne den während
+  // des Falls verschobenen Auflagerpunkt nochmals abzuziehen.
+  const grundHemd = new MeshBVH(new T.BufferGeometry().setFromPoints(P).setIndex(hemd.slice()));
+  const saumstich = new Map();
+  for(const i of new Set(saum)) {
+    if(fest.has(i)) continue;
+    const t=grundHemd.closestPointToPoint(P[i]);
+    const e=[0,1,2].map(j=>grundHemd.geometry.index.getX(3*t.faceIndex+j));
+    const gewichte=new T.Triangle(...e.map(j=>P[j])).getBarycoord(t.point,v());
+    if(gewichte) saumstich.set(i,[e,gewichte.toArray()]);
+  }
+  const anfang=zielP.map(p=>p.clone());
+  const ort=scene.getObjectByName('spine_03').getWorldPosition(v());
+  const achseRumpf=new T.Line3(scene.getObjectByName('pelvis').getWorldPosition(v()),ort);
+  const lot=zielP.map(p=>p.clone().sub(achseRumpf.closestPointToPoint(p,true,v())).normalize());
+  // Die Knochen stehen nach dem Wechsel wieder in der gelösten Haltung.
+  const traeger=new Map();
+  for(const i of new Set(besatz)) {
+    const treffer=aussen.closestPointToPoint(zielP[i]), index=aussen.geometry.index;
+    const e=[0,1,2].map(j=>index.getX(3*treffer.faceIndex+j));
+    traeger.set(i,e.reduce((a,b)=>zielP[a].distanceToSquared(zielP[i])<zielP[b].distanceToSquared(zielP[i])?a:b));
+  }
+  function trennen() {
+    for(const t of [innen,aussen]) {
+      const g=t.geometry;
+      for(let i=0;i<zielP.length;i++) g.attributes.position.setXYZ(i,...zielP[i].toArray());
+      t.refit();
+    }
+    const druck=new Map();
+    innen.bvhcast(aussen,new T.Matrix4(),{intersectsTriangles(h,w,ih,iw) {
+      if(!h.intersectsTriangle(w)) return false;
+      for(let k=0;k<3;k++) {
+        const i=aussen.geometry.index.getX(3*iw+k);
+        h.closestPointToPoint(zielP[i],q);
+        const tiefe=q.sub(zielP[i]).dot(lot[i])+.0025;
+        druck.set(i,Math.max(druck.get(i)??0,Math.min(.0025,tiefe)));
+      }
+      return false;
+    }});
+    for(const [i,d] of druck) zielP[i].addScaledVector(lot[i],d);
+    return druck.size;
+  }
+  const buchen = i=>{
+    if(fest.has(i)) zielP[i].copy(P[i]);
+    q.subVectors(zielP[i],P[i]).applyMatrix3(inv[i]);
+    assert(q.length()<.45,'Stoff löst sich bei Ecke '+i+' um '+q.length()+' m');
+    const raster = Math.max(1,Math.ceil(q.length()/ .0032));
+    q.multiplyScalar(1e7/raster).round().toArray(delta,4*i);
+    delta[4*i+3]=raster;
+    zielP[i].copy(q.multiplyScalar(raster/1e7).applyMatrix3(matr[i])).add(P[i]);
+  };
+  for(let r=0;r<1200;r++) {
+    if(r<180 && r%5===0) trennen();
+    if(r===180) for(const [i,j] of traeger) zielP[i].add(q.subVectors(zielP[j],anfang[j]));
+    if(r===180) for(const [i,[e,anteile]] of saumstich) {
+      zielP[i].copy(P[i]);
+      e.forEach((j,k)=>zielP[i].addScaledVector(q.subVectors(zielP[j],P[j]),anteile[k]));
+    }
+    if(r===850) {
+      // Für die letzte Rundung haben die beiden Seiten eines Stichs
+      // im Allgemeinen verschiedene inverse Knochenmatrizen.
+      for(const i of kleidpunkte) { zielP[i]=zielP[i].clone(); buchen(i); }
+    }
+    let zahl=0;
+    for(const [j,k,d] of kanten) {
+      const ab=u.subVectors(zielP[k],zielP[j]), laenge=ab.length();
+      if(laenge<=1.087*d) continue;
+      ab.multiplyScalar(.5*(1-1.075*d/laenge));
+      zielP[j].add(ab); zielP[k].sub(ab);
+      if(r>=850) { buchen(j); buchen(k); }
+      zahl++;
+    }
+    for(const [j,k,l,alt] of flaechen) {
+      if(!alt) continue;
+      const A=zielP[j], B=zielP[k], C=zielP[l];
+      const neu=achse.crossVectors(u.subVectors(B,A),w.subVectors(C,A)).length();
+      if(neu<=1.066*alt) continue;
+      achse.divideScalar(neu);
+      a.subVectors(B,C).cross(achse); b.subVectors(C,A).cross(achse); c.subVectors(A,B).cross(achse);
+      if(fest.has(j)) a.setScalar(0);
+      if(fest.has(k)) b.setScalar(0);
+      if(fest.has(l)) c.setScalar(0);
+      const lambda=(alt*1.04-neu)/(a.lengthSq()+b.lengthSq()+c.lengthSq());
+      if(!Number.isFinite(lambda)) continue;
+      A.addScaledVector(a,lambda); B.addScaledVector(b,lambda); C.addScaledVector(c,lambda);
+      if(r>=850) { buchen(j); buchen(k); buchen(l); }
+      zahl++;
+    }
+    if((!zahl && r>=850) || r%100===0 || r===1199) console.log('Flächenbegrenzung',r,zahl);
+    if(!zahl && r>=850) break;
+  }
+  const N=fallnormalen(zielP,I);
+  for (const i of kleidpunkte) {
+    N[i].applyMatrix3(inv[i]).normalize().multiplyScalar(127).round().toArray(normal,4*i);
+    normal[4*i+3]=1;
+  }
+  kleid.setAttribute('_FALLN',d.createAccessor().setType('VEC4').setArray(normal).setBuffer(kleid.getAttribute('POSITION').getBuffer()));
+  kleid.setAttribute('_TRESEN',d.createAccessor().setType('VEC4').setArray(delta).setBuffer(kleid.getAttribute('POSITION').getBuffer()));
+}
+
 await bereit;
 await mkdir(ziel, { recursive: true });
-// 1. Nähen in der Lage am Förster. Unter der Weste bleiben 7 cm Hemd, weil sie beim Wirt weiter offen steht.
+// 1. Nähen in der Lage am Förster. Unter der Weste bleibt das Hemd vollständig.
+// Nur die Ausgleichsform neu backen, wenn die unveränderte gepackte
+// Grundfigur aus demselben Schnitt vorliegt.
+async function mitTresenform(quelle) {
+  const d = await io.read(quelle);
+  await tresenzug(d, quelle);
+  await vorbereiten(d);
+  return io.writeBinary(d);
+}
+if (process.argv.includes('--grund')) {
+  const a = await mitTresenform(process.argv[process.argv.indexOf('--grund')+1]);
+  await writeFile(join(ziel,'m-wirt-schneider.glb'),a);
+  console.log('Mit Tresenform', a.length, 'Byte');
+  process.exit(0);
+}
 const rohdatei = join(ziel, 'roh.glb');
-if (process.argv.includes('--neu') || !existsSync(rohdatei)) {
+if (process.argv.includes('--neu') || !existsSync(rohdatei) || statSync(rohdatei).mtimeMs < statSync(join(stoffe, 'tragbar.glb')).mtimeMs) {
   const teile = schnitt(await io.read(join(stoffe, 'tragbar.glb')));
-  await writeFile(rohdatei, (await einkleiden(teile, await karten(stoffe), undefined, { reserve: .07, roh: true, eigen: true })).fein);
+  await writeFile(rohdatei, (await einkleiden(teile, await karten(stoffe), undefined, { reserve: Infinity, roh: true, eigen: true })).fein);
 }
 const fertig = await io.readBinary(await ausputz(await readFile(rohdatei), { rueckbindung, skelett, kragenLiegt: true, eigen: true }));
 const vorlage = netz(fertig, 'SchneiderKleid'), extras = knoten(fertig, 'SchneiderKleid').getExtras();
@@ -298,7 +588,11 @@ for (const [i, name] of teilVon) if (/^weste-.*knoepfe/.test(name)) stand[i].z -
   const k = netz(nah, 'Kopf'), a = n => k.getAttribute(n), r = Array.from({ length: a('POSITION').getCount() }, (_, i) => i);
   const m = rigW.ziehe(r.map(i => vektor(a('POSITION'), i)), r.map(i => a('JOINTS_0').getElement(i, []).map((b, j) => [rigW.gelenke[b].getName(), a('WEIGHTS_0').getElement(i, [])[j]]).filter(([, w]) => w)));
   // Der Kragen ist in den Maßen vor der Umstellung auf 1,70 m beschrieben (D1739): dort rechnen, danach zurück.
-  const Q = r.map(i => m.getVertexPosition(i, new T.Vector3()).divideScalar(MAL)); rahmen = kopfrahmen(Q);
+  const Q = r.map(i => m.getVertexPosition(i, new T.Vector3()).divideScalar(MAL)); // Rahmen aus der neuen Ohrbreite. Der hintere Umbruch bleibt auf Höhe der
+  // Halswurzel (Ganzbild: y 225, also knapp 40 mm über dem Kinn bei y 249).
+  const kopf = kopfrahmen(Q), versatz = .024;
+  rahmen = { ...kopf, hin: p => { p.y -= versatz; return kopf.hin(p); },
+    her: p => { kopf.her(p); p.y += versatz; return p; } };
   console.log('Kragen: Kopf', rahmen.mal.toFixed(3), 'mal so breit wie im Vorbild, Kinn', rahmen.kinn.toFixed(3));
   const haut = new MeshBVH(new T.BufferGeometry().setFromPoints(Q.map(q => rahmen.hin(q))).setIndex(Array.from(k.getIndices().getArray())));
   for (const p of stand) rahmen.hin(p.divideScalar(MAL));
@@ -340,13 +634,19 @@ for (const [i, name] of teilVon) if (/^weste-.*knoepfe/.test(name)) stand[i].z -
       return zahl; };
     const zahl = [setze('hemd-leistenansatz', false), ...Object.keys(felder).filter(n => /^hemd-vorderteil/.test(n)).map(n => setze(n, true))];
     for (const s of kleid.listSemantics()) { const f = kleid.getAttribute(s), d = f.getArray(), plus = new d.constructor((stand.length + quelle.length) * f.getElementSize()); plus.set(d); f.setArray(plus); quelle.forEach(([i], k) => f.setElement(stand.length + k, f.getElement(i, []))); }
-    const UV = kleid.getAttribute('TEXCOORD_0'), vor = stand.length; quelle.forEach(([i, uv], k) => { UV.setElement(vor + k, uv); reihe.push(stand.length); stand.push(stand[i].clone()); standN.push(standN[i].clone()); G.push(G[i]); });
+    const UV = kleid.getAttribute('TEXCOORD_0'), vor = stand.length; quelle.forEach(([i, uv], k) => { UV.setElement(vor + k, uv); teilVon.set(vor+k,teilVon.get(i)); reihe.push(stand.length); stand.push(stand[i].clone()); standN.push(standN[i].clone()); G.push(G[i]); });
     leiste.splice(0, leiste.length, ...new Set(ansatz)); const mx = mitte.x;
     console.log(`Kartenflicken am Kragen: Dreiecke ${zahl}, Ecken ${quelle.length}, Verdeckung ab ${flicken.tief}, Leiste ${hell(...leistenort)}`);
     // Der offene Kragenknopf liegt unter dem Blatt: 9 mm zum Hals hin, sonst sah sein Rand hervor.
     { const m = kragenknopf.reduce((q, i) => q.add(stand[i]), new T.Vector3()).divideScalar(kragenknopf.length), hin = new T.Vector3(mx - m.x, 0, -m.z).setLength(.009); for (const i of kragenknopf) stand[i].add(hin); }
   }
   for (const p of stand) rahmen.her(p).multiplyScalar(MAL);
+  // Die Spitzen bleiben am Schultermaß des Ganzbilds (x 355 und 510).
+  const blatt = new Set(['hemd-kragen', 'hemd-kragen-kante', 'hemd-kragen-futter'].flatMap(n => felder[n]));
+  for (const i of blatt) {
+    const p = stand[i], quer = p.x + .0145;
+    p.x += .014 * Math.sign(quer) * T.MathUtils.smoothstep(Math.abs(quer), .065, .107) * (1 - T.MathUtils.smoothstep(p.z, -.086, -.035));
+  }
   hosenschlitz({ P: stand, N: standN, bahnen: felder }); // in Metern am Wirt, deshalb erst nach der Rückrechnung
   // Knopf und Leiste trugen die Gewichte des hohen Försterkragens und verschwanden in Bewegung hinter dem Hemd. Sie folgen jetzt dem Stoff unter sich.
   const hemd = [...new Set(Object.keys(felder).filter(n => /^hemd-vorderteil/.test(n)).flatMap(n => felder[n]))].filter(i => stand[i].z < 0 && stand[i].y > 1.38 * MAL);
@@ -407,6 +707,125 @@ async function setzeTaschen() {
   }
   console.log('Schlitzbesatz an den Ärmel gebunden', zahl);
 }
+// D1844: Außen fehlten am Unterarm und an den Hosenbeinen bis 28 mm zum Umriss der Vorlage. Der Ärmel staut sich dort über der Manschette, die Hose fällt weit. Nur die Außenhälfte rückt nach außen,
+// jede Lage mit demselben Weg, damit Taschen, Flicken und Nähte auf dem Stoff bleiben.
+{
+  const wert = (tab, z) => { if (z <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (z < tab[i][0]) return T.MathUtils.lerp(tab[i - 1][1], tab[i][1], T.MathUtils.smoothstep(z, tab[i - 1][0], tab[i][0])); return tab.at(-1)[1]; }, mitte = new Map();
+  const gruppe = (i, n) => /^hose-/.test(n) ? 'hose' : /^hemd-(aermel|manschette)/.test(n) || /^hemd-besatz/.test(n) && Math.abs(stand[i].x) > .15 ? 'arm' : null, feld = [...teilVon].map(([i, n]) => [i, gruppe(i, n)]).filter(([, g]) => g);
+  for (const [i, g] of feld) { const p = stand[i], k = g + Math.sign(p.x) + Math.round(p.y * 50), r = mitte.get(k) ?? [9, -9]; r[0] = Math.min(r[0], Math.abs(p.x)); r[1] = Math.max(r[1], Math.abs(p.x)); mitte.set(k, r); }
+  const rand = (g, s, y) => { let a = 0, b = 0, n = 0; for (let d = -2; d <= 2; d++) { const r = mitte.get(g + s + Math.round(y * 50 + d)); if (r) { a += r[0]; b += r[1]; n++; } } return [a / n, b / n]; };
+  const wege = feld.map(([i, g]) => { const p = stand[i], zu = wert(WEITE[g], SOHLE - p.y / BILDPUNKT) / 1000; if (!zu) return null; const s = Math.sign(p.x), [a, b] = rand(g, s, p.y); return [i, s * zu * T.MathUtils.smoothstep((Math.abs(p.x) - a) / (b - a), .2, .95)]; });
+  for (const w of wege) if (w) stand[w[0]].x += w[1];
+}
+// D1844: Längen und Lagen der Kleidung nach g150-wirt-ganz-01: Ärmel bis zur Handwurzel, Hosensaum auf dem Rist, Weste mit ihrer Kante.
+{
+  const I = kleid.getIndices().getArray(), glied = f => { const [ab, l] = extras.bahnen[f]; return Array.from(I.subarray(ab, ab + l)); }, alle = r => Object.keys(extras.bahnen).filter(n => r.test(n)).flatMap(glied), ss = T.MathUtils.smoothstep;
+  const netzVon = ids => new MeshBVH(new T.BufferGeometry().setFromPoints(stand).setIndex(ids)), vor = stand.map(p => p.clone()), bildzeile = y => VORN - y / BILDPUNKT, strahl = new T.Ray();
+  const dreiecke = [...alle(/^(hemd-(aermel|manschette|besatz)|hose-|weste-)/), ...Object.values(besatz).flat()], ort = p => p.toArray().map(x => Math.round(x * 2e4)).join('/');
+  /** Flächenrichtung je Ort. Nur ihre Drehung geht in die gespeicherte Richtung ein, damit das Relief der Simulation bleibt. */
+  const richtungen = (P, namen) => { const r = new Map(), n = new T.Vector3(), u = new T.Vector3(); for (let k = 0; k < dreiecke.length; k += 3) { const [a, b, c] = [0, 1, 2].map(m => dreiecke[k + m]); n.copy(P[b]).sub(P[a]).cross(u.copy(P[c]).sub(P[a])); for (const i of [a, b, c]) { const o = namen[i]; if (!r.has(o)) r.set(o, new T.Vector3()); r.get(o).add(n); } } return r; };
+  const namen = stand.map((p, i) => ort(p) + '/' + (/^[a-z]+/.exec(teilVon.get(i) ?? 'weste')[0])), vorher = richtungen(vor, namen);
+  const hautteil = (name) => { const p = netz(nah, name), a = k => p.getAttribute(k), r = Array.from({ length: a('POSITION').getCount() }, (_, i) => i), m = rigW.ziehe(r.map(i => vektor(a('POSITION'), i)), r.map(i => a('JOINTS_0').getElement(i, []).map((b, k) => [rigW.gelenke[b].getName(), a('WEIGHTS_0').getElement(i, [])[k]]).filter(([, w]) => w))); return { m, bvh: new MeshBVH(new T.BufferGeometry().setFromPoints(r.map(i => m.getVertexPosition(i, new T.Vector3()))).setIndex(Array.from(p.getIndices().getArray()))) }; };
+  /** Weitester Treffer vom Punkt `a` in Richtung `d`. */
+  const weit = (bvh, a, d, bis = 9) => { strahl.origin.copy(a); strahl.direction.copy(d); let w = 0; for (const t of bvh.raycast(strahl, T.DoubleSide)) if (t.distance < bis) w = Math.max(w, t.distance); return w; };
+
+  // Ärmel: ab der Mitte des Unterarms länger, die Manschette wandert als Ganzes. Sie weitet sich über der Handwurzel.
+  const koerper = hautteil('Kopf'), knochen = n => koerper.m.skeleton.getBoneByName(n).getWorldPosition(new T.Vector3());
+  for (const s of [-1, 1]) {
+    const seite = s > 0 ? 'r' : 'l', e = knochen('lowerarm_' + seite), h = knochen('hand_' + seite); assert(Math.sign(h.x) === s);
+    const achse = h.clone().sub(e), lang = achse.length(); achse.divideScalar(lang);
+    const arm = [...teilVon].filter(([i, n]) => /^hemd-(aermel|manschette|besatz)/.test(n) && Math.abs(stand[i].x) > .15 && Math.sign(stand[i].x) === s), t = i => stand[i].clone().sub(e).dot(achse), bund = arm.filter(([, n]) => n.includes('hemd-manschette')).map(([i]) => t(i)), ab = Math.min(...bund);
+    // Sie weitet sich je Richtung über ihre ganze Länge gleich, sonst stünde sie am Daumenballen trompetenförmig ab.
+    const quer = new T.Vector3(0, 0, 1).cross(achse).normalize(), hoch = achse.clone().cross(quer), F = 24, mehr = new Array(F).fill(0), lage = p => { const q = p.clone().sub(e).dot(achse), fuss = e.clone().addScaledVector(achse, q), d = p.clone().sub(fuss), r = d.length(); return { q, fuss, d: d.divideScalar(r), r, w: (Math.atan2(d.dot(hoch), d.dot(quer)) / (2 * Math.PI) + 1) % 1 * F }; };
+    let ende = 0; const teile = [];
+    for (const [i] of arm) {
+      const k = ss(t(i), lang * .1, ab); if (!k) continue; const l = lage(stand[i].addScaledVector(achse, AERMELLAENGE * k)); ende = Math.max(ende, l.q); teile.push([i, k]);
+      if (k < 1) continue; const w = weit(koerper.bvh, l.fuss, l.d); if (w > 0 && w < .07) { const f = Math.floor(l.w) % F; mehr[f] = Math.max(mehr[f], Math.min(.014, w + .004 - l.r)); }
+    }
+    const rund = mehr.map((_, k) => [-2, -1, 0, 1, 2].reduce((a, d) => a + mehr[(k + d + F) % F] * [.1, .2, .4, .2, .1][d + 2], 0)), geweitet = Math.max(...rund);
+    for (const [i, k] of teile) { const l = lage(stand[i]), a = Math.floor(l.w); stand[i].addScaledVector(l.d, T.MathUtils.lerp(rund[a % F], rund[(a + 1) % F], l.w - a) * k ** 3); }
+    // g150-wirt-ganz-01: Über dem Bund bleibt der rechte Ärmel rund 69 Bildpunkte weit.
+    // Die Kerbe im Fall bis zum inneren Faltenrand ausstreichen (1,65 mm/px abzüglich Faltentiefe).
+    if (seite === 'r') for (const [i, n] of arm) if (n === 'hemd-aermel-m') {
+      const { q, r, d } = lage(stand[i]), rand = ab + AERMELLAENGE - q;
+      const vorBund = ss(rand, 0, .018) * (1 - ss(rand, .062, .10));
+      stand[i].addScaledVector(d, vorBund * Math.max(0, .048 - r));
+    }
+    // haltung-wirt.jpg (260/854): Der vorhandene Knopf saß auf der Unterseite.
+    // Zur sichtbaren Bahn drehen, Bildpunkt auf die Manschette zurückprojiziert (im Stand in m).
+    if (seite === 'r') {
+      const knopfreihe = [...new Set(glied('hemd-besatz-knopf-manschette-m'))];
+      const bund = netzVon(glied('hemd-manschette-m'));
+      const treff = bund.closestPointToPoint(new T.Vector3(.286, .843, -.012));
+      const mitte = new T.Box3().setFromPoints(knopfreihe.map(i => stand[i])).getCenter(new T.Vector3());
+      const a = lage(mitte).d, b = lage(treff.point).d, dreh = new T.Quaternion().setFromUnitVectors(a, b);
+      const ort = treff.point.clone().addScaledVector(b, .002);
+      const traeger = arm.filter(([, n]) => n === 'hemd-manschette-m').map(([i]) => i)
+        .reduce((a, i) => stand[i].distanceTo(ort) < stand[a].distanceTo(ort) ? i : a);
+      for (const i of knopfreihe) {
+        stand[i].sub(mitte).applyQuaternion(dreh).add(ort);
+        G[i] = G[traeger];
+        for (const n of kleid.listSemantics().filter(n => /^_|^(JOINTS|WEIGHTS)_0$/.test(n))) {
+          const feld = kleid.getAttribute(n); feld.setElement(i, feld.getElement(traeger, []));
+        }
+      }
+    }
+    console.log('Ärmel', seite, 'Unterarm', (1000 * lang).toFixed(0), 'mm, Manschette endet jetzt', (1000 * (ende - lang)).toFixed(0), 'mm hinter dem Handgelenk, geweitet bis', (1000 * geweitet).toFixed(1), 'mm');
+  }
+
+  // Hose: Der Saum liegt in der Vorlage auf dem Rist auf, darüber staut sich der Stoff.
+  const stiefel = hautteil('Stiefel_Feet').bvh, hosen = [...teilVon].filter(([, n]) => /^hose-/.test(n)).map(([i]) => i), huelle = alle(/^hose-(vorderteil|hinterteil)/);
+  // Ganzbild, Schritt (432/707): Nach der Maßänderung fehlen 13–14 px bis zur
+  // Naht. Den halben Abstand (12 mm) im Zwickel zugeben, auslaufend zum Bein.
+  for (const i of hosen) {
+    const p = stand[i];
+    p.y -= .012 * (1 - ss(Math.abs(p.x), .022, .085)) * (1 - ss(Math.abs(p.y - .69), .045, .12));
+  }
+  for (const s of [-1, 1]) {
+    const bein = hosen.filter(i => Math.sign(stand[i].x) === s && stand[i].y < .5), unten = bein.filter(i => stand[i].y < .2), c = new T.Box3().setFromPoints(unten.map(i => stand[i])).getCenter(new T.Vector3()), saum = [];
+    const winkel = p => (Math.atan2(p.x - c.x, -(p.z - c.z)) / (2 * Math.PI) + 1) % 1, glatt = w => { let k = saum.findIndex(q => q[0] > w); const n = saum.length, [v, h] = k < 0 ? [saum[n - 1], [saum[0][0] + 1, saum[0][1]]] : k ? [saum[k - 1], saum[k]] : [[saum[n - 1][0] - 1, saum[n - 1][1]], saum[0]]; return T.MathUtils.mapLinear(w, v[0], h[0], v[1], h[1]); };
+    // Der Saum ist die offene Kante der Hosenbahnen: Kanten, die nur zu einem Dreieck gehören, über gleiche Orte zusammengefasst.
+    const kanten = new Map(), punkt = new Map(), eins = i => { const o = ort(stand[i]); if (!punkt.has(o)) punkt.set(o, i); return punkt.get(o); };
+    for (let k = 0; k < huelle.length; k += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const u = eins(huelle[k + a]), v = eins(huelle[k + b]), n = Math.min(u, v) + '/' + Math.max(u, v); kanten.set(n, (kanten.get(n) ?? 0) + 1); }
+    for (const i of new Set([...kanten].filter(([, z]) => z === 1).flatMap(([n]) => n.split('/').map(Number)))) if (Math.sign(stand[i].x) === s && stand[i].y < .2) saum.push([winkel(stand[i]), stand[i].y]);
+    saum.sort((a, b) => a[0] - b[0]); assert(saum.length > 20, 'Hosensaum');
+    for (const i of bein) {
+      const p = stand[i], w = winkel(p), alt = glatt(w), vorn = .5 + .5 * Math.cos(2 * Math.PI * w), ziel = T.MathUtils.lerp(SAUM.hinten, SAUM.vorn, vorn), k = 1 - ss(p.y, alt + .03, .42); p.y += (ziel - alt) * k;
+      // Zwei Stauchfalten über dem Saum, vorn und außen am stärksten, wie im Bild leicht schräg.
+      const d = new T.Vector3(p.x - c.x, 0, p.z - c.z).normalize(), schraeg = .012 * Math.sin(2 * Math.PI * w) * s, z = p.y - schraeg, falte = .006 * Math.exp(-(((z - .158) / .011) ** 2)) - .003 * Math.exp(-(((z - .138) / .009) ** 2)) + .005 * Math.exp(-(((z - .232) / .014) ** 2)) * (.5 + .5 * Math.cos(2 * Math.PI * w - 1.2 * s));
+      p.addScaledVector(d, falte * (.35 + .65 * vorn));
+    }
+    const stoff = netzVon(huelle), m = new T.Vector3(), d = new T.Vector3(); let tiefste = 0; const schub = bein.map(i => {
+      const p = stand[i]; if (p.y > .34) return 0; d.set(p.x - c.x, 0, p.z - c.z).normalize(); m.set(c.x, p.y, c.z); let schuh = 0; for (const y of p.y > .17 ? [-.05, -.035, -.02, -.01, 0, .01] : [-.005, 0, .01]) for (const w of [-.12, 0, .12]) schuh = Math.max(schuh, weit(stiefel, new T.Vector3(c.x, p.y + y, c.z), d.clone().applyAxisAngle(new T.Vector3(0, 1, 0), w), .13) + .6 * Math.min(0, y + .01)); // über dem Schaftrand läuft der Abstand aus if (!schuh || schuh > .16) return 0;
+      const innen = weit(stoff, m.setY(Math.max(p.y, SAUM.vorn + .004)), d) || Math.hypot(p.x - c.x, p.z - c.z), z = Math.max(0, schuh + .006 - Math.min(innen, Math.hypot(p.x - c.x, p.z - c.z))); tiefste = Math.max(tiefste, z); return z;
+    });
+    bein.forEach((i, k) => { if (schub[k]) { const p = stand[i]; d.set(p.x - c.x, 0, p.z - c.z).normalize(); p.addScaledVector(d, schub[k]); } });
+    console.log('Hosensaum', s, 'bisher', (1000 * Math.min(...saum.map(q => q[1]))).toFixed(0), 'bis', (1000 * Math.max(...saum.map(q => q[1]))).toFixed(0), 'mm über der Sohle, vom Stiefel gelöst bis', (1000 * tiefste).toFixed(1), 'mm');
+  }
+
+  // Weste: Vorderkante, Armloch und Saum. Der Abstand zum Hemd bleibt, auch wenn die Kante über den Bauch wandert.
+  const schulter = netzVon(alle(/^hemd-(vorderteil|ruecken|passe|aermel)/)), auflage = [...new Set(Object.values(besatz).flat())], westenteile = alle(/^weste-(vorderteil|umschlag)/), westenflaeche = netzVon(westenteile), innen = netzVon(alle(/^(hemd-(vorderteil|ruecken|passe|besatz)|hose-(bund|vorderteil|hinterteil|besatz-(lederguertel|messingschnalle)))/)), weste = new Set([...teilVon].filter(([, n]) => /^weste-/.test(n)).map(([i]) => i).filter(i => !auflage.includes(i))), X0 = -.004, raster = new Map();
+  const wert = (tab, z) => { if (z <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (z < tab[i][0]) return T.MathUtils.mapLinear(z, tab[i - 1][0], tab[i][0], tab[i - 1][1], tab[i][1]); return tab.at(-1)[1]; };
+  for (const i of weste) { const p = vor[i]; if (p.z > -.02) continue; const a = Math.abs(p.x - X0), k = Math.sign(p.x - X0) * (1000 + Math.round(p.y * 50)), r = raster.get(k) ?? [9, 0]; r[0] = Math.min(r[0], a); r[1] = Math.max(r[1], a); raster.set(k, r); }
+  const rand = (s, y) => { let a = 0, b = 0, g = 0; const q = y * 50; for (let k = Math.floor(q) - 1; k <= Math.floor(q) + 2; k++) { const r = raster.get(s * (1000 + k)), w = Math.max(0, 2 - Math.abs(k - q)); if (r) { a += w * r[0]; b += w * r[1]; g += w; } } return g ? [a / g, b / g] : [0, .2]; };
+  let gehoben = 0;
+  for (const i of weste) {
+    const p = stand[i], x = p.x - X0, s = Math.sign(x), z = bildzeile(p.y), tab = WESTE[s > 0 ? 'm' : 'p'], [a, b] = rand(s, p.y), u = T.MathUtils.clamp((Math.abs(x) - a) / Math.max(.02, b - a), 0, 1), hinten = ss(p.z, -.05, .01), seite = wert(tab.seite, z) * ss(u, .15, .9), kante = wert(tab.kante, z) * (1 - ss(u, .1, .85)) * (1 - hinten), dx = -s * (seite + kante) * BILDPUNKT; if (!dx) continue;
+    const vorn = (1 - hinten) * (1 - ss(u, .55, .9)) * ss(z, 290, 320), m = new T.Vector3(X0, p.y, .02), d = new T.Vector3(), leib = q => { let a = 0, n = 0; for (const y of [-.012, 0, .012]) for (const w of [-.06, 0, .06]) { const r = weit(innen, m.setY(q.y + y), d.set(q.x - X0, 0, q.z - .02).normalize().applyAxisAngle(new T.Vector3(0, 1, 0), w)); if (r) { a += r; n++; } } return n ? a / n : 0; };
+    const r = Math.hypot(x, p.z - .02), alt = vorn && leib(p);
+    // An der Schulter steigt das Hemd zum Hals hin an: dort bleibt der Abstand zur Fläche gleich. Die Richtung hängt nur am Ort, an der Kante selbst zeigt die Flächenrichtung zur Seite.
+    const oben = 1 - ss(z, 300, 330), n = new T.Vector3(0, 1, 12 * p.z).normalize(), luft = () => { let a = 0, g = 0; for (const [u, v] of [[0, 0], [.008, 0], [-.008, 0], [0, .008], [0, -.008]]) { strahl.direction.copy(n).negate(); strahl.origin.copy(p).addScaledVector(n, .05).add(d.set(u, 0, v)); const t = schulter.raycastFirst(strahl, T.DoubleSide); if (t && t.distance < .1) { a += t.distance - .05; g++; } } return g ? a / g : null; }, frei = oben ? luft() : null;
+    p.x += dx; if (frei !== null) { const jetzt = luft(); if (jetzt !== null && jetzt < frei) p.addScaledVector(n, (frei - jetzt) * oben); }
+    if (!vorn) continue;
+    const neu = leib(p), q = Math.hypot(p.x - X0, p.z - .02), hub = Math.max(0, neu && alt ? neu - alt + r - q : 0) * vorn; p.addScaledVector(d.set(p.x - X0, 0, p.z - .02).normalize(), hub); gehoben = Math.max(gehoben, hub);
+  }
+  // Knöpfe, Knopflöcher und Taschen wandern mit der Stelle des Stoffs, auf der sie sitzen.
+  const P = westenflaeche.geometry.attributes.position, ecke = k => new T.Vector3().fromBufferAttribute(P, k), idx = westenflaeche.geometry.index, bary = new T.Vector3();
+  for (const i of auflage) { const f = westenflaeche.closestPointToPoint(stand[i]).faceIndex, e = [0, 1, 2].map(k => idx.getX(3 * f + k)), [a, b, c] = e.map(ecke), q = westenflaeche.closestPointToPoint(stand[i]).point; T.Triangle.getBarycoord(q, a, b, c, bary); const von = stand[i].clone(); e.forEach((k, m) => stand[i].addScaledVector(stand[k].clone().sub(ecke(k)), bary.getComponent(m))); assert(stand[i].distanceTo(von) < .06); }
+  console.log('Weste über dem Hemd gehalten bis', (1000 * gehoben).toFixed(1), 'mm');
+  const nachher = richtungen(stand, namen), dreh = new T.Quaternion();
+  for (const i of reihe) { if (stand[i].distanceToSquared(vor[i]) < 1e-9) continue; const a = vorher.get(namen[i]), b = nachher.get(namen[i]); if (a?.lengthSq() && b?.lengthSq()) standN[i].applyQuaternion(dreh.setFromUnitVectors(a.clone().normalize(), b.clone().normalize())).normalize(); }
+}
 // Auch der Umriss des Ärmels bekommt die Falten, sonst bleibt er eine glatte Röhre. Die Richtungen der Ecken bleiben, das Relief steht in der Karte.
 const felder = Object.fromEntries(['m', 'p'].map(s => { const n = 'hemd-aermel-' + s, [ab, l] = extras.bahnen[n]; return [n, Array.from(kleid.getIndices().getArray().subarray(ab, ab + l))]; })), falten = await aermelfalten(stand, felder), glatt = stand.map(p => p.clone());
 for (const s of ['m', 'p']) for (const i of new Set(felder['hemd-aermel-' + s])) stand[i].addScaledVector(standN[i], falten[s](glatt[i]).hoehe);
@@ -417,19 +836,15 @@ const entfernt = [];
 {
   const I = kleid.getIndices().getArray(), idx = [], bereiche = {}, namen = {};
   const letzte = Object.keys(extras.bahnen).filter(n => /^weste-(?!.*flicken|besatz-)/.test(n)).at(-1);
-  // Hemdstoff, über dem im Umkreis von 14 mm überall Weste liegt, sieht man in keiner Haltung. Mit verschränkten Armen stach er durch (D1767).
-  // Näher am Rand bleibt er und liegt 4 mm tiefer, am offenen Rand bleibt er, wo er ist.
-  const stoff = r => Object.entries(extras.bahnen).filter(([k]) => r.test(k)).flatMap(([, [ab, l]]) => Array.from(I.subarray(ab, ab + l)));
-  const weste = new MeshBVH(new T.BufferGeometry().setFromPoints(stand).setIndex(stoff(/^weste-(vorderteil|ruecken|seite|umschlag)/))), gedeckt = new Map(); let weg = 0;
-  const deckt = (i, r) => { const n = standN[i], dreh = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), n);
-    return Array.from({ length: 9 }, (_, k) => new T.Vector3(k && r * Math.cos(k * Math.PI / 4), k && r * Math.sin(k * Math.PI / 4), -.006)).every(q => weste.raycastFirst(new T.Ray(q.applyQuaternion(dreh).add(stand[i]), n), T.DoubleSide)?.distance < .036); };
-  const ganzVerdeckt = i => { if (!gedeckt.has(i)) gedeckt.set(i, deckt(i, .014)); return gedeckt.get(i); };
-  for (const i of new Set(stoff(/^hemd-(vorderteil|passe|ruecken)/))) if (deckt(i, .005)) P.setElement(i, vektor(P, i).addScaledVector(vektor(N, i), -.004).toArray());
+  // D1844: Für die volle Hemdunterlage die großen Hosenbahnen innen
+  // vereinfachen. Wie in einkleiden.mjs bleiben alle Nahtkanten stehen.
+  const orte = stand.flatMap(p => p.toArray());
   for (const [name, [ab, l]] of Object.entries(extras.bahnen)) {
     if (/^weste-besatz-(huefttasche|leiste)/.test(name)) { for (let k = ab; k < ab + l; k++) entfernt.push(I[k]); continue; }
     if (/^weste-.*knoepfe/.test(name)) continue;
-    const anfang = idx.length, duenn = /^hemd-(vorderteil|passe|ruecken)/.test(name);
-    for (let k = ab; k < ab + l; k += 3) if (duenn && [0, 1, 2].every(m => ganzVerdeckt(I[k + m]))) weg++; else idx.push(I[k], I[k + 1], I[k + 2]);
+    const anfang = idx.length, bahn = I.subarray(ab, ab+l);
+    const innen = /^hose-(hinterteil|vorderteil)/.test(name);
+    idx.push(...(innen ? vereinfache(orte, bahn, Math.floor(l / 3 * .615), true) : bahn));
     namen[name] = [anfang, idx.length - anfang];
     if (name === letzte) for (const [n, f] of Object.entries(besatz)) { namen['weste-besatz-' + n] = [idx.length, f.length]; for (const i of f) idx.push(i); }
   }
@@ -438,11 +853,11 @@ const entfernt = [];
     bereiche[art] = [ab, e.reduce((a, v) => a + v[1], 0)];
   }
   kleid.setIndices(kleid.getIndices().clone().setArray(Uint16Array.from(idx)));
-  extras.bahnen = namen; extras.schneider = bereiche; console.log('Hemd unter der Weste entfernt', weg, 'Dreiecke');
+  extras.bahnen = namen; extras.schneider = bereiche; console.log('Vollständiges Hemd', bereiche.hemd[1]/3, 'Dreiecke');
 }
-verdeckteHaut();
+await verdeckteHaut();
 /** Haut unter Hemd und Kragen entfernen. Gemessen im Stand entlang der Hautnormalen, 4 cm nach innen und 7 cm nach außen. */
-function verdeckteHaut() {
+async function verdeckteHaut() {
   const p = netz(nah, 'Kopf'), A = p.getAttribute('POSITION'), JK = p.getAttribute('JOINTS_0'), WK = p.getAttribute('WEIGHTS_0'), NK = p.getAttribute('NORMAL');
   const r = Array.from({ length: A.getCount() }, (_, i) => i);
   const m = rigW.ziehe(r.map(i => vektor(A, i)), r.map(i => JK.getElement(i, []).map((b, k) => [rigW.gelenke[b].getName(), WK.getElement(i, [])[k]]).filter(([, w]) => w))), M = matrizen(m);
@@ -452,6 +867,9 @@ function verdeckteHaut() {
   const vorn = new MeshBVH(new T.BufferGeometry().setFromPoints(stand).setIndex(Object.entries(extras.bahnen).filter(([k]) => k.startsWith('hemd-vorderteil')).flatMap(([, [ab, l]]) => Array.from(I.subarray(ab, ab + l)))));
   const zu = r.map(i => {
     const q = m.getVertexPosition(i, new T.Vector3()), { x, y, z } = rahmen.hin(q.clone().divideScalar(MAL)); if (Math.abs(x) > .22 || y < 1.21) return false;
+    // Zwei offene Knöpfe. Hals und Brust bleiben bis unter die Leiste,
+    // auch wenn sie in der Standhaltung hinter dem Hemd liegen.
+    if (y>1.24 && z<.04 && Math.abs(x+.0145)<.105 || y>1.46 && Math.abs(x+.0145)<.112) return false;
     // Im Nacken reicht der Kragen bis 1,588 m und liegt am Hals an. Darunter wölbte sich die Haut bis 26 mm vor Blatt und Weste (D1767).
     if (z > .02 && y < (z > .045 ? 1.5825 : 1.562)) return true;
     if (y > 1.56) return false;
@@ -473,6 +891,46 @@ function verdeckteHaut() {
   const alt = p.getIndices().getArray(), neu = [];
   for (let k = 0; k < alt.length; k += 3) if (!(zu[alt[k]] && zu[alt[k + 1]] && zu[alt[k + 2]])) neu.push(alt[k], alt[k + 1], alt[k + 2]);
   console.log('Verdeckte Hautdreiecke', (alt.length - neu.length) / 3);
+  // Der alte Kopfatlas endet vor dem zweiten offenen Knopf. Den
+  // Brustansatz aus demselben Körper wie die Auflage des Hemds ergänzen.
+  const { standkoerper } = await import('./koerperweg.mjs');
+  const pfad=join(stoffe,'../koerper.glb'), haut=await standkoerper(pfad);
+  const dreiecke=(await io.read(pfad)).getRoot().listMeshes()[0].listPrimitives()[0].getIndices().getArray();
+  const feldHaut=[];
+  for(let k=0;k<dreiecke.length;k+=3) {
+    const e=dreiecke.subarray(k,k+3);
+    // Beim Anprobekörper reicht das Kinn in den Höhenbereich des
+    // Halsansatzes. Von ihm darf keine Kopffläche ins Spiel gelangen.
+    if(e.some(i=>haut.G[i].some(([name])=>name==='Head'))) continue;
+    if(e.some(i=>{
+      const {x,y,z}=haut.P[i];
+      return y>1.174 && y<1.365 && Math.abs(x+.014)<(y>1.30?.115:.068) && z<.018;
+    })) feldHaut.push(...e);
+  }
+  const geo=new T.BufferGeometry().setFromPoints(haut.P).setIndex(Array.from(dreiecke));
+  geo.computeVertexNormals();
+  const brust=vereinfache(geo.attributes.position.array,feldHaut,380,true);
+  const ids=[...new Set(brust)], ab=A.getCount(), nummer=new Map(ids.map((j,i)=>[j,i+ab]));
+  const normal=ids.map(j=>new T.Vector3().fromBufferAttribute(geo.attributes.normal,j));
+  const orte=ids.map((j,i)=>haut.P[j].clone().addScaledVector(normal[i],-.007));
+  const gewichte=ids.map(j=>haut.G[j]), bind=rueckbindung(rigW,orte,normal,gewichte);
+  const altHaut=r.map(i=>m.getVertexPosition(i,new T.Vector3()));
+  const anker=r.filter(i=>Math.abs(altHaut[i].x)<.12 && altHaut[i].y>1.24 && altHaut[i].y<1.45);
+  assert(anker.length);
+  for(const a of new Set([p,...p.listTargets()].flatMap(t=>t.listAttributes()))) {
+    const alt=a.getArray(), feld=new alt.constructor((ab+ids.length)*a.getElementSize());
+    feld.set(alt); a.setArray(feld);
+  }
+  for(const [k,q] of orte.entries()) {
+    const i=ab+k, vor=anker.reduce((a,b)=>altHaut[a].distanceToSquared(q)<altHaut[b].distanceToSquared(q)?a:b);
+    for(const a of p.listAttributes()) a.setElement(i,a.getElement(vor,[]));
+    A.setElement(i,bind.bindung[k].toArray());
+    NK.setElement(i,bind.normale[k].toArray());
+    JK.setElement(i,gewichte[k].map(([n])=>rigW.nr.get(n)).concat(0,0,0).slice(0,4));
+    WK.setElement(i,gewichte[k].map(([,w])=>w).concat(0,0,0).slice(0,4));
+  }
+  for(const j of brust) neu.push(nummer.get(j));
+  console.log('Brustansatz',brust.length/3,'Dreiecke');
   p.setIndices(p.getIndices().clone().setArray(Uint16Array.from(neu)));
   compactPrimitive(p);
 }
@@ -490,21 +948,101 @@ const uv = reihe.map(i => kleid.getAttribute('TEXCOORD_0').getElement(i, []));
 kartenGlatt({ I: kleid.getIndices().getArray(), uv, bahnen: extras.bahnen, gewicht: ansatz }, bilder, texel);
 bilder.farbe = await abrieb(stand, standN, uv, kleid.getIndices().getArray(), extras.bahnen, bilder, entfernt, [...besatz.taschen, ...besatz.knoepfe]);
 faltenkarten(glatt, uv, kleid.getIndices().getArray(), extras.bahnen, bilder, falten);
-const normalbild = bild(von.getNormalTexture()).setMimeType('image/webp').setImage(await sharp(bilder.normale, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 82, smartSubsample: true }).toBuffer());
-orm.setImage(await sharp(bilder.orm, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 60, smartSubsample: true }).toBuffer());
+// D1844: Dasselbe Leinen wie bisher. Im Fadenlauf gröbere Bündel abbilden, damit
+// das Korn im Tresenabstand (1,1 mm/px) auch nach der Mip-Filterung lesbar bleibt.
+// Das Gitter in haltung-wirt ist etwa 4–6 px breit. Farbe weiter aus dem Ganzbild.
+{
+  const faden = kleid.getAttribute('TEXCOORD_1');
+  const masse = JSON.parse(await readFile('tools/schneiderei/schnittmasse.json','utf8')).wirt.hemd;
+  for (const [i, name] of teilVon) if (/^hemd-(aermel|manschette|vorderteil|passe|ruecken)/.test(name)) {
+    // Die vorhandenen Schnittmeter quer zum Faden enger nehmen.
+    // 15 % laut D1844, zum Armloch und zum Bund auslaufen lassen.
+    if (name.startsWith('hemd-aermel')) {
+      const [u,v] = faden.getElement(i,[]), weg=1-v;
+      const eng = T.MathUtils.smoothstep(weg,0,masse.oberarm/2)*(1-T.MathUtils.smoothstep(weg,.44,.517));
+      faden.setElement(i,[u*(1-.15*eng),v]);
+    }
+    const mass = name.includes('aermel') ? .28 : .38;
+    faden.setElement(i, faden.getElement(i, []).map(v => v * mass));
+  }
+}
+// D1844: Unter der Achsel liegt die Weste im Schatten des Arms, das Fensterlicht ohne Schattenkarte traf sie dort voll. Die Verdeckung steht in Farbe und Verdeckungskarte.
+{
+  const I = kleid.getIndices().getArray(), P = kleid.getAttribute('POSITION'), ss = T.MathUtils.smoothstep, dunkel = new Map(), tief = i => { const [x, y, z] = P.getElement(i, []); return ss(Math.abs(x), .155, .195) * ss(y, .98, 1.05) * ss(z, -.108, -.085); };
+  for (const [n, [ab, l]] of Object.entries(extras.bahnen)) if (/^weste-(?!besatz)/.test(n)) for (let k = ab; k < ab + l; k += 3) { const w = (tief(I[k]) + tief(I[k + 1]) + tief(I[k + 2])) / 3; if (w > .02) for (const q of texel(uv, I, k, 3, bilder.breite)) dunkel.set(q, Math.max(w, dunkel.get(q) ?? 0)); }
+  for (const [q, w] of dunkel) { for (let j = 0; j < 3; j++) bilder.farbe[q + j] = Math.round(bilder.farbe[q + j] * (1 - .9 * w)); bilder.orm[q] = Math.round(bilder.orm[q] * (1 - .7 * w)); bilder.orm[q + 1] = Math.round(T.MathUtils.lerp(bilder.orm[q + 1], 255, w)); }
+  // Auf Innenseiten und schmalen Atlasinseln ersetzt der Shader die Karte. Auch dort
+  // die Verdeckung behalten, einschließlich des umgelegten hellen Randes am Armloch.
+  const C = kleid.getAttribute('COLOR_0');
+  for (const [i, name] of teilVon) if (/^weste-(seite|ruecken|vorderteil|umschlag)/.test(name)) {
+    const w = name.startsWith('weste-seite') ? 1 : tief(i);
+    if (!w) continue;
+    const c = C.getElement(i, []); c[1] *= 1 - .82 * w; C.setElement(i, c);
+  }
+  console.log('Weste unter der Achsel', dunkel.size, 'Bildpunkte');
+}
+const normalbild = bild(von.getNormalTexture()).setMimeType('image/webp').setImage(await sharp(bilder.normale, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 69, smartSubsample: true }).toBuffer());
+orm.setImage(await sharp(bilder.orm, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 34, smartSubsample: true }).toBuffer());
 const farbkarte = bild(von.getBaseColorTexture()).setImage(await sharp(bilder.farbe, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 84, smartSubsample: true }).toBuffer());
 mat.setBaseColorTexture(farbkarte).setNormalTexture(normalbild)
   .setMetallicRoughnessTexture(orm).setOcclusionTexture(orm).setEmissiveTexture(bild(von.getEmissiveTexture())).setEmissiveFactor([0, 0, 0]);
 kleid.setMaterial(mat);
 
+// Die gröbsten Flächen unter dem geöffneten Kragen unterteilen.
+ // Schwerpunkte bleiben innerhalb der Dreiecke, keine T-Stöße an den Nähten.
+{
+  const I=kleid.getIndices().getArray(), neu=[], plus=[], alt=stand.length;
+  for (const [name,[ab,l]] of Object.entries(extras.bahnen)) {
+    const start=neu.length;
+    for(let i=ab;i<ab+l;i+=3) {
+      const [a,b,c]=I.subarray(i,i+3), f=new T.Triangle(stand[a],stand[b],stand[c]), m=f.getMidpoint(new T.Vector3());
+      if (name.startsWith('hemd-vorderteil') && m.y>1.18 && Math.abs(m.x+.014)<.102 && m.z<0 && f.getArea()>.00006) {
+        const j=alt+plus.length;
+        plus.push([a,b,c]); neu.push(a,b,j,b,c,j,c,a,j);
+      } else neu.push(a,b,c);
+    }
+    extras.bahnen[name]=[start,neu.length-start];
+  }
+  for(const name of kleid.listSemantics()) {
+    const f=kleid.getAttribute(name), werte=f.getArray(), feld=new werte.constructor((alt+plus.length)*f.getElementSize());
+    feld.set(werte); f.setArray(feld);
+    plus.forEach((e,i)=>{
+      const [a,b,c]=e.map(j=>f.getElement(j,[]));
+      // Knochennummern und ihre Korrekturformen gemeinsam übernehmen.
+      f.setElement(alt+i,/^(POSITION|TEXCOORD|NORMAL|COLOR)/.test(name)?a.map((x,k)=>(x+b[k]+c[k])/3):a);
+    });
+  }
+  kleid.setIndices(kleid.getIndices().clone().setArray(Uint16Array.from(neu)));
+  for (const art of ['hemd','weste','hose']) {
+    const teile=Object.entries(extras.bahnen).filter(([k])=>k.startsWith(art+'-')).map(([,v])=>v);
+    extras.schneider[art]=[teile[0][0],teile.reduce((sum,v)=>sum+v[1],0)];
+  }
+  console.log('Brust zusätzlich',plus.length,'Punkte');
+}
 // 4. Ferne Fassung und Schatten aus demselben Kleid, dort mit eingerechnetem Ton.
 const t = SCHNEIDER_TOENE['m-wirt'], art = { hemd: t.leinen, weste: t.loden, hose: t.koeper };
-fernfassung(fern, nah, extras.schneider, bilder, { bau: BAU, ton: k => art[k], weit: { hemd: 1850, weste: 1320, hose: 1730 } });
+// D1844: Die ferne Halshaut folgt der nahen. Nur dort weicht die Haut unter dem Kragen zurück, der ferne Hals stand sonst bis 3 mm breiter.
+{
+  const k = netz(nah, 'Kopf'), baum = new MeshBVH(new T.BufferGeometry().setFromPoints(Array.from({ length: k.getAttribute('POSITION').getCount() }, (_, i) => vektor(k.getAttribute('POSITION'), i))).setIndex(Array.from(k.getIndices().getArray())));
+  const f = netz(fern, 'Fernfigur_Feet'), A = f.getAttribute('POSITION'), JF = f.getAttribute('JOINTS_0'), WF = f.getAttribute('WEIGHTS_0'), namen = fern.getRoot().listSkins()[0].listJoints().map(b => b.getName()); let zahl = 0;
+  for (let i = 0; i < A.getCount(); i++) {
+    const w = WF.getElement(i, []), j = JF.getElement(i, []), hals = w.reduce((a, x, n) => a + (/^neck/.test(namen[j[n]]) ? x : 0), 0); if (hals < .35) continue;
+    const p = vektor(A, i), q = baum.closestPointToPoint(p, {}, 0, .012); if (q) { A.setElement(i, q.point.toArray()); zahl++; }
+  }
+  console.log('Ferne Halshaut an die nahe gelegt', zahl, 'Ecken');
+}
+fernfassung(fern, nah, extras.schneider, bilder, { bau: BAU, ton: k => art[k], weit: { hemd: 1700, weste: 1320, hose: 1730 }, fest: { art: 'hemd', ab: extras.bahnen['hemd-kragen'][0], n: extras.bahnen['hemd-kragen'][1], ziel: 468 } });
 const lage = aermelstand(rigW);
 for (const d of [nah, fern]) for (const o of d.getRoot().listNodes())
   if (['SchneiderKleid', 'Fernfigur_Feet', 'Schattenhuelle'].includes(o.getName())) o.setExtras({ ...o.getExtras(), aermelstand: lage });
-await vorbereiten(nah); await vorbereiten(fern);
-const a = await io.writeBinary(nah), b = await io.writeBinary(fern);
+// Wie heldfein.mjs: Bindekoordinaten in Metern, Fadenlauf in UV1 ebenfalls in m.
+for (const d of [nah, fern]) {
+  await d.transform(quantize({ pattern: /^(NORMAL|TEXCOORD_0|WEIGHTS_0)$/, quantizeNormal: 10, quantizeTexcoord: 14 }));
+  await vorbereiten(d);
+}
+const grund = join(ziel, 'grund.glb');
+await writeFile(grund, await io.writeBinary(nah));
+const a = process.argv.includes('--stand') ? await readFile(grund) : await mitTresenform(grund), b = await io.writeBinary(fern);
 await writeFile(join(ziel, 'm-wirt-schneider.glb'), a); await writeFile(join(ziel, 'm-wirt-schneider-fern.glb'), b);
 const sicht = nah.getRoot().listNodes().filter(o => o.getMesh() && o.getName() !== 'Schattenhuelle').reduce((s, o) => s + o.getMesh().listPrimitives()[0].getIndices().getCount() / 3, 0);
 console.log('Dreiecke', sicht, 'Byte nah/fern', a.length, b.length);

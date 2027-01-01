@@ -17,6 +17,7 @@ import { LEBENDIG_AN, auswahl } from '../bewohner/lebendig.js';
 import type { Werkstatt } from '../spieler/werkstattaufnahme.js';
 import type { Bewohneraufnahme } from '../spieler/bewohneraufnahme.js';
 import { standClips } from '../spieler/standclips.js';
+import { legeTresenkleidAn, TRESENKLEID, tresenTonkarte } from '../spieler/tresenkleid.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -31,7 +32,7 @@ import * as THREE from 'three';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Ort, Standhaltung } from '../data/schema.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
-import { ANSICHT, TRESEN, WANDTRESEN, WERKBANK, baueStube, type InnenArt } from '../world/stube.js';
+import { ANSICHT, tresenhoehe, WANDTRESEN, WERKBANK, baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett, legeGestaltAn } from '../spieler/held.js';
 
@@ -64,6 +65,7 @@ export function ladeStubeVor(ort: Ort): void {
   if (!wahl) return;
   useGLTF.preload(bewohnerNahPfad(wahl) ?? bewohnerPfad(wahl));
   useGLTF.preload(HELD_CLIPS);
+  if (traegtTresenkleid(ort.id)) useGLTF.preload(TRESENKLEID);
 }
 
 /** D1609: Vom selben Standort aus 1,70 m Bildhöhe auf Brusthöhe (Setzung).
@@ -171,6 +173,62 @@ function Personenplatz({ bewohner, personDa, children }: { bewohner: Bewohnerbil
   return <Stubengrenze beiFehler={fehlt}>{platz}</Stubengrenze>;
 }
 
+/** D1844: Kleid in der Tresenhaltung, nur für den geschneiderten Wirt in seiner Stube. */
+const traegtTresenkleid = (ortId: string) => ortId === 'dorf-wirt' && hatEinblick(ortId) && SCHNEIDER_AN && LEBENDIG_AN;
+
+const HAAR_AM_TRESEN = new THREE.Color(.55, .6, .62);
+
+/** D1844: Nur das geklonte Hautmaterial in der Wirtsstube. Der helle Fleck
+ * der Scheibe liegt in der oberen Hälfte. Einfallsrichtung von dort, Verdeckung
+ * weiter aus der einen Schattenkarte des Fensters. Das Licht in der
+ * Fensternische bleibt auf die Laibung beschränkt.
+ * Lineare Wangenwerte (haltung-wirt.jpg / spiel-tresen.png) 0,19/0,49 und
+ * 0,028/0,11. Gerundete Startwerte für Fenster bzw. Raumrückwurf vor Tonkurve. */
+function fensterlichtAufHaut(scene: THREE.Object3D, tonkarte: THREE.Texture | null) {
+  // Im Zielbild ist das Haar dunkelgrau. Das Fensterlicht hebt die hellen Karten sonst fast auf Weiß.
+  scene.traverse(o => {
+    if (!(o instanceof THREE.Mesh) || !o.userData.heldEigen || !/^Haar_/.test(o.name)) return;
+    for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) if (!m.userData.tresenhaar) { m.userData.tresenhaar = true; m.color.multiply(HAAR_AM_TRESEN); }
+  });
+  const kopf = scene.getObjectByName('Kopf');
+  if (!(kopf instanceof THREE.SkinnedMesh) || !kopf.userData.heldEigen) return;
+  for (const m of [kopf.material].flat()) {
+    if (!(m instanceof THREE.MeshStandardMaterial) || !m.userData.brauen || m.userData.tresenlicht) continue;
+    const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
+    m.userData.tresenlicht = true;
+    m.customProgramCacheKey = () => schluessel + '-tresenlicht';
+    m.onBeforeCompile = function (shader, renderer) {
+      vorher.call(this, shader, renderer);
+      if (tonkarte) {
+        shader.uniforms.tonkarte = { value: tonkarte };
+        shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform sampler2D tonkarte;\nvoid main() {')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+          // Die gemalten Äderchen leuchten im stärkeren Licht rot auf: halb zum mittleren Hautton ziehen. Augen etwas heller.
+          bool auge = vColor.a > .25 && vColor.a < .75;
+          vec3 mitteltonHaut = hautTon * dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / dot(hautTon, vec3(.2126, .7152, .0722));
+          if (vColor.a > .75) diffuseColor.rgb = mix(diffuseColor.rgb, mitteltonHaut, .5);
+          diffuseColor.rgb *= auge ? vec3(1.8) : 4. * texture2D(tonkarte, vMapUv).rgb;`);
+      }
+      // figurShader setzt lights_fragment_begin bereits ein. Nur der Docht
+      // hat in der Stube unbegrenzte Reichweite mit quadratischem Abfall.
+      shader.fragmentShader = shader.fragmentShader
+        .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `$&
+          directLight.color *= pointLight.distance > 0. ? 0. : .3;`)
+        .replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', `$&
+          directLight.color *= vec3(1.1, 1.15, 1.2);
+          #if UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS
+            directLight.direction = normalize(spotLight.position - geometryPosition
+              + mat3(viewMatrix) * vec3(0., .20, -.45));
+          #endif`)
+        .replace('#include <aomap_fragment>', `
+          reflectedLight.indirectDiffuse *= vec3(.4, .45, .5);
+          reflectedLight.indirectSpecular *= vColor.a > .25 && vColor.a < .75 ? 1.6 : .35;
+          #include <aomap_fragment>`);
+    };
+    m.needsUpdate = true;
+  }
+}
+
 function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fertig }: Bewohnerbild & {
   fertig?: () => void;
   ort: [number, number, number]; drehung: number;
@@ -179,12 +237,14 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
   // Dieselbe leichte Gestalt wie draussen (D176) — wer drinnen steht, ist der von der Strasse.
   const g1 = useGLTF(wahl ? bewohnerNahPfad(wahl) ?? bewohnerPfad(wahl) : `/figuren/${figur}.glb`);
   const g2 = useGLTF(wahl ? HELD_CLIPS : `/figuren/${figur}.glb`);
+  const g3 = useGLTF(wahl && traegtTresenkleid(ortId) ? TRESENKLEID : wahl ? HELD_CLIPS : `/figuren/${figur}.glb`);
   useBilderBereit(g1.scene);
   const scene = useMemo(() => { const k = klonSkelett(g1.scene); return wahl ? bereiteSkelett(k, wahl.koerper) : k; }, [g1.scene, wahl]);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
   const lid = useMemo(() => baueLidschlag(scene, undefined, blickart(ortId)), [scene, ortId]); // Nur die feinen Fassungen haben Lider (D929).
   nutzeVorBild(() => {
     if (wahl) legeGestaltAn(scene, wahl);
+    if (traegtTresenkleid(ortId)) fensterlichtAufHaut(scene, tresenTonkarte(g3.scene));
     if ((GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) && wahl) bereiteGelenke(scene, standhaltung);
     scene.traverse(o => {
       const m = o as THREE.Mesh;
@@ -192,7 +252,9 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
     });
     // Die Schürze ist auf den Körper der leichten Gestalt geschnitten; der feine Wirt trägt seine Weste (D929).
     if (ortId === 'dorf-wirt' && wahl && !bewohnerNahPfad(wahl)) schuerze.current = baueWirtSchuerze(scene);
+    const ausziehen = traegtTresenkleid(ortId) ? legeTresenkleidAn(scene, g3.scene) : undefined;
     return () => {
+      ausziehen?.();
       schuerze.current?.loese();
       schuerze.current = null;
       if (SCHNEIDER_AN) scene.traverse(o => {
@@ -210,13 +272,13 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
       });
       for (const s of skelette) s.dispose();
     };
-  }, [scene, wahl, ortId, standhaltung]);
+  }, [scene, wahl, ortId, standhaltung, g3.scene]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   const aufnahme = useRef<Bewohneraufnahme>(null);
   nutzeVorBild(() => {
     const bank = wahl ? haltungFuer(g2.animations, scene, wahl.koerper) : g1.animations;
     const auflage = ortId === 'dorf-schmied' ? WERKBANK.hoehe
-      : hatStubenbild(ortId) ? TRESEN.hoehe : WANDTRESEN.sockel + WANDTRESEN.platte;
+      : hatStubenbild(ortId) ? tresenhoehe(SCHNEIDER_AN) : WANDTRESEN.sockel + WANDTRESEN.platte;
     let aktiv = true;
     let werk: Werkstatt | undefined;
     if (LEBENDIG_AN && wahl && auswahl(ortId, true).length) {

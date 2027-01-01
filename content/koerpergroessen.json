@@ -1,4 +1,4 @@
 {
-  "herkunft": "D1767, 31.12.2026. Körpergröße je Bau in m, vom Boden bis zum Scheitel der Haut in Stiefeln, ohne Haar. `roh` ist dieselbe Höhe des Baus vor dem Maßnehmen (gemessen, tests/koerperbild.test.ts prüft beides). 1,70 m ist eine Setzung der Leitung: Im Zielbild g150-wirt-ganz-01 misst der Kopf rund ein Sechstel der Körperhöhe, bei 1,83 m wäre er 30 cm hoch. Auch bei 1,70 m bleibt er größer als üblich (benannte Abweichung nach D398).",
-  "groessen": { "wirtSchneider": { "groesse": 1.7, "roh": 1.8293 } }
+  "herkunft": "D1767, 31.12.2026. Körpergröße je Bau in m, vom Boden bis zum Scheitel der Haut in Stiefeln, ohne Haar. `roh` ist dieselbe Höhe des Baus vor dem Maßnehmen (gemessen, tests/koerperbild.test.ts prüft beides). D1767 setzte 1,70 m, weil der Kopf im Zielbild g150-wirt-ganz-01 rund ein Sechstel der Körperhöhe misst. D1844 (01.01.2027, Leitung): Der Kopf folgt jetzt haltung-wirt.jpg und ist 13 % kleiner, der Körper darunter bleibt. Dadurch liegt der Scheitel bei gemessenen 1,666 m; `roh` ist im selben Verhältnis nachgeführt, der Maßstab des Baus ändert sich nicht. Der Kopf weicht damit bewusst vom Ganzbild ab (benannte Abweichung nach D398).",
+  "groessen": { "wirtSchneider": { "groesse": 1.666, "roh": 1.7927 } }
 }

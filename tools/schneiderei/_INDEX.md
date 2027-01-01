@@ -34,7 +34,16 @@ node --import tsx tools/schneiderei/wirt.mjs
 | `bund.py` | D1690 · Den Hemdrumpf am Formbund einstecken, verdeckte Dreiecke kürzen, Schnittpaare und radiale Eindringtiefe prüfen. |
 | `stoffkarten.mjs` | D1690 · Vier CC0-Stoffkarten aus sechs bereitgestellten Scans einschließlich Lederreserve. Herkunft und Maße in [HERKUNFT.md](../../assets/HERKUNFT.md). |
 | `tragbar.py` | D1690 · Hemd R8, Weste und Hose R3 auf den äußeren Schnittbahnen vereinfachen, Atlas und Fadenlauf in Metern, Cycles-CPU-Karten und Bildpaare. |
-| `wirt.mjs` | D1735, D1767 · Hemd, Weste und Hose des Wirts, auf seinem eigenen Körper gefallen, in seine Figur einbauen: Kragen, Knöpfe, Taschen, Ausschnitt und Abrieb aus der Vorlage. |
+| `wirt.mjs` | D1735, D1767 · Hemd, Weste und Hose des Wirts, auf seinem eigenen Körper gefallen, in seine Figur einbauen: Kragen, Knöpfe, Taschen, Ausschnitt und Abrieb aus der Vorlage. D1844 · Das ganze Hemd behalten und den Fall am Tresen mit geglätteten Normalen in die Haltungsform packen. |
+| `tresenpaket.mjs` | D1844 · Kleid, Hals und Korrekturform der Hände aus `tresen/` mit WebP-Karten in `public/figuren/held/m-wirt-tresen.glb` packen. |
+| `tresen/tresen.sh` | D1844 · Gesamter Lauf für das Tresenkleid des Wirts, von der festen Ausgangshaltung bis zum fertigen Modell, rund zwei Minuten. Braucht `python3` mit numpy, scipy, opencv, matplotlib und pillow sowie clang. Zwischenstände in `.cache/tresen` oder `TRESEN_ARBEIT`. |
+| `tresen/stand.ts`, `tresen/ausgang.json` | D1844 · Gestellte Netze, Gewichte und Knochen aus der Spielaufnahme schreiben. Mit `ausgang` in der festen Ausgangshaltung, damit das Ergebnis nicht vom vorigen Lauf abhängt. |
+| `tresen/kam.py`, `tresen/formen.py`, `tresen/stand.py` | D1844 · Kamera des Zielbilds, z-Puffer-Zeichner, Netz- und Kurvenhilfen, Haut der linken Hand. |
+| `tresen/kopfbild.py`, `tresen/kopflage.py`, `tresen/pose.py`, `tresen/form.py`, `tresen/haltung.py` | D1844 · Hautbild aus dem Modell holen, Kopf und Haltung aus abgelesenen Punkten lösen, Handform anpassen, Haltung in `content/lebendig.json` eintragen. |
+| `tresen/kleid.py`, `tresen/halsbau.py` | D1844 · Weste, Hemd, Kragen, Ärmel und Lappen als Flächen in der Haltung bauen, dazu der Hals am offenen Rand des Gesichtsnetzes. |
+| `tresen/tresenstoff.py`, `tresen/rast.c`, `tresen/mittel.py`, `tresen/mittel.json` | D1844 · Falten, Nähte, Gewebe und Verdeckung backen. `mittel.py` gleicht je Stoff einen Farbmittelwert ab, kein Bildinhalt des Zielbilds gelangt in die Karte. |
+| `tresen/binde.py` | D1844 · Kleid, Hals und Handform in den Bindungsraum zurückrechnen und Gewichte vergeben. |
+| `tresen/nah.py`, `tresen/schnitte.py` | D1844 · Schultern aus acht Winkeln zeichnen, schneidende Dreieckspaare und sichtbare Durchstiche bei 0° und ±30° zählen. |
 | `schnittmasse.json` | D1767 · **Maßtafel je Figur** für Hemd, Weste und Hose in m. Ein neuer Bewohner braucht hier nur seine Maße, der Grundschnitt bleibt. |
 | `figur.py` | D1767 · Maßtafel lesen, Aufstellung des Grundschnitts auf den Körper der Figur tragen und zurück. `SCHNEIDER_KOERPER` nennt den Ordner der Figur. |
 | `wirtkoerper.mjs` | D1767 · Körper des Wirts nach g150-wirt-ganz-01, gleiche Ecken wie der Förster. Aufruf über `koerper.mjs <Ordner> wirt`. |
@@ -62,7 +71,7 @@ node --import tsx tools/schneiderei/wirt.mjs
 | `schnitt.py` | Flache Dreiecke, Nahtpaare, Fadenlauf in Metern und Anordnung der Teile in A. 30 mm über dem Schultergelenk als Setzung für den Weg über das Schulterdach, dazu 25 mm Mehrlänge. 14 cm Brustzugabe einschließlich der 48 mm in der Kellerfalte. |
 | `hose.py` | D1686–D1688 · Vier Bahnen, Formbund, Schaftkontakt, Umschlag, Gürtel und Anprobe in der Standhaltung. |
 | `hosenbesatz.py` | D1686–D1687 · Brauner Wollköper, Gesäßtaschen, Eingriffe, Schlitzleiste und zwei umstochene Knieflicken. |
-| `fall.py` | D1686–D1688 · Gemeinsame Federrechnung für Weste und Hose aus D1681–D1682, wählbare Biege- und Druckfedern, flächenbezogene Masse, Reibung und Flächenkontakt. |
+| `fall.py` | D1686–D1688 · Gemeinsame Federrechnung für Weste und Hose aus D1681–D1682, wählbare Biege- und Druckfedern, flächenbezogene Masse, Reibung und Flächenkontakt. D1844 · Hemd und Weste beim Wechsel in die Stützhaltung nacheinander fallen lassen. |
 | `weste.py` | D1680–D1682 · Flachschnitt, Anprobe im Stand über dem höchsten numerischen `hemd-r*` mit `hemd-hoch.glb`, Besatz und Export. |
 | `westenbesatz.py` | D1682 · Zuschnitte von Taschen, Leisten und Brustflicken, Verteilung der Zusatzlast, Stichmarken und Farbproben für Loden und Stopftuch. |
 | `hemd.py` | Nähfedern ohne Schwerkraft, Verbinden passender Nahtpunkte, Fall, Absenken und Setzen. Gibt im Fehlerfall den letzten gültigen Stand aus. `log.txt` nennt Zeiten, Nahtspalte vor dem Verbinden, offene Nähte, Dehnung gegenüber dem Schnitt und Eindringtiefe nach der nächsten Hautnormalen. |
@@ -116,7 +125,16 @@ node --import tsx tools/schneiderei/wirt.mjs .cache/schneiderei/wirt .cache/schn
 SCHNEIDER_ORDNER=.cache/schneiderei/wirt node --import tsx tests/wirtschneider.test.ts
 ```
 
-Mit `--neu` rund fünf Minuten auf einem Kern (Armzug), ohne nutzt der Lauf `roh.glb` und braucht 5 s. Blender ist nicht nötig: Förster und Wirt teilen Skelett und Grundnetz, der Stofffall bleibt der gerechnete aus R9.
+**D1844 · Anprobe am Tresen.** Für den eigenen Schnitt des Wirts mit vollständiger Hemdunterlage `node --import tsx tools/schneiderei/wirt.mjs .cache/schneiderei/wirt .cache/schneiderei/wirt-kleid/tragbar --neu` verwenden. `PYTHON` auf einen vorhandenen Python-Interpreter mit NumPy und SciPy setzen. `--stand` endet vor dem Wechsel, `--grund <grund.glb>` verwendet den bereits gepackten Stand mit derselben Nahtfolge.
+
+- Die Körperfahrt interpoliert die Gelenke vom Stand zur Aufnahme aus `content/lebendig.json` in 64 Schritten zu 1/30 s. Die größte Eckgeschwindigkeit soll nach dem Wechsel unter 2 mm/s liegen. Nach 30 s endet die Rechnung mit Befund. Haltung und Uhr sind für die Anprobe festgelegt, die Fahrt selbst ist keine neue Spielbewegung.
+- Die Fadenkoordinaten der Hauptbahnen liefern die Schnittmeter nach Rücknahme des Kartenmaßstabs. Masse, Reibung, Schwerkraft und Biegefedern folgen dem Standverfahren. Numerische Setzungen sind 12 Iterationen je Zeitschritt, eine Zuggrenze von 7,5 % vor dem Packen und eine Kontaktkopplung von 360 N/m. Für das Ausruhen bleiben die Tangentialebenen ab dem zwölften Nachschritt fest. Diese Näherung kann Durchdringungen nicht ausschließen.
+- Die Weste ruht auf dem berechneten Hemd ohne Rückwirkung. Besatz folgt den nächsten fünf Stichen, die Krageneinlage dem Steg über eine gemeinsame Drehung. Die Hose folgt weiter der vorhandenen Bindung. Die CPU-Tafel prüft die gepackte Haltungsform mit Seitenlicht und zählt Durchblicke von Spielzeile 265 bis 680 sowie sich schneidende Dreieckspaare der Hauptbahnen.
+
+- Runde 6 überträgt die engere Ärmelweite aus D1844 auf den ebenen Fadenlauf in Metern. Die Kürzung um 15 % läuft zur Naht von Armloch und Manschette aus. Die Länge bleibt gleich. Die offen gerollte Vorderkante erhält 25 mm Besatz mit doppelter Biegesteife. Die starre Einlage übernimmt die Nackendrehung aus den oberen Stichen, am Ansatz folgt sie dem gefallenen Hemd. Die Brusthaut stammt aus dem vorhandenen Anprobekörper, die Kopfgewichte sind davon ausgenommen.
+- Beim Wechsel werden auch Kantenmitten und Flächenmitten mit 1,5 mm Abstand zur Haut und 2,5 mm zwischen Hemd und Weste abgefragt. Am Ende verteilen sich die Kräfte an schneidenden Flächen entlang des Rumpfs. Das Packen begrenzt Länge und Fläche gemeinsam an genähten Stichen, zuletzt unter Berücksichtigung der Rundung je Ecke. Die eingesetzten Grenzwerte 8,7 und 6,6 % sind numerische Reserven vor 10 % Kantenzug und 8 % Flächenzuwachs. `--gefallen` verwendet bereits gerechnete Versätze für den Export bei bytegleichem Wechsel und Schnitt. Nach Änderungen des Lösers immer neu fallen lassen.
+
+Ohne `--neu` verwendet der Lauf den gespeicherten Stand aus `roh.glb`. Den Fall für die Stützhaltung rechnet er neu. Förster und Wirt teilen Skelett und Grundnetz. Blender ist für diesen Schritt nicht nötig.
 
 - **Umpassen im Stand**, nicht in der Ruhelage: Weg vom Förster- zum Wirtskörper je Ecke über 22 mm gemittelt, höchstens 11 mm. Der breitere Rumpf (Faktor 1,05 statt 0,96) steht als `wirtSchneider` in [koerpermass.ts](../../src/spieler/koerpermass.ts).
 - **Kragen** (D1737) nach Maßen aus dem Bild (1,70 mm je Bildpunkt): Spitzen 131 mm und Außenkante auf der Schulter 101 mm neben der Halsmitte, dort vorher 116. Das Blatt beginnt 58 mm neben der Mitte, davor steht der Steg allein. Unsere Schultern liegen 25 bis 30 mm tiefer als im Bild, dort folgt der Saum dem Stoff.

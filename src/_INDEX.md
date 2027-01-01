@@ -357,6 +357,7 @@ owns: *.ts, *.tsx
 | `spieler/hautrezept.ts` | D1819 · Gemeinsames Hautrezept aller feinen Köpfe (`?haut=1`): Durchblutung, Poren und Hautfett nach Lage ab der Augenmitte, Stärke je Figur. |
 | `spieler/werkstattaufnahme.ts` | D1711 · Bindet Feile, Hammer und Säge an die Griffspur der Schmiedin und prüft den Kontakt am ruhenden Rohling. |
 | `spieler/bewohneraufnahme.ts` | D1711 · Spielt die Aufnahmen in der Stube und im Freien, Blick bei Ansprache. |
+| `spieler/tresenkleid.ts` | D1844 · Der Wirt zieht am Tresen Hemd, Weste, Hals und Handform aus `m-wirt-tresen.glb` an, die in dieser Haltung geschnitten sind. |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |
 | `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |
 | `spieler/lagenstoff.ts` | D760 · Mehrere gekachelte Stoffe in einem Zeichenaufruf: Bildstapel aus dem Modell als Bildreihe, Lage je Ecke. D1342: Umgebungslicht der dunklen Stoffe (`STOFFLICHT`) und gewählte Farbe des Oberteils (`faerbeOberteil`). |

@@ -148,10 +148,17 @@
  },
  {
   "datei": "held/m-wirt-schneider.glb und held/m-wirt-schneider-fern.glb",
-  "rolle": "Wirt, 1,70 m, Hemd, Weste und Hose auf seinem Körper neu zugeschnitten und gefallen, hinter ?schneider=1 (D1767)",
+  "rolle": "Wirt, 1,666 m, Hemd, Weste und Hose auf seinem Körper neu zugeschnitten und gefallen, hinter ?schneider=1 (D1767), Tresenhaltung zusätzlich mit lebendig=1 (D1844)",
   "autor": "BRACHLAND-Eigenbau, Körper, Kopf, Haar und Stiefel wie held/m-wirt-fein.glb",
   "lizenz": "wie held/m-wirt-fein.glb, Kleidung eigene Arbeit, Stoffscans CC0",
-  "quelle": "tools/schneiderei/wirt.mjs, Schnittmaße in tools/schneiderei/schnittmasse.json, Körpermaße, Abrieb, Flicken, Taschen, Bart und Kragenlage aus dem eigenen Zielbild docs/bilder/zielbild/g150-wirt-ganz-01.jpg"
+  "quelle": "tools/schneiderei/wirt.mjs, Schnittmaße in tools/schneiderei/schnittmasse.json, Körpermaße, Abrieb, Flicken, Taschen, Bart und Kragenlage aus dem eigenen Zielbild docs/bilder/zielbild/g150-wirt-ganz-01.jpg, Kopfmaß und Ausgleichsform für die Tresenhaltung nach docs/bilder/zielbild/haltung-wirt.jpg"
+ },
+ {
+  "datei": "held/m-wirt-tresen.glb",
+  "rolle": "Wirt, Hemd, Weste, Kragen, Hals und Lappen in der Tresenhaltung, hinter ?schneider=1&lebendig=1 (D1844, Runde 7)",
+  "autor": "BRACHLAND-Eigenbau; Gewebe aus held/schneider/leinen.webp und wollkoeper.webp (Poly Haven, rough_linen und poly_wool_herringbone), Halshaut aus dem Kopfbild von held/m-wirt-schneider.glb",
+  "lizenz": "CC0 (Gewebe), Kopfbild wie held/m-wirt-schneider.glb",
+  "quelle": "Falten, Verdeckung und Frottee sind gerechnet. Aus docs/bilder/zielbild/haltung-wirt.jpg stammen nur abgelesene Umrisse und Linienlagen sowie ein Farbmittelwert je Stoff; kein Bildinhalt ist in eine Textur gelangt."
  },
  {
   "datei": "held/held-clips.glb",

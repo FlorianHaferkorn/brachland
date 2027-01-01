@@ -204,7 +204,8 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
   const himmel = 1 + STOFFLICHT.himmel *
     (1 - THREE.MathUtils.smoothstep(LODEN_Y * loden, STOFFLICHT.dunkel, STOFFLICHT.hell));
   let karten: Karten | null = null;
-  mat.customProgramCacheKey = () => karten ? 'schneider-v14-scan' : 'schneider-v14';
+  const achsel = ton === SCHNEIDER_TOENE['m-wirt'];
+  mat.customProgramCacheKey = () => (karten ? 'schneider-v14-scan' : 'schneider-v14') + (achsel ? '-achsel' : '');
   mat.onBeforeCompile = sh => {
     sh.uniforms.uLeinen = { value: mal(LEINEN_ABGLEICH, ton.leinen) };
     sh.uniforms.uLoden = { value: new THREE.Vector2(loden, himmel) };
@@ -401,7 +402,13 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
           float saum = 1. - saturate(dot(normal, geometryViewDir));
           float flaum = (1. + 1.1 * saum * saum * saum) / 1.11;
           reflectedLight.directDiffuse *= flaum;
-          reflectedLight.indirectDiffuse *= flaum;
+          reflectedLight.indirectDiffuse *= flaum;${achsel ? `
+          // D1844: Der Arm verdeckt auch den Glanz der Westenseite. G ist der verbleibende Anteil am Grundgrün.
+          if (stoff == 1 && abs(vColor.r - .01641) < .001) {
+            float licht = min(1., vColor.g / uLodenMitte.g);
+            reflectedLight.directDiffuse *= licht; reflectedLight.indirectDiffuse *= licht;
+            reflectedLight.directSpecular *= licht; reflectedLight.indirectSpecular *= licht;
+          }` : ''}
         }`)
       // Die Verdeckung des Atlas gilt nur für die beim Backen sichtbare
       // Außenfläche. Auf beweglichem Leinen bis 30 % (Setzung), weil sich

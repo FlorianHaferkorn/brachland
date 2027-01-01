@@ -18,15 +18,18 @@ const OBEN = [[34, 0], [48, 2], [62, 4], [84, 0]];
 /**
  * [mm über dem Kinn, Anteil der Breite] im Spielmaß. Kieferrand im Porträt je Zeile abgelesen: Er war 4 % (Ohrläppchen) bis
  * 14 % (Kinn) breiter als im Bild, der Hals darunter 16 % schmaler. Der Umriss allein zeigte das nicht, davor steht der Kragen.
+ * D1844: Im Ganzbild standen Wangen und Ohren noch 5 bis 10 mm je Seite vor, im Porträt 1 mm. Die beiden Bilder passen dort nicht zueinander; es gilt das Porträt.
  */
-const BREITE = [[-95, 1], [-70, 1.12], [-30, 1.16], [-14, 1.05], [-4, .90], [10, .86], [22, .885], [38, .905], [57, .92], [76, .935], [92, .965], [112, 1]];
+// D1844: Zeile 360 im Haltungsbild, Hals etwa 133 px breit. Unter dem Kiefer die 13 % des Kopfmaßes
+// wieder zugeben und die seitliche Einschnürung bis zum Hemd auslaufen lassen. Der Kiefer bleibt im Porträtmaß.
+const BREITE = [[-95, 1], [-70, 1.18], [-30, 1.34], [-14, 1.21], [-4, .90], [10, .852], [22, .877], [38, .895], [57, .908], [76, .922], [92, .952], [112, .985], [150, .985], [175, 1]];
 /** Die Ohren saßen im Porträt oben und unten gleich viel zu tief (mm im Spielmaß). */
 const OHR = 10;
 const tafel = (l, x) => { if (x <= l[0][0]) return l[0][1]; for (let i = 1; i < l.length; i++) if (x < l[i][0]) return T.MathUtils.lerp(l[i - 1][1], l[i][1], stufe(l[i - 1][0], l[i][0], x)); return l.at(-1)[1]; };
 
 /** `anders`: Werte für die Anprobe. */
 export function kopfform(d, bau = 'wirtSchneider', { hinten = HINTEN, schlaefe = SCHLAEFE, breite = BREITE, ohr = OHR } = {}) {
-  const B = BAUTEN[bau], mal = B.kopf * (B.mal ?? 1), haut = netz(d, 'Kopf'), P = haut.getAttribute('POSITION').getArray();
+  const B = BAUTEN[bau], mal = B.kopf / .87 * (B.mal ?? 1), haut = netz(d, 'Kopf'), P = haut.getAttribute('POSITION').getArray();
   const kopf = d.getRoot().listSkins()[0].listJoints().find(j => j.getName() === 'Head').getWorldTranslation();
   let scheitel = 0; for (let i = 1; i < P.length; i += 3) scheitel = Math.max(scheitel, P[i]);
   const mitte = new T.Vector3(kopf[0], scheitel - .098, kopf[2] - .012), p = new T.Vector3(), r = new T.Vector3(), n = new T.Vector3();

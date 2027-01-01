@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { LEBENDIG_AN } from '../bewohner/lebendig.js';
 import PLAN from '../../content/lebendig.json';
 import { STAND_AN } from '../bewohner/standhaltung.js';
+import { SCHNEIDER_AN } from '../spieler/schneiderstoff.js';
 import { WERKBANK } from './stube.js';
 import { LATERNE } from './torfstadel.js';
 import { FLAMME } from './hausrat.js';
@@ -21,22 +22,28 @@ const STADELAUGE = new THREE.Vector3(0, 1.12, 3.8);
  * Füßen des Wirts, Bildhöhe dort in m, Lage der Blickachse als Anteil der Breite. */
 export const WIRTSBLICK = { auge: [.37, 1.6, 5.29], mitte: 1.145, hoch: 3.861, achse: .4725 } as const;
 
+/** D1844: Kamera am Tresen wie in `haltung-wirt.jpg`, mit der Haltung zusammen an dessen Bildpunkten gerechnet (Brennweite 1.145 auf 1.024 Bildpunkte).
+ * `quer`: Lage des Wirts links der Blickachse als Anteil der Bildhöhe. In schmalen Fenstern bleibt er bei einem Viertel der Breite. */
+export const TRESENBLICK = { auge: [0.38805, 1.225133, 1.139274], mitte: 1.150447, hoch: 1.020963, quer: .33 } as const;
+const ALTBLICK = { auge: [0, 1.48, 2.65], mitte: 1.36, hoch: 1.06 } as const;
+
 /** Höhe der Bildebene in m (Setzung nach D1609). Kamera waagerecht versetzt
  * per Objektiv, damit alle drei Fluchten beim Wechsel der Fenstergröße bleiben. */
-export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, format: number, naehe = 1) {
+export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, format: number, naehe = 1, neuerWirt = SCHNEIDER_AN) {
   const stadel = id === 'torfstadel', wirt = id === 'dorf-wirt';
+  const am = neuerWirt ? TRESENBLICK : ALTBLICK;
   const weg = (weit: number, nah: number) => naehe === 1 ? nah : THREE.MathUtils.lerp(weit, nah, naehe);
-  const mitte = stadel ? .79 : wirt ? weg(WIRTSBLICK.mitte, 1.36) : 1.3;
-  const hoch = stadel ? 2.15 : wirt ? weg(WIRTSBLICK.hoch, 1.06) : 1.09;
+  const mitte = stadel ? .79 : wirt ? weg(WIRTSBLICK.mitte, am.mitte) : 1.3;
+  const hoch = stadel ? 2.15 : wirt ? weg(WIRTSBLICK.hoch, am.hoch) : 1.09;
   if (stadel) cam.position.copy(STADELAUGE);
-  else if (wirt) cam.position.set(weg(WIRTSBLICK.auge[0], 0), weg(WIRTSBLICK.auge[1], 1.48), weg(WIRTSBLICK.auge[2], 2.65));
+  else if (wirt) cam.position.set(weg(WIRTSBLICK.auge[0], am.auge[0]), weg(WIRTSBLICK.auge[1], am.auge[1]), weg(WIRTSBLICK.auge[2], am.auge[2]));
   else cam.position.set(0, 1.48, 2.65);
   cam.aspect = format;
   const ziel = new THREE.Vector3(cam.position.x, mitte, 0);
   cam.lookAt(ziel);
   const tangens = hoch / (2 * cam.position.distanceTo(ziel));
   cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tangens));
-  const achse = format <= 4 / 3 ? .22 : stadel ? .368 : .31;
+  const achse = wirt && neuerWirt ? Math.max(.25, .5 - TRESENBLICK.quer / format) + TRESENBLICK.quer / format : format <= 4 / 3 ? .22 : stadel ? .368 : .31;
   cam.filmOffset = (.5 - (wirt ? weg(WIRTSBLICK.achse, achse) : achse)) * 2 * tangens * format * cam.getFilmWidth();
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();

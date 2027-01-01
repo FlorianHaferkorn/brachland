@@ -18,7 +18,20 @@ export interface Vorlage {
 }
 /** Porträt: Kopf und Schultern aus der Nähe. `abstand` in m aus dem Verhältnis von Kopfhöhe zu Ohrbreite gegen das Ganzbild, `kopf` und `leib` = Drehung nach Bild rechts in Grad. */
 export interface Portraet { datei: string; groesse: Paar; abstand: number; kopf?: number; leib?: number; punkte: Record<string, { bei: readonly Paar[]; achse?: 'x' | 'y'; ungenau?: number; /** Engere Grenze als `GRENZE`, für Maße am Gesicht. */ grenze?: number }> }
-export const VORLAGEN = JSON.parse(readFileSync(new URL('./koerperbild.json', import.meta.url), 'utf8')) as Record<string, { id: string; offen?: Partial<Record<'nah' | 'fern', Partial<Record<'vorn' | 'portraet' | 'profil', number>>>>; vorn?: Vorlage; portraet?: Portraet; profil?: Portraet }>;
+export interface Haltungsbild { datei: string; groesse: Paar; platte: { hinten: number; vorn: number }; scheitel: number; ohrbreite: number; links: number; gelenke: Record<string, Paar>; gesicht: Record<'nase' | 'kinn' | 'mund' | 'ohr_r' | 'ohr_l', Paar> }
+export const VORLAGEN = JSON.parse(readFileSync(new URL('./koerperbild.json', import.meta.url), 'utf8')) as Record<string, { id: string; kopfmass?: { faktor: number; grund: string; ansatz: Record<'vorn' | 'portraet' | 'profil', Paar> }; offen?: Partial<Record<'nah' | 'fern', Partial<Record<'vorn' | 'portraet' | 'profil', number>>>>; vorn?: Vorlage; portraet?: Portraet; profil?: Portraet; /** D1844: Gelenke und Gesichtspunkte in einer freien Haltung, siehe `haltungsbild.ts`. */ haltung?: Haltungsbild }>;
+// D1844: Nur die Messpunkte des Kopfes ändern ihren Maßstab. Die Schulterlinie und die Brennweite des Ganzbilds bleiben.
+for (const v of Object.values(VORLAGEN)) {
+  if (!v.kopfmass) continue;
+  const { faktor, ansatz } = v.kopfmass;
+  for (const art of ['vorn', 'portraet', 'profil'] as const) {
+    const [x, y] = ansatz[art];
+    for (const [name, punkt] of Object.entries(v[art]?.punkte ?? {})) {
+      if (/^(scheitel|ohr|kinn|hals|kiefer|nase|hinterkopf)$/.test(name))
+        punkt.bei = punkt.bei.map(([u, w]): Paar => [x + faktor * (u - x), y + faktor * (w - y)]);
+    }
+  }
+}
 export const GRENZE = .015;
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Y = v(0, 1, 0);
@@ -178,6 +191,10 @@ export function miss(fig: Figur, b: Vorlage, kinnFest?: number): Messung {
       for (const [n, nur] of [['oberarm', undefined], ['achsel', (t: number) => t === RUMPF], ['taille', (t: number) => t === RUMPF || t === BEIN], ['becken', (t: number) => t === BEIN || t === RUMPF], ['wade', undefined]] as const) {
         const p = soll(n); if (p) ist[n] = p.map((q, i) => [rand(maske, q[1], nur as (t: number) => boolean)?.[i as 0 | 1] ?? NaN, q[1]]);
       }
+      // D1844: Hand. Kuppe = unterste Zeile, Rand = äussere Kante in der abgelesenen Zeile. Vorher mass hier nichts, und die Hand des Wirts war 14 % zu kurz.
+      const hand = (t: number) => t === HAND, x0 = Math.round(kamera.quer);
+      if (soll('handkuppe')) ist.handkuppe = SEITEN.map((_, i) => { let tief = NaN; for (let y = 0; y < H; y++) for (let x = i ? x0 : 0; x < (i ? B : x0); x++) if (hand(maske.teil[y * B + x]!)) tief = y + 1; return [soll('handkuppe')![i]![0], tief] as const; });
+      if (soll('handrand')) ist.handrand = soll('handrand')!.map((q, i) => [rand(maske, q[1], hand)?.[i as 0 | 1] ?? NaN, q[1]]);
       const fehler = Object.entries(b.punkte).filter(([n]) => n !== 'fuss' && ist[n]).map(([name, p]) => {
         const d = p.bei.map((q, i) => { const w = ist[name]![i]!; return [p.achse === 'y' ? 0 : w[0] - q[0], p.achse === 'x' ? 0 : w[1] - q[1]]; }), k = d.reduce((x, y) => Math.hypot(...x) >= Math.hypot(...y) ? x : y);
         return { name, dx: k[0]! / hoch, dy: k[1]! / hoch, anteil: Math.hypot(...k) / hoch };

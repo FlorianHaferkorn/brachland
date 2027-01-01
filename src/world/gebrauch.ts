@@ -301,7 +301,8 @@ const ARTEN: Record<Alterart, string> = {
   // Eingewebt: 1 Kopfstreifen der alten Wolldecken, 2 Karo.
   vec2 k = abs(fract(vFaser / vec2(.17, .15)) - .5), s2 = smoothstep(vec2(.17), vec2(.13), k), s1 = smoothstep(vec2(.45), vec2(.47), k);
   float band = smoothstep(.10, .08, abs(abs(fract(vFaser.y / .62) - .5) - .16));
-  if (uMuster > 2.5) { float l = min(abs(abs(vFaser.x - .24) - .165), .4), f = smoothstep(.0085 + fwidth(l), .0075 - fwidth(l), l) + .8 * smoothstep(.0022 + fwidth(l), .0008, abs(l - .014)); diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .75 * min(1., f)); } // 3: schmaler Webstreifen mit Begleitfäden, längs an beiden Kanten.
+  if (uMuster > 3.5) { float l = abs(fract(vFaser.y / .46) - .5) * .46, w = fwidth(l), f = smoothstep(.011 + w, .009 - w, l) + smoothstep(.008 + w, .006 - w, abs(l - .036)); diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .6 * min(1., f)); } // 4: Geschirrtuch, drei schmale Streifen nebeneinander.
+  else if (uMuster > 2.5) { float l = min(abs(abs(vFaser.x - .24) - .165), .4), f = smoothstep(.0085 + fwidth(l), .0075 - fwidth(l), l) + .8 * smoothstep(.0022 + fwidth(l), .0008, abs(l - .014)); diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .75 * min(1., f)); } // 3: schmaler Webstreifen mit Begleitfäden, längs an beiden Kanten.
   else if (uMuster > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .42 * s2.x) * (1. - .42 * s2.y), uStreif2, .55 * max(s1.x, s1.y));
   else if (uMuster > .5) diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .7 * band);
   float alt = smoothstep(.35, .8, .6 * aM.b + .4 * aG.a); vec3 fahl = vec3(dot(diffuseColor.rgb, vec3(.3, .5, .2))) * vec3(1.25, 1.12, .92);
@@ -369,7 +370,7 @@ const ARTEN: Record<Alterart, string> = {
   diffuseColor.rgb *= .5 + .3 * aF.b + .3 * wisch.b + .25 * pl.b; diffuseColor.rgb *= 1. + .8 * smoothstep(.84, .9, kr.a);
   float fleck = smoothstep(.62, .74, .6 * pl.a + .4 * aM.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .055, .033), .42 * fleck); aRost = .3 * fleck; aNeig = .03 * (pl.rg - .5) + .025 * (wisch.rg - .5);
   // Der Blechschirm wirft das Lampenlicht nach unten: warmer Fleck auf der Platte, fällt mit der vierten Potenz des Abstands. Die Flamme steht .3 unter der Rußstelle.
-  if (uRuss[0].w > 0.) { vec3 zurLampe = uRuss[0].xyz - vec3(0., .3, 0.) - vOrt; float hoch = max(zurLampe.y, .01), fern = dot(zurLampe, zurLampe); totalEmissiveRadiance += (diffuseColor.rgb + .012) * vec3(1., .6, .27) * 5. * smoothstep(.5, 1., normalize(vRicht).y) * pow(hoch * hoch / fern, 2.) * (.75 + .5 * wisch.b); }`,
+  if (uRuss[0].w > 0.) { vec3 zurLampe = uRuss[0].xyz - vec3(0., .3, 0.) - vOrt; float hoch = max(zurLampe.y, .01), fern = dot(zurLampe, zurLampe); totalEmissiveRadiance += (diffuseColor.rgb + .012) * vec3(1., .6, .27) * LAMPENHOF * smoothstep(.5, 1., normalize(vRicht).y) * pow(hoch * hoch / fern, 2.) * (.75 + .5 * wisch.b); }`,
   matt: /* glsl */`
   diffuseColor.rgb *= .6 + .75 * aWolke; aNeig = .06 * (aM.rg - .5);`,
   papier: /* glsl */`
@@ -391,7 +392,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
       art === 'stoff' && gewebe ? { uGewebe: gewebe.karte, uJeMeter: { value: gewebe.jeMeter }, uMuster: { value: gewebe.muster }, uStreif: { value: streif ?? new THREE.Color().setRGB(.36, .31, .22) }, uStreif2: { value: streif ?? new THREE.Color().setRGB(.42, .36, .25) } } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vOrt, vRicht;${faser ? ' varying vec2 vFaser;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix${instanz} * vec4(position, 1.)).xyz;${mitte} vRicht = mat3(modelMatrix${instanz}) * normal;${faser ? ' vFaser = uv;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.dunkelgrund ? '\n#define DUNKELGRUND' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.dunkelgrund ? '\n#define DUNKELGRUND' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n#define LAMPENHOF ${(m.userData.lampenhof ?? 5).toFixed(1)}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAGE}\n  {${ARTEN[art]}\n  }
   diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .27, .2), aSchmutz * ${art === 'stoff' || art === 'papier' ? '.45' : '.85'}); diffuseColor.rgb *= (1. - .82 * clamp(aRuss, 0., 1.)) * aDunkel;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .165) * (.7 + .5 * aF.b), aStaub * ${art === 'stoff' ? '.18' : art === 'erde' ? '0.' : '.42'});`)
@@ -402,7 +403,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
   };
   // Als Eigenschaft am Werkstoff, damit `entsorgeRaum` die Kachel mit freigibt; beim nächsten Raum lädt sie neu.
   Object.assign(m, { rauschkachel: rausch });
-  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.dunkelgrund ? '-dunkelgrund' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}${instanz ? '-instanz' : ''}`; m.needsUpdate = true;
+  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.dunkelgrund ? '-dunkelgrund' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}${instanz ? '-instanz' : ''}${m.userData.lampenhof ? `-hof${m.userData.lampenhof}` : ''}`; m.needsUpdate = true;
 }
 
 /** Bretter der sechs Streifen aus `haus6/holz` (D1720): 0/1 grau verwittert, 2/3 braun mit offener Maserung, 4/5 abgeblätterter grüner Anstrich.

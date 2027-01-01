@@ -827,11 +827,20 @@ export function becher(b: Stubenbau, x: number, y: number, z: number, art: 'emai
   });
 }
 /** Schanktisch mit Kassettenfront zum Gast, Blechplatte mit blanker Kante. `felder`: Grenzen der Kassetten in x. `geflickt`: Dieses Feld ist mit einem fremden Brett ausgebessert. */
-export function theke(b: Stubenbau, [x0, x1]: [number, number], [z0, z1]: [number, number], h: number, felder: readonly (readonly [number, number])[], geflickt = -1, dunkel = 0xb98560, spiegel?: THREE.Texture) {
-  const zink = stoff(0x5a5147, .32, .4), blank = stoff(0x7a7368, .26, .4), w = () => ton(b, dunkel, .72), mx = (x0 + x1) / 2, breit = x1 - x0, v = z1 - .05; zink.userData.art = 'zink' satisfies Alterart; blank.userData.art = 'zink' satisfies Alterart; for (const m of [zink, blank]) m.envMap = spiegel ?? null;
-  b.kasten(zink, mx, h - .016, (z0 + z1) / 2 - .001, breit, .032, z1 - z0 - .002, .008).name = 'Tresen';
-  // Speckige Kante: Hier lehnen seit Jahrzehnten Ärmel, das Blech ist rund und blank.
-  b.kasten(blank, mx, h - .0165, z1 - .006, breit - .012, .027, .012, .0055);
+export function theke(b: Stubenbau, [x0, x1]: [number, number], [z0, z1]: [number, number], h: number, felder: readonly (readonly [number, number])[], geflickt = -1, dunkel = 0xb98560, spiegel?: THREE.Texture, blech: number | null = 0x5a5147) {
+  const w = () => ton(b, dunkel, .72), mx = (x0 + x1) / 2, breit = x1 - x0, v = z1 - .05;
+  // Die Wirtsstube kann hier stattdessen eine Platte aus eigenen Brettern auflegen.
+  if (blech !== null) {
+    const zink = stoff(blech, .32, .4), blank = stoff(0x7a7368, .26, .4);
+    for (const m of [zink, blank]) {
+      m.userData.art = 'zink' satisfies Alterart;
+      m.envMap = spiegel ?? null;
+      if (blech !== 0x5a5147) { m.envMapIntensity = .4; m.userData.lampenhof = 2; }
+    }
+    b.kasten(zink, mx, h - .016, (z0 + z1) / 2 - .001, breit, .032, z1 - z0 - .002, .008).name = 'Tresen';
+    // Speckige Kante: Hier lehnen seit Jahrzehnten Ärmel, das Blech ist rund und blank.
+    b.kasten(blank, mx, h - .0165, z1 - .006, breit - .012, .027, .012, .0055);
+  }
   b.kasten(b.holz, mx, h - .045, z1 - .035, breit - .05, .026, .05, .006, w()); b.kasten(b.holz, mx, h - .066, z1 - .044, breit - .07, .018, .03, .004, w());
   const l = x0 + .06, r = x1 - .045, oben = h - .19, unten = .245;
   b.kasten(b.holz, (l + r) / 2, h - .13, v - .015, r - l, .12, .03, .003, w()); b.kasten(b.holz, (l + r) / 2, .185, v - .015, r - l, .12, .03, .003, w());

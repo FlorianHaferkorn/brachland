@@ -605,6 +605,10 @@
       ],
       "alt": [
         {
+          "wo": "tools/schneiderei/tresen/kleid.py#baue",
+          "grund": "Der Wirt trägt am Tresen ein Kleid, das in dieser Haltung geschnitten ist, weil sich der stehende Schnitt dort nicht ohne Brüche beugen ließ (D1844). In jeder anderen Haltung gilt das Stammstück."
+        },
+        {
           "wo": "tools/magdteile.mjs#hebeKragen",
           "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
         },
@@ -663,6 +667,10 @@
       ],
       "alt": [
         {
+          "wo": "tools/schneiderei/tresen/kleid.py#baue",
+          "grund": "Der Wirt trägt am Tresen ein Kleid, das in dieser Haltung geschnitten ist, weil sich der stehende Schnitt dort nicht ohne Brüche beugen ließ (D1844). In jeder anderen Haltung gilt das Stammstück."
+        },
+        {
           "wo": "tools/bewohnerschnitt.mjs#weste",
           "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
         }
@@ -680,6 +688,10 @@
         "Abnutzung"
       ],
       "alt": [
+        {
+          "wo": "tools/schneiderei/tresen/kleid.py#baue",
+          "grund": "Der Wirt trägt am Tresen ein Kleid, das in dieser Haltung geschnitten ist, weil sich der stehende Schnitt dort nicht ohne Brüche beugen ließ (D1844). In jeder anderen Haltung gilt das Stammstück."
+        },
         {
           "wo": "tools/bewohnerkleid.mjs#hemd",
           "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
@@ -1671,7 +1683,12 @@
         "Ort",
         "Drehung"
       ],
-      "alt": [],
+      "alt": [
+        {
+          "wo": "tools/schneiderei/tresen/kleid.py#lappen",
+          "grund": "Liegt in der Tresenhaltung unter der Hand des Wirts und ist auf seine Fingerkuppen geformt, gehört deshalb zu seinem Modell (D1844). Das lose Tuch auf dem Tisch bleibt das Stammstück."
+        }
+      ],
       "fremd": [
         "tools/stubenstoffe.py#lappen"
       ]
