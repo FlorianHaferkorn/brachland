@@ -3,6 +3,8 @@
  *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
  * Heisst ein Modell `mass-…`, trägt es menschliche Maße und Haltung (D1400, sonst `?koerper=1`); Mann oder Frau sagt der Dateiname.
  * `LICHT=foto` davor stellt das weisse Studiolicht der Vorlagen ein, für den Vergleich daneben (D1401).
+ * `LICHT=dreh` ist dasselbe Licht, es steht aber zur Kamera statt zur Figur: So sieht auch die Rückseite aus wie im Studio, wenn sich die Person umdreht (D1818).
+ * Die Einzelsträhnen laden mit wie im Spiel, `SCHALTER=straehnen=0` zeigt nur die Karten.
  * `ZIEL=<datei>` stellt für die Ansicht `ziel` Haltung und Kamera eines Zielbilds, geschrieben von `koerperbild.ts <name> --stellung <datei>` (D1767).
  * `haar` darf eine Farbe tragen (`Long:#3a2c24`). Ansichten: kopf, schraeg (22 Grad, dort fallen volle Wangen auf, D777), profil, drei, hinten, stand, ruecken, seite, hand (rechte Hand von Nahem), brust, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
  */
@@ -22,6 +24,7 @@ const { outputFiles } = await build({
     import { MeshoptDecoder } from 'meshoptimizer';
     import { haengeAgxLookEin } from '../../src/scenes/tonwert.ts';
     import { legeGestaltAn, STANDARD_HELD } from '../../src/spieler/held.ts';
+    import { straehnenBereit } from '../../src/spieler/straehnen.ts';
     import { HAUTREZEPT_AN } from '../../src/spieler/hautrezept.ts';
     import { bewohnerClips } from '../../src/spieler/bewohnerclips.ts';
     import { haltungFuer, menschlicheMasse } from '../../src/spieler/koerpermass.ts';
@@ -32,7 +35,7 @@ const { outputFiles } = await build({
     r.setPixelRatio(2); document.body.appendChild(r.domElement);
     const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const szene = new T.Scene(), kamera = new T.PerspectiveCamera(28, 1, .05, 50);
-    const FOTO = ${process.env.LICHT === 'foto'}; // D1401: weisses weiches Licht wie auf den Vorlagen (g150-*), grosse Fläche vorn oben links, Aufheller, grauer Grund
+    const FOTO = ${['foto', 'dreh'].includes(process.env.LICHT)}, DREH = ${process.env.LICHT === 'dreh'}, LAMPEN = []; // D1401: weisses weiches Licht wie auf den Vorlagen (g150-*), grosse Fläche vorn oben links, Aufheller, grauer Grund
     szene.background = new T.Color(FOTO ? '#7f7f80' : '#77706a');
     szene.add(FOTO ? new T.HemisphereLight('#ffffff', '#8c8a88', 1.55) : new T.AmbientLight(new T.Color(.39, .44, .51), Math.PI));
     for (const [ort, staerke, farbe] of FOTO ? [[[.9, 3.3, -3.4], .62, [1, 1, 1]], [[1.9, 2.9, -2.9], .62, [1, 1, 1]], [[-.2, 3.6, -3.2], .5, [1, 1, 1]], [[-2.6, 2, -2.6], .4, [1, 1, 1]]] : [[[-3, 4, -4], 2.4, [1, .96, .9]], [[3.2, 1.1, -3.3], .65, [.84, .92, 1]], [[2, 2.4, 2.6], 1.4, [.94, .96, 1]]]) {
@@ -40,7 +43,7 @@ const { outputFiles } = await build({
       l.position.fromArray(ort); l.target.position.set(0, .92, 0); l.castShadow = true;
       l.shadow.mapSize.set(2048, 2048); l.shadow.normalBias = .002; l.shadow.bias = -.0001; l.shadow.radius = 3;
       Object.assign(l.shadow.camera, { left: -1.3, right: 1.3, bottom: -1.3, top: 1.3, near: 1, far: 10 });
-      szene.add(l, l.target);
+      szene.add(l, l.target); LAMPEN.push([l, l.position.clone()]);
     }
     let figur, bank, clips, mixer;
     window.lade = async (pfad, haar, koerper) => {
@@ -56,6 +59,7 @@ const { outputFiles } = await build({
       const [art, farbe, haut] = haar.split(':');
       const eigen = pfad.match(HAUTREZEPT_AN ? /^\\/mass-([mw]-[a-z]+)/ : /^\\/mass-([mw]-[a-z]+)-schneider/)?.[1]; // D1735: Stofftöne je Figur, D1819: Haut je Figur
       legeGestaltAn(figur, { ...STANDARD_HELD, ...(eigen ? { eigen } : {}), koerper, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe, haut: +(haut ?? STANDARD_HELD.haut) }, 'oberflaeche');
+      await straehnenBereit();
       szene.add(figur); mixer = new T.AnimationMixer(figur);
     };
     const SICHT = {
@@ -87,6 +91,7 @@ const { outputFiles } = await build({
       if (name === 'hand') figur.getObjectByName('middle_01_r').getWorldPosition(m);
       kamera.position.copy(m).add(new T.Vector3(...weg)); kamera.lookAt(m);
       kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(hoehe / 2 / Math.hypot(...weg))); kamera.aspect = b / h;
+      if (DREH) for (const [l, ort] of LAMPEN) l.position.copy(ort).applyAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(-weg[0], -weg[2]));
       kamera.clearViewOffset(); let [bb, hh] = [b, h];
       if (name === 'ziel') { const k = ZIEL.kamera; kamera.position.set(0, k.hoehe, -k.abstand); kamera.lookAt(0, k.hoehe, 0); kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(k.h / 2 / k.f)); kamera.aspect = k.b / k.h; [bb, hh] = [k.b, k.h]; kamera.setViewOffset(k.b, k.h, k.b / 2 - k.quer, 0, k.b, k.h); }
       kamera.updateProjectionMatrix(); r.setSize(bb, hh, false); r.render(szene, kamera);
@@ -110,6 +115,7 @@ try {
     if (m) return r.fulfill({ body: await readFile(resolve(m[1])) });
     // D1690: Stoffkarten der Schneiderei, `SCHNEIDER=1` davor.
     if (/^\/figuren\/held\/schneider\/[\w-]+\.webp$/.test(p)) return r.fulfill({ body: await readFile("public" + p), contentType: 'image/webp' });
+    if (/^\/figuren\/held\/[\w-]+-straehnen\.bin$/.test(p)) return r.fulfill({ body: await readFile('public' + p), contentType: 'application/octet-stream' });
     return r.fulfill({ body: '<!doctype html><body></body>', contentType: 'text/html' });
   });
   const stufe = process.env.FOERSTERSTOFF;

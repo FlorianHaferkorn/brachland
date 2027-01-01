@@ -108,6 +108,9 @@ const HELDFEIN = typeof location === 'undefined' || new URLSearchParams(location
 
 const KOPFLICHT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kopflicht') === '1';
 
+/** D1822: Ihr Dunkelbraun, am Hinterkopf gegen `g150-brachgaengerin-vorn-02` gemessen: #423325 lag dort 30 % zu dunkel und fast grau (Rot zu Blau 1,45 statt 2,0), #4f3927 trifft beides. Erst mit `?gangkleid=1`, gespeicherte Figuren eingeschlossen. */
+export const haarbraun = (w: Pick<HeldWahl, 'koerper' | 'haarfarbe' | 'eigen'>, gangkleid = GANGKLEID_AN): string => gangkleid && w.koerper === 'w' && !w.eigen && w.haarfarbe === '#423325' ? '#4f3927' : w.haarfarbe;
+
 /** D939: Die feine Brachgängerin startet mit dem dunklen Braun der Vorlage; mit dem alten Strähnenbild musste es #2a1d15 sein, seit D1228 (`Haarfoto rein`) traf #4a3020 die Helligkeit des Fotos. D1341: Rot zu Blau lag damit bei 4,3 statt 2,0, #423325 ist gleich hell und liegt dazwischen: Ein noch kühlerer Ton (#3d342a) stand im Spiel schwarzgrau da. Eine gespeicherte Wahl bleibt, wie sie ist. */
 export const STANDARD_HELD: HeldWahl = {
   name: 'Wanderin', geschlecht: 'w', koerper: 'w', kleid: 'waldlaeufer', haar: 'Long', bart: false,
@@ -765,7 +768,7 @@ const HAARSCHWELLE = .5;
  * die Materialien beim ersten Mal — mehrere Figuren aus derselben Datei teilen sonst die Farbe.
  */
 export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: boolean | 'oberflaeche' = false): void {
-  const haut = hautFarbe(w.haut), haar = new THREE.Color(w.haarfarbe);
+  const haut = hautFarbe(w.haut), haar = new THREE.Color(haarbraun(w));
   const frisur = gezeigteFrisur(w, istFein(obj));
   const skelette: THREE.Skeleton[] = [];
   const raeume = new Map<THREE.Object3D, { welt: THREE.Matrix4; invers: THREE.Matrix4 }>();

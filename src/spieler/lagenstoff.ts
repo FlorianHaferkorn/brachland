@@ -73,7 +73,10 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
   // dunkler Stoffe. Sonst hebt der Mindestwert die Abdunklung wieder auf.
   const filz = falten && Array.isArray(mat.userData.filzabgleich)
     ? new THREE.Vector3().fromArray(mat.userData.filzabgleich) : null;
+  // D1823: Abrieb, Falten und Lehm der Jacke aus der Studie, als Faktor je Farbe auf UV1 (0,5 = unverändert, Wurzelmass bis 4).
+  const abrieb = mat.userData.abrieb === true && !!mat.aoMap;
   const gruen = Math.sign(mat.normalScale.y) || 1;
+  if (abrieb) mat.aoMapIntensity = 0; // Der Platz trägt Farbe, keine Verdeckung.
   mat.map = mat.normalMap = mat.roughnessMap = mat.metalnessMap = null;
   mat.onBeforeCompile = sh => {
     if (filz) sh.uniforms.uFilzabgleich = { value: filz };
@@ -88,12 +91,13 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
       .replace('#include <common>', `#include <common>
         uniform sampler2DArray lagenFarbe, lagenNormale, lagenRau;${filz ? ' uniform vec3 uFilzabgleich;' : ''}
         uniform vec4 uKleidton, uStofflicht; uniform float uOberteil;
-        float stoffhell = 1.;
+        float stoffhell = 1.;${abrieb ? ' float abgewetzt = 1.;' : ''}
         const vec3 STOFFLUM = vec3(.2126, .7152, .0722);
         varying vec2 vStoffUv;
         varying float vLage;`)
       .replace('#include <map_fragment>', `vec3 stoffort = vec3(vStoffUv, floor(vLage + .5));
         diffuseColor *= vec4(texture(lagenFarbe, stoffort).rgb, 1.);
+        ${abrieb ? 'if (stoffort.z == 0.) { vec3 ab = texture2D(aoMap, vAoMapUv).rgb * 2.; ab *= ab; diffuseColor.rgb *= ab; abgewetzt = dot(ab, vec3(1. / 3.)); }' : ''}
         { // D1342: Mittel der Lage samt Eckfarbe
           vec3 mittel = max(textureLod(lagenFarbe, stoffort, 16.).rgb * vColor.rgb, vec3(.0005)); float m = dot(mittel, STOFFLUM);
           if (uKleidton.a > 0. && mod(floor(uOberteil / exp2(stoffort.z)), 2.) > .5) {
@@ -109,7 +113,7 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
           float flaum = 1. - smoothstep(.1, .9, stoffrau.r), umriss = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), schein = 1. + 1.1 * flaum * umriss * umriss * umriss;
           reflectedLight.directDiffuse *= schein; reflectedLight.indirectDiffuse *= schein;
         }`)
-      .replace('#include <roughnessmap_fragment>', 'vec3 stoffrau = texture(lagenRau, stoffort).rgb;\nfloat roughnessFactor = roughness * stoffrau.g;')
+      .replace('#include <roughnessmap_fragment>', 'vec3 stoffrau = texture(lagenRau, stoffort).rgb;\nfloat roughnessFactor = roughness * stoffrau.g;' + (abrieb ? '\n// Gewachstes Tuch glänzt matt, wo es abgewetzt ist, steht die blanke Faser.\nroughnessFactor *= mix(.78, 1., smoothstep(.7, 1.3, abgewetzt));' : ''))
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * stoffrau.b;')
       .replace('#include <normal_fragment_maps>', `{
         // Tangenten aus den Bildableitungen wie im Standardmaterial ohne Tangentenfeld.
@@ -123,6 +127,6 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
         normal = normalize(T * (mass * karte.x * faceDirection) + B * (${gruen.toFixed(1)} * mass * karte.y * faceDirection) + normal * karte.z);
       }`);
   };
-  mat.customProgramCacheKey = () => filz ? 'brachland-lagenstoff-v4-filz' : falten ? 'brachland-lagenstoff-v4-falten' : 'brachland-lagenstoff-v4';
+  mat.customProgramCacheKey = () => filz ? 'brachland-lagenstoff-v4-filz' : falten ? 'brachland-lagenstoff-v4-falten' : abrieb ? 'brachland-lagenstoff-v4-abrieb' : 'brachland-lagenstoff-v4';
   mat.needsUpdate = true;
 }

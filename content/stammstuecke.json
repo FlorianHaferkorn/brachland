@@ -526,6 +526,22 @@
       ]
     },
     {
+      "id": "umhaengetasche",
+      "auch": [
+        "schultertasche"
+      ],
+      "stamm": "tools/schneiderei/umhaengetasche.mjs#inLeinen",
+      "varianten": [
+        "Seite und Ort",
+        "Stofffarbe",
+        "Abrieb und Lehm",
+        "Deckenrolle an oder ab",
+        "Farbe der Rolle"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
       "id": "tasche",
       "auch": [
         "taschen"

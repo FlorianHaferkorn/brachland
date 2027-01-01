@@ -20,10 +20,15 @@ export const GAENGERLAGEN = [['Leinen', .15], ['Strick', .1], ['Rippe', .1], ['H
 /** Danach folgen im Stapel die Stoffe der Studie: 4 Köper, 5 Leder, 6 Kragen, 7 Holz, 8 Messing. */
 const KOEPER = 4, LEDER = 5, MESSING = 8;
 // Farben aus dem Zielbild gemessen (`g150-brachgaengerin-studie-01.png`) und auf das Licht des Prüfstands umgerechnet.
+/** So weit liegt der Schulterbesatz auf der Stoffkarte neben der Jacke (40 Kacheln zu 15 cm), D1818. */
+export const TUCHPLATZ = 6;
 const TUCH = zu('#43362b'), LODEN = zu('#3b372a'), WOLLE = zu('#33302e'), HEMD = zu('#4b3f31'), ERDE = zu('#5a4a38'), HORN = zu('#2b211a'), GRAU = zu('#403b36'), GARN = zu('#6b5a41'), RIEMEN = zu('#3a281d'), MESSINGTON = zu('#6e6040'), SAUMHOEHE = .885;
 /** Segeltuch: an Kanten, Ellenbogen und Schultern hell gescheuert, am Schoss mit Erde. */
-const fTuch = p => { const f = .74 + .5 * krume(p, .06, 5), kante = Math.max(stufe(.955, .925, p[1]), Math.abs(p[0]) > .3 ? stufe(.575, .625, Math.abs(p[0])) : 0, .7 * stufe(1.44, 1.475, p[1])), alt = klemme(stufe(.5, .82, krume(p, .1, 9)) + .8 * kante * stufe(.25, .6, krume(p, .018, 23))), erde = stufe(1.06, .93, p[1]) * stufe(.4, .75, krume(p, .04, 13)); return mischeFarbe(mischeFarbe(TUCH.map(v => v * f), TUCH.map(v => v * 1.9), .55 * alt), ERDE, .45 * erde); };
+/** D1823: Mit Abriebkarte (`ABRIEB`) kommen Nähte, Kanten und Falten aus der Studie. Hier bleiben Wolken im Wachs und trockener Lehm an Saum und Ellenbogen. */
+const fWachs = p => { const a = Math.abs(p[0]), lehm = Math.max(stufe(1.02, .9, p[1]), .8 * stufe(.3, .36, a) * stufe(.5, .43, a) * stufe(.02, .05, p[2])) * stufe(.38, .7, .6 * krume(p, .035, 13) + .4 * krume(p, .012, 29)); return mischeFarbe(TUCH.map(v => v * .8 * (.9 + .2 * krume(p, .07, 5))), ERDE, .5 * lehm); };
+const fSegel = p => { const f = .74 + .5 * krume(p, .06, 5), kante = Math.max(stufe(.955, .925, p[1]), Math.abs(p[0]) > .3 ? stufe(.575, .625, Math.abs(p[0])) : 0, .7 * stufe(1.44, 1.475, p[1])), alt = klemme(stufe(.5, .82, krume(p, .1, 9)) + .8 * kante * stufe(.25, .6, krume(p, .018, 23))), erde = stufe(1.06, .93, p[1]) * stufe(.4, .75, krume(p, .04, 13)); return mischeFarbe(mischeFarbe(TUCH.map(v => v * f), TUCH.map(v => v * 1.9), .55 * alt), ERDE, .45 * erde); };
 const fLoden = p => { const f = .82 + .36 * krume(p, .05, 3), alt = stufe(.52, .8, krume(p, .09, 15)); return mischeFarbe(LODEN.map(v => v * f), [LODEN[0] * 1.4, LODEN[1] * 1.3, LODEN[2] * 1.2], .5 * alt); };
+const fTuch = process.env.ABRIEB ? fWachs : fSegel;
 /** Die Kapuze ist jünger und dunkler als der Schulterbesatz, wie im Zielbild. */
 const fKapuze = p => fLoden(p).map((c, k) => c * [.94, 1.04, 1][k]);
 /** Die Lage der Kapuze am Rücken sieht man nie. Sie weicht 12 mm zurück, sonst sticht sie in tiefen Falten durch die äussere. Karte: 4 + 20 Maschen von 15,5 mm sind aussen, der Rest innen. */
@@ -111,7 +116,7 @@ export async function gaengerkleid(ordner = 'assets/kleid/brachgaengerin', beink
   const lege = (name, g, G, lage, farbe, art) => { const n = netz(g.P, g.F, g.karte, G, nr, farbe, { P: hin({ P: g.P, G }).P, zurueck: (v, i) => eins(dreh(mische(G[i], stand, nr).invert(), v, 0)) }), z = n.pos.length / 3; n.lage = Array.from({ length: z }, (_, i) => art ? art(n.uv.slice(2 * i, 2 * i + 2)) : lage); teile.set(name, n); };
   const J = glatterRand(buegle(hin(lade(ordner, 'feldjacke')), .005), 8), T = glatterRand(buegle(hin(lade(ordner, 'schultertuch')), .005), 6), NJ = normalen(J.F, J.P), NT = normalen(T.F, T.P);
   const falte = faltenton(J, her(J).P);
-  lege('Feldjacke', her(saum(J, .0032, .016)), saum(J, .0032, .016).G, 0, p => falte(p, fTuch(p))); const tuch = saum(T, .0026, .01); const tuchfalte = faltenton(T, her(T).P); lege('Schultertuch', her(tuch), tuch.G, 0, p => tuchfalte(p, fLoden(p)));
+  lege('Feldjacke', her(saum(J, .0032, .016)), saum(J, .0032, .016).G, 0, p => falte(p, fTuch(p))); const tuch = saum(T, .0026, .01); const tuchfalte = faltenton(T, her(T).P); lege('Schultertuch', her({ ...tuch, karte: tuch.karte.map(q => q.map(([u, v]) => [u + TUCHPLATZ, v])) }), tuch.G, 0, p => tuchfalte(p, fLoden(p))); // Eigener Platz auf der Abriebkarte, ganze Kacheln daneben: Das Gewebe bleibt gleich.
   const ort = kartenflaeche(J, NJ);
   /** Abstand eines Punkts zur äussersten der Lagen, mit Normale und Gewichten. */
   const lageZu = (lagen, p) => { let b = null; for (const l of lagen) { let g; try { g = l.nah(p, 4); } catch { continue; } if (g[0][0] > .06) continue; // `raster` wirft, wenn weit und breit kein Stoff liegt.

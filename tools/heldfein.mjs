@@ -36,6 +36,8 @@ import { AXTTIEFE, GAENGERLAGEN, gaengerkleid, haengeTasche, hoseDrunter, teileT
 import { liesFall } from './foersterfall.mjs';
 import { faltenvergleich, FILZ_R0, VORHER, westenabgleich } from './mess/foersterstoff.mjs';
 import { faltenort } from './faltenkarte.mjs';
+import { abriebort, RUHIG } from './schneiderei/gaengerabrieb.mjs';
+import { deckenrolle, inLeinen } from './schneiderei/umhaengetasche.mjs';
 import { BEWOHNERLAGEN, bewohnerkleid, KRAGENMASS } from './bewohnerkleid.mjs';
 import { brustbein } from './brustbein.mjs';
 import { BEWOHNER } from './bewohnerschnitt.mjs';
@@ -73,6 +75,8 @@ const KURZHALS = { magd: .022, bursche: .016, wirt: .014, alte: .01, foerster: .
 const NEU = !MAGD && process.env.KLEIDUNG === 'neu', EIGEN = MAGD || NEU;
 const NEUZIEL = { Feldjacke: 8100, Schultertuch: 2000, Pullover: 520, Buendchen: 560, Hemdschoss: 1000, Haende: 3300, Kapuzensack: 1800, Knoepfe: 600, Stiche: 740 };
 /** D1818: `HOSE=<datei>` ersetzt die Beine der Studie durch die geschneiderte Hose (`schneiderei/gaengerhose.mjs`). `HOSENZIEL` ist ihre Dreieckzahl. */
+/** D1823: Abriebkarte der Jacke aus `tools/schneiderei/gaengerabrieb.mjs`, `gaengerkleid.mjs` liest denselben Schalter. */
+const ABRIEB = NEU && process.env.ABRIEB;
 const HOSE = process.env.HOSE, HOSENZIEL = { Hose: +(process.env.HOSENZIEL ?? 8000), Hosenbesatz: 700 };
 const WEG = /^(BL_Jacke|BL_Kapuze|BL_Kapuzenfutter|BL_Kapuzenfalz_und_Naht|BL_Halsbeleg|BL_Ellenbogenflicken|BL_Flickstiche|Female_Ranger_Arms)$/;
 /** Zieldreiecke je Netz der Studie. Kopf und Stiefel tragen die Nahansicht, der Rest steht in Spielentfernung. */
@@ -82,7 +86,7 @@ const ZIEL = {
   'BL_Taschenklappe/Brachland · Wollköper': 2250, 'BL_Taschenklappe/Brachland · mattes Messing': 900,
   BL_Faltmass: 60, BL_Faltmassgelenk: 90,
 };
-if (NEU) Object.assign(ZIEL, { Female_Ranger_Legs: 3500, Female_Ranger_Feet: 3400, Kragen: 2200, 'BL_Taschenklappe/Brachland · gewalktes Leder': 1000, 'BL_Taschenklappe/Brachland · Wollköper': 1000 });
+if (NEU) Object.assign(ZIEL, { Female_Ranger_Legs: 3500, Female_Ranger_Feet: 3400, Kragen: 2200, 'BL_Taschenklappe/Brachland · gewalktes Leder': ABRIEB ? 640 : 1000, 'BL_Taschenklappe/Brachland · Wollköper': ABRIEB ? 640 : 1000 });
 /** Anteil der behaltenen Strähnen, höchstens so viele Stützstellen je Band (nur wo die Sehne mehr als `KRUMM` abweicht), Verbreiterung gegen die ausgedünnte Deckung. */
 const STRAEHNEN = {
   'Brauen und Wimpern': [.6, 3, 1.35, .0004, .0001],
@@ -396,7 +400,14 @@ let magdhand; const nimm = (m, ziel, kachel, lagen) => {
   magdhand = m; for (const [name, roh] of m.teile) { const n = raeume(verringere(roh, ziel[name] ?? Infinity)), lage = Math.floor(n.lage[0]), k = kachel(name, lage); n.uv = n.uv.map(v => v / k); const stoff = lagen[lage]?.[0] ?? 'Leder'; protokoll.push([name, stoff, roh.idx.length / 3, n.idx.length / 3]); teile.set(name + '/' + stoff, { n, mat: null }); }
   const h = handnetz(m.haende, 2048, 2048, PLATZ); teile.set('Haende/MI_Regular_Female', { n: raeume(verringere(h, ziel.Haende)), mat: null }); protokoll.push(['Haende', 'Haut', h.idx.length / 3, teile.get('Haende/MI_Regular_Female').n.idx.length / 3]);
 };
-if (NEU) { const m = await gaengerkleid(process.env.KLEID, HOSE ? { datei: HOSE, ...beinstoff(hol('Female_Ranger_Legs').n) } : null); nimm(m, HOSE ? { ...NEUZIEL, ...HOSENZIEL } : NEUZIEL, (_, l) => GAENGERLAGEN[l]?.[1] ?? .3, GAENGERLAGEN); haengeTasche([...teile].filter(([k]) => /^BL_(Taschenklappe|Faltmass)/.test(k)).map(([, t]) => t.n), m.sitz); if (HOSE) { teile.delete([...teile.keys()].find(k => k.startsWith('Female_Ranger_Legs/'))); for (const k of ['Hose', 'Hosenbesatz']) { const { n } = hol(k); beschmutze(n, false); hoseDrunter(n, m.hemd, .735, .81); } } else hoseDrunter(hol('Female_Ranger_Legs').n, m.hemd); }
+/** D1823: Tasche in Leinen (Lage `Hemd`) statt Leder, obenauf die gerollte Decke der Studie. Holz und Messing bleiben. */
+function leinentasche(sitz) {
+  const stoffe = ['BL_Taschenklappe/Brachland · Wollköper', 'BL_Taschenklappe/Brachland · gewalktes Leder'].map(k => teile.get(k)), kachel = GAENGERLAGEN[3][1], plus = (a, b, t = 1) => a.map((v, k) => v + b[k] * t); stoffe.forEach(t => inLeinen(t.n, kachel));
+  const P = stoffe.flatMap(t => Array.from({ length: t.n.pos.length / 3 }, (_, i) => t.n.pos.slice(3 * i, 3 * i + 3))), oben = Math.max(...P.map(p => p[1])), tief = P.filter(p => p[1] > oben - .03).map(p => dot(sub(p, sitz.p), sitz.n)).sort((a, b) => a - b), { gel, gew } = stoffe[0].n;
+  const n = deckenrolle({ p: plus(plus([sitz.p[0], oben + .022, sitz.p[2]], sitz.n, tief[tief.length >> 1]), sitz.quer, -.012), quer: eins(plus(sitz.quer, [0, 1, 0], -.16)), rauf: eins(plus([0, 1, 0], sitz.quer, .16)), vor: sitz.n, gel: gel.slice(0, 4), gew: gew.slice(0, 4) }, kachel);
+  teile.set('Deckenrolle/Leinen', { n, mat: null }); protokoll.push(['Deckenrolle', 'Hemd', n.idx.length / 3, n.idx.length / 3]);
+}
+if (NEU) { const m = await gaengerkleid(process.env.KLEID, HOSE ? { datei: HOSE, ...beinstoff(hol('Female_Ranger_Legs').n) } : null); nimm(m, HOSE ? { ...NEUZIEL, ...HOSENZIEL } : NEUZIEL, (_, l) => GAENGERLAGEN[l]?.[1] ?? .3, GAENGERLAGEN); haengeTasche([...teile].filter(([k]) => /^BL_(Taschenklappe|Faltmass)/.test(k)).map(([, t]) => t.n), m.sitz); if (ABRIEB) leinentasche(m.sitz); if (HOSE) { teile.delete([...teile.keys()].find(k => k.startsWith('Female_Ranger_Legs/'))); for (const k of ['Hose', 'Hosenbesatz']) { const { n } = hol(k); beschmutze(n, false); hoseDrunter(n, m.hemd, .735, .81); } } else hoseDrunter(hol('Female_Ranger_Legs').n, m.hemd); }
 if (!MAGD) {
   const jacke = hol(NEU ? 'Pullover' : 'BL_Jacke').n, kopf = hol('Kopf').n, bewegt = [];
   // Unter dem Stoff wich die Haut bis 6 cm zurück. Das Brustbein fällt nach vorn ab, also folgt sie der Jacke mit 9 mm Abstand und trägt deren Gewichte.
@@ -622,7 +633,7 @@ const held = wurzel.listNodes().find(k => k.getName() === 'Held');
 for (const k of wurzel.listNodes()) if (k.getMesh()) { /* auch die alten Frisuren: Sie passen nicht auf den feinen Kopf (D1340) */ k.getMesh().dispose(); k.dispose(); }
 
 const puffer = wurzel.listBuffers()[0];
-async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wandel, beidseitig = mat.getDoubleSided(), rau, bilder: eigene, maske, web } = {}) {
+async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wandel, beidseitig = mat.getDoubleSided(), rau, bilder: eigene, maske, web, abrieb } = {}) {
   const m = basis.createMaterial(matName).setDoubleSided(beidseitig).setMetallicFactor(mat.getMetallicFactor()).setRoughnessFactor(rau ?? mat.getRoughnessFactor());
   if (eigene) m.setBaseColorTexture(eigene.farbe).setNormalTexture(eigene.normale).setMetallicRoughnessTexture(eigene.rau);
   else m.setBaseColorTexture(await bild(mat.getBaseColorTexture(), breite, guete, wandel));
@@ -636,6 +647,7 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
     m.setOcclusionTexture(bild).setExtras({ stofffall: true, ...(filzabgleich && { filzabgleich }), ...(STOFFPROBE === 5 && { foersterstoff: 5 }) });
     m.getOcclusionTextureInfo().setTexCoord(1);
   }
+  if (abrieb) { m.setOcclusionTexture(basis.createTexture('Abrieb Jacke').setMimeType('image/webp').setImage(new Uint8Array(abrieb))).setExtras({ abrieb: true }); m.getOcclusionTextureInfo().setTexCoord(1); }
   if (maske) m.setAlphaMode('MASK').setAlphaCutoff(maske);
   const acc = (typ, feld) => basis.createAccessor().setBuffer(puffer).setType(typ).setArray(feld);
   // Orte auf 2^-16 m (höchstens 0,008 mm daneben): Runde Zweierbrüche packen meshopt ein Drittel kleiner als volle Kommazahlen (D934).
@@ -645,6 +657,7 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
   p.setAttribute('NORMAL', acc('VEC3', Float32Array.from(n.nor)));
   if (m.getBaseColorTexture() || m.getNormalTexture()) p.setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(n.uv)));
   if (web) { const [w, h] = m.getBaseColorTexture().getSize(); p.setAttribute('TEXCOORD_1', acc('VEC2', Float32Array.from(massspur(n, w, h)))); }
+  if (abrieb) p.setAttribute('TEXCOORD_1', acc('VEC2', Float32Array.from(Array.from({ length: n.lage.length }, (_, i) => Math.floor(n.lage[i] + .5) ? RUHIG : abriebort(.15 * n.uv[2 * i], .15 * n.uv[2 * i + 1])).flat())));
   if (n.falten) {
     assert.equal(n.falten.length, n.uv.length);
     p.setAttribute('TEXCOORD_1', acc('VEC2', Float32Array.from(n.falten)));
@@ -927,8 +940,15 @@ if (DORF) { for (const [art] of DORF) for (const [k, b] of Object.entries(magdst
   }
 }
 else if (MAGD) { LAGEN.forEach(([art]) => { for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe }))) stapel[k].push(b); }); for (const k of magdhand.teile.keys()) { const { n } = teil(k); const falsch = k === 'Hose' && umgeklappt(n); dazu(kleid, falsch ? { ...n, lage: n.lage.map((l, i) => l + (falsch.has(i) ? .36 : .3)) } : k === 'Jacke' ? { ...n, lage: n.lage.map((l, i) => l + .3 * stufe(1.03, .97, n.pos[3 * i + 1])) } : n); } } // Bruchteil: Tiefenversatz hinter die Schürze, siehe `lagenstoff.ts`. Der Bund der Jacke stach beim Hocken 4 cm weit an der Hüfte hindurch (D928).
-if (NEU) { for (const [art] of GAENGERLAGEN) for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe: (b, f) => gewebe(b, f, .45) }))) stapel[k].push(b); for (const k of magdhand.teile.keys()) { dazu(kleid, teil(k).n); saume(k === 'Feldjacke' ? 1 : /^(Haende|Hose|Hosenbesatz)$/.test(k) ? 0 : .98); } }
-if (!MAGD) for (const [schluessel, ...namen] of [['Köper', ...(HOSE ? [] : ['Female_Ranger_Legs']), 'BL_Taschenklappe/Brachland · Wollköper', 'Innenkapuze'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']].filter(([k]) => !NEU || k !== 'Ranger')) {
+/** D1823: Gewebe der Jacke aus der Leinenaufnahme (`schneiderei/stoffkarten.mjs`, CC0): Helligkeit um 128, Normale, Rauheit. 27 cm der Aufnahme liegen auf 15 cm, Segeltuch ist feiner gewebt. */
+const leinenscan = async b => {
+  const d = await sharp('public/figuren/held/schneider/leinen.webp').resize(b, b).ensureAlpha().raw().toBuffer(), farbe = Buffer.alloc(b * b * 3), normale = Buffer.alloc(b * b * 3), rau = Buffer.alloc(b * b * 3); let m = 0; for (let i = 0; i < b * b; i++) m += d[4 * i] / (b * b);
+  for (let i = 0; i < b * b; i++) { const n = eins([(d[4 * i + 1] / 127.5 - 1) * .8, (d[4 * i + 2] / 127.5 - 1) * .8, 1]), h = 205 * (1 + .8 * (d[4 * i] / m - 1)); for (let q = 0; q < 3; q++) { farbe[3 * i + q] = Math.max(0, Math.min(255, Math.round(h))); normale[3 * i + q] = Math.round((n[q] + 1) * 127.5); } rau.set([255, d[4 * i + 3], 0], 3 * i); }
+  return { farbe, normale, rau };
+};
+if (NEU) { for (const [art] of GAENGERLAGEN) for (const [k, b] of Object.entries(ABRIEB && art === 'Leinen' ? await leinenscan(LG) : magdstoff(art, LG, { wolken, gewebe: (b, f) => gewebe(b, f, .45) }))) stapel[k].push(b); for (const k of magdhand.teile.keys()) { dazu(kleid, teil(k).n); saume(k === 'Feldjacke' ? 1 : /^(Haende|Hose|Hosenbesatz)$/.test(k) ? 0 : .98); } }
+if (ABRIEB) for (const k of ['BL_Taschenklappe/Brachland · Wollköper', 'BL_Taschenklappe/Brachland · gewalktes Leder', 'Deckenrolle/Leinen']) { const { n } = teil(k); dazu(kleid, { ...n, lid: undefined, lidn: undefined, mimik: undefined, mimikn: undefined, lage: Array.from({ length: n.pos.length / 3 }, () => 3) }); saume(.98); }
+if (!MAGD) for (const [schluessel, ...namen] of [['Köper', ...(HOSE ? [] : ['Female_Ranger_Legs']), 'BL_Taschenklappe/Brachland · Wollköper', 'Innenkapuze'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']].filter(([k]) => !NEU || k !== 'Ranger').map(z => ABRIEB ? z.filter(k => !/Taschenklappe.*(Wollköper|Leder)/.test(k)) : z)) {
   const lage = stapel.farbe.length; let mat;
   for (const n of namen) { const t = teil(n); mat ??= t.mat; dazu(kleid, { ...t.n, lid: undefined, lidn: undefined, mimik: undefined, mimikn: undefined, lage: Array.from({ length: t.n.pos.length / 3 }, (_, i) => lage + (HOSE && n === 'Female_Ranger_Feet' ? .3 * stufe(.15, .18, t.n.pos[3 * i + 1]) : 0)) /* D1818: Der Schaft steckt im Hosenbein und liegt in der Tiefe dahinter. */ }); saume(/^BL_(Taschenklappe|Faltmass)/.test(n) ? .98 : 0); }
   const ft = mat.getBaseColorTexture(), nt = mat.getNormalTexture(), rt = mat.getMetallicRoughnessTexture(), k = mat.getNormalScale();
@@ -963,7 +983,7 @@ const soll = [
   ['Kopf', 'MI_Superhero_Kopfatlas', { n: kopfnetz, mat: vorlage(1) }, { bilder: kopfbild }],
   ['Haar_Long', 'MI_Hair_Straehnen', straehnen, { beidseitig: true, rau: .62, bilder: { farbe: await haarkarte(), normale: null, rau: null }, maske: .4 }],
   ...(EIGEN ? [] : [['Female_Ranger_Body', 'Brachland Segeltuch und Loden', gruppe('BL_Jacke', 'BL_Kapuze', 'BL_Kapuzenfutter', 'BL_Kapuzenfalz_und_Naht', 'BL_Halsbeleg', 'BL_Ellenbogenflicken', 'BL_Flickstiche'), { breite: 1536, wandel: oliv, web: await webbild() }]]),
-  [MAGD ? 'Magd_Kleid_Feet' /* `sohlenkontakt.ts` sucht die Endung */ : 'Female_Ranger_Feet', 'Brachland Lagenstoff', { n: kleid, mat: vorlage(1, 1) }, { bilder: stoffbild }],
+  [MAGD ? 'Magd_Kleid_Feet' /* `sohlenkontakt.ts` sucht die Endung */ : 'Female_Ranger_Feet', 'Brachland Lagenstoff', { n: kleid, mat: vorlage(1, 1) }, { bilder: stoffbild, abrieb: ABRIEB && readFileSync(ABRIEB) }],
 ];
 assert.equal(teile.size, 0, 'Nicht übernommen: ' + [...teile.keys()]);
 if (KURZHALS) { // Kopf und Haar rücken als Ganzes, nur der Hals dazwischen wird gestaucht. Danach liegt die Haut wieder unter dem Kragensteg; die Hände weit aussen bleiben.
