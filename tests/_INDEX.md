@@ -482,6 +482,7 @@ owns: *.test.ts
 | `kraeuter.test.ts` | D907: pflücken, ruhen, Traglast, ein Kraut je Rast in die volle Flasche, loser Sud ohne Kraut, Wirkungswerte, Spielstand, Stellen je Region. → `../src/spiel/kraeuter.ts`, `../src/spiel/sudflasche.ts` |
 | `dauersude.test.ts` | D908: Mark und Abwurf, jedes Teil einmal, Höchstwert, Ausdauer über 100, einmalige Wurzeln, Spielstand, Bot mit und ohne Sude. → `../src/spiel/dauersude.ts` |
 | `techniken.test.ts` | D909: Einsicht aus dem Spielstand, Lernen, Fährte, Sammlerblick, Speicherrunde. → `../src/spiel/techniken.ts` |
+| `liegegras.test.ts` | D1848 · Schalter, Auflagehöhe und Halmlänge, Körperhülle am Hang, Rand, acht nächste Tiere, Sturz, Aufrichten und Bytevergleich des Grasteppichs. |
 | `liegende.test.ts` | D1802, D1803 · Erlöste mit Traglast bleiben liegen: Gleiter, Bündel und Kleintier, Weggehen, Fallen, Speichern und Laden, Nehmen, Lage wie im letzten Kampfbild. → `../src/spiel/liegende.ts` |
 | `randfarbe.test.ts` | D1806 · Farbe unter durchsichtigen Laubrändern: die schnelle Rechnung liefert dieselben Bytes wie die alte über das ganze Bild. → `../src/world/alphamips.ts` |
 | `klippensuche.test.ts` | D1806 · Die Klippensuche lässt Felder aus: dieselben Wände wie die alte Suche auf 60 erfundenen Hängen und in den drei Gebieten, dieselbe Bodenhöhe auf Ecke, Kante und Fläche. → `../src/world/klippen.ts`, `../src/world/lod.ts` |

@@ -52,6 +52,9 @@ import { neuerWildrueckzug } from './wildrueckzug.js';
 import { WACHCLIP, fuehreSatz, IM_FELL, neuerSatz, wachBild, zuckStaerke, ZUCKEN, type Satz, type Wachbild } from './wachclip.js';
 import { useMarionette } from '../scenes/Marionette.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
+import { LIEGEGRAS } from '../world/grasfluss.js';
+import { LIEGEGRAS_AN, type Liegestelle } from '../spiel/liegende.js';
+import { bodenNormale } from '../figur/fussboden.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
 import { baueStufen, teileSkelett, TIERFEIN, type Gelenkart } from '../world/gelenktier.js';
 import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
@@ -399,6 +402,7 @@ const ABGANG = { warten: 0.9, tempo: 1.1, weit: 14 };
 
 /** Was je Gegner gezeichnet wird. */
 interface Puppe {
+  mulde?: { id: string; stelle: Liegestelle };
   gruppe: THREE.Group;
   /** Der Körper unter `gruppe`: Ausfall, Neigen und Taumeln bewegen nur ihn, Bogen und Kranz bleiben stehen. */
   leib: THREE.Group;
@@ -841,6 +845,37 @@ export const kampfartVon = (kreatur: string): GegnerArt | undefined => (Object.k
 export const kampfdatei = (art: GegnerArt): string | null => (RIG_AUS || !RIG[art] ? null
   : art === 'wolf' ? WOLF_IM_SPIEL.datei : art === 'keiler' ? (TIERFEIN ? KEILER_FEIN.datei : null) : `/creatures/kampf/${RIG[art]!.datei}.glb`);
 
+/** D1848. Kampf und Spielstand verwenden verschiedene IDs, aber denselben
+ * Auflageort. Die seitliche Verlagerung beim Fallen steckt in der Haut,
+ * nicht in der aufrechten Kampfkapsel. Keine zusätzliche Pose berechnen. */
+function grasauflage(pu: Puppe, g: Kaempfer, hoehe: (x: number, z: number) => number, druck: number) {
+  const { blick } = g, s = Math.sin(blick), c = Math.cos(blick);
+  let x = g.x, z = g.z, halbBreite = g.werte.radius, halbLaenge = halbBreite + (g.werte.halbLaenge ?? 0);
+  // Der Molch hat eine eigene Zeichnung außerhalb der Puppe. Seine Hülle
+  // kommt aus content/gegner/myzelmolch.json (Achsenstück plus Endkappe).
+  if (pu.art !== 'myzelmolch') {
+    const haut = pu.koerper, punkt = new THREE.Vector3();
+    pu.gruppe.updateWorldMatrix(true, true);
+    let vorn = Infinity, hinten = -Infinity, links = Infinity, rechts = -Infinity;
+    for (let i = 0, n = haut.geometry.getAttribute('position').count; i < n; i++) {
+      haut.getVertexPosition(i, punkt).applyMatrix4(haut.matrixWorld);
+      const dx = punkt.x - g.x, dz = punkt.z - g.z, lang = s * dx + c * dz, quer = c * dx - s * dz;
+      vorn = Math.min(vorn, lang); hinten = Math.max(hinten, lang);
+      links = Math.min(links, quer); rechts = Math.max(rechts, quer);
+    }
+    halbLaenge = (hinten - vorn) / 2; halbBreite = (rechts - links) / 2;
+    x += (vorn + hinten) / 2 * s + (links + rechts) / 2 * c;
+    z += (vorn + hinten) / 2 * c - (links + rechts) / 2 * s;
+  }
+  const [nx, ny, nz] = bodenNormale(hoehe, x, z, .8); // wie legeTierAnHang
+  return { id: `${g.x}/${g.z}`, stelle: { x, z, blick, halbLaenge, halbBreite, hangX: -nx / ny, hangZ: -nz / ny, druck } };
+}
+
+function sturzanteil(pu: Puppe) {
+  const tod = pu.rig?.aktion('Death');
+  return tod ? Math.min(1, tod.time / tod.getClip().duration) : Math.min(1, Math.abs(pu.leib.rotation.z) / (Math.PI / 2));
+}
+
 /** Ein erlöstes Tier im letzten Bild seines Kampfs, für `Liegende.tsx`. Ohne Kampfart liegt das Weltmodell auf der Seite. */
 export function baueLiegenden(t: { id: string; kreatur: string; x: number; z: number; blick: number }, statisch: THREE.Object3D, rig: RigVorlage | null, feld: HoehenFeld) {
   const art = kampfartVon(t.kreatur) ?? 'keiler', leib = leibAus(statisch, t.kreatur);
@@ -851,7 +886,7 @@ export function baueLiegenden(t: { id: string; kreatur: string; x: number; z: nu
   const kamera = new THREE.Vector3(t.x, hoehe(t.x, t.z), t.z), wer = neuerKaempfer('niemand', SPIELERIN, t.x, t.z - 5);
   for (let i = 1; i <= 40; i++) { g.zeit = i / 10; zeichnePuppe(pu, g, feld, hoehe, i * 100, 0.1, wer, kamera); }
   return {
-    gruppe: pu.gruppe, kaempfer: g,
+    gruppe: pu.gruppe, kaempfer: g, mulde: LIEGEGRAS_AN ? grasauflage(pu, g, hoehe, 1) : null,
     abstand: (k: THREE.Vector3) => pu.rig?.stufe?.(k.distanceTo(pu.gruppe.position), false, false),
     loese: () => pu.gruppe.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) m.skeleton.dispose(); if (m === pu.koerper as THREE.Object3D) pu.koerper.material.dispose(); }),
   };
@@ -1163,6 +1198,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     [leiber, rigs, aufKey, freiInWelt, istRegent]);
 
   useEffect(() => () => {
+    zeichnung?.puppen.forEach(pu => {
+      if (pu.mulde) LIEGEGRAS.gibFrei(pu.mulde.id, pu.mulde.stelle);
+    });
     // Die Geometrie des Keilers gehört dem Modell-Cache (useGLTF), nicht dem Platz.
     zeichnung?.wurzel.traverse(o => {
       if (o instanceof THREE.Mesh) {
@@ -1647,6 +1685,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         const achse = g.blick;
         if (rl && (g.phase === 'vorlauf' || g.phase === 'aktiv')) g.blick = rl.ziel;
         zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position);
+        const pu = zeichnung.puppen[i];
+        if (LIEGEGRAS_AN && !rl && g.phase === 'gefallen' && g.ausgang === 'erloest' && pu.mulde?.stelle.druck !== 1) {
+          const druck = pu.art === 'myzelmolch' ? molchTat(g, pu.seite)[1] : sturzanteil(pu);
+          pu.mulde = grasauflage(pu, g, hoeheAn, druck);
+          LIEGEGRAS.belege(pu.mulde.id, pu.mulde.stelle);
+        }
         if (!rl) return;
         // D1028: Der Regent im Wasser hängt am Spiegel; getroffen wird er dort, wo man ihn sieht.
         if (rl.daten.fest) g.y = bauchhoehe(g.y, feld.wasserTiefe(g.x, g.z), regent.tiefgang);
@@ -2162,8 +2206,8 @@ export function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: 
   // D1802: Nur Erlöste neigen sich mit dem Hang, denn nur sie bleiben liegen. Alle anderen fallen wie bisher.
   // Im tiefen Wasser treiben sie, statt am Grund zu verschwinden.
   if (MODELL[pu.art] && hoeheAn && g.phase === 'gefallen' && g.ausgang === 'erloest') {
-    const tod = pu.rig?.aktion('Death'), knochen = (pu.koerper as unknown as THREE.SkinnedMesh).skeleton?.bones;
-    legeTierAnHang(knochen ?? pu.koerper, l, (x, z) => Math.max(hoeheAn(x, z), feld.hoehe(x, z) + feld.wasserTiefe(x, z) - TREIBT_TIEF), tod ? tod.time / tod.getClip().duration : Math.min(1, Math.abs(l.rotation.z) / (Math.PI / 2)));
+    const knochen = (pu.koerper as unknown as THREE.SkinnedMesh).skeleton?.bones;
+    legeTierAnHang(knochen ?? pu.koerper, l, (x, z) => Math.max(hoeheAn(x, z), feld.hoehe(x, z) + feld.wasserTiefe(x, z) - TREIBT_TIEF), sturzanteil(pu));
   }
 }
 const HANG = { hub: 0, nick: 0, roll: 0 };
