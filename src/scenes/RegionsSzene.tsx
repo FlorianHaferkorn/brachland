@@ -156,7 +156,8 @@ import { durchlassstrom } from '../world/durchlass.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueWehr } from '../world/wehrbau.js';
 import { baueWehrziel } from '../world/wehrziel.js';
-import { ohneSchub, sturzschub } from '../world/wehrsturz.js';
+import { ohneSchub, soganteil, sturzschub, zieheWasser } from '../world/wehrsturz.js';
+import { LAUF } from '../world/durchfluss.js';
 import { Wehrsturz } from './Wehrsturz.js';
 import { setzeWehrstimmung } from '../world/wehrstimmung.js';
 import { kiesanteil, schlammabstand, wehrbestand } from '../world/wehrumgebung.js';
@@ -5757,7 +5758,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       if (sb !== undefined) gier.current = sb;
       p.set(sx, trittflaeche(feld).hoehe(sx, sz), sz);
       steigen.current = 0; fall.current = neuerFall(p.y);
-      drift.current.x = drift.current.z = 0;
+      drift.current.x = drift.current.z = 0; sog.current.x = sog.current.z = 0;
       kaelte.current = neueKaelte(); kaelteStufe.current = 0;
       tauchgang.current = neuerTauchgang(tauchluft?.current ?? tauchgang.current.luft);
       erstmalsImWasser.current = true;
@@ -5970,15 +5971,26 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
 
     // D1821: Im Durchlass reisst der Abfluss die Figur mit, bis das Wasser sie stehen lässt. Gegen ihn kommt sie nur watend oder schwimmend an.
     let sogX = 0, sogZ = 0, schubX = 0, schubZ = 0, eigenX = 0, eigenZ = 0;
-    if (durchlass && !sperre && !imKampf && durchlassstrom(p.x - durchlass[0], p.y - durchlass[1], p.z - durchlass[2], tiefe, SOG)) {
+    if (WEHRZIEL_AN) {
+      // D1788: Sog und Sturzbach sind ein Wasser. Am Ende des Durchlasses gehen sie weich ineinander über, der Schwung bleibt.
+      const ab = durchlass ? p.x - durchlass[0] : 0, frei = !sperre && !imKampf;
+      const g = durchlass && frei && durchlassstrom(Math.min(ab, LAUF.bis), p.y - durchlass[1], p.z - durchlass[2], tiefe, SOG) ? soganteil(ab, LAUF.bis) : 0;
+      const schub = FLUTPEGEL[1] > 0 ? sturzschub(p.x, p.z, p.y) : null;
+      if (!frei || (!g && (schwimmt || imTauchgang))) {
+        sog.current.x = sog.current.z = 0;
+        if (schub) { eigenX = dx / dt; eigenZ = dz / dt; schubX = schub[0]; schubZ = schub[1]; dx += schub[0] * dt; dz += schub[1] * dt; }
+      } else {
+        zieheWasser(sog.current, g, SOG, schub, dt); sogX = sog.current.x * dt; sogZ = sog.current.z * dt;
+        // Die Watbremse des Durchlasses läuft mit demselben Anteil aus.
+        const eigen = Math.hypot(dx, dz), hoechstens = (tempo + ((schwimmt ? SCHWIMMEN_TEMPO : WATEN_TEMPO) - tempo) * g) * dt;
+        if (g && eigen > hoechstens) { dx *= hoechstens / eigen; dz *= hoechstens / eigen; }
+        eigenX = dx / dt; eigenZ = dz / dt; schubX = sog.current.x; schubZ = sog.current.z;
+      }
+    } else if (durchlass && !sperre && !imKampf && durchlassstrom(p.x - durchlass[0], p.y - durchlass[1], p.z - durchlass[2], tiefe, SOG)) {
       driftSchritt(sog.current, SOG, dt); sogX = sog.current.x * dt; sogZ = sog.current.z * dt;
       const eigen = Math.hypot(dx, dz), hoechstens = (schwimmt ? SCHWIMMEN_TEMPO : WATEN_TEMPO) * dt; if (eigen > hoechstens) { dx *= hoechstens / eigen; dz *= hoechstens / eigen; }
       eigenX = dx / dt; eigenZ = dz / dt; schubX = sogX / dt; schubZ = sogZ / dt;
-    } else {
-      sog.current.x = sog.current.z = 0;
-      // D1788: Im Sturzbach hinter dem Wehr hält sich niemand. Wo der Durchlass schon mitreisst, zählt nur dessen Sog, sonst schöbe dasselbe Wasser doppelt.
-      const schub = WEHRZIEL_AN && FLUTPEGEL[1] > 0 ? sturzschub(p.x, p.z, p.y) : null; if (schub) { eigenX = dx / dt; eigenZ = dz / dt; schubX = schub[0]; schubZ = schub[1]; dx += schub[0] * dt; dz += schub[1] * dt; }
-    }
+    } else sog.current.x = sog.current.z = 0;
 
     const startX = p.x, startZ = p.z;
     let tauchgrenze: ReturnType<typeof tauchschrittGrenze> = null;
