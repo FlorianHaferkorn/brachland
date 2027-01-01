@@ -356,6 +356,7 @@ owns: *.ts, *.tsx
 | `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |
 | `spieler/lagenstoff.ts` | D760 · Mehrere gekachelte Stoffe in einem Zeichenaufruf: Bildstapel aus dem Modell als Bildreihe, Lage je Ecke. D1342: Umgebungslicht der dunklen Stoffe (`STOFFLICHT`) und gewählte Farbe des Oberteils (`faerbeOberteil`). |
 | `spieler/lidschlag.ts` | D760, D773 · Leben im Gesicht der Brachgängerin: Lidschlag, Blicksprünge und Ausdrücke über die Formspuren des Kopfnetzes. |
+| `spieler/blickregel.ts` | D1809: rein — Blicksprünge, Wegsehen und Lidschlag nach Messwerten am Menschen, je Figur aus `../content/blick.json`. Gesetzt in `spieler/lidschlag.ts`, nur mit `?blick=1`. `../tests/blickregel.test.ts` |
 | `spieler/straehnen.ts` | D1230, Vorgabe seit D1346 (`?straehnen=0` ohne) · Einzelne Haarsträhnen als Bänder, die der Shader zur Kamera dreht, starr am Kopf, seit D1232 je feiner Figur eine Datei und auch an Dorfleuten (eingetragen: Brachgängerin, Magd, seit D1343 Brachgänger); aus der Ferne ein kleinerer Teil. Dünnt die Haarkarten darunter aus. `../tests/straehnen.test.ts` |
 | `spieler/wimpern.ts` | D1237 · Feine, gebogene Wimpern für alle feinen Köpfe statt der deckenden Bänder im Kopfnetz, gezeichnet wie die Kopfsträhnen, Wurzeln und Lidschlag aus dem Modell; ab 5 m nicht mehr gezeichnet (D1238) |
 | `spieler/haarmitte.ts` | D1230 · Mitte des Haars der Brachgängerin im Binderaum, für die Wölbung der Strähnen. |

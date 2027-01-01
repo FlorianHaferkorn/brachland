@@ -3887,3 +3887,7 @@ export const Stammstuecke=z.object({stuecke:z.array(z.object({
   /** Funktionen, die nur so heißen und etwas anderes tun. */
   fremd:z.array(bauort),
 }).strict())}).strict();
+
+/** D1809: Wie oft eine Figur dem Blick ausweicht und wie träge ihr Lid ist. */
+const Blickart = z.object({ weicht: z.number().min(0).max(1), alter: z.number().min(5).max(100) }).strict();
+export const BlickDaten = z.object({ figuren: z.record(z.string().regex(/^[a-z]+-[a-z]+$/), Blickart), sonst: Blickart, quelle: z.string().min(1) }).strict();

@@ -21,7 +21,7 @@ import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
-import { baueLidschlag } from '../spieler/lidschlag.js';
+import { baueLidschlag, blickart } from '../spieler/lidschlag.js';
 import { FOERSTERSTOFF_STUFE, haltungFuer } from '../spieler/koerpermass.js';
 import { SCHNEIDER_AN, schneiderBild } from '../spieler/schneiderstoff.js';
 import { straehnenBereit } from '../spieler/straehnen.js';
@@ -181,7 +181,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
   useBilderBereit(g1.scene);
   const scene = useMemo(() => { const k = klonSkelett(g1.scene); return wahl ? bereiteSkelett(k, wahl.koerper) : k; }, [g1.scene, wahl]);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
-  const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).
+  const lid = useMemo(() => baueLidschlag(scene, undefined, blickart(ortId)), [scene, ortId]); // Nur die feinen Fassungen haben Lider (D929).
   nutzeVorBild(() => {
     if (wahl) legeGestaltAn(scene, wahl);
     if ((GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) && wahl) bereiteGelenke(scene, standhaltung);
@@ -261,7 +261,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
     if (LEBENDIG_AN) aufnahme.current?.loese();
     mixer.update(dt);
     if (LEBENDIG_AN) aufnahme.current?.schritt(dt, true, _.camera.position);
-    schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
+    schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1), false, _.camera.position);
     if (GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) stelleGelenke(scene, _.camera.position);
   });
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.

@@ -21,7 +21,7 @@ import { bereiteLagen, lagenbilder } from '../spieler/lagenstoff.js';
 import { SCHNEIDER_AN, schneiderBild } from '../spieler/schneiderstoff.js';
 import { bereiteBild, uebersetze, zeichenziel } from './vorladen.js';
 import { straehnenBereit } from '../spieler/straehnen.js';
-import { baueLidschlag } from '../spieler/lidschlag.js';
+import { baueLidschlag, blickart } from '../spieler/lidschlag.js';
 import { begrenzeFigur, FIGURGRENZE_AN } from '../world/figurgrenze.js';
 import { BILDZEIT_AN } from '../world/pflanzensicht.js';
 
@@ -81,9 +81,9 @@ export function gibBilderFrei(m: THREE.MeshStandardMaterial): void {
   for (const t of lagenbilder(m)) t.dispose();
 }
 
-export interface Nahfigur { schritt(dt: number, abstand: number, gespraech: boolean, satz?: { text: string } | null): void }
+export interface Nahfigur { schritt(dt: number, abstand: number, gespraech: boolean, satz?: { text: string } | null, gegenueber?: THREE.Vector3): void }
 
-export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: THREE.Object3D, gruppe: RefObject<THREE.Group | null>, ebene: number, standhaltung?: Standhaltung): Nahfigur | null {
+export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: THREE.Object3D, gruppe: RefObject<THREE.Group | null>, ebene: number, standhaltung?: Standhaltung, id?: string): Nahfigur | null {
   const { gl, camera, scene } = useThree();
   const stand = useRef<{ laedt: boolean; abstand: number; fein: THREE.Group | null; bereit: boolean; an: boolean; lid: ReturnType<typeof baueLidschlag>; satz: { text: string } | null; lauf: number; paletten?: Set<THREE.Skeleton> }>(null);
   useEffect(() => {
@@ -110,7 +110,7 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
     return () => { karte.removeEventListener('webglcontextlost', raeume); karte.removeEventListener('webglcontextrestored', zurueck); raeume(); };
   }, [pfad, fern, ebene, gl]);
   return useMemo(() => pfad && wahl ? {
-    schritt(dt, abstand, gespraech, satz = null) {
+    schritt(dt, abstand, gespraech, satz = null, gegenueber) {
       const s = stand.current;
       if (!s) return;
       s.abstand = abstand;
@@ -162,18 +162,18 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
           if (!lebt() || !gruppe.current) return;
           fein.visible = false;
           gruppe.current.add(fein);
-          s.lid = baueLidschlag(fein); s.bereit = true;
+          s.lid = baueLidschlag(fein, undefined, blickart(id)); s.bereit = true;
         });
       }
       if (!s.fein || !s.bereit) return;
       const an = zeigtNah(abstand, s.an);
       if (an !== s.an) { s.an = an; s.fein.visible = an; for (const o of leichteNetze(fern)) o.visible = !an; }
-      if (an) s.lid?.schritt(Math.min(dt, .1), gespraech);
+      if (an) s.lid?.schritt(Math.min(dt, .1), gespraech, gespraech || abstand < 6 ? gegenueber : undefined); // Sonst starrte jeder auf der Strasse zur Spielfigur.
       if (GELENKE_AN || standhaltung || (LEBENDIG_AN && wahl.eigen === 'm-bursche')) stelleGelenke(s.fein, camera.position, fern);
       // Nach `schritt`: Beim ersten Satz zögert sie, der Mund wartet so lange.
       if (an && satz !== s.satz) { s.satz = satz; s.lid?.sprich(satz?.text ?? null); }
     },
-  } : null, [pfad, wahl?.name, fern, gruppe, ebene, gl, camera, scene, standhaltung]);
+  } : null, [pfad, wahl?.name, fern, gruppe, ebene, gl, camera, scene, standhaltung, id]);
 }
 
 function leichteNetze(fern: THREE.Object3D): THREE.Object3D[] {
