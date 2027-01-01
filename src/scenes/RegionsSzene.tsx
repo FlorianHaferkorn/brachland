@@ -8510,9 +8510,10 @@ export function RegionsSzene({
       frameloop={bildablauf.ablauf}
       dpr={LOOK_FELS_DICHTE !== null ? LOOK_FELS_DICHTE : [1, qualitaet.dpr]}
       camera={{ fov: 55, near: 0.2, far: KAMERA_FERN, position: [0, GROESSE.kameraHoehe, GROESSE.kameraAbstand] }}
-      // Die Rast speichert auch bei stehendem Bild. Nur dann den letzten Zeichenpuffer erhalten.
+      // Das Vorschaubild der Spielstände entsteht seit D1806 im selben Bild, gleich nach dem Zeichnen. Den Zeichenpuffer danach
+      // aufzuheben kostet womöglich je Bild eine Kopie; `?zeichenpuffer=0` lässt es weg, bis der M1 die Bildzeit gemessen hat.
       gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance',
-        ...(OBERFLAECHE && { preserveDrawingBuffer: true }) }}
+        ...(OBERFLAECHE && ORTSPARAMETER.get('zeichenpuffer') !== '0' && { preserveDrawingBuffer: true }) }}
     >
       <Pausenuhr />
       <Aufbauablauf fertig={bildablauf.fertig} />

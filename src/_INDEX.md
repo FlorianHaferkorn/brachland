@@ -710,7 +710,7 @@ owns: *.ts, *.tsx
 | `ui/Wanderkarte.tsx` | D1609–D1620 · Kartenblatt, Legende und bekannte Wegtexte. |
 | `ui/Wanderkarte.css` | D1609–D1620 · Falze, Maßstab und Kartensignaturen. |
 | `ui/kartenausschnitt.ts` | D1609–D1620 · Maßstäblicher Ausschnitt aus der Begehung und Lichteinfall auf das Höhenraster. |
-| `ui/Spielbildspeicher.tsx` | D1609–D1620 · WebP aus der Regionsszene beim Schreiben, nur mit Oberflächenschalter. |
+| `ui/Spielbildspeicher.tsx`, `ui/vorschauarbeiter.ts` | D1609–D1620, D1806 · Vorschaubild der Spielstände aus der Regionsszene, höchstens jede Minute und nach einer Rast, im Nebenprozess verkleinert. Das Speichern nimmt das letzte fertige Bild. |
 | `spiel/platzvorschau.ts` | D1609–D1620 · Aktive Spielzeit in Millisekunden und Zeitangabe für die Platzliste. |
 | `ui/kartenumriss.ts` | D1620 · Geschlossene Biomgrenzen, Glättung mit festem Höchstabstand, Ufer und Strichbreiten. |
 | `ui/kartendruck.ts` | D1609–D1620 · Geländedruck, Wegspur, Begehungsmaske und Kartenwissen. |

@@ -448,7 +448,7 @@ owns: *.test.ts
 | `hausrat.test.ts` | D1762 · Stammstücke und Merkmale: gleicher Startwert gleiches Stück, Decken sinken nie unter die Auflage, der Zufall des Raums bleibt, Rucksack und Tasse mit Teilen an oder ab, kein Raum baut Hausrat selbst nach. |
 | `stubeneinrichtung.test.ts` | D1745, D1762 · Vorgabe aus, alles innerhalb des Raums, Person von der Tür aus frei zu sehen und ihr Platz leer, Eingang frei, Schuppen am Nordufer mit Spind zu und offen, Dreiecke begrenzt, nur vorhandene Modelle, Freigabe. |
 | `wanderkarte.test.ts` | D1609–D1620 · Ausschnitt, Maßstab, Wald- und Lichtungsgrenzen, Bachanschlüsse, Standort, Schummerung, Farbkontrast, Verlauf des Schleiers, Wegspur, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
-| `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. |
+| `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. D1806: Speichern wartet nie auf das Vorschaubild, auch nicht beim Schließen; kein Bild aus einer anderen Region oder einem anderen Stand. |
 | `wartezeit.test.ts` | D1609–D1620 · Zielstunde über Mitternacht, Bewohner, Licht, Erholung, Nachwuchs und fehlgeschlagene Rast. |
 | `menueUnterseiten.test.ts` | D647 · Reiterwechsel, Eingabefokus und Rückfragen der Unterseiten. |
 | `material.test.ts` | D882: Material nur von Getöteten, fester Wurf je Tier, Rate am echten Bestand, beide Wege zahlen etwas aus. |
