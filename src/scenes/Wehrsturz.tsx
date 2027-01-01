@@ -12,6 +12,7 @@ import { FLUTSCHLUFF } from '../world/bandmaterial.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { mulberry } from '../world/props.js';
 import { anteil, feldsturz, STURZ, STURZLAGE, sturzstand, taltiefe, zieheSturz } from '../world/wehrsturz.js';
+import { daempfeGischt } from '../world/wehrlicht.js';
 import { bettmitte } from '../world/welsbruch.js';
 import { useSpielbild } from './spielbild.js';
 import { useWasserUmgebung } from './WasserUmgebung.js';
@@ -111,6 +112,7 @@ function gischtstoff(X: number, felder: readonly number[], weite: number, werte:
       vec3 rechts = vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x), auf = vec3(viewMatrix[0].y,viewMatrix[1].y,viewMatrix[2].y); vec3 transformed = mitte + (rechts*position.x+auf*position.y)*2.*r;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vBall; varying vec3 vWolke;${RAUSCH}`).replace('#include <map_fragment>', /* glsl */`
       float w = 1.-dot(vBall,vBall); if (w <= 0.) discard; float n = sN(vBall*2.2+vWolke.x)*.6+sN(vBall*5.3-vWolke.x)*.4; diffuseColor.a = w*w*smoothstep(.18,.78,n+.25*w)*vWolke.y*.46; if (diffuseColor.a < .004) discard;`);
+    s.fragmentShader = daempfeGischt(s.fragmentShader);
   };
   m.customProgramCacheKey = () => `wehr-gischt-1788-${X}-${felder}-${weite}`; return m;
 }

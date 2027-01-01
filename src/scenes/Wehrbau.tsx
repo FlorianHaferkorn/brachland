@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FELDOFFEN, FLUTPEGEL } from '../world/flutpegel.js';
 import type { Wehrbau } from '../world/wehrbau.js';
+import { daempfeGischt } from '../world/wehrlicht.js';
 import { hofStrauchMaterial, landschaftsStrauchGeometrie } from '../world/hofstrauch.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
 import { STRAUCH_BEGINN } from '../world/straucharten.js';
@@ -100,6 +101,7 @@ function strahlstoff(spiegel: number, feldgrenzen: readonly [number, number], ti
         diffuseColor.a *= a*druck; if (wehrTiefe > .5 && (vLauf.y > .5 || diffuseColor.a < .55)) discard; }`)
       // Weisses Wasser streut das Licht vielfach und leuchtet deshalb auch auf der abgewandten Seite so hell wie der Himmel darüber.
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n #if NUM_HEMI_LIGHTS > 0\n totalEmissiveRadiance += diffuseColor.rgb*hemisphereLights[0].skyColor*.15;\n #endif');
+    s.fragmentShader = daempfeGischt(s.fragmentShader);
   };
   m.customProgramCacheKey = () => 'wehr-strahl-1788-boden'; return { m, uhr };
 }

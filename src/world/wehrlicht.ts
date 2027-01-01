@@ -6,10 +6,15 @@
  * es sich auf. Kein neues Licht, kein neues Programm.
  */
 import * as THREE from 'three';
+import { WEHRZIEL_AN } from './echt.js';
 import { SPIEGELHIMMEL } from './regenlicht.js';
 
-/** Halbkugellicht mal `halb`, sein Rot/Blau mal `warm`; Himmel und Dunst im linearen Licht mal `himmel`. Gilt ganz bei voller Wehrstimmung. */
-export const WEHRLICHT = { halb: 2.8, warm: 1.12, himmel: .5 };
+/** Halbkugellicht mal `halb`, sein Rot/Blau mal `warm`; Himmel und Dunst im linearen Licht mal `himmel`; Farbe von Strahlen und Gischt mal `wasser`. Gilt ganz bei voller Wehrstimmung. */
+export const WEHRLICHT = { halb: 2.4, warm: 1, himmel: .65, wasser: .45 };
+
+/** Weisses Wasser am Wehr bei Regen dunkler. `wehrStimmung` erklärt `scenes/nebel.ts` in jedem Nebelmaterial; ohne `wehrziel=1` bleibt der Schattierer, wie er war. */
+export const daempfeGischt = (bildpunkt: string): string => !WEHRZIEL_AN ? bildpunkt : bildpunkt.replace('#include <alphamap_fragment>',
+  `#ifdef USE_FOG\n  diffuseColor.rgb *= mix(1.0, ${WEHRLICHT.wasser.toFixed(3)}, wehrStimmung[0]);\n#endif\n#include <alphamap_fragment>`);
 
 export function baueWehrlicht(werte: Readonly<typeof WEHRLICHT> = WEHRLICHT) {
   const zurueck: (() => void)[] = [];

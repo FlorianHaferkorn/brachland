@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { baueWehrlicht, WEHRLICHT } from '../src/world/wehrlicht.js';
+import { baueWehrlicht, daempfeGischt, WEHRLICHT } from '../src/world/wehrlicht.js';
 import { SPIEGELHIMMEL } from '../src/world/regenlicht.js';
 import { setzeWehrsonne, WEHRSONNE } from '../src/world/wehrstimmung.js';
 
@@ -14,7 +14,7 @@ const szene = () => {
   return [new THREE.HemisphereLight(0x8899aa, 0x443322, .6), new THREE.Fog(0x667788, 10, 100), { uFernDunst: { value: new THREE.Color(.4, .4, .4) }, uFernUmfeld: { value: new THREE.Color(.2, .25, .3) } }] as const;
 };
 
-test('Volle Wehrstimmung: Halbkugel 2,8-fach und wärmer, Dunst, Fernwald und Spiegelhimmel halb; auch nach 500 Bildern, danach wie vorher', () => {
+test('Volle Wehrstimmung: Halbkugel mal 2,4, Dunst, Fernwald und Spiegelhimmel dunkler; auch nach 500 Bildern, danach wie vorher', () => {
   const [halb, nebel, fern] = szene(), vorher = stand(halb, nebel, fern), licht = baueWehrlicht();
   licht.setze(1, halb, nebel, fern);
   const einmal = stand(halb, nebel, fern), rb = halb.color.r / halb.color.b / (vorher[1]! / vorher[3]!);
@@ -32,4 +32,10 @@ test('Der warme Spalt: zur Sonne hin, voll bis 6° Höhe, weg ab 14° und nach d
   const himmel = readFileSync('src/world/himmel.ts', 'utf8'), szenentext = readFileSync('src/scenes/RegionsSzene.tsx', 'utf8');
   assert.match(himmel, /dot\(normalize\(r\.xz \+ 1e-5\), wehrSonne\.xy\)/);
   assert.match(szenentext, /wehrlicht\?\.loese\(\);[\s\S]*regenlicht\.setze\([\s\S]*wehrlicht\.setze\(/);
+});
+
+test('Strahlen und Gischt: ohne wehrziel bleibt der Schattierer, wie er war; beide Materialien laufen durch die Dämpfung', () => {
+  const bildpunkt = 'a\n#include <alphamap_fragment>\nb';
+  assert.equal(daempfeGischt(bildpunkt), bildpunkt);
+  for (const datei of ['src/scenes/Wehrbau.tsx', 'src/scenes/Wehrsturz.tsx']) assert.match(readFileSync(datei, 'utf8'), /s\.fragmentShader = daempfeGischt\(s\.fragmentShader\);/);
 });
