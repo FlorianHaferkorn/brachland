@@ -33,7 +33,7 @@ BAHNEN = {
 BESATZ = {
     'knopf-manschette': 132, 'knoepfe': 1056, 'sieben-hornknoepfe': 1022,
     'messingschnalle': 540, 'saumumschlag': 300, 'uebertritt-und-manschettenkanten': 1350,
-    'brustflicken': 180, 'huefttasche': 420, 'leiste': 220,
+    'brustflicken': 180, 'huefttasche': 420, 'leiste': 220, 'leiste-brust': 220,
     'eingriff': 142, 'gesaesstasche': 396, 'guertelschlaufen': 276,
     'knieflicken': 196, 'lederguertel': 656, 'saumbruch': 362,
     'schlitzleiste': 180, 'umschlagkante': 238,
@@ -254,7 +254,7 @@ def bahnen(teil, quelle, s, stoff):
         yield o
 
 
-AUFLAGEN = ('brustflicken','huefttasche','leiste','eingriff','gesaesstasche',
+AUFLAGEN = ('brustflicken','huefttasche','leiste','leiste-brust','eingriff','gesaesstasche',
             'knieflicken','schlitzleiste')
 
 
@@ -529,7 +529,16 @@ def hochmaterial(hoch, einrichten=False):
                 raise ValueError(f'{m.name}: leere Bilddaten')
 
 
+def vorlage(teil: str) -> Path:
+    """Der letzte Fall des Stücks. Fremde Körper vorher in der Försterlage (grundlage.py, D1767)."""
+    import figur
+    if figur.name() == 'foerster':
+        return QUELLE / f'{teil}-r{8 if teil=="hemd" else 3}' / f'{teil}-hoch.glb'
+    return figur.QUELLE / 'grund' / f'{teil}-hoch.glb'
+
+
 def netz() -> None:
+    import figur
     import hose
     import schnitt
     import bund
@@ -538,9 +547,9 @@ def netz() -> None:
         o.hide_render = True
     stoff = bpy.data.materials.new('Atlas')
     leicht, hoch = [], []
-    m = json.loads((QUELLE/'masse.json').read_text(encoding='utf-8'))
+    m = json.loads((figur.QUELLE/'masse.json').read_text(encoding='utf-8'))
     for teil, s in (('hemd',schnitt.zuschnitt(m)), ('weste',weste.zuschnitt()), ('hose',hose.zuschnitt())):
-        quelle = QUELLE / f'{teil}-r{8 if teil=="hemd" else 3}' / f'{teil}-hoch.glb'
+        quelle = vorlage(teil)
         vorher = set(bpy.context.scene.objects)
         bpy.ops.import_scene.gltf(filepath=str(quelle),merge_vertices=False,import_pack_images=True)
         neu = [o for o in bpy.context.scene.objects if o not in vorher and o.type=='MESH']
@@ -664,6 +673,15 @@ def ausrichten(netz,kragen=False):
         log(f'{netz.name}: {len(falsch)} Umlaufrichtungen korrigiert')
 
 
+def ersetzt(teil: str, besatz: str) -> bool:
+    """Knöpfe, Knopflöcher und Taschenleisten der Weste setzt jede andere Figur nach ihrem Zielbild neu (knopfleiste.mjs, taschen.mjs).
+
+    Ihre Stiche und Schatten am alten Ort dürfen deshalb nicht im Tuch stehen (D1767).
+    """
+    import figur
+    return figur.name() != 'foerster' and teil == 'weste' and any(k in besatz for k in ('hornkn','knopfl','leiste'))
+
+
 def projektion(leicht,hoch):
     """Nur die zugehörige Außenseite und die dort aufliegenden Stiche.
     Alle Zellen teilen einen Cycles-Aufruf je Karte, auch bei getrennter UV.
@@ -721,7 +739,7 @@ def projektion(leicht,hoch):
         baum = BVHTree.FromPolygons(p,f,all_triangles=True)
         for o in hoch:
             k = kennung(o.name)
-            if o['gruppe']!=teil or k==teil or art(k) in BESATZ:
+            if o['gruppe']!=teil or k==teil or art(k) in BESATZ or ersetzt(teil,k):
                 continue
             p, f = [], []
             for t in o.data.polygons:
@@ -889,6 +907,10 @@ def karten() -> None:
     ziel.hide_render = True
     # Kurze Verdeckungsstrahlen am zusammengesetzten Stück. Dadurch wirft
     # die Weste auch im Hemd einen Schatten und die Schnalle auf dem Leder.
+    for o in leicht:
+        if '-besatz-' in o.name and ersetzt(o['gruppe'],o.name.split('-besatz-')[-1]):
+            for v in o.data.vertices:
+                v.co.x += 3.
     ziel,baum,knoten = backnetz(leicht,False)
     waehle([ziel])
     bk.use_selected_to_active = False

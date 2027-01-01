@@ -189,16 +189,16 @@ export function hausTest(
     return { p, minX: Math.min(...xs) - RAND, maxX: Math.max(...xs) + RAND,
              minZ: Math.min(...zs) - RAND, maxZ: Math.max(...zs) + RAND };
   });
-  const eimer = new Map<string, number[]>();
+  const eimer = new Map<number, number[]>(), feldNummer = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
   huellen.forEach((h, i) => {
     for (let cx = Math.floor(h.minX / RASTER); cx <= Math.floor(h.maxX / RASTER); cx++)
       for (let cz = Math.floor(h.minZ / RASTER); cz <= Math.floor(h.maxZ / RASTER); cz++) {
-        const k = `${cx}:${cz}`;
+        const k = feldNummer(cx, cz);
         const l = eimer.get(k); if (l) l.push(i); else eimer.set(k, [i]);
       }
   });
   return (x, z) => {
-    const kandidaten = eimer.get(`${Math.floor(x / RASTER)}:${Math.floor(z / RASTER)}`);
+    const kandidaten = eimer.get(feldNummer(Math.floor(x / RASTER), Math.floor(z / RASTER)));
     if (!kandidaten) return false;
     for (const i of kandidaten) {
       const h = huellen[i];
@@ -327,7 +327,7 @@ export function wegTest(
     const ax=a[0]+dx*.47, az=a[1]+dz*.47;
     segmente.push({ax,az,bx:ax+dz/l*5.2,bz:az-dx/l*5.2,halb:2.25});
   }
-  const eimer = new Map<string, number[]>();
+  const eimer = new Map<number, number[]>(), feldNummer = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
   const raineimer = new Set<number[]>();
   segmente.forEach((s, i) => {
     const radius = s.halb + (mitHangsaum ? 15 : 0);
@@ -337,23 +337,32 @@ export function wegTest(
     const z1 = Math.floor((Math.max(s.az, s.bz) + radius) / RASTER);
     for (let cx = x0; cx <= x1; cx++)
       for (let cz = z0; cz <= z1; cz++) {
-        const k = `${cx}:${cz}`;
+        const k = feldNummer(cx, cz);
         let l = eimer.get(k);
         if (!l) { l = []; eimer.set(k, l); }
         l.push(i);
         if (s.radkante !== undefined) raineimer.add(l);
       }
   });
-  const nah = (x: number, z: number) => eimer.get(`${Math.floor(x / RASTER)}:${Math.floor(z / RASTER)}`);
+  const nah = (x: number, z: number) => eimer.get(feldNummer(Math.floor(x / RASTER), Math.floor(z / RASTER)));
   const zurAchse = (s: typeof segmente[number], x: number, z: number) => {
     const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
     const t = l2 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
     return Math.hypot(x - s.ax - t * dx, z - s.az - t * dz);
   };
+  /** Sicher weiter weg als `d` (D1806). Spart bei fast jedem Wegstück die genaue Länge; die knappen Fälle rechnet `zurAchse`. */
+  const weiterAls = (s: typeof segmente[number], x: number, z: number, d: number) => {
+    const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
+    const t = l2 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
+    const ex = x - s.ax - t * dx, ez = z - s.az - t * dz, r = d + 1e-6;
+    return r < 0 || ex * ex + ez * ez > r * r;
+  };
   const test: WegTest = (x, z) => {
     if (pflege?.(x, z) && !pflegeAusnahme?.(x, z)) return true;
     for (const i of nah(x, z) ?? []) {
-      const s = segmente[i], rand = zurAchse(s, x, z);
+      const s = segmente[i];
+      if (weiterAls(s, x, z, s.halb)) continue;
+      const rand = zurAchse(s, x, z);
       if (rand < s.halb && !(s.brache && randbewuchs?.(x, z, rand / (s.halb - RAND)))) return true;
     }
     return false;
@@ -362,6 +371,7 @@ export function wegTest(
     let abstand = 15;
     for (const i of nah(x, z) ?? []) {
       const s = segmente[i];
+      if (weiterAls(s, x, z, abstand + s.halb - RAND)) continue;
       abstand = Math.min(abstand, zurAchse(s, x, z) - s.halb + RAND);
     }
     return abstand;
@@ -371,7 +381,9 @@ export function wegTest(
     if (!teile || !raineimer.has(teile)) return undefined;
     let rain = 2.5, naechster: typeof segmente[number] | undefined;
     for (const i of teile) {
-      const s = segmente[i], abstand = zurAchse(s, x, z);
+      const s = segmente[i];
+      if (weiterAls(s, x, z, s.radkante === undefined ? s.halb + .5 : rain + s.radkante)) continue;
+      const abstand = zurAchse(s, x, z);
       if (s.radkante === undefined) {
         if (abstand < s.halb + .5) return undefined;
       } else if (abstand - s.radkante < rain) {

@@ -68,7 +68,7 @@
     },
     "dorf-wirt": {
       "tempo": 0.8,
-      "handanlage": { "hand": 4, "index": 10, "middle": 9, "ring": 5, "pinky": 2, "thumb": 11 },
+      "handanlage": { "arm": { "upperarm": [-2.42, -0.62, -8.8], "lowerarm": [6.92, -5.06, 9.69], "hand": [1.38, -13.81, -6.81] }, "hand": 0, "index": 2.2, "middle": 0, "ring": 4.4, "pinky": 4.9, "thumb": 1 },
       "frei": [
         "ArmsFolded_ID",
         "ArmsFolded_IDb",

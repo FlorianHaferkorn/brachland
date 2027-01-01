@@ -10,7 +10,7 @@
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
 import { LICHTABFALL_AN } from '../engine/physik.js';
-import { hatEinblick, hatEinrichtung, hatStubenbild, OBERFLAECHE, STUBENSTART, WIRTSSTUBE } from './oberflaeche.js';
+import { hatEinblick, hatEinrichtung, hatSaal, hatStubenbild, OBERFLAECHE, STUBENSTART, wirksameRaumart, WIRTSSTUBE } from './oberflaeche.js';
 import type { Einblick } from './einblick.js';
 import { baueStubenmeldung, Stubengrenze, Stubentor, type Stubenstufe } from './stubenstart.js';
 import { LEBENDIG_AN, auswahl } from '../bewohner/lebendig.js';
@@ -21,7 +21,7 @@ import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
-import { baueLidschlag } from '../spieler/lidschlag.js';
+import { baueLidschlag, blickart } from '../spieler/lidschlag.js';
 import { FOERSTERSTOFF_STUFE, haltungFuer } from '../spieler/koerpermass.js';
 import { SCHNEIDER_AN, schneiderBild } from '../spieler/schneiderstoff.js';
 import { straehnenBereit } from '../spieler/straehnen.js';
@@ -33,11 +33,13 @@ import type { Ort, Standhaltung } from '../data/schema.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
 import { ANSICHT, TRESEN, WANDTRESEN, WERKBANK, baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett, legeGestaltAn } from '../spieler/held.js';
 
 const S = PALETTE.stube;
 const Stubenbild = lazy(() => import('./Stubenbild.js'));
 const Stubenmoebel = lazy(() => import('./Stubenmoebel.js'));
+const Saalbild = lazy(() => import('./Saalbild.js'));
 /** D1729: Gestalt und Haltung hängen vor dem ersten Bild, sonst steht die Person kurz mit ausgebreiteten Armen und Rohstoffen da. */
 const nutzeVorBild = STUBENSTART || WIRTSSTUBE ? useLayoutEffect : useEffect;
 
@@ -181,7 +183,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
   useBilderBereit(g1.scene);
   const scene = useMemo(() => { const k = klonSkelett(g1.scene); return wahl ? bereiteSkelett(k, wahl.koerper) : k; }, [g1.scene, wahl]);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
-  const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).
+  const lid = useMemo(() => baueLidschlag(scene, undefined, blickart(ortId)), [scene, ortId]); // Nur die feinen Fassungen haben Lider (D929).
   nutzeVorBild(() => {
     if (wahl) legeGestaltAn(scene, wahl);
     if ((GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) && wahl) bereiteGelenke(scene, standhaltung);
@@ -261,7 +263,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
     if (LEBENDIG_AN) aufnahme.current?.loese();
     mixer.update(dt);
     if (LEBENDIG_AN) aufnahme.current?.schritt(dt, true, _.camera.position);
-    schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
+    schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1), false, _.camera.position);
     if (GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) stelleGelenke(scene, _.camera.position);
   });
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.
@@ -271,9 +273,9 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
 /** Im Raum ist nichts anklickbar. Mit der üblichen Zeigeranmeldung wirft die Leinwand einen Fehler, wenn man weggeht, bevor sie steht. */
 const OHNE_ZEIGER = () => ({ enabled: false, priority: 0 });
 /** Raum und Person bauen sich verborgen auf: mit `?stubenstart=1`, in der neuen Wirtsstube und in eingerichteten Räumen. */
-const bautVerdeckt = (id: string) => STUBENSTART || hatEinblick(id) || hatEinrichtung(id);
+const bautVerdeckt = (id: string) => STUBENSTART || hatEinblick(id) || hatEinrichtung(id) || hatSaal(id);
 /** Diese Räume entstehen schon, wenn man vor der Tür steht; „Eintreten“ blendet sie nur noch ein. */
-export const bautVorDerTuer = (id: string) => hatEinblick(id) || hatEinrichtung(id);
+export const bautVorDerTuer = (id: string) => hatEinblick(id) || hatEinrichtung(id) || hatSaal(id);
 /** So weit darf die Tageszeit laufen, bevor ein wartender Raum sein Licht neu bekommt: rund anderthalb Minuten vor der Tür. Setzung. */
 const LICHT_ALT = .06;
 
@@ -307,11 +309,21 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
                 // die kürzere Belichtung fängt die nahen Reflexe am Brenner ab.
                 if (ort.id === 'torfstadel') gl.toneMappingExposure = .16;
               }}
-              dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ antialias: true }}>
+              dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ ...glPruefung(), antialias: true }}>
         <Suspense fallback={null}>
           <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} einblick={einblick} nah={nah} />
           {bewohner && <Personenplatz bewohner={bewohner} personDa={meldung?.personDa}><Bewohner {...bewohner} ort={[0, 0, 0]} drehung={0} fertig={meldung?.personDa} /></Personenplatz>}
         </Suspense>
+        {tor}
+      </Canvas>
+    </div>
+  );
+  // D1801: Eigener Nebel, sonst verschwände die Rückwand in 13 m. Alles steht still, ein Bild je Änderung genügt.
+  if (wirksameRaumart(ort) === 'saal-lang') return (
+    <div style={huelle} data-stubenstufe={stufe}>
+      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : 'demand'} camera={{ fov: 60, near: .05, far: 60 }} gl={{ ...glPruefung(), antialias: true }}
+              onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 8, 40); scene.background = new THREE.Color('#0b0d0c'); }}>
+        <Suspense fallback={null}><Saalbild tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} /></Suspense>
         {tor}
       </Canvas>
     </div>
@@ -322,7 +334,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
     <div style={huelle} data-stubenstufe={stufe}>
       {/* Die Schattenart ausdrücklich: Bei bloßem `shadows` setzt three.js sie erst im ersten Bild um, und der ganze Vorlauf übersetzt für die falsche (31.12.2026). */}
       <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : ruht ? 'demand' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
-              gl={{ antialias: true }}
+              gl={{ ...glPruefung(), antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); if (!hatEinrichtung(ort.id)) meldung?.raumDa(); }}>
         <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} bewohner={bewohner} personDa={meldung?.personDa} raumDa={meldung?.raumDa} />
         {tor}

@@ -294,6 +294,7 @@ owns: *.ts, *.tsx
 | `scenes/Stapelgrenze.tsx` | D1062: hängt die Grenze in die Bildschleife von fiber und lässt ganze Bilder samt Spielrechnung aus. |
 | `world/hochskalierung.ts` | D721: Zeitliche Hochskalierung (`?skala=0.4…1`, Vorgabe 1 = aus): Teilbildversatz der Kamera, Verrechnung mit dem Verlauf, Mip-Versatz der Flächentexturen (`?mipversatz=0`) und Nachschärfung (`?schaerfe=0…1`). Den Durchgang zeichnet `scenes/Kontur.tsx`. |
 | `world/programmwache.ts` | D1067: Neue Netze werden erst gezeichnet, wenn ihr Shader im Hintergrund übersetzt ist und ihre Texturen auf der Karte liegen; Gezeichnetes verschwindet nie wieder. Vorgabe aus, `?programmwache=1`; `bedienbar` arbeitet hinter offenen Fenstern in kleinen Schritten, `?wachprotokoll=1` schreibt Abstand und Verzug jedes ersten Zeichnens mit. |
+| `world/shaderpruefung.ts` | D1806: eine Stelle für alle Leinwände. `?shaderpruefung=0` lässt im ausgelieferten Bau die Fehlerprüfung der Shader weg, Vorgabe an; in Entwicklung und Tests immer an. |
 | `world/fensterraum.ts` | D297: analytischer Parallaxenraum hinter Fensterquads, Möbelquader und je Scheibe variierte Leinenvorhänge; Shader ohne neue Texturen/Meshes. |
 | `world/bandmaterial.ts` | Wasser und Wege: weiche Ränder, Strömung, Gischt und Spurrinnen im Shader. Ruhiges Wasser nutzt Absorption/Fresnel und gedämpfte Himmelsreflexion; optionale lokale Szenenreflexion für die Stauwehrprobe (D255), Transmission zum Vergleich. D346 ergänzt Sediment und verzweigte Randrisse im Querschnitt. |
 | `world/baum.ts` | Fichte und Buche als Geometrie statt als Datei. 872 bzw. 782 Dreiecke, null Bytes Download — EZ-Tree hätte 4 MB gekostet. Seit D92 teilen sich Ast und Laub **eine** Richtung — vorher legten sie denselben Winkel komplementär aus, was bei der Buche haardünne Antennen aus der Krone stehen liess. Die Buche hat jetzt eine Kuppel statt eines V |
@@ -357,13 +358,14 @@ owns: *.ts, *.tsx
 | `spieler/videoclips.ts` | D953 · Bewegungen nach echten Aufnahmen, Vorgabe seit D1246, Schalter `?videoclips=0`, und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |
 | `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader; läuft unter acht Bildpunkten je Faden aus (D1403). |
 | `spieler/schneiderstoff.ts` | D1690 · Förster unter `?schneider=1`, lokale Nah- und Fernfassung über `spieler/held.ts`. Gebackener Atlas, Stoffmaske, optionale Scans im Fadenlauf, Innenstoff und separate Stiefel mit dem bisherigen Lagenstoff. Stand in `?stube=dorf-foerster&schneider=1`. |
-| `spieler/lebendigclips.ts` | D1711 · Lädt die 30-Hz-Daten aus `../public/figuren/held/lebendig.bin`, überträgt die Drehungen auf die Bindung der Bewohner und setzt die Füße. Hängende Arme weichen dem am Modell gemessenen Umriss von Schürze, Rock und Hose aus, verschränkte Arme kommen aus der geprüften Haltung `Idle_Ruhig` (D1739). |
+| `spieler/lebendigclips.ts` | D1711 · Lädt die 30-Hz-Daten aus `../public/figuren/held/lebendig.bin`, überträgt die Drehungen auf die Bindung der Bewohner und setzt die Füße. |
 | `spieler/werkstattaufnahme.ts` | D1711 · Bindet Feile, Hammer und Säge an die Griffspur der Schmiedin und prüft den Kontakt am ruhenden Rohling. |
 | `spieler/bewohneraufnahme.ts` | D1711 · Spielt die Aufnahmen in der Stube und im Freien, Blick bei Ansprache. |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |
 | `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |
 | `spieler/lagenstoff.ts` | D760 · Mehrere gekachelte Stoffe in einem Zeichenaufruf: Bildstapel aus dem Modell als Bildreihe, Lage je Ecke. D1342: Umgebungslicht der dunklen Stoffe (`STOFFLICHT`) und gewählte Farbe des Oberteils (`faerbeOberteil`). |
 | `spieler/lidschlag.ts` | D760, D773 · Leben im Gesicht der Brachgängerin: Lidschlag, Blicksprünge und Ausdrücke über die Formspuren des Kopfnetzes. |
+| `spieler/blickregel.ts` | D1809: rein — Blicksprünge, Wegsehen und Lidschlag nach Messwerten am Menschen, je Figur aus `../content/blick.json`. Gesetzt in `spieler/lidschlag.ts`, nur mit `?blick=1`. `../tests/blickregel.test.ts` |
 | `spieler/straehnen.ts` | D1230, Vorgabe seit D1346 (`?straehnen=0` ohne) · Einzelne Haarsträhnen als Bänder, die der Shader zur Kamera dreht, starr am Kopf, seit D1232 je feiner Figur eine Datei und auch an Dorfleuten (eingetragen: Brachgängerin, Magd, seit D1343 Brachgänger); aus der Ferne ein kleinerer Teil. Dünnt die Haarkarten darunter aus. `../tests/straehnen.test.ts` |
 | `spieler/wimpern.ts` | D1237 · Feine, gebogene Wimpern für alle feinen Köpfe statt der deckenden Bänder im Kopfnetz, gezeichnet wie die Kopfsträhnen, Wurzeln und Lidschlag aus dem Modell; ab 5 m nicht mehr gezeichnet (D1238) |
 | `spieler/haarmitte.ts` | D1230 · Mitte des Haars der Brachgängerin im Binderaum, für die Wölbung der Strähnen. |
@@ -493,12 +495,14 @@ owns: *.ts, *.tsx
 | `ui/Stubenbild.tsx` | D1655 · Aufbau und Freigabe der Raumgruppe im offenen Fenster, Stadel nur bei Änderungen neu zeichnen. |
 | `ui/einblick.ts` | D1782 · Ablauf beim ersten Öffnen: weiter Blick, heranfahren, dann das Gesprächsfeld; einmal je Spieltag, jederzeit abbrechbar. |
 | `ui/Stubenmoebel.tsx` | D1745, D1762 · `?einrichtung=1`: Einrichtung der einfachen Stuben und Zufluchten und Himmelslicht aus Fensterfläche und offenem Tor, mit dem offenen Fenster geladen und danach freigegeben. |
+| `ui/Saalbild.tsx` | D1801 · `?saal=1`: der lange Schlafsaal, in Schritten vor der Tür gebaut und verborgen, bis alles bereit ist. |
 | `ui/stubenstart.tsx` | D1729 · `?stubenstart=1`: Raum und Person verborgen aufbauen, Programme nebenher übersetzen, dann zusammen zeigen; Frist 8 s, Abbruch, Ladefehler trifft nur die Person. |
 | `ui/Stubenspalte.tsx` | D1652–D1654 · Auswahl, Seiten mit vollem Wortlaut und feste Befehle im Ortsfenster. |
 | `world/stubenbild.ts` | D1646–D1655 · Kamera, Licht, Standorte und abbrechbares Nachladen der örtlichen Modelle; Entpacker für die im Bau gepackten GLB hinter `?stubenmodelle=1` (D1746). |
 | `world/hausrat.ts` | D1762 · Hausrat: je Gegenstandsart eine Funktion (Pritsche, Rucksack, Laterne, Ofen, Scheitholz, Tisch, Bank, Haken, Seil, Tasse, Papier, Fensterrahmen und rund 70 weitere), benutzt vom Torfstadel und von allen eingerichteten Räumen. Neue Stücke kommen hierher, nicht in einen Raum. |
 | `world/wandbelag.ts` | D1782 · Beläge für Innenräume mit echter Tiefe an den Bruchkanten: gestrichener Putz, Ölsockel, Kachelspiegel, Fliesenboden. Maße in m, Schäden als Liste, wiederverwendbar für jeden Raum. |
 | `world/wirtsstube.ts` | D1782 · Die Wirtsstube nach dem Zielbild, nur `?wirtsstube=1`; Maße aus `tools/raum/dorf-wirt.json`. Wird erst mit dem Schalter geladen. |
+| `world/saal.ts` | D1801 · Der lange Schlafsaal nach `raum-saal-lang.jpg`, zwanzig Betten, nur `?saal=1`: eigene schlanke Hülle mit Fenstern in der Längswand, gleiche Modelle als Instanzen, hinten leichte Fassungen; Kamera und Maße. Wird erst mit dem Schalter geladen. |
 | `world/stubeneinrichtung.ts` | D1745, D1762 · Möbel und Hausrat für Förster, Alte, Bursche, Magd, Tremmel und den Wart je nach Beruf und Leben, für die neun Zufluchten nach ihrem Ortstext; Bretterwände für Schuppen, Stadel und Blockhütte; nutzt Feldbett, Kiste, Stiefel und Modelle aus dem Bestand. |
 | `world/stubendatei.ts` | D1729 · Dateien des Stubenbilds holen, vorab bestellte einmal bereithalten. |
 | `world/stubenbau.ts` | D1646 · Werkstoffe und Holzmaserung, Geometrie zusammenfassen und freigeben. |
@@ -721,7 +725,7 @@ owns: *.ts, *.tsx
 | `ui/Wanderkarte.tsx` | D1609–D1620 · Kartenblatt, Legende und bekannte Wegtexte. |
 | `ui/Wanderkarte.css` | D1609–D1620 · Falze, Maßstab und Kartensignaturen. |
 | `ui/kartenausschnitt.ts` | D1609–D1620 · Maßstäblicher Ausschnitt aus der Begehung und Lichteinfall auf das Höhenraster. |
-| `ui/Spielbildspeicher.tsx` | D1609–D1620 · WebP aus der Regionsszene beim Schreiben, nur mit Oberflächenschalter. |
+| `ui/Spielbildspeicher.tsx`, `ui/vorschauarbeiter.ts` | D1609–D1620, D1806 · Vorschaubild der Spielstände aus der Regionsszene, höchstens jede Minute und nach einer Rast, im Nebenprozess verkleinert. Das Speichern nimmt das letzte fertige Bild. |
 | `spiel/platzvorschau.ts` | D1609–D1620 · Aktive Spielzeit in Millisekunden und Zeitangabe für die Platzliste. |
 | `ui/kartenumriss.ts` | D1620 · Geschlossene Biomgrenzen, Glättung mit festem Höchstabstand, Ufer und Strichbreiten. |
 | `ui/kartendruck.ts` | D1609–D1620 · Geländedruck, Wegspur, Begehungsmaske und Kartenwissen. |

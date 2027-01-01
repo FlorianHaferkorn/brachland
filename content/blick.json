@@ -1,0 +1,13 @@
+{
+  "figuren": {
+    "dorf-wirt": { "weicht": 0.4, "alter": 61 },
+    "dorf-schmied": { "weicht": 0.03, "alter": 45 },
+    "dorf-foerster": { "weicht": 0.35, "alter": 55 },
+    "dorf-alte": { "weicht": 0.25, "alter": 78 },
+    "dorf-magd": { "weicht": 0.3, "alter": 27 },
+    "dorf-bursche": { "weicht": 0.5, "alter": 18 },
+    "kirche-kuester": { "weicht": 0.9, "alter": 66 }
+  },
+  "sonst": { "weicht": 0.35, "alter": 45 },
+  "quelle": "D1809. Ausweichen als Setzung nach Vorgabe der Leitung: Der Küster schaut oft weg, die Schmiedin fast nie. Das Alter ist nach dem Zielbild geschätzt und bremst nur den Lidschlag."
+}

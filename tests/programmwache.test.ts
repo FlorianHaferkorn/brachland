@@ -1,7 +1,7 @@
 /** D1067: Neue Netze warten auf ihr Programm und ihre Texturen, Gezeichnetes verschwindet nie wieder. */
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ANMELDUNGEN_JE_BILD, FREIGABEN_JE_BILD, Programmwache, WACHE_FRIST_MS } from '../src/world/programmwache.js';
+import { ANMELDUNGEN_JE_BILD, FREIGABEN_JE_BILD, Programmwache, WACHE_FRIST_MS, WIEDERHOLT_HOECHSTENS } from '../src/world/programmwache.js';
 
 const eigen = new Map<object, any>(); let uebersetzt = 0, hochgeladen = 0, ziel: unknown = 'bild';
 const gl = {
@@ -9,7 +9,9 @@ const gl = {
   initTexture: (t: THREE.Texture) => { hochgeladen++; gl.properties.get(t).__version = t.version; },
   getRenderTarget: () => ziel, setRenderTarget: (z: unknown) => { ziel = z; },
   compile: (g: THREE.Object3D) => { assert.notEqual(ziel, 'bild', 'übersetzt für ein Zeichenziel, nicht für den Bildschirm');
-    g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material, e = gl.properties.get(m); if (!e.programs) { uebersetzt++; e.programs = new Map([['a', { bereit: false, isReady() { return this.bereit; } }]]); } }); },
+    g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material, e = gl.properties.get(m);
+      if (m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass) { m.needsUpdate = true; m.needsUpdate = true; } // wie three, `prepareMaterial`
+      if (!e.programs) { uebersetzt++; e.programs = new Map([['a', { bereit: false, isReady() { return this.bereit; } }]]); } }); },
 } as any;
 const textur = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 const szene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(), wache = new Programmwache();
@@ -67,6 +69,19 @@ const zu = netz(new THREE.MeshStandardMaterial()); zu.visible = false; const vor
   assert.equal(alt.layers.mask, 1, 'Sichtbares verschwindet nicht'); assert.equal(innen.layers.mask, 1);
   assert.equal(jung.layers.mask, 0); assert.equal(versteckt.layers.mask, 0, 'war nie zu sehen, darf warten'); assert.equal(uebersetzt - davor, 2, 'Altes wird nicht angemeldet');
   w.blendeEin(); assert.equal(jung.layers.mask, 1); }
+// D1806: three zählt durchsichtige, beidseitige Materialien beim Übersetzen selbst hoch. Sie melden sich trotzdem nur einmal an und erscheinen.
+{ const w = new Programmwache(), sz = new THREE.Scene(), gischt = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ transparent: true, side: THREE.DoubleSide })); sz.add(gischt);
+  let da = false; const eins = (t: number) => { w.schritt(gl, t, true); w.blendeAus(gl, sz, kamera, t); da = gischt.layers.mask !== 0; w.blendeEin(); };
+  eins(0); assert.ok(gischt.material.version >= 2, 'der Ersatz zählt hoch wie three'); gl.properties.get(gischt.material).programs.get('a').bereit = true; eins(16);
+  assert.equal(w.angemeldet, 1); assert.equal(w.offen, 0); assert.ok(da, 'sichtbar, sobald das Programm steht'); }
+// Ändert sich ein Material wirklich in jedem Bild, hält es das Laden nicht fest. Ein echtes neues Programm daneben zählt weiter.
+{ const w = new Programmwache(), sz = new THREE.Scene(), unruhig = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()); sz.add(unruhig);
+  const eins = (t: number) => { unruhig.material.needsUpdate = true; w.schritt(gl, t, true); w.blendeAus(gl, sz, kamera, t); w.blendeEin(); };
+  eins(0); assert.equal(w.wartend, 1); gl.properties.get(unruhig.material).programs.get('a').bereit = true;
+  for (let i = 1; i <= WIEDERHOLT_HOECHSTENS; i++) { eins(i * 16); assert.equal(w.wartend, 1, 'ein paar Fassungen sind normal'); }
+  for (let i = 0; i < 200; i++) { eins(1000 + i * 16); assert.equal(w.wartend, 0, 'dauernd neu: nicht mehr warten'); }
+  assert.equal(w.fortschritt, 1 + WIEDERHOLT_HOECHSTENS, 'und kein Fortschritt, der die Frist verlängert'); assert.ok(w.erledigt > 100);
+  const echt = new THREE.Mesh(unruhig.geometry, new THREE.MeshStandardMaterial()); sz.add(echt); eins(9000); assert.equal(w.wartend, 1); }
 // Protokoll: Abstand und Verzug des ersten Zeichnens.
 const mit = new Programmwache(); mit.auftritte = []; const fern = new THREE.Scene(), stein = new THREE.Mesh(new THREE.SphereGeometry(1), m); stein.position.z = -11; fern.add(stein); kamera.updateMatrixWorld();
 mit.blendeAus(gl, fern, kamera, 100, true); assert.equal(mit.auftritte.length, 1); assert.ok(Math.abs(mit.auftritte[0].abstand - 10) < .01); assert.ok(mit.auftritte[0].imBild);

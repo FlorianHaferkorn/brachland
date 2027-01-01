@@ -5,12 +5,16 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
+import { uebersetze } from '../scenes/vorladen.js';
+import { alleProgrammeBereit, programmschritte, teileWerkstoffe } from './stubenstart.js';
+import { inHaeppchen, naechstesBild } from '../world/stubenbau.js';
 import { holeTexturen } from '../world/bildspeicher.js';
-import { bereiteSkelett, gestaltPfad, HELD_CLIPS, legeGestaltAn, useHeldWahl, type HeldWahl } from '../spieler/held.js';
+import { bereiteSkelett, gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
 import { formeGesicht } from '../spieler/gesichtsform.js';
 import { straehnenBereit } from '../spieler/straehnen.js';
 import { haltungFuer } from '../spieler/koerpermass.js';
 import { entwurf, massstab, mitVorlage } from '../spieler/figurenwahl.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import daten from '../../content/figurenwahl.json';
 
 /** Zwischen Suspense und dem ersten Zeichnen kann die jeweils andere Leinwand
@@ -37,19 +41,50 @@ export async function ladeVorschau(figur: THREE.Object3D, gl: Pick<THREE.WebGLRe
   return true;
 }
 
-export function useVorschauBereit(figur: THREE.Object3D) {
-  const gl = useThree(s => s.gl);
+/** So lange wartet das Spielerporträt höchstens auf seine Grafikprogramme. Bis dahin zeigt seine Fläche nur den ruhigen Grund. */
+export const NOTFALL_MS = 15000;
+/** Im Editor ist die Figur die Hauptsache, dort gilt weiter die kürzere Frist. */
+const EDITOR_MS = 4000;
+
+/** Ruft `zeige` genau einmal, sobald `programme` fertig ist, egal wie spät. Melden sie sich bis `notfall` nicht, zeichnet das erste Bild sie
+ * wie früher am Stück, damit das Porträt nie dauerhaft fehlt. Nach `abbruch` (Fenster zu) geschieht nichts mehr. */
+export async function zeigeWennBereit(programme: (ende: AbortSignal) => Promise<unknown>, zeige: () => void, abbruch: AbortSignal, notfall = NOTFALL_MS): Promise<void> {
+  if (abbruch.aborted) return;
+  const vorlauf = new AbortController(); let uhr: ReturnType<typeof setTimeout> | undefined, zu = () => {};
+  const schluss = new Promise<void>(ok => { zu = ok; uhr = setTimeout(ok, notfall); abbruch.addEventListener('abort', zu, { once: true }); });
+  await Promise.race([programme(vorlauf.signal).catch(grund => console.warn('Porträt ohne Vorlauf', grund)), schluss]);
+  clearTimeout(uhr); abbruch.removeEventListener('abort', zu); vorlauf.abort();
+  if (!abbruch.aborted) zeige();
+}
+
+/** Wartet mit Pausen, bis die Grafikkarte ihre Aufträge abgearbeitet hat. Sonst hält das nächste Hochladen auf sie an (0,2 s, gemessen am 01.01.2027). */
+async function karteFrei(gl: THREE.WebGLRenderer, ende: AbortSignal) {
+  const k = gl.getContext() as WebGL2RenderingContext, marke = k.fenceSync(k.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!marke) return;
+  k.flush(); while (!ende.aborted && k.clientWaitSync(marke, 0, 0) === k.TIMEOUT_EXPIRED) await naechstesBild();
+  k.deleteSync(marke);
+}
+
+/** Die Figur bleibt verborgen, bis auch ihre Programme übersetzt sind. Jede neue Leinwand übersetzt für sich; ohne Vorlauf stand das Spiel
+ * dafür kurz nach jedem Öffnen eines Ortsfensters rund eine Sekunde (Rechenprofil 31.12.2026, D1801). Auftrag, Warten und das Abfragen
+ * der Eingänge laufen einzeln mit Pausen, wie bei der Stube. */
+export function useVorschauBereit(figur: THREE.Object3D, notfall = EDITOR_MS, /** Nur wenn auf der Leinwand sonst nichts steht. */ vorzeichnen = false) {
+  const gl = useThree(s => s.gl), szene = useThree(s => s.scene), kamera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
   useLayoutEffect(() => {
-    let aktiv = true;
+    const zu = new AbortController(), aktiv = () => !zu.signal.aborted;
+    let teile: (() => void)[] = [];
     figur.visible = false;
-    void ladeVorschau(figur, gl, () => aktiv).then(bereit => {
-      if (!aktiv || !bereit) return;
-      figur.visible = true;
-      invalidate();
-    });
-    return () => { aktiv = false; };
-  }, [figur, gl, invalidate]);
+    void ladeVorschau(figur, gl, aktiv).then(bereit => !bereit ? undefined : zeigeWennBereit(async ende => {
+      await straehnenBereit(); if (ende.aborted) return; // Sonst fehlt ihr Programm im Vorlauf, und das erste Bild hält darauf an.
+      await inHaeppchen(programmschritte(gl, szene, kamera), ende); if (ende.aborted) return;
+      await uebersetze(gl, figur, kamera, szene, null); await alleProgrammeBereit(gl, ende); if (ende.aborted || !vorzeichnen) return;
+      // Das erste Zeichnen lädt Netze und Gesichtsformen hoch. Je Bild ein Werkstoff, auf verborgener Leinwand, sonst stockt es beim Erscheinen.
+      gl.domElement.style.visibility = 'hidden'; figur.visible = true; teile = teileWerkstoffe(figur);
+      await karteFrei(gl, ende);
+      while (teile.length && !ende.aborted) { teile.shift()!(); invalidate(); await naechstesBild(); await karteFrei(gl, ende); }
+    }, () => { for (const zeige of teile.splice(0)) zeige(); gl.domElement.style.visibility = ''; figur.visible = true; invalidate(); }, zu.signal, notfall));
+    return () => { zu.abort(); for (const zeige of teile.splice(0)) zeige(); }; // Dieselbe Figur kann auf einer neuen Leinwand weiterleben.
+  }, [figur, gl, szene, kamera, invalidate, notfall, vorzeichnen]);
 }
 
 export function loeseVorschau(figur: THREE.Object3D) {
@@ -86,7 +121,7 @@ function Bildfolge({ wahl, reihe }: { wahl: HeldWahl; reihe: boolean }) {
     void straehnenBereit().then(() => { if (aktiv) invalidate(); });
     return () => { aktiv = false; };
   }, [figur, wahl, invalidate]);
-  useVorschauBereit(figur);
+  useVorschauBereit(figur, reihe ? EDITOR_MS : NOTFALL_MS, !reihe);
   const ziel = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ gl, scene, camera, size }) => {
     gl.clear();
@@ -119,20 +154,10 @@ function Bildfolge({ wahl, reihe }: { wahl: HeldWahl; reihe: boolean }) {
 }
 
 export const Figurenbilder = memo(function Figurenbilder({ wahl, reihe = false }: { wahl: HeldWahl; reihe?: boolean }) {
-  return <Canvas frameloop="demand" dpr={[1, 2]} gl={{ alpha: true, toneMappingExposure: 2.4 }}>
+  return <Canvas frameloop="demand" dpr={[1, 2]} gl={{ ...glPruefung(), alpha: true, toneMappingExposure: 2.4 }}>
     <hemisphereLight args={['#e3e5e3', '#77716a', 1.05]} />
     <directionalLight position={[2, 2.9, -3.5]} intensity={1.75} color="#fff4e8" />
     <directionalLight position={[-2, 2.5, 2.4]} intensity={.8} color="#dbe5e8" />
     <Suspense fallback={null}><Bildfolge wahl={wahl} reihe={reihe} /></Suspense>
   </Canvas>;
 });
-
-/** Im Ortsfenster bleibt das Gegenüber im Raum. Der eigene Name trägt das Spielerporträt. */
-export default function Ortsfigur() {
-  const wahl = useHeldWahl();
-  if (!wahl) return null;
-  return <div className="ortsfigur">
-    <div aria-hidden="true"><Figurenbilder wahl={wahl} /></div>
-    <span>{wahl.name}</span>
-  </div>;
-}

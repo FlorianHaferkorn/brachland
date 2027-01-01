@@ -18,11 +18,11 @@ owns: *.test.ts
 | Deine Aufgabe ist … | Lies |
 |---|---|
 | D1711 · Werkzeuggriff, Werkstückkontakt, Ablage und Freigabe der Modelle. | `werkstattaufnahme.test.ts` |
-| D1711 · Clipbindung aller sechs Gestalten, Werkbank, Finger, Mixerübergabe und Gespräch. Hängende Hände neben der Kleidung, verschränkte Arme aus der geprüften Haltung (D1739). | `lebendigclips.test.ts` |
+| D1711 · Clipbindung aller sechs Gestalten, Werkbank, Finger, Mixerübergabe und Gespräch. | `lebendigclips.test.ts` |
 | D1711 · Auswahl nach Kleidung und Ort, 90 s Ruheanteil, Pausen, Einzel- und Paarsperre sowie Zuwenden. | `lebendig.test.ts` |
 | D1709/D1710 · 48 Phasen am gepackten Schneider-Förster und der Schmiedin. Dreiecksabstände einschließlich verdeckter Hemdflächen, Auflage der Feile und Handfreiheit. | `standstoff.test.ts` |
 | D1709 · Standclips, Sohlentreue, Schwerpunkt, Stützlast, Hand- und Stoffkontakte, Gelenkgrenzen, Armumfänge, Ellbogenvolumen und unveränderte Punktpuffer an sechs Bewohnern. Mit `--tempo` zusätzlich CPU-Grenze von 0,1 ms je Figur. | `standhaltung.test.ts` |
-| D1735 bis D1739 · Der Wirt im umgepassten Schnitt: Schalter, Kragen auf der Weste und am Hals, Taschen, Ausschnitt, Spitzen und Ruhehaltungen. Dazu die Gewichte der Schürze der Magd ohne Sprung. | `wirtschneider.test.ts` |
+| D1735/D1736/D1767 · Der Wirt in seiner Kleidung: Schalter, Kragen auf der Weste, Ausschnitt, Spitzen, Ruhehaltungen, Ärmelbesatz am Arm. | `wirtschneider.test.ts` |
 | D1710 · Kragenmaße, Naht, Öffnung, Spitzenauflage, Knöpfe und Durchblick am V des gepackten Schneider-Modells | `kragen.test.mjs` |
 | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
 | D1721 · Reihenende 1018 mit Scanbruch, Laibung und Schwelle, Efeu am Holz, Stammhüllen, Kraut und freiem Weg. D1730 · Himmelsraster und Stoffe des Vorlagenlaubs | [reihenbau.test.py](reihenbau.test.py), [Steildach](reihendach.test.py), [wandefeu.test.py](wandefeu.test.py), `reihengarten.test.ts` |
@@ -344,6 +344,7 @@ owns: *.test.ts
 | `waffenhand.test.ts` | D785 · Waffen bleiben unter React StrictMode in der Hand, keine doppelte Körperkopie. |
 | `gelenke.test.ts` | D1485–D1489 · Kniebreite und Rundung, Ellbogenspitze, Umfang, Volumen, Orientierung, Ruhe, Nähte und Kleidungsabstand bei Beugung, Übergang bis 18 m in beiden Richtungen. |
 | `unterarm.test.ts` | D1351 · Zwischenknochen im Unterarm: Ruhelage unverändert, 50 bis 130° Handdrehung schnüren den Ärmel nicht ein, kein Umschlag, Klone folgen der eigenen Hand. |
+| `koerperbild.test.ts` | D1769 · Proportionen gegen das Zielbild, höchstens 1,5 % der Körpergröße, nah und fern, Gegenprobe mit abgesenkten Schultern, Größe aus den Daten |
 | `koerpermass.test.ts` | D1400 · Gelenkabstände auf den Zielmaßen, Ecken folgen ihren Knochen, Sohlen am Boden, Knie unter 22°, Hände offen; zweimal anlegen und Klone ändern nichts, Waffenclips bleiben. D1573 prüft getrennte Standbreiten und Fingerbeugung von Förster und Probe. D1575 prüft Daumenabstand, Kuppenabstände und Fingerfächer im Stand in beiden Proben. Alle übrigen Spuren bleiben gleich. |
 | `griff.test.ts` | D1327 · Griffdaten vollständig und menschlich, linke Faust auf dem Stiel, gelöst ist alles wie im Clip, Haut bleibt in Ruhe unverändert. |
 | `flamme.test.ts` | D1381: Farbton der Flamme weit weg vom Befall, Glut kühlt ab, Massstab und Freigang des Abflammgeräts. |
@@ -449,11 +450,13 @@ owns: *.test.ts
 | `stubenbild.test.ts` | D1655, D1620 · Lichtwege, Mondspalt, Torfschichten, Auflagen und Kamera, Modellgröße, örtliches Laden samt Talaufnahme, Abbruch, Freigabe und Ruhe der Außenwelt; alle acht Modelle so gepackt wie im Bau (D1746); Decke über der Unterlage des Feldbetts (D1747). |
 | `einblick.test.ts` | D1782 · Weiter Blick, Heranfahren und Gesprächsfeld: Dauer, Abbruch, einmal je Spieltag, reduzierte Bewegung, Schalter aus. |
 | `wirtsstube.test.ts` | D1782 · Vorgabe aus, unter 80.000 Dreiecken, Tresen auf Griffhöhe, Fensterlicht und Blick frei, Kameras im Raum bei 4:3 bis 21:9, Platz für den Gegenstand des Wirts. |
+| `saal.test.ts` | D1801 · Vorgabe aus, unter 80.000 Dreiecken mit allen Instanzen, zwanzig Betten und genau ein freies, Gang und Abstände, eine Flamme mit Schatten, Fenster und Rückwand im Bild bei 16:10 bis 21:9, Dateiliste, `public/stuben` höchstens 8 MB. |
+| `portraet.test.ts` | D1801 · Spielerporträt im Ortsfenster: rechtzeitig, nach mehr als 4 s, Notfall nach 15 s, nach dem Schließen nichts, Fläche in Endgröße. |
 | `stubenstart.test.ts` | D1729 · Vorgabe aus, Reihenfolge Raum, Person, Programme, Frist, Abbruch, Schattenwerfer je Sorte, Dateivorrat und gleiche Dateiliste wie der Raum. |
 | `hausrat.test.ts` | D1762 · Stammstücke und Merkmale: gleicher Startwert gleiches Stück, Decken sinken nie unter die Auflage, der Zufall des Raums bleibt, Rucksack und Tasse mit Teilen an oder ab, kein Raum baut Hausrat selbst nach. |
 | `stubeneinrichtung.test.ts` | D1745, D1762 · Vorgabe aus, alles innerhalb des Raums, Person von der Tür aus frei zu sehen und ihr Platz leer, Eingang frei, Schuppen am Nordufer mit Spind zu und offen, Dreiecke begrenzt, nur vorhandene Modelle, Freigabe. |
 | `wanderkarte.test.ts` | D1609–D1620 · Ausschnitt, Maßstab, Wald- und Lichtungsgrenzen, Bachanschlüsse, Standort, Schummerung, Farbkontrast, Verlauf des Schleiers, Wegspur, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
-| `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. |
+| `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. D1806: Speichern wartet nie auf das Vorschaubild, auch nicht beim Schließen; kein Bild aus einer anderen Region oder einem anderen Stand. |
 | `wartezeit.test.ts` | D1609–D1620 · Zielstunde über Mitternacht, Bewohner, Licht, Erholung, Nachwuchs und fehlgeschlagene Rast. |
 | `menueUnterseiten.test.ts` | D647 · Reiterwechsel, Eingabefokus und Rückfragen der Unterseiten. |
 | `material.test.ts` | D882: Material nur von Getöteten, fester Wurf je Tier, Rate am echten Bestand, beide Wege zahlen etwas aus. |
@@ -473,6 +476,11 @@ owns: *.test.ts
 | `dauersude.test.ts` | D908: Mark und Abwurf, jedes Teil einmal, Höchstwert, Ausdauer über 100, einmalige Wurzeln, Spielstand, Bot mit und ohne Sude. → `../src/spiel/dauersude.ts` |
 | `techniken.test.ts` | D909: Einsicht aus dem Spielstand, Lernen, Fährte, Sammlerblick, Speicherrunde. → `../src/spiel/techniken.ts` |
 | `liegende.test.ts` | D1802, D1803 · Erlöste mit Traglast bleiben liegen: Gleiter, Bündel und Kleintier, Weggehen, Fallen, Speichern und Laden, Nehmen, Lage wie im letzten Kampfbild. → `../src/spiel/liegende.ts` |
+| `randfarbe.test.ts` | D1806 · Farbe unter durchsichtigen Laubrändern: die schnelle Rechnung liefert dieselben Bytes wie die alte über das ganze Bild. → `../src/world/alphamips.ts` |
+| `klippensuche.test.ts` | D1806 · Die Klippensuche lässt Felder aus: dieselben Wände wie die alte Suche auf 60 erfundenen Hängen und in den drei Gebieten, dieselbe Bodenhöhe auf Ecke, Kante und Fläche. → `../src/world/klippen.ts`, `../src/world/lod.ts` |
+| `bodenabfragen.test.ts` | D1806 · Wegetest, Haustest, Bodenhöhe am Haus und Torweg am Werkstatthof rechnen weniger: in den drei Gebieten Bit für Bit wie die langsame Rechnung über alle Wege und Häuser. → `../src/world/props.ts`, `../src/world/hausplanum.ts`, `../src/world/dorfwiese.ts` |
+| `mastvorlagen.test.ts` | D1806 · Masten und Laternen je Form einmal gebaut, je Kachel kopiert: gleiche Form, eigene Puffer, auch nach dem Freigeben. → `../src/world/strassenmobiliar.ts` |
+| `shaderpruefung.test.ts` | D1806 · Fehlerprüfung der Shader fällt nur ausgeliefert und nur mit `?shaderpruefung=0` weg, dann an jeder Leinwand. → `../src/world/shaderpruefung.ts` |
 | `buendel.test.ts` | D911: Bündel beim Tod: liegen lassen, aufheben, vom Befall getragen, 3.000 Zufallsschritte ohne Verlust, Speicherrunde. → `../src/spiel/buendel.ts` |
 | `funde.test.ts` | D915: Funde bei den Fundstücken, Eichsiegel in der Marke, alte Stände |
 | `fundwaffen.test.ts` | D912: Start nur mit der Klinge, Axt am Bruch trocken und zu Fuß erreichbar, abseits des Lagers, Saufeder vom Förster, geschärfte Waffen alter Stände bleiben. → `../src/spiel/fundwaffen.ts` |
@@ -546,6 +554,7 @@ owns: *.test.ts
 | `straehnen.test.ts` | D1230 · Einzelsträhnen der feinen Köpfe: Vorgabe an (D1346), Lage am Kopf, passt zum Haarnetz im Modell, Karten bleiben Unterlage, Anteil nach Abstand. D1231: eigene Grenzen, andere Figuren fallen durch. D1232: prüft jede eingetragene Strähnendatei, seit D1233 auch die der Magd. |
 | `wimpern.test.ts` | D1237 · Wimpern der fünf feinen Köpfe: sitzen am Oberlid, wandern mit dem Lidschlag, ersetzen die alten Bänder ganz, fester Saatwert; ab 5 m kein Zeichenaufruf (D1238) |
 | `lidhaut.test.ts` | D1238 · Oberlid der fünf feinen Köpfe trägt Hautton: Helligkeit im Hautbild gegen die Haut ringsum zwischen 0,6 und 1,15 |
+| `blickregel.test.ts` | D1809 · Blick und Lidschlag hinter `?blick=1`: Sprungdauer je Winkel, Lidschlag 134 ms zu und 300 ms auf, Abstand unregelmäßig um 7 s, Wegsehen je Figur, Richtung am Netz, gleicher Seed gleicher Ablauf |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |

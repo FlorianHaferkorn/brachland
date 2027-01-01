@@ -3,6 +3,7 @@
  *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
  * Heisst ein Modell `mass-…`, trägt es menschliche Maße und Haltung (D1400, sonst `?koerper=1`); Mann oder Frau sagt der Dateiname.
  * `LICHT=foto` davor stellt das weisse Studiolicht der Vorlagen ein, für den Vergleich daneben (D1401).
+ * `ZIEL=<datei>` stellt für die Ansicht `ziel` Haltung und Kamera eines Zielbilds, geschrieben von `koerperbild.ts <name> --stellung <datei>` (D1767).
  * `haar` darf eine Farbe tragen (`Long:#3a2c24`). Ansichten: kopf, schraeg (22 Grad, dort fallen volle Wangen auf, D777), profil, drei, hinten, stand, ruecken, seite, hand (rechte Hand von Nahem), brust, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -69,12 +70,15 @@ const { outputFiles } = await build({
       spiel: [[0, 1.15, 0], [.6, .9, 3.4], 2.2, 1000, 700],
       abstand3m: [[0,.90,0], [0,0,-3], 1.95, 640, 1100],
     };
+    const ZIEL = ${process.env.ZIEL ? await readFile(process.env.ZIEL, 'utf8') : 'null'};
     window.bild = (name, clip, zeit, lid = 0) => {
       figur.traverse(o => { const i = o.morphTargetDictionary?.Lidschluss; if (i !== undefined) o.morphTargetInfluences[i] = lid; });
-      const [mitte, weg, hoehe, b, h] = SICHT[name];
+      const [mitte, weg, hoehe, b, h] = SICHT[name === 'ziel' ? 'stand' : name];
       mixer.stopAllAction();
       const c = clips.find(a => a.name === clip); if (!c) throw Error('Clip fehlt ' + clip);
-      mixer.clipAction(c).reset().play(); mixer.setTime(zeit); szene.updateMatrixWorld(true);
+      mixer.clipAction(c).reset().play(); mixer.setTime(zeit);
+      if (name === 'ziel') figur.traverse(o => { const k = o.isBone && ZIEL.knochen[o.name]; if (k) { o.quaternion.fromArray(k); o.position.fromArray(k, 4); } });
+      szene.updateMatrixWorld(true);
       // Der Kopf wandert mit der Pose; die Kopfansichten folgen ihm.
       const m = new T.Vector3(...mitte);
       if (mitte[1] > 1.4) { const k = figur.getObjectByName('Head').getWorldPosition(new T.Vector3()); m.set(k.x, k.y + .075, k.z); }
@@ -82,7 +86,9 @@ const { outputFiles } = await build({
       if (name === 'hand') figur.getObjectByName('middle_01_r').getWorldPosition(m);
       kamera.position.copy(m).add(new T.Vector3(...weg)); kamera.lookAt(m);
       kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(hoehe / 2 / Math.hypot(...weg))); kamera.aspect = b / h;
-      kamera.updateProjectionMatrix(); r.setSize(b, h, false); r.render(szene, kamera);
+      kamera.clearViewOffset(); let [bb, hh] = [b, h];
+      if (name === 'ziel') { const k = ZIEL.kamera; kamera.position.set(0, k.hoehe, -k.abstand); kamera.lookAt(0, k.hoehe, 0); kamera.fov = T.MathUtils.radToDeg(2 * Math.atan(k.h / 2 / k.f)); kamera.aspect = k.b / k.h; [bb, hh] = [k.b, k.h]; kamera.setViewOffset(k.b, k.h, k.b / 2 - k.quer, 0, k.b, k.h); }
+      kamera.updateProjectionMatrix(); r.setSize(bb, hh, false); r.render(szene, kamera);
       r.info.autoReset = true;
       // Haarkanten schreiben ihre Deckung in den Alphakanal. Als PNG kämen sie zu hell heraus und stünden in jeder Bildtafel weiss umrandet da (D929).
       const flach = Object.assign(document.createElement('canvas'), { width: r.domElement.width, height: r.domElement.height }), stift = flach.getContext('2d'); stift.fillStyle = '#000'; stift.fillRect(0, 0, flach.width, flach.height); stift.drawImage(r.domElement, 0, 0);

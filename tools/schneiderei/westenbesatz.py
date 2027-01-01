@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import cos, sin
 
+import figur
 from schnitt import Schnitt, zwischen
 
 KNOPFMASSE = .00028  # Setzung je Hornknopf, 11,6 mm Durchmesser
@@ -33,7 +34,10 @@ class Auflage:
         return x*c+y*s+self.breite/2, y*c-x*s+self.hoehe/2
 
 
-def zuschnitte(loden: float, dicke: float) -> list[Auflage]:
+def zuschnitte(loden: float, dicke: float, eigene=None) -> list[Auflage]:
+    if eigene is not None:
+        # Leisten der Figur, je [Name, Seite, Mitte, Breite, Höhe, Winkel] (D1767).
+        return [Auflage(n,k,tuple(m),b,h,w,dicke,loden) for n,k,m,b,h,w in eigene]
     # Setzungen nach der Vorlage. Die Leiste deckt die oberen 21 mm
     # der Tasche. Der linke Brustflicken ist um rund 12 Grad gedreht.
     teile = [Auflage('Brustflicken',1,(.123,.164),.039,.046,-.21,.0011,.245)]
@@ -48,11 +52,12 @@ def zuschnitte(loden: float, dicke: float) -> list[Auflage]:
 
 
 def knopfmarken(s: Schnitt, z: str):
-    """Sieben feste Nähstellen im Schnitt. Die Last folgt der jeweiligen Marke."""
+    """Feste Nähstellen im Schnitt. Die Last folgt der jeweiligen Marke."""
+    zahl, anfang, rand = figur.tafel('weste')['knoepfe']
     spur = s.wege['Knöpfe'+z]
     laenge = s.mass(spur)
-    for j in range(7):
-        rest = .028+j*(laenge-.085)/6
+    for j in range(zahl):
+        rest = anfang+j*(laenge-rand)/(zahl-1)
         for a,b in zip(spur,spur[1:]):
             d = s.abstand(a,b)
             if rest <= d:

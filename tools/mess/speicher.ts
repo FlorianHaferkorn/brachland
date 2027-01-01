@@ -132,7 +132,9 @@ async function lauf(fall: string, namen: Map<string, string>) {
   const f = FAELLE[fall], beginn = Date.now(), melde = (t: string) => console.log(`${fall} ${Math.round((Date.now() - beginn) / 1000)} s  ${t}`);
   const { chromium } = await playwright().catch(() => createRequire(import.meta.url)('playwright'));
   const server = await bereitstellen(w.dist, false);
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--expose-gc', '--enable-precise-memory-info'] });
+  // Windows: installiertes Chrome mit Grafikkarte, wie `ladezeit.mjs`. Die Prozesszahlen fehlen dort, Halde und Zählwerk stimmen.
+  const windows = process.platform === 'win32', grafik = windows ? ['--ignore-gpu-blocklist', '--use-angle=d3d11', '--force_high_performance_gpu'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  const browser = await chromium.launch({ ...(windows ? { channel: 'chrome' } : {}), args: [...grafik, '--js-flags=--expose-gc', '--enable-precise-memory-info'] });
   const held: Spielstand = { ...LEERER_STAND, region: f.region, held: { ...STANDARD_HELD, name: 'Messlauf' }, position: [...f.weg[0][1]] } as unknown as Spielstand;
   const kontext = await browser.newContext({ viewport: { width: 320, height: 200 }, storageState: { cookies: [], origins: [{ origin: server.ursprung, localStorage: [],
     indexedDB: [{ name: 'brachland', version: 1, stores: [{ name: 'spielstand', autoIncrement: false, indexes: [], records: (['aktuell', 'rast'] as const).map(k => ({ key: schluessel(1, k), value: verpacke(held) })) }] }] }] } });

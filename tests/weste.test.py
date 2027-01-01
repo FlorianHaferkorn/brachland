@@ -40,6 +40,16 @@ class Weste(unittest.TestCase):
                     self.assertEqual(self.kanten[v[a],v[b]],1)
                     self.assertEqual(self.kanten[v[b],v[a]],1)
 
+    def test_saumspitze_an_der_kante_oder_schraeg_abgeschnitten(self):
+        # Förster: Spitze an der Vorderkante. Wirt (D1767): Kante schräg abgeschnitten, Spitze weiter außen.
+        self.assertAlmostEqual(weste.saumspitze(.035,0.),.035)
+        self.assertAlmostEqual(weste.saumspitze(.035,1.),0.)
+        lauf = [weste.saumspitze([.046,.2,-.018],i/20) for i in range(21)]
+        self.assertEqual(lauf.index(max(lauf)),4)
+        self.assertAlmostEqual(lauf[0],-.018)
+        self.assertAlmostEqual(lauf[4],.046)
+        self.assertAlmostEqual(lauf[-1],0.)
+
     def test_nur_zwei_armloecher_und_offene_front(self):
         self.assertEqual(max(self.kanten.values()),1)
         self.assertFalse(any(i==j for i,j in self.kanten))

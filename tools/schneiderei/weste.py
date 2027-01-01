@@ -18,6 +18,7 @@ if __name__ == '__main__':
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(HIER))
 
+import figur
 import hemd
 import fall as stofffall
 from fall import ZUG, BIEGUNG, REIBUNG, beschleunigung, gleiten, fall, flaechenkontakt
@@ -27,9 +28,8 @@ from schnitt import Schnitt, teile, zwischen
 LODEN, FUTTER = .490, .085  # kg/m², Wollstoff laut Auftrag, Futter zusätzlich
 DICKE, FÜTTERUNG = .0027, .0003  # m
 STEG = .033
-ACHSEL, SAUM = .496, .567
-REIHEN = (0, 11, 22, 32, 45, 50, 55)
-AUFLAGEN = westenbesatz.zuschnitte(LODEN,DICKE)
+MASS = figur.tafel('weste')  # Schnitt- und Aufstellmaße der Figur (D1767)
+AUFLAGEN = westenbesatz.zuschnitte(LODEN,DICKE,MASS['auflagen'])
 
 
 def letztes_hemd(quelle: Path) -> Path:
@@ -50,7 +50,7 @@ def masse(s: Schnitt) -> float:
         grund += abs((u-x)*(t-y)-(v-y)*(r-x))/2
     zusatz = 0.
     if 'Knöpfe-' in s.wege:
-        zusatz = sum(t.breite*t.hoehe*t.gewicht for t in AUFLAGEN)+7*westenbesatz.KNOPFMASSE
+        zusatz = sum(t.breite*t.hoehe*t.gewicht for t in AUFLAGEN)+MASS['knoepfe'][0]*westenbesatz.KNOPFMASSE
     return LODEN*s.flaeche() + FUTTER*grund + zusatz
 
 
@@ -66,30 +66,37 @@ def querschnitt(vorn: bool, stufe: int, n: int):
     Die seitliche Mitte des Hemds liegt im Stand etwa 11 mm links der Körperachse.
     """
     if stufe < 3:
-        if vorn:
-            a,b,c = [((.056,-.125,1.371),(.117,-.128,1.389),(.153,-.100,1.406)),
-                     ((.057,-.140,1.294),(.120,-.143,1.300),(.145,-.113,1.304)),
-                     ((.059,-.147,1.207),(.159,-.158,1.208),(.171,-.068,1.210))][stufe]
-        else:
-            a,b,c = [((0.,.171,1.397),(.089,.165,1.400),(.152,.119,1.406)),
-                     ((0.,.176,1.303),(.106,.164,1.304),(.146,.111,1.304)),
-                     ((0.,.182,1.208),(.128,.165,1.208),(.159,.086,1.210))][stufe]
+        a,b,c = MASS['brust' if vorn else 'schulterblatt'][stufe]
         return bogen(a,b,c,n)
     # Erst unter dem engsten Durchlass des rechten Ärmels schließen.
     hinten = not vorn
-    rx = (.172,.179,.183)[stufe-3]
-    ry = ((.174,.174,.175) if hinten else (.165,.163,.152))[stufe-3]
-    start = 0. if hinten else (.265,.280,.30)[stufe-3]
-    z = (1.070,1.034,.998)[stufe-3]
+    z,rx,ryh,ryv,start = MASS['flanke'][stufe-3]
+    ry = ryh if hinten else ryv
+    start = 0. if hinten else start
     return teile([(rx*sin(w)**.83, .012+(1 if hinten else -1)*ry*cos(w)**.83, z)
                   for w in (start+(pi/2-start)*i/100 for i in range(101))],n)
+
+
+def saumspitze(mass, u: float) -> float:
+    """Überlänge des vorderen Saums gegen den Seitensaum (m), `u` von der Vorderkante zur Seitennaht.
+
+    Eine Zahl: Die Spitze sitzt an der Vorderkante. Mit [Tiefe, Ort, Ecke] ist die Kante unten
+    schräg abgeschnitten und die Spitze liegt bei `Ort`, `Ecke` ist die Überlänge an der Kante.
+    """
+    if not isinstance(mass,list):
+        return mass*max(0.,1-u)**1.5
+    tief, ort, ecke = mass
+    if u < ort:
+        return ecke+(tief-ecke)*u/ort
+    return tief*((1-u)/(1-ort))**1.2
 
 
 def zuschnitt() -> Schnitt:
     s = Schnitt()
     hals, schulter, seite, arm, mitte, saum = {}, {}, {}, {}, {}, {}
     # Marken für Schulter, Brust, Armlochrundung, Achsel, Taille und Saum.
-    reihen = REIHEN
+    reihen = MASS['reihen']
+    ende, blatt = MASS['schulter'], MASS['schulterlage']
     for vorn in (True, False):
         n, ns = (22 if vorn else 26), 10
         # Hals und Schulter müssen sich dieselbe Eckmarke teilen.
@@ -98,14 +105,14 @@ def zuschnitt() -> Schnitt:
             bogen((0.,.058),(.091,.058),(.128,0.),nh))
         oben3 = bogen((.054,-.115,1.453),(.114,-.080,1.508),(.102,.012,1.545),nh) if vorn else (
             bogen((0.,.106,1.509),(.083,.109,1.526),(.102,.012,1.545),nh))
-        oben += teile([oben[-1],(.222,.036)],ns)[1:]
-        oben3 += teile([oben3[-1],(.193,.015,1.506)],ns)[1:]
+        oben += teile([oben[-1],ende],ns)[1:]
+        oben3 += teile([oben3[-1],blatt],ns)[1:]
         lagen = [oben3] + [querschnitt(vorn,k,n) for k in range(6)]
-        rand = [(.222,.036),(.183,.174),(.179,.274),(.204,.362),(.273,ACHSEL),
-                (.274,.532),(.279,SAUM)]
+        # Die Seitennaht läuft hinten um einen festen Betrag weiter innen, beide Kanten bleiben gleich lang.
+        rand = [ende]+[(x-(0. if vorn or j<3 else MASS['seite']),y) for j,(x,y) in enumerate((vorn and MASS.get('randvorn')) or MASS['rand'])]
         innen = [oben[0]] + [((x if vorn else 0.),y) for x,y in
-                             ((.055,.218 if vorn else .179),(.056,.284),(.057,.366),
-                              (.058,ACHSEL),(.059,.532),(.065,SAUM))]
+                             [(MASS['front'][0][0],MASS['front'][0][1] if vorn else MASS['nacken'])]
+                             +MASS['front'][1:]]
         for vz in (1,-1):
             z = '+' if vz == 1 else '-'
             k = vorn,vz
@@ -138,7 +145,7 @@ def zuschnitt() -> Schnitt:
                         if vz < 0:
                             r += .006*sin(pi*u**5)*max(0.,1-abs(j-reihen[4])/6)
                     # Vorderer Saum läuft zu zwei Spitzen aus. Der Rücken bleibt gerade.
-                    spitze = .035*max(0.,1-u)**1.5*max(0.,(y-.467)/.100) if vorn else 0.
+                    spitze = saumspitze(MASS['spitze'],u)*max(0.,(y-MASS['rand'][-1][1]+.100)/.100) if vorn else 0.
                     xy.append((vz*x,y+spitze))
                     xyz.append((.011+vz*r,d,h-spitze))
                 reihe = s.reihe(name,xy,xyz)
@@ -169,7 +176,15 @@ def zuschnitt() -> Schnitt:
         s.wege['Armloch'+z] = arm[True,vz]+arm[False,vz][-2::-1]
     s.wege['Saum'] = (saum[True,1]+saum[False,1][-2::-1]+
                       saum[False,-1][1:]+saum[True,-1][-2::-1])
-    stehkragen(s,[hals[True,1],hals[False,1][::-1],hals[False,-1],hals[True,-1][::-1]])
+    boegen = [hals[True,1],hals[False,1][::-1],hals[False,-1],hals[True,-1][::-1]]
+    if MASS['stehkragen']:
+        stehkragen(s,boegen)
+    else:
+        # Offener Halsausschnitt, der Hemdkragen liegt darüber.
+        spur = boegen[0]+[i for b in boegen[1:] for i in b[1:]]
+        s.wege['Hals'] = s.wege['Kragen'] = s.wege['Kragenrand'] = spur
+        s.doppelt.update(spur)
+    s.lage = figur.lage(s.lage,'stand',rumpf=True)
     return s
 
 
@@ -253,7 +268,53 @@ def anziehen(stand):
     # Nur die Außenbahn als Kollisionshülle, ohne Futter, Saum, Garn und
     # Besatz. Die schmale Gasse am Ärmel verträgt kein weiteres Dezimieren.
     stand['bäume']['Hemd außen'] = BVHTree.FromPolygons(p.tolist(),aussen.tolist(),all_triangles=True)
+    stand['hemdpunkte'] = p[np.unique(aussen)]
     log(f'Hemdauflage {len(index)//3} auf {anzahl} Dreiecke, dazu die Haut im Stand')
+
+
+def auflagepunkte(huelle, lage, q):
+    """Fußpunkte für den Fall: die nächste Stelle auf Hemd oder Haut, wie beim Grundschnitt.
+
+    Wer nach `lage` hinter das Hemd geraten ist, wird nach außen geführt. Der nächste Punkt allein kennt keine Seite und
+    hielte ihn dort fest.
+    """
+    ort = naechste(huelle,q) if isinstance(huelle,tuple) else huelle(q)
+    d,n = lage(q)
+    innen = d < 0
+    ort[innen] = q[innen]-1e-5*n[innen]
+    return ort
+
+
+def ohne_aermel(o, ecken, zaehlt, suche):
+    """Suchbaum über das Hemd ohne die Dreiecke an den Armen."""
+    netz = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    punkte = np.array([tuple(o.matrix_world @ e.co) for e in netz.vertices])
+    rumpf = zaehlt[suche(ecken,punkte,0)]
+    return BVHTree.FromPolygons(punkte.tolist(),[tuple(q.vertices) for q in netz.polygons if rumpf[list(q.vertices)].all()])
+
+
+def vorderkanten(s, v, p):
+    """Beide offenen Kanten bleiben beim Anlegen, wo die Aufstellung sie hinlegt, um `versatz` zur Seite gerückt."""
+    ids = v[np.array(s.wege['Front+']+s.wege['Front-'])]
+    return ids,p[ids]+(MASS.get('versatz',0.),0.,0.)
+
+
+def kdsuche():
+    from mathutils.kdtree import KDTree
+    fertig,halten = {},[]
+
+    def suche(orte, punkte, radius):
+        baum = fertig.get(id(orte))
+        if baum is None:
+            baum = fertig[id(orte)] = KDTree(len(orte))
+            halten.append(orte)  # sonst vergibt Python die Nummer neu
+            for i,p in enumerate(orte.tolist()):
+                baum.insert(p,i)
+            baum.balance()
+        if radius:
+            return [[i for _,i,_ in baum.find_range(p,radius)] for p in punkte.tolist()]
+        return np.array([baum.find(p)[1] for p in punkte.tolist()])
+    return suche
 
 
 def naechste(baeume, punkte):
@@ -278,8 +339,31 @@ def kontakt(stand, p, radius):
             f'Durchdringung nach Abstand maximal {1000*max(0.,-platz[i]):.2f} mm an Punkt {i}')
 
 
+def unterlage(haut, punkte, umkreis, falten=.012):
+    """Haut samt Hemd als geschlossene Unterlage: Abstand zur Haut abzüglich der Höhe des Hemds an dieser Stelle.
+
+    `haut(q)` liefert Abstand und Normale, `umkreis(orte, radius)` je Ort die Nachbarn, bei radius=0 den nächsten.
+    """
+    d,n = haut(punkte)
+    fuss = punkte-d[:,None]*n
+    hoehe = np.clip(d,0,.09)  # am Bauch steht das Hemd bis 6 cm ab
+    # Falten nebenan zählen mit, sonst sticht ihr Rücken durch die gröberen Maschen der Weste.
+    gross = hoehe
+    if falten:
+        nah = [list(k) for k in umkreis(fuss,fuss,falten)]
+        gross = np.array([hoehe[k].max() for k in nah])
+        gross = np.array([gross[k].mean() for k in nah])
+
+    def abstand(q):
+        d,n = haut(q)
+        k = umkreis(fuss,q-d[:,None]*n,0)
+        return d-gross[k],n
+    return abstand
+
+
 def federn(s, v, f):
-    return stofffall.federn(s,v,f,LODEN,FUTTER,westenbesatz.zusatzlast(s,AUFLAGEN),s.wege['Hals'])
+    return stofffall.federn(s,v,f,LODEN,FUTTER,westenbesatz.zusatzlast(s,AUFLAGEN),s.wege['Hals'],
+                            biegung=MASS.get('biegung',BIEGUNG))
 
 
 def stufe(nr, name, stand, s, v, f, radius):
@@ -314,6 +398,19 @@ def anprobe(s, stand, v, f, radius):
         if abs(s.mass(n.links)/s.mass(n.rechts)-1) > .001:
             raise ValueError(n.name+' passt nicht')
     anziehen(stand)
+    if figur.name() != 'foerster':
+        import anlegen
+        # Nur der Rumpf: Zwischen Bauch und Unterarm hätte die Weste sonst zwei Unterlagen.
+        ecken,drei,zaehlt = figur.rumpf()
+        haut = BVHTree.FromPolygons(ecken.tolist(),drei.tolist(),all_triangles=True)
+        suche = kdsuche()
+        punkte = stand['hemdpunkte']
+        punkte = punkte[zaehlt[suche(ecken,punkte,0)]]
+        lage = unterlage(lambda q: hemd.abstaende(haut,q),punkte,suche)
+        kanten,vorn = vorderkanten(s,v,stand['p'])
+        stand['p'],_ = anlegen.anlegen(stand['p'],v,f,np.array(s.flach),lage,radius+.0006,monotonic()+60,
+                                       halt=(kanten,vorn))
+        log('Auf Schnittlänge über das Hemd gelegt')
 
     stufe(1,'auf Nahtmarken geschlossen',stand,s,v,f,radius)
     system = federn(s,v,f)
@@ -326,8 +423,13 @@ def anprobe(s, stand, v, f, radius):
         f'Zug {ZUG} N/m, Biegung {BIEGUNG} N/m, Reibzahl {REIBUNG}, '
         f'Schulternaht mit ¼ Biegesteife, Schwerkraft {hemd.SCHWERKRAFT} m/s², Zeitschritt {dt:.8f} s')
     huelle = (stand['bäume']['Hemd außen'],stand['bäume']['Haut'])
-    def auflage(p):
-        return naechste(huelle,p)
+    if figur.name() == 'foerster':
+        def auflage(p):
+            return naechste(huelle,p)
+    else:
+        innen = unterlage(lambda q: hemd.abstaende(haut,q),punkte,suche,0)
+        def auflage(p):
+            return auflagepunkte(huelle,innen,p)
     for nr,p,tempo in fall(stand['p'],radius,system,auflage,frist-140,schritte):
         stand['p'] = p
         log(f'Schritt {nr}/{schritte}, maximale Geschwindigkeit {tempo:.4f} m/s')
@@ -343,7 +445,23 @@ def anprobe(s, stand, v, f, radius):
     # Beide Seiten des Umschlags und die Steppnähte mit einbeziehen.
     voll = [hemd.hautbaum(o) for o in stand['hemd'] if o.name in ('Hemd','Steppgarn')]
     voll.append(stand['bäume']['Haut'])
+    if figur.name() != 'foerster':
+        # Seitlich klemmt die Weste zwischen Rumpf und hängendem Ärmel. Der Arm bewegt sich im Spiel, die Weste richtet
+        # sich nach dem Rumpf: noch einmal auf Schnittlänge über die Hemdfalten legen, dann nur dagegen prüfen. Die offenen
+        # Kanten rutschen im Fall nach außen, hier kehren sie den halben Weg zum Schnitt zurück.
+        if '--zustand' in sys.argv:
+            np.savez(str(ordner/'fall.npz'),p=p,kanten=kanten,vorn=vorn)
+        p,_ = anlegen.anlegen(p,v,f,np.array(s.flach),lage,radius+.0025,monotonic()+60,300,
+                              halt=(kanten,.5*(vorn+p[kanten])))
+        voll = [ohne_aermel(o,ecken,zaehlt,suche) for o in stand['hemd'] if o.name == 'Hemd']
+        voll.append(haut)
     stand['p'] = flaechenkontakt(p,v[f],radius,lambda q: naechste(voll,q),frist-110)
+    if figur.name() != 'foerster':
+        # Wer in einer Hemdfalte liegt, würde mehrere mm weit herausspringen und den Stoff einreißen.
+        weg = stand['p']-p
+        lang = np.linalg.norm(weg,axis=1)
+        stand['p'] = p+weg*np.minimum(1.,.002/np.maximum(lang,1e-9))[:,None]
+        log(f'Flächenkontakt, {int((lang>.002).sum())} Punkte auf 2 mm begrenzt')
     stufe(6,'Flächenkontakt mit voller Auflage',stand,s,v,f,radius)
     for naht in s.naehte:
         if naht.name.startswith('Schulter'):

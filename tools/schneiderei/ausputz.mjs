@@ -249,7 +249,7 @@ async function beugenormale(fein, bahnen, farbe) {
   }
 }
 
-export async function ausputz(fein, { rueckbindung, skelett, kragenLiegt = false }) {
+export async function ausputz(fein, { rueckbindung, skelett, kragenLiegt = false, eigen = false }) {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
@@ -273,12 +273,13 @@ export async function ausputz(fein, { rueckbindung, skelett, kragenLiegt = false
     return P.length + neu.length - 1;
   }
   await beugenormale(fein, bahnen, farbe);
-  ecken(P, bahnen);
+  // Rundung der Westenspitzen, Rückenknick und Armauflage gelten nur für den Fall am Förster (D1767).
+  if (!eigen) ecken(P, bahnen);
   for (const [name, idx] of Object.entries(bahnen)) {
     if (name.startsWith('weste-ruecken')) {
       // Den Knick zwischen Kreuz und Schulterblatt breit ausstreichen.
       // Unter dem Gürtel und an den Seitennähten nichts einziehen.
-      for (const i of new Set(idx)) {
+      if (!eigen) for (const i of new Set(idx)) {
         const p = P[i], f = 1 - stufe(.040, .14, Math.abs(p.x + .014));
         p.z += f * (.005 * Math.exp(-(((p.y - 1.10) / .034) ** 2)) - .003 * Math.exp(-(((p.y - 1.183) / .043) ** 2)));
       }
@@ -295,7 +296,7 @@ export async function ausputz(fein, { rueckbindung, skelett, kragenLiegt = false
   // Lage und Auslauf aus den Schnittpaaren im Brustraum von R8
   // mit aufgesetztem Besatz, +Z weist hier zum Bauch.
   const kreuz = a('_KREUZ');
-  for (const [name, idx] of Object.entries(bahnen)) if (name.startsWith('weste-')) {
+  for (const [name, idx] of Object.entries(bahnen)) if (!eigen && name.startsWith('weste-')) {
     for (const i of new Set(idx)) {
       const p = P[i], d = Math.hypot(p.x - .058, p.y - 1.220, p.z + .153);
       if (d >= .093) continue;
@@ -306,7 +307,7 @@ export async function ausputz(fein, { rueckbindung, skelett, kragenLiegt = false
       kreuz.setElement(i, [...delta.map(a => Math.round(a / schritt)), schritt]);
     }
   }
-  halsweite(P, bahnen);
+  if (!eigen) halsweite(P, bahnen);
   umschlag(P, bahnen, punkt);
   stopfen(P, bahnen, i => wert('TEXCOORD_1', i), punkt, farbe);
   const knopf = kragen(P, bahnen, wert, punkt, G, kragenLiegt);

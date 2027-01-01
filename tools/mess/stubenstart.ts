@@ -6,6 +6,7 @@
  *
  * reihe     Je Ort zweimal öffnen und die Ausgabe des Browsers mitschreiben: Wann ändert sich das Bild, was ist schwarz, wann steht das
  *           fertige Bild, wie viele Programme entstehen (davor und danach), welche Dateien laden, wie lange steht der Rechenfaden.
+ *           `anmarsch` nennt die langen Rechenschritte vor der Tür. `--profil 1` legt je Abschnitt ein Rechenprofil dazu.
  * draussen  Bildabstände und Speicher vor dem Ort und mit sichtbarem Ortsknopf, ohne zu öffnen. `--profil 1` legt ein Rechenprofil dazu.
  * drinnen   Gleich nach dem Start hinein: Bildabstände im Raum und nach dem Verlassen, solange die Welt noch baut.
  * zehn      Zehnmal öffnen und schließen, Speicher danach.
@@ -102,6 +103,12 @@ async function oeffne(schalter: string, start: [number, number], vorher?: (s: Se
   return { browser, seite, cdp, fehler, ruhe, stelle, knopf, bisKnopf, klicke, schliesse, speicher };
 }
 type Lauf = Awaited<ReturnType<typeof oeffne>>;
+/** Rechenprofil über einen Abschnitt, nur mit `--profil 1`. */
+async function mitProfil<T>(l: Lauf, datei: string, tu: () => Promise<T>): Promise<T> {
+  if (!wahl.profil) return tu();
+  await l.cdp.send('Profiler.enable'); await l.cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await l.cdp.send('Profiler.start');
+  const e = await tu(); writeFileSync(`${wahl.ablage}/${datei}.cpuprofile`, JSON.stringify((await l.cdp.send('Profiler.stop')).profile)); return e;
+}
 
 /** Öffnet und schreibt mit, was der Browser zeigt. */
 async function nimmAuf(l: Lauf, id: string, ordner: string, ms: number) {
@@ -149,11 +156,13 @@ for (let nr = 1; nr <= Number(wahl.laeufe); nr++) for (const schalter of wahl.sc
     const l = await auf();
     for (const id of orte) {
       if (id !== orte[0]) await l.stelle(ortVon(id), 2);
-      if (!await l.bisKnopf(id)) continue;
-      const ruhig = await l.ruhe();
+      const vorTuer = await l.seite.evaluate(() => performance.now()) as number;
+      const ruhig = await mitProfil(l, `${name}-${id}-anmarsch`, async () => await l.bisKnopf(id) ? l.ruhe() : -1); if (ruhig < 0) continue;
+      const anmarsch = await l.seite.evaluate((t: number) => (window as any).__lang.filter((x: number[]) => x[0]! + x[1]! > t).map((x: number[]) => [Math.round(x[0]! - t), Math.round(x[1]!)]), vorTuer);
+      melde(`${id} vor der Tür: lange Schritte`, anmarsch);
       for (const besuch of ['erst', 'zweit']) {
-        const e = await nimmAuf(l, id, `${wahl.ablage}/${name}-${id}-${besuch}`, besuch === 'erst' ? 10_000 : 4000);
-        alles.push({ lauf: nr, schalter, id, besuch, ruhig, ...e });
+        const e = await mitProfil(l, `${name}-${id}-${besuch}`, () => nimmAuf(l, id, `${wahl.ablage}/${name}-${id}-${besuch}`, besuch === 'erst' ? 10_000 : 4000));
+        alles.push({ lauf: nr, schalter, id, besuch, ruhig, anmarsch, ...e });
         melde(`Schalter ${schalter} Lauf ${nr} ${id} ${besuch}: fertig`, e.fertig, 'Wechsel', e.wechsel, 'schwarz', e.schwarz, 'Programme', e.programme, 'danach', e.programmeDanach, 'längster Block', Math.max(0, ...e.lang.map((x: number[]) => x[1]!)), 'Dateien', e.dateien.length, 'Stufen', e.stufen.slice(-6));
         await l.schliesse(id); await schlaf(1500);
       }
