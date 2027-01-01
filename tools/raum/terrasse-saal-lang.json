@@ -5,7 +5,7 @@
   "flucht": [1100, 425],
   "brennweite": 1064,
   "boden": 487,
-  "rand": -185,
+  "rand": -398,
   "ecke": {"seite": "links", "x": 948},
   "flaechen": [
     {"name": "Putz links vorn", "kasten": [150, 40, 250, 140]},

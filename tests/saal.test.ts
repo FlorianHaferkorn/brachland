@@ -74,7 +74,7 @@ test('von der Tür aus sieht man Fenster, Liste, Laternen und die Rückwand, in 
     for (const z of FENSTER.orte) assert.ok(x(-SAAL.b / 2, 1.6, z) > .05 && x(-SAAL.b / 2, 1.6, z) < .6, `Fenster ${z} bei ${format}`);
     assert.ok(x(-SAAL.b / 2, 1.5, 4.73) > 0, `Liste angeschnitten bei ${format}`); assert.ok(x(-1.32, 1, -SAAL.t / 2) > .4 && x(.6, 1, -SAAL.t / 2) < .65, 'Karte und Bilder stehen frei neben dem Ortsfeld');
     // Fluchtpunkt beim selben Anteil der Breite.
-    assert.ok(Math.abs(x(SAALBLICK.ort[0], 1.35, -1e4) - .58) < .02);
+    assert.ok(Math.abs(x(SAALBLICK.ort[0], 1.35, -1e4) - .445) < .02);
   }
 });
 
