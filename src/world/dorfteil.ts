@@ -53,6 +53,7 @@ export interface Dorfgruppe {
   putz?: import('./dorfkalk.js').Putzstelle[];
 }
 export interface Dorfaufnahme {
+  lichtAmDach?: (x: number, z: number) => number;
   eingang?: (tuer: import('./hausaufnahme.js').Oeffnung) => void;
   gruppen?: Dorfgruppe[];
   blockputz?: boolean;
