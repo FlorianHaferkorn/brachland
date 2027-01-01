@@ -42,7 +42,7 @@ function betonstoff(spiegel: number, ziel?: Zielstoff): THREE.MeshStandardMateri
   if (!ziel) { m.customProgramCacheKey = () => 'wehr-beton-1780'; return m; }
   const alt = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { alt.call(m, s, r); nachZielbild(s, spiegel, ziel); };
   m.normalScale.set(.3, .3); /* auch die Normalkarte zeigt die Tafelfugen */
-  m.customProgramCacheKey = () => 'wehr-beton-1788-schalung'; return m;
+  m.customProgramCacheKey = () => `wehr-beton-1788-schalung-${WEHRLICHT.seeton}`; return m;
 }
 interface Zielstoff { achse: number; deck: number; flicken: Wehrziel['flicken'] }
 /**
@@ -73,7 +73,7 @@ vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(i
         ${flicken.map(([x, y, z, b, hh]) => `zd = (vec3(vWehr.x,(reihe+.5)*.083,(floor(zq)+.5-.5*mod(reihe,2.))*.26)-vec3(${zahl(x)},${zahl(y)},${zahl(z)}))/vec3(.6,${zahl(hh)},${zahl(b)}); ziegel = max(ziegel, 1.-smoothstep(.70,.80,length(zd)+.9*(wehrH(vec2(floor(zq),reihe))-.5)*.7+.5*(wehrN(vWehr.zy*9.)-.5)));`).join('\n        ')}
         if (ziegel > .01) { vec2 zf = vec2(fract(zq)*.26,fract(vWehr.y/.083)*.083); float stein = smoothstep(.0,.012,min(min(zf.x,.26-zf.x),min(zf.y,.083-zf.y))-.004), zt = wehrH(vec2(floor(zq),reihe));
           vec3 rot = mix(vec3(.135,.058,.040),vec3(.225,.108,.070),zt)*(.75+.5*gross); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.17,.155,.13),rot,stein)*(1.-.5*alge), ziegel); }
-        diffuseColor.rgb *= mix(mix(vec3(.74,.73,.71),vec3(1.02,.98,.91),hinten), vec3(1.), fluss)*(1.-.30*steil*smoothstep(.52,.85,wehrN(vec2(laengs*.9+3.,vWehr.y*.21)))*(1.-fluss)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.75,1.7,1.6), roh*.75);
+        diffuseColor.rgb *= mix(mix(vec3(.74,.73,.71)*${WEHRLICHT.seeton.toFixed(3)},vec3(1.02,.98,.91),hinten), vec3(1.), fluss)*(1.-.30*steil*smoothstep(.52,.85,wehrN(vec2(laengs*.9+3.,vWehr.y*.21)))*(1.-fluss)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.75,1.7,1.6), roh*.75);
         float franse = wehrN(vec2(vWehr.x*2.1+vWehr.z*2.1,1.7))*.55+wehrN(vec2((vWehr.x-vWehr.z)*7.3,vWehr.y*.8))*.45, mooskopf = smoothstep(${zahl(deck)}-.06-1.15*franse*franse,${zahl(deck)}+.03-.80*franse*franse,vWehr.y)*(1.-fluss)*mix(.55,1.,steil); mooskopf = max(mooskopf, moosig); float polster = wehrN(vec2(vWehr.x+vWehr.y,vWehr.z+vWehr.y)*9.);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045,.058,.016),vec3(.150,.165,.045),polster), mooskopf*.92);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105,.083,.052)*(.7+.6*gross), schlamm*.8); diffuseColor.rgb *= 1.-.30*gischt; wehrNass = clamp(max(max(lauf*.8, alge), gischt*.9)+.22*steil,0.,1.);`);
@@ -123,11 +123,11 @@ function stahlstoff(ziel = false, tuer?: Wehrhuette['tuer'], bleche?: readonly [
         if (abs(vWehr.x-${f(tuer[0])})<.13 && abs(vWehr.z-${f(tuer[1])})<${f(tuer[2])}) { float platz = smoothstep(.57,.66,wehrN(vWehr.zy*vec2(4.6,3.1)+9.)*.42+wehrN(vWehr.zy*13.)*.36+wehrN(vWehr.zy*31.)*.22+.05*laeufer+.13*smoothstep(.55,0.,vWehr.y-${f(tuer[3])})); diffuseColor.rgb = mix(mix(vec3(.052,.066,.072),vec3(.088,.104,.108),wehrN(vWehr.zy*vec2(9.,1.6))), mix(vec3(.046,.030,.023),vec3(.092,.052,.033),fleck), platz); }`;
   // D1788: Nur die Schützbleche (Lage wie in `wehrziel.ts`) heller; Geländer, Winden und Tür bleiben.
   const tafel = !bleche ? '' : `
-      if (abs(vWehr.x-${f(bleche[0])})<.22 && vWehr.y>${f(bleche[1])} && vWehr.y<${f(bleche[2])} && vWehr.z>${f(bleche[3])} && vWehr.z<${f(bleche[4])}) diffuseColor.rgb *= ${f(WEHRLICHT.blech)}*vec3(1., 1., ${f(WEHRLICHT.blechblau)});`;
+      if (abs(vWehr.x-${f(bleche[0])})<.22 && vWehr.y>${f(bleche[1])} && vWehr.y<${f(bleche[2])} && vWehr.z>${f(bleche[3])} && vWehr.z<${f(bleche[4])}) diffuseColor.rgb *= ${f(WEHRLICHT.blech)}*mix(vec3(${f(1 + WEHRLICHT.blechwarm)}, 1., ${f(1 - WEHRLICHT.blechwarm)}), vec3(1.), max(rost, frisch*.62));`;
   const alt = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { alt.call(m, s, r); const a = 'vec3(1.12,.90,.74),wehrR);'; if (!s.fragmentShader.includes(a)) throw new Error('Wehrstahl: Einsatzstelle fehlt');
     s.fragmentShader = s.fragmentShader.replace(a, `${a}
       { float hell = clamp(dot(diffuseColor.rgb,vec3(.333))/.10,.45,1.7), fleck = wehrN(vWehr.zy*vec2(1.7,1.3)+4.)*.55+wehrN(vWehr.zy*vec2(5.3,3.1))*.30+wehrN(vWehr.zx*8.)*.15, laeufer = smoothstep(.55,.8,wehrN(vec2(vWehr.z*7.+vWehr.x*3.,vWehr.y*.5)));
-        float rost = clamp(smoothstep(.36,.60,fleck)+.45*laeufer,0.,1.), frisch = smoothstep(.60,.74,wehrN(vWehr.zy*vec2(3.7,2.9)+17.)*.55+wehrN(vWehr.zy*11.)*.30+wehrN(vWehr.zx*23.)*.15); diffuseColor.rgb = mix(mix(vec3(.056,.055,.056), mix(vec3(.036,.025,.020),vec3(.072,.047,.034),fleck), rost), vec3(.135,.070,.038), frisch*.62)*mix(1.,hell,.45);${lack} }${tafel}`); };
+        float rost = clamp(smoothstep(.36,.60,fleck)+.45*laeufer,0.,1.), frisch = smoothstep(.60,.74,wehrN(vWehr.zy*vec2(3.7,2.9)+17.)*.55+wehrN(vWehr.zy*11.)*.30+wehrN(vWehr.zx*23.)*.15); diffuseColor.rgb = mix(mix(vec3(.056,.055,.056), mix(vec3(.036,.025,.020),vec3(.072,.047,.034),fleck), rost), vec3(.135,.070,.038), frisch*.62)*mix(1.,hell,.45);${lack}${tafel} }`); };
   m.customProgramCacheKey = () => `wehr-stahl-1786${lack}${tafel}`; return m;
 }
 
