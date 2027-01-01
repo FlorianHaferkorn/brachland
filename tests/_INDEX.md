@@ -294,7 +294,7 @@ owns: *.test.ts
 | `nahlaub.test.ts` | D727 · Nahes Laub fällt weg, Holz und Schatten bleiben. |
 | `bodenzeichen.test.ts` | D943 · Warnzeichen liegen am Hang auf dem Boden und decken sich mit der Trefferfläche. |
 | `kampfsicht.test.ts` | D941 · Laub und Mauer lösen sich nur vor den Kämpfenden auf. |
-| `weidensicht.test.ts` | D677 · Blick auf die Figur durch nahe Blätter der Wehrweiden. |
+| `weidensicht.test.ts` | D677 · Blick auf die Figur durch nahe Blätter der Wehrweiden. D1817 · Ruten hängen als geschlossene Ketten mit Lücken dazwischen; ohne `?wehrziel=1` bleibt der alte Stand. |
 | `wehrfang.test.ts` | D678 · Beide Anmarschwege mit Tierbewegung und Wassertiefen. |
 | `wehrfang-anschluss.test.mjs` | D678 · Wegsteuerung und Rückkehr nach einer vorzeitigen Begegnung. |
 | `regionsstand-wiederaufnahme.test.ts` | D681 · Veraltete Adresse und Spielstand nach Gebietswechsel. |
