@@ -10,14 +10,14 @@
  * Mönche zählen, in `zaehltFuerMoenche`. `stand.erloest` nennt jeden Erlösten, gleich wie er zählt, denn er steht nicht mehr
  * in der Welt.
  *
- * Nur mit `?erloesen=1`, Vorgabe aus. Lesen gilt immer: Wer den Schalter wieder abstellt, dem bleiben die Erlösten fort.
+ * Vorgabe seit 01.01.2027 (Flo), `?erloesen=0` zeigt die alte Regel. Lesen gilt immer: Wer den Schalter wieder abstellt, dem bleiben die Erlösten fort.
  * Ohne three.js und React.
  */
 import ERLOESEN_ROH from '../../content/erloesen.json';
 import { Erloesen, type Ursprung } from '../data/schema.js';
-import { schalterAn } from './schalter.js';
+import { vorgabeAn } from './schalter.js';
 
-export const ERLOESEN_AN = schalterAn('erloesen');
+export const ERLOESEN_AN = vorgabeAn('erloesen');
 export const ERLOESEN = Erloesen.parse(ERLOESEN_ROH);
 export type Zaehlweise = Erloesen['zaehltAls'];
 

@@ -487,9 +487,10 @@ owns: *.test.ts
 | `bildspeicher.test.ts` | D1109: Geteilte Bilder liegen einmal auf der Karte, freigegebene kommen nach verlorenem Kontext wieder, nie gezeigte bleiben liegen, verlassene Bauwerke gehen und kommen; das Spiel baut das volle Geländenetz nicht. |
 | `speicherbuch.test.mjs` | D1109: Das Speicherbuch rechnet Texturen, Mipstufen, komprimierte Formate und Puffer auf das Byte und bucht Gelöschtes aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
+| `alteregel.ts` | D1802: Erster Import der Tests, die direkt gereinigte Regenten prüfen (alte Regel, alte Stände). Stellt `?erloesen=0` ein, bevor ein Modul die Adresse liest. |
 | `erloesung.test.ts` | D1802: Wer nur noch zu erlösen ist, gleicher Griff mit anderem Ende, alle drei Zählweisen, Regent, Kleintier, Bündel, Dauersud, Speicherrunde und alter Stand, mit und ohne Regel. → `../src/spiel/erloesung.ts` |
 | `erloesen-enden.test.ts` | D1802: Für die Mönche ist Erlösen ein Eingriff wie Reinigen. Zähler, unberührte Reviere und Enden bleiben in allen vier Spielweisen gleich. → `../src/spiel/wanderfiguren.ts` |
-| `erloesen-saetze.test.ts` | D1802: Ohne `?erloesen=1` jeder geladene Text wie in der Datei, mit Schalter nur die Sätze der Liste neu; fehlender alter Satz wird rot. → `../src/spiel/saetze.ts` |
+| `erloesen-saetze.test.ts` | D1802: Mit `?erloesen=0` jeder geladene Text wie in der Datei, in der Vorgabe nur die Sätze der Liste neu; fehlender alter Satz wird rot. → `../src/spiel/saetze.ts` |
 | `erloesen-durchspielen.test.ts` | D1802: Fünf Spielweisen mit `?erloesen=1` durch alle Regionen, keine Sackgasse, alle Enden, genug rettbare Tiere je Auftrag. |
 | `regentenlohn.test.ts` | D1803: Gleiter vom Grathorn statt vom Regenten, alte Stände behalten ihn, Freigabe Wasser aus dem Sieg, mit und ohne Regel. → `../src/spiel/regentenlohn.ts` |
 | `ohne-gleiter.test.ts` | D1803: Alle Auftragsziele im Œntal, Flussvater, Quelltopf und Übergang zu Fuß vom Spielstart, ohne Schwimmen und Gleiten. |

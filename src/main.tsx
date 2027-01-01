@@ -945,7 +945,7 @@ function App() {
    * die Ausdehnung der Region — die kommt aus derselben Formel wie das Terrain.
    */
   const regentErledigt = !!stand && regentAbgeschlossen(REGENT_ID, stand);
-  // Der direkt gereinigte Flussvater lebt. Nach einem Kampfsieg und immer mit `erloesen=1`
+  // Der direkt gereinigte Flussvater lebt. Nach einem Kampfsieg und in der Vorgabe (D1802)
   // hört man am leeren Wehr das Protokoll statt ihn anzusprechen.
   const amWehrGeblieben = REGENT_ID === 'flussvater' && !!stand && regentLebt(REGENT_ID, stand);
   const regent = useMemo(() => {

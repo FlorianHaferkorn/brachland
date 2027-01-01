@@ -1,3 +1,4 @@
+import './alteregel.js';
 import { deepStrictEqual, equal, match, ok } from 'node:assert/strict';
 import { test } from 'node:test';
 import { Auftrag, Fragment, Ort, Regent } from '../src/data/schema.js';

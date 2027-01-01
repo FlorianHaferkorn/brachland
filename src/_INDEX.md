@@ -189,7 +189,7 @@ owns: *.ts, *.tsx
 | `spiel/tausch.ts` | D899: Tausch bei den Bewohnern (`tauscheBei`, `tausche`) und einmaliger Lohn je ruhigem Revier (`ruhelohn`), beides aus `content/oekonomie.json`, im Spiel mit `?tausch=1` (`TAUSCH_AN`). |
 | `spiel/sudflasche.ts` | D900: Sudflasche, Heilung zwischen den Kämpfen (`flascheninhalt`, `trinke`) und ihr Ausbau bei der Magd (`ausbauBei`, `baueAus`), Zahlen aus `content/oekonomie.json`, Vorgabe seit D1363 (`FLASCHE_AN`), `?flasche=0` schaltet ab. |
 | `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); Vorgabe seit D1363 (`KLEINTIERE_AN`). |
-| `spiel/erloesung.ts` | D1802: Regenten, Verhärtete und Tiere der Befallstufe 3 nur noch erlösen (`nurErloesbar`), Buchung an einer Stelle (`bucheErloesung`); nur mit `?erloesen=1`. |
+| `spiel/erloesung.ts` | D1802: Regenten, Verhärtete und Tiere der Befallstufe 3 nur noch erlösen (`nurErloesbar`), Buchung an einer Stelle (`bucheErloesung`); Vorgabe seit 01.01.2027, `?erloesen=0` = alte Regel. |
 | `spiel/saetze.ts` | D1802: alte oder neue Sätze nach dem Schalter, für Inhaltsdateien (`satzfassung`) und feste Texte im Code (`textfassung`). |
 | `spiel/regentenlohn.ts` | D1803: Gleiter vom verhärteten Grathorn am Quelltopf statt vom ersten Regenten, Freigaben der Klammer aus den Siegen; nur mit `?regentenlohn=1`. |
 | `spiel/wehrsieg.ts` | D1518 · Prüfung des Kampfberichts am Wehr, Lage des Regenten und Hinweis zu Lohn, Mark und Markenfassung mit `?kampfprobe=1`. |

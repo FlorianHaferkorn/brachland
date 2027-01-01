@@ -9,6 +9,7 @@
   {"datei": "content/gespraeche/werkstor.json", "alt": "„Ich hab ihn gereinigt. Er lebt.“", "neu": "„Ich hab ihn erlöst.“"},
   {"datei": "content/strecken/weg-nach-brannburg/heimkehr.json", "alt": "Dort liegt der Flussvater. Du kannst dich ihm stellen oder ihn mit drei Reinkulturen reinigen.", "neu": "Dort steckt der Flussvater im mittleren Feld. Gesund wird er nicht mehr, du kannst ihn nur noch erlösen."},
   {"datei": "content/strecken/weg-nach-brannburg/heimkehr.json", "alt": "Dort kannst du den Flussvater direkt reinigen oder dich ihm stellen.", "neu": "Erlöse dort zuerst den Flussvater. Danach setzt du die Reinkulturen ein, damit die Tiere im Tal gesund werden."},
+  {"datei": "content/orte/torfhuette-stecherin/kapitelwege.json", "alt": "Reinige die noch fehlenden Molche vor der Heilung des Flussvaters.", "neu": "Reinige die noch fehlenden Molche, bevor du am Stauwehr die Reinkulturen einsetzt."},
   {"datei": "content/orte/torfhuette-stecherin/kapitelwege.json", "alt": "Reinige die noch fehlenden Myzelmolche vor der Heilung des Flussvaters.", "neu": "Reinige die noch fehlenden Myzelmolche, bevor du am Stauwehr die Reinkulturen einsetzt."},
   {"datei": "content/orte/torfhuette-stecherin/kapitelwege.json", "alt": "Dort kannst du die Brutmutter mit den Reinkulturen reinigen oder dich ihr stellen. Nach einem Sieg lassen sich die Reinkulturen auch später einsetzen.", "neu": "Dort stellst du dich der Brutmutter. Gesund wird sie nicht mehr, du kannst sie nur noch erlösen. Danach setzt du die Reinkulturen ein, auch später noch."}
 ]

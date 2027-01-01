@@ -1,3 +1,4 @@
+import './alteregel.js';
 import { deepStrictEqual, ok, strictEqual } from 'node:assert/strict';
 import { ausStand, mitVorrat, sturz, VOLL } from '../src/kampf/lebensvorrat.js';
 import { readFileSync } from 'node:fs';

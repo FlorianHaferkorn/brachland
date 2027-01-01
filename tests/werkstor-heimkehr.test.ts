@@ -1,3 +1,4 @@
+import './alteregel.js';
 import { deepStrictEqual, equal, match, ok } from 'node:assert/strict';
 import { test } from 'node:test';
 import stehenRoh from '../content/auftraege/das-stehende-wasser.json';
