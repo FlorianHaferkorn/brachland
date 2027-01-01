@@ -284,7 +284,7 @@
   "rueckkehr": {
     "dorf-wirt": {
       "getoetet": "Heute gibt es keinen Tee. Er stellt dir einen hin. Vom guten Wasser, sagt er, die Magd hat jedem eingeschenkt. Sie hat als Einzige zwei getrunken.",
-      "gereinigt": "Er wischt den Tresen vor dem Fenster, das zum Bach geht. Wasser holt jetzt jeder selbst, sagt er. Hat sich so ergeben. Nein, gesagt hat keiner was.",
+      "gereinigt": "Der Tresen vor dem Fenster zum Bach ist frisch gewischt. Wasser holt jetzt jeder selbst, sagt der Wirt. Hat sich so ergeben. Nein, gesagt hat keiner was.",
       "getoetetErstNach": {
         "bei": "dorf-magd",
         "merker": "wolf-tot"
