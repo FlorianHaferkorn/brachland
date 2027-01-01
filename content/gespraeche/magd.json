@@ -3009,6 +3009,33 @@
             }
           ]
         }
+      ],
+      "antworten": [
+        {
+          "text": "„Warum war das Wasser früher so schlecht?“",
+          "nach": "fluss-frueher"
+        },
+        {
+          "text": "[Weitergehen.]",
+          "nach": "ende"
+        }
+      ]
+    },
+    "fluss-frueher": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Meine Großmutter hat erzählt, dass der Fluss geschäumt hat, so viel Gift war darin. Darum hat VERIDIA etwas ins Wasser gesetzt, das sollte das Gift herausholen."
+            },
+            {
+              "tut": "Sie stellt den Eimer hin."
+            },
+            {
+              "sagt": "Und das hat es wirklich getan. Bloß hat es danach nicht aufgehört."
+            }
+          ]
+        }
       ]
     },
     "fluss-tot": {

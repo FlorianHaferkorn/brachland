@@ -483,6 +483,7 @@ owns: *.test.ts
 | `rueckkehrgespraeche.test.ts` | D1103: jedes Rückkehrgespräch über die echten Auftragsregeln in jeder Lage der Ziele. Jeder Weg endet, zahlt genau einmal und nimmt nur Offenes an; kein Knoten ist tot. D1726 prüft beide Fassungen. |
 | `wandergespraeche.test.ts` | D1108: jedes Gespräch einer Wanderfigur an jeder Station und in jeder erreichbaren Weltlage. Jeder Weg endet, kein Knoten ist tot, was das Heft zitiert, wird auch gesagt, und nach dem Tod des Flussvaters redet niemand mehr von ihm wie vorher. |
 | `anrede.test.ts` | D1807: Außer Pförtnerin, Küster, Bote, Prüfer, Revisor und Schreiberin siezt niemand den Spieler. Die sechs duzen nie, der Erzähler duzt auch bei ihnen. |
+| `siegesgespraeche.test.ts` | D1791: Gespräche rund um den Flussvater nach Szene 1. Schmiedin und Bursche sprechen nach dem Sieg genau einmal davon, Abholen geht vor; Pegelwartin, Zähler und Magd sagen das Nötige zur richtigen Zeit. |
 | `bildspeicher.test.ts` | D1109: Geteilte Bilder liegen einmal auf der Karte, freigegebene kommen nach verlorenem Kontext wieder, nie gezeigte bleiben liegen, verlassene Bauwerke gehen und kommen; das Spiel baut das volle Geländenetz nicht. |
 | `speicherbuch.test.mjs` | D1109: Das Speicherbuch rechnet Texturen, Mipstufen, komprimierte Formate und Puffer auf das Byte und bucht Gelöschtes aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |

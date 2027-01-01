@@ -1,6 +1,7 @@
 /**
  * D919, D1102: die Auftragsgespräche — jeder Weg endet, die Zusage nimmt den richtigen Auftrag an, keines versperrt das
- * Ortsfenster. Die Rückkehr (Knoten `nach-…`, D1103) prüft `rueckkehrgespraeche.test.ts`.
+ * Ortsfenster. Die Rückkehr (Knoten `nach-…`, D1103) prüft `rueckkehrgespraeche.test.ts`, die Gespräche nach dem
+ * Flussvater (Knoten `sieg-…`, D1791) `siegesgespraeche.test.ts`.
  */
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -65,13 +66,16 @@ for (const neu of [false, true]) for (const [id, quest, geber, schon] of LISTE) 
     for (const w of s.lauf.antworten as Gespraechsantwort[]) geheFertig(antworte(d, w, { ...fertig, gedaechtnis: s.gedaechtnis }), tiefe + 1);
   };
   geheFertig(beginne(d, fertig), 0);
-  assert.deepEqual([...besucht].sort(), Object.keys(d.knoten).filter(k => k !== 'still' && !k.startsWith('nach-')).sort());
+  assert.deepEqual([...besucht].sort(), Object.keys(d.knoten).filter(k => k !== 'still' && !/^(nach|sieg)-/.test(k)).sort());
 
   const still = (z: Partial<Augenblick>) => assert.equal(beginne(d, lage(quest, z)).lauf!.knoten, 'still');
   // Wer einmal weggeht, bekommt beim nächsten Mal wieder das Fenster mit allen Aufträgen und dem Tausch.
   still({ gedaechtnis: beende({ ...a, gedaechtnis: beginne(d, a).gedaechtnis }).gedaechtnis });
   for (const l of ['gesperrt', 'angenommen', 'abgeholt'] as const) still({ auftrag: () => l });
-  if (schon.fragmente || schon.regenten) still({ welt: { ...WELT, ...schon } });
+  // Nach dem Flussvater kommt bei manchen zuerst einmal ein Gespräch `sieg-…` (D1791), danach das Fenster.
+  const danach = { welt: { ...WELT, ...schon } }, erst = beginne(d, lage(quest, danach));
+  if (erst.lauf!.knoten.startsWith('sieg-')) still({ ...danach, gedaechtnis: erst.gedaechtnis });
+  else if (schon.fragmente || schon.regenten) still(danach);
 });
 
 test('Der Wirt hat vor sechs zu, die Alte zählt bei Tag: nachts gilt das Ortsfenster', () => {
