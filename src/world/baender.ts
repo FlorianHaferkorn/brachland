@@ -1341,7 +1341,18 @@ export function baueWasserKachel(
  * D1314: Die Oberfläche des trüben, tiefen Beckenwassers für die Bildtiefe. Wasser schreibt sonst keine Tiefe, die Verdeckung in `Kontur.tsx` sah deshalb durch das
  * undurchsichtige Wasser in die Rinne und dunkelte sie mit harter Kante auf der Oberfläche ab. Sie reicht bis ans Ufer: Endete sie im Wasser, stünde dort eine Stufe, und die Verdeckung zeichnete sie nach.
  */
-export function baueBeckentiefe(feld: HoehenFeld): THREE.BufferGeometry | null { return beckenflaeche(feld, tiefe => tiefe > .05); }
+export function baueBeckentiefe(feld: HoehenFeld, /** D1788: auch der Bach hinter dem Wehr; die Verdeckung sah sonst durch den Schaum auf den Grund und zeichnete dort eine graue Fläche mit gerader Kante. */ talab = false): THREE.BufferGeometry | null {
+  const g = beckenflaeche(feld, tiefe => tiefe > .05), W = feld.staubecken?.plan.wehr; if (!g || !talab || !W) return g;
+  // Unter dem Holz fällt der Boden vom See her ab. Der Spiegel gilt dort so, wie er davor steht (wie `TALFALL` in `bandmaterial.ts`).
+  const X = feld.staubecken!.plan.damm.linie[0]![0], ecken: number[] = [], vor = 1.5, schritt = .5, m = (W.nord + W.sued) / 2;
+  const punkt = (x: number, z: number) => { const q = Math.max(x, X + vor), t = feld.wasserTiefe(q, z); return t > .05 ? [x, hoeheAufFlaeche(feld, q, z) + t, z] : null; };
+  for (let x = X + .5; x < X + 26; x += schritt) for (let z = m - 22; z < m + 22; z += schritt) {
+    const a = punkt(x, z), b = punkt(x, z + schritt), c = punkt(x + schritt, z), d = punkt(x + schritt, z + schritt);
+    if (a && b && c) ecken.push(...a, ...b, ...c); if (c && b && d) ecken.push(...c, ...b, ...d);
+  }
+  const ort = [...g.getAttribute('position').array, ...ecken], alt = g.getAttribute('senkbar'), neu = new THREE.BufferGeometry(); neu.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3));
+  if (alt) neu.setAttribute('senkbar', new THREE.Float32BufferAttribute([...alt.array, ...new Array(ecken.length / 3).fill(0)], 1)); g.dispose(); neu.computeBoundingSphere(); return neu;
+}
 
 /** D1360: Ab dieser Tiefe und Trübung lässt das Beckenwasser im Mittel 0,4 %, in der klarsten Schliere 1,3 % durch (Deckkraft in `bandmaterial.ts`). Flacher sähe man den Grund, der Gewinn wäre klein. */
 export const DECKEL = { ab: .6, trueb: .95 } as const;

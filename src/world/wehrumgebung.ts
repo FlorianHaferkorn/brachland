@@ -13,6 +13,8 @@ export interface Umgebungsplan {
   kiesbett: { umriss: readonly (readonly [number, number])[]; saum: number; nass: number };
   /** Kleine Steine ohne Trefferkörper: Anzahl, kleinste und grösste Breite in Metern. */
   steine: { zahl: number; von: number; bis: number };
+  /** Steine in den zwei Bacharmen: Höchstzahl, so weit ragen sie höchstens heraus, so viele breiter als 75 cm je Arm. Ohne Trefferkörper. */
+  wassersteine: { zahl: number; ueber: number; gross: number };
   /** Blöcke: Ort, Modell aus `VARIANTEN.findling`, Größe. */
   bloecke: readonly (readonly [x: number, z: number, variante: number, groesse: number])[];
   /** Angeschwemmtes Holz: Ort, Modell aus `VARIANTEN.totholz`, Drehung, Größe. */
@@ -65,6 +67,23 @@ export function wehrsteine(plan: Umgebungsplan, hoehe: (x: number, z: number) =>
     const bank = .5 + .5 * Math.sin(x * .8 + 1.3 * Math.sin(z * .9)); if (los > kiesanteil(plan, x, z) * (.35 + .65 * bank)) continue;
     const t = tiefe(x, z); if (t > hoch + .1) continue;
     aus.push({ art: 0, x, y: hoehe(x, z) - hoch * .25, z, winkel, breite, hoehe: hoch, tiefe: breite * schmal });
+  }
+  return aus;
+}
+/**
+ * Steine, die auf dem Bachgrund stehen und aus dem Wasser schauen. Wo es flach ist, liegen sie dicht, im Kolk unter den Strahlen stehen einzelne grosse Blöcke.
+ * Eigener Würfel: Die Steine im Kies bleiben, wo sie sind. Vor der Mitte der Felder steht kein grosser Block, dort führt nach dem Bruch der Weg durch. `achse`: x der Mauer.
+ */
+export function wassersteine(plan: Umgebungsplan, hoehe: (x: number, z: number) => number, tiefe: (x: number, z: number) => number, achse: number, felder: readonly number[]): SaumInstanz[] {
+  const w = mulberry(178_801), aus: SaumInstanz[] = [], { umriss } = plan.kiesbett, xs = umriss.map(p => p[0]), zs = umriss.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), { zahl, ueber, gross } = plan.wassersteine, grosse = [0, 0];
+  for (let i = 0; i < zahl * 60 && aus.length < zahl; i++) {
+    const x = x0 + w() * (x1 - x0), z = z0 + w() * (z1 - z0), los = w(), rag = .04 + ueber * w() ** 1.5, form = 1.05 + .6 * w(), winkel = w() * 6.28, schmal = .65 + .3 * w(), t = tiefe(x, z), ab = x - achse;
+    if (t < .04 || t > 1.3 || ab < 1.7 || kiesanteil(plan, x, z) < .1) continue;
+    const hoch = t + rag, breite = Math.max(.16, hoch * form), arm = z > (z0 + z1) / 2 ? 0 : 1; if (los > (t < .35 ? 1 : t < .7 ? .4 : .2)) continue;
+    if (breite > 1.25 || breite > .75 && (grosse[arm]! >= gross || felder.some(m => ab < 5 && Math.abs(z - m) < breite / 2 + .55))) continue;
+    if (aus.some(s => Math.hypot(s.x - x, s.z - z) < .46 * (s.breite + breite))) continue;
+    if (breite > .75) grosse[arm]!++;
+    aus.push({ art: 0, x, y: hoehe(x, z) - .05 * hoch, z, winkel, breite, hoehe: hoch * 1.05, tiefe: breite * schmal });
   }
   return aus;
 }

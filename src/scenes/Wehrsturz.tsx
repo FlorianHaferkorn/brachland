@@ -16,6 +16,20 @@ import { useSpielbild } from './spielbild.js';
 const RAUSCH = /* glsl */`
   float sH(vec2 p){ p = fract(p*vec2(.1031,.1030)); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
   float sN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(sH(i),sH(i+vec2(1.,0.)),f.x),mix(sH(i+vec2(0.,1.)),sH(i+vec2(1.,1.)),f.x),f.y); }`;
+/** D1788: Was hinter den Stämmen klemmt: Reisig in drei Richtungen, dazwischen Schlamm. Vorher eine glatte dunkle Platte. Reicht bis unter den Bach und verdeckt die gestreckte Bodenstufe. */
+function reisigstoff(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .95 });
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vReisig;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vReisig = (modelMatrix*vec4(position,1.)).zy;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vReisig;${RAUSCH}
+      // Ein Zug Ruten: Streifen quer zur Richtung, leicht krumm, nach Zufall unterbrochen. x: Rute, y: Helligkeit.
+      vec2 ruten(vec2 p, float w, float eng){ vec2 r = vec2(cos(w),sin(w)); float l = dot(p,r), q = dot(p,vec2(-r.y,r.x))*eng+.9*sN(vec2(l*1.3,w*9.)), i = floor(q), f = abs(fract(q)-.5)*2., los = sH(vec2(i,w*31.)); float da = smoothstep(.42,.5,sN(vec2(l*1.1+los*40.,i*7.3))); return vec2((1.-smoothstep(.35+.4*los,.5+.4*los,f))*da,(1.-.6*f*f)*(.45+.9*sH(vec2(i,w+3.)))); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 a = ruten(vReisig,.35,9.), b = ruten(vReisig+3.1,-.62,13.), c = ruten(vReisig+7.7,1.25,11.); float schlamm = sN(vReisig*3.1)*.6+sN(vReisig*9.)*.4; vec3 holz = vec3(.105,.078,.055);
+        diffuseColor.rgb = mix(vec3(.012,.010,.008),vec3(.034,.027,.020),schlamm); diffuseColor.rgb = mix(diffuseColor.rgb,holz*c.y*.5,c.x); diffuseColor.rgb = mix(diffuseColor.rgb,holz*b.y*.75,b.x); diffuseColor.rgb = mix(diffuseColor.rgb,holz*a.y,a.x); }`);
+  };
+  m.customProgramCacheKey = () => 'wehr-reisig-1788'; return m;
+}
 /** Höhe der Fläche: je Feld Zunge, Fuss und Wechselsprung, darum das gefüllte Kiesbett; vor der Welle liegt sie unter dem Boden. `art`: Weisswasser, Tempo. */
 const FLAECHE = (felder: readonly number[], weite: number) => /* glsl */`
   uniform vec4 sturzFeld[3]; uniform vec3 sturzAnteil, sturzWelle, sturzTal; uniform float sturzUhr;
@@ -106,8 +120,8 @@ export function Wehrsturz({ feld, sperren }: { feld: HoehenFeld; sperren: readon
     const gischt = new THREE.Mesh(b, gischtstoff(X, W.felder, W.weite, werte)); gischt.name = 'Wehr Gischt'; gischt.renderOrder = 4;
     const gruppe = new THREE.Group(); gruppe.name = 'Wehrsturz'; gruppe.add(flaeche, gischt); for (const n of [flaeche, gischt]) { n.frustumCulled = false; n.matrixAutoUpdate = false; } gruppe.visible = false;
     // Bis zum Bruch hält ein Pfropf aus Schlamm und Reisig hinter den Stämmen den See; der Durchlass des Flussvaters hat seinen eigenen.
-    const pfropf = new THREE.MeshStandardMaterial({ color: '#1d1711', roughness: 1 }), kasten = new THREE.BoxGeometry(.3, STURZ.sohle + .12, W.weite), mitte = [...W.felder].sort((a, b) => a - b)[1];
-    const stopfen = W.felder.map((z, i) => { const n = new THREE.Mesh(kasten, pfropf); n.name = `Wehr Pfropf ${i}`; n.position.set(X + .2, S - STURZ.sohle / 2 + .04, z); n.visible = z !== mitte; return n; }), alles = new THREE.Group(); alles.name = 'Wehrsturz ganz'; alles.add(gruppe, ...stopfen);
+    const pfropf = reisigstoff(), hoch = S - STURZ.bett + .32, kasten = new THREE.BoxGeometry(.3, hoch, W.weite), mitte = [...W.felder].sort((a, b) => a - b)[1];
+    const stopfen = W.felder.map((z, i) => { const n = new THREE.Mesh(kasten, pfropf); n.name = `Wehr Pfropf ${i}`; n.position.set(X + .2, S + .1 - hoch / 2, z); n.visible = z !== mitte; return n; }), alles = new THREE.Group(); alles.name = 'Wehrsturz ganz'; alles.add(gruppe, ...stopfen);
     return { alles, gruppe, werte, flaeche, gischt, stopfen, kasten, pfropf, mitte };
   }, [feld, W, S, X]);
   useEffect(() => () => { for (const n of [satz.flaeche, satz.gischt]) { n.geometry.dispose(); n.material.dispose(); } satz.kasten.dispose(); satz.pfropf.dispose(); }, [satz]);

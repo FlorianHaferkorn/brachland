@@ -149,7 +149,7 @@ import { haengeNebelEin } from './nebel.js';
 import { baueRoehricht } from '../world/roehricht.js';
 import { baueWehrsaum } from '../world/wehrsaum.js';
 import { baueSteinsaum } from '../world/lesesteine.js';
-import { baueUferholz } from '../world/uferholz.js';
+import { baueUferholz, inWehrmauer } from '../world/uferholz.js';
 import { holzkontakt, treibholz, treibholzSperren, treibschritt, type Treibstamm } from '../world/treibholz.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
@@ -4822,7 +4822,7 @@ function FlutholzScans({ feld, holz }: { feld: HoehenFeld; holz: readonly Treibs
 }
 
 function Uferholz({feld,baeche}: { feld: HoehenFeld; baeche: Bandsatz['baeche'] }) {
-  const holz = useMemo(()=>baueUferholz(feld,baeche,WEHRZIEL_AN ? huettenplatz(feld) : undefined),[feld,baeche]);
+  const holz = useMemo(()=>baueUferholz(feld,baeche,WEHRZIEL_AN ? huettenplatz(feld) : undefined,WEHRZIEL_AN ? inWehrmauer(feld) : undefined),[feld,baeche]);
   useEffect(()=>()=>holz.entsorge(),[holz]);
   useFrame(({camera})=>holz.aktualisiere(camera.position.x,camera.position.z),.75);
   return <primitive object={holz.netz} />;
@@ -8382,7 +8382,7 @@ export function RegionsSzene({
   /** D1313: Im Staubecken ist die feine Fassung so gross wie im Zielbild. */
   /** D1314: unsichtbare Oberfläche des trüben Beckens, nur für die Bildtiefe; zuletzt gezeichnet, von unten nicht da. */
   const beckentiefe = useMemo(() => {
-    const g = baueBeckentiefe(feld); if (!g) return null;
+    const g = baueBeckentiefe(feld, WEHRZIEL_AN); if (!g) return null;
     const netz = new THREE.Mesh(senke ? senkePegel(g, senke) : g, flutfallMaterial(new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true })));
     netz.name = 'Beckentiefe'; netz.renderOrder = 6; netz.raycast = () => {}; return netz;
   }, [feld, senke]);

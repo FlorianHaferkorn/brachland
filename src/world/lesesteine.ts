@@ -7,7 +7,7 @@ import type { Bandsatz } from './baender.js';
 import { mulberry, type PropInstanz } from './props.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { WEHRZIEL_AN } from './echt.js';
-import { wehrsteine } from './wehrumgebung.js';
+import { wassersteine, wehrsteine } from './wehrumgebung.js';
 
 export interface SaumInstanz {
   art: number;
@@ -65,6 +65,7 @@ export function lesesteine(props: readonly PropInstanz[], feld: HoehenFeld, baec
   }
   const umgebung = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
   if (umgebung) for (const s of wehrsteine(umgebung, (x, z) => hoeheAufFlaeche(feld, x, z), feld.wasserTiefe)) setze(s);   // D1788
+  if (umgebung) for (const s of wassersteine(umgebung, (x, z) => hoeheAufFlaeche(feld, x, z), feld.wasserTiefe, feld.staubecken!.plan.damm.linie[0]![0], feld.staubecken!.plan.wehr!.felder)) setze(s);
   if (baeche)
     for (const teile of baeche.values())
       for (const b of teile) {

@@ -7,7 +7,7 @@ import { Matrix4, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&wehrziel=1&welslang=1'), configurable: true });
 const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { endhoehe, treibholz, treibholzSperren, treibplatte } = await import('../src/world/treibholz.js'), { baueWehr } = await import('../src/world/wehrbau.js');
-const { baueWehrziel, schuetzwinde, Zielnetz } = await import('../src/world/wehrziel.js'), { welslager, WELSFELD } = await import('../src/world/welslang.js'), { lade } = await import('./tierlader.js'), { landschaftsStrauchGeometrie } = await import('../src/world/hofstrauch.js'), { STRAUCH_BEGINN, STRAUCHARTEN } = await import('../src/world/straucharten.js');
+const { AUSTRITT, baueWehrziel, schuetzwinde, Zielnetz } = await import('../src/world/wehrziel.js'), { welslager, WELSFELD } = await import('../src/world/welslang.js'), { lade } = await import('./tierlader.js'), { landschaftsStrauchGeometrie } = await import('../src/world/hofstrauch.js'), { STRAUCH_BEGINN, STRAUCHARTEN } = await import('../src/world/straucharten.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, W = becken.plan.wehr!, Z = W.ziel!, X = becken.plan.damm.linie[0]![0], halb = W.weite / 2, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
 const ziel = baueWehrziel(feld)!, alt = baueWehr(feld)!, mitte = [...W.felder].sort((a, b) => a - b)[1]!, decke = S + Z.steg + .28;
@@ -58,10 +58,33 @@ test('Mittleres Feld frei für den Flussvater: Tafel über seinem Rücken, unter
   for (const p of [...beton, ...stahl]) if (Math.abs(p.z - mitte) < 2.59 && p.y > S + .3) assert(p.y > ziel.unterkante(p.z) - .01, `Etwas hängt ins Feld: ${p.x.toFixed(2)}/${p.y.toFixed(2)}/${p.z.toFixed(2)}`);
 });
 
-test('Strahlen treten nur hinten aus, unter dem Spiegel, und enden am Bett; nach dem Auslaufen liegt jeder Austritt trocken', () => {
-  assert(ziel.strahl.length >= 8); const rest = S - becken.plan.auslauf!.tiefe;
-  for (const { von, nach } of ziel.strahl) { assert(von[0] > W.dick / 2 && nach[0] > von[0]); assert(von[1] < S - .2 && von[1] > rest, `Austritt ${von[1]}`); assert(Math.abs(nach[1] - boden(X + nach[0], nach[2])) < .01); assert(Math.abs(von[2] - mitte) > halb); }
-  const p = ziel.strahlen.getAttribute('position'); for (let i = 0; i < p.count; i++) assert(p.getX(i) > X + W.dick / 2);
+test('Strahlen: Tempo aus der Wasserhöhe, Austritt in einer Lücke, freie Bahn bis auf Bach oder Kies; nach dem Auslaufen liegt jeder Austritt trocken', () => {
+  assert(ziel.strahl.length >= 24 && ziel.strahl.length < 70); const rest = S - becken.plan.auslauf!.tiefe, staemme = treibholz(feld, WELSFELD, true).filter(h => h.bricht && (h.art === 'bruch' || h.art === 'moder'));
+  for (const { von, nach, v, zeit } of ziel.strahl) {
+    assert(von[0] > .35 && nach[0] > von[0] + .5); assert(von[1] < S - .2 && von[1] > rest, `Austritt ${von[1]}`); assert(Math.abs(von[2] - mitte) > halb && Math.abs(nach[2] - mitte) > halb);
+    assert(Math.abs(Math.hypot(...v) - AUSTRITT * Math.sqrt(2 * 9.81 * (S - von[1]))) < 1e-9, 'Torricelli mit Beiwert');
+    const g = boden(X + nach[0], nach[2]), t = feld.wasserTiefe(X + nach[0], nach[2]); assert(nach[1] > g - .12 && nach[1] < g + t + .03, `endet bei ${nach[1]}, Boden ${g}, Wasser ${t}`);
+    for (let u = 0; u < zeit; u += .03) { const p = [X + von[0] + v[0] * u, von[1] + v[1] * u - 4.905 * u * u, von[2] + v[2] * u]; for (const h of staemme) { const d = h.b.map((q, i) => q - h.a[i]!), k = Math.max(0, Math.min(1, d.reduce((s, q, i) => s + q * (p[i]! - h.a[i]!), 0) / d.reduce((s, q) => s + q * q, 0))); assert(Math.hypot(...d.map((q, i) => p[i]! - h.a[i]! - q * k)) > h.r, 'Ein Strahl schneidet einen Stamm'); } }
+  }
+  // Je Feld liegen die Austritte verschieden hoch, und tiefe springen schneller heraus.
+  for (const m of W.felder) if (m !== mitte) { const y = ziel.strahl.filter(s => Math.abs(s.von[2] - m) < halb).map(s => s.von[1]); assert(new Set(y.map(q => q.toFixed(2))).size >= 8 && Math.max(...y) - Math.min(...y) > .8, `Feld ${m}`); }
+  const p = ziel.strahlen.getAttribute('position'); for (let i = 0; i < p.count; i++) assert(p.getX(i) > X + .35); assert(p.count / 3 < 1100, `${p.count / 3} Dreiecke`);
+});
+
+test('Stämme kreuz und quer: jeder liegt auf, keiner steckt in Pfeiler, Führung oder Tafel; in der Mauer bleibt kein altes Holz', async () => {
+  const neu = treibholz(feld, WELSFELD, true).filter(h => h.bricht), staemme = neu.filter(h => h.art === 'bruch' || h.art === 'moder'), teller = neu.filter(h => h.art === 'wurzel'), punkt = (h: (typeof neu)[number], t: number) => h.a.map((v, i) => v + (h.b[i]! - v) * t) as [number, number, number];
+  const abstand = (a: (typeof neu)[number], b: (typeof neu)[number]) => { let d = Infinity; for (let i = 0; i <= 40; i++) for (let k = 0; k <= 40; k++) { const p = punkt(a, i / 40), q = punkt(b, k / 40); d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])); } return d; };
+  assert(teller.length >= 4); assert(staemme.filter(h => Math.abs(h.a[1] - h.b[1]) > .2 * Math.abs(h.a[2] - h.b[2])).length > staemme.length / 2, 'Die meisten liegen schräg');
+  for (const h of staemme) {
+    const m = W.felder[h.bricht!.feld]!, schraeg = Math.abs(h.a[1] - h.b[1]) / Math.hypot(h.a[0] - h.b[0], h.a[1] - h.b[1], h.a[2] - h.b[2]); let halt = 0;
+    for (const p of [h.a, h.b]) { const wange = halb - Math.abs(p[2] - m) - h.r * schraeg; assert(wange > -.02, `Stamm ragt ${wange} m in die Wange`); assert(p[0] - h.r > X + .3, 'Stamm steckt in Führung, Pfropf oder Tafel'); if (wange < .1 || p[1] - h.r < boden(p[0], p[2]) + .15) halt++; }
+    for (const n of neu) if (n !== h && n.bricht !== h.bricht && (n.art !== 'ast' && n.art !== 'stab')) { const d = h.r + (n.art === 'wurzel' ? n.r * .6 : n.r) - abstand(h, n); if (d > -.06) halt++; if (n.art !== 'wurzel') assert(d < .21, `Zwei Stämme stecken ${d.toFixed(2)} m ineinander`); }
+    if (teller.some(n => n.bricht === h.bricht)) halt++; // Der Teller stützt sein Ende.
+    assert(halt >= 2, `Stamm schwebt: ${h.a.map(v => v.toFixed(1))} → ${h.b.map(v => v.toFixed(1))}`);
+  }
+  for (const h of teller) { const m = W.felder[h.bricht!.feld]!, z = (h.a[2] + h.b[2]) / 2; assert(halb - Math.abs(z - m) > h.r, 'Wurzelteller steckt im Pfeiler'); assert(Math.min(h.a[0], h.b[0]) - h.r > X + .4); }
+  const { uferholzLagen, inWehrmauer } = await import('../src/world/uferholz.js'), { zerlegeBaender } = await import('../src/world/baender.js'), fort = inWehrmauer(feld)!, alle = uferholzLagen(feld, zerlegeBaender(welt, feld).baeche).flatMap(g => g.teile.map(t => t.matrix));
+  const raus = alle.filter(fort); assert(raus.length > 20 && raus.length < alle.length / 2, `${raus.length} von ${alle.length}`); assert(raus.every(q => Math.abs(q.elements[12]! - X) < 5 && q.elements[14]! > W.nord - 2 && q.elements[14]! < W.sued + 2));
 });
 
 test('Winde: ein Stammstück, dreimal aufgestellt, in der Mitte gesackt; Aufwand bleibt klein', () => {

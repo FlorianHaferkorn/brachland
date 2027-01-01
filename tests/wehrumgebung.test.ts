@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&wehrziel=1&welslang=1'), configurable: true });
 const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { treibholz } = await import('../src/world/treibholz.js'), { mitWehr } = await import('../src/world/staubecken.js');
-const { kiesanteil, wehrbestand, wehrsteine } = await import('../src/world/wehrumgebung.js'), { propsWieSzene } = await import('../src/world/szenenprops.js'), { baueTerrain } = await import('../src/world/terrain.js'), { WELSFELD } = await import('../src/world/welslang.js'), { FELDSTROM } = await import('../src/world/flutpegel.js');
+const { kiesanteil, wassersteine, wehrbestand, wehrsteine } = await import('../src/world/wehrumgebung.js'), { propsWieSzene } = await import('../src/world/szenenprops.js'), { baueTerrain } = await import('../src/world/terrain.js'), { WELSFELD } = await import('../src/world/welslang.js'), { FELDSTROM } = await import('../src/world/flutpegel.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt), roh = JSON.parse(readFileSync('content/staubecken.json', 'utf8'));
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, W = becken.plan.wehr!, Z = W.ziel!, P = Z.umgebung, X = becken.plan.damm.linie[0]![0], boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
 
@@ -18,6 +18,9 @@ test('Genau die benannten Bäume fallen weg, Blöcke und Holz kommen dazu, sonst
 test('Kies endet vor Straße und Hütte, Steine liegen nur im Kies', () => {
   for (const [x, z] of [[1103, 869], [1091, 872], [1111, 852], [1114, 863], [1087, 845]]) assert.equal(kiesanteil(P, x!, z!), 0, `${x}/${z}`); assert(kiesanteil(P, 1096, 858) > .9);
   const st = wehrsteine(P, boden, feld.wasserTiefe); assert(st.length > 300); assert.deepEqual(st.length, wehrsteine(P, boden, feld.wasserTiefe).length);
+  // Im Bach stehen sie auf dem Grund und schauen heraus; wo nach dem Bruch der Weg durch die Felder führt, steht kein grosser.
+  const nass = wassersteine(P, boden, feld.wasserTiefe, X, W.felder); assert(nass.length > 120 && nass.length <= P.wassersteine.zahl);
+  for (const s of nass) { const g = boden(s.x, s.z), spiegel = g + feld.wasserTiefe(s.x, s.z), oben = s.y + s.hoehe; assert(s.y <= g && oben > spiegel && oben < spiegel + P.wassersteine.ueber + .1, `${s.x}/${s.z}: ${oben - spiegel}`); assert(s.breite <= 1.25); if (s.breite > .75 && s.x < X + 5) assert(W.felder.every(m => Math.abs(s.z - m) > s.breite / 2 + .5)); }
 });
 test('Was in den äusseren Feldern klemmt, bricht mit ihnen; Verhau und Treibholz nicht', () => {
   const holz = treibholz(feld, WELSFELD, true), b = holz.filter(h => h.bricht); assert(b.length > 60); assert.equal(FELDSTROM.length, 3);
