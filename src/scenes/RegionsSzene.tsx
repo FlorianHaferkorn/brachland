@@ -156,7 +156,7 @@ import { durchlassstrom } from '../world/durchlass.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueWehr } from '../world/wehrbau.js';
 import { baueWehrziel } from '../world/wehrziel.js';
-import { ohneSchub, soganteil, sturzschub, zieheWasser } from '../world/wehrsturz.js';
+import { hangfest, ohneSchub, soganteil, sturzschub, zieheWasser } from '../world/wehrsturz.js';
 import { LAUF } from '../world/durchfluss.js';
 import { Wehrsturz } from './Wehrsturz.js';
 import { setzeWehrstimmung } from '../world/wehrstimmung.js';
@@ -5993,7 +5993,9 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
         sog.current.x = sog.current.z = 0;
         if (schub) { eigenX = dx / dt; eigenZ = dz / dt; schubX = schub[0]; schubZ = schub[1]; dx += schub[0] * dt; dz += schub[1] * dt; }
       } else {
-        zieheWasser(sog.current, g, SOG, schub, dt); sogX = sog.current.x * dt; sogZ = sog.current.z * dt;
+        zieheWasser(sog.current, g, SOG, schub, dt);
+        if (amBoden && !klettert.current && !schwimmt) hangfest(sog.current, trittflaeche(feld).hoehe, p.x, p.z, TAST_WEITE, grenze);
+        sogX = sog.current.x * dt; sogZ = sog.current.z * dt;
         // Die Watbremse des Durchlasses läuft mit demselben Anteil aus.
         const eigen = Math.hypot(dx, dz), hoechstens = (tempo + ((schwimmt ? SCHWIMMEN_TEMPO : WATEN_TEMPO) - tempo) * g) * dt;
         if (g && eigen > hoechstens) { dx *= hoechstens / eigen; dz *= hoechstens / eigen; }
