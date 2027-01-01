@@ -55,7 +55,7 @@ function nachZielbild(s: { vertexShader: string; fragmentShader: string }, spieg
   s.vertexShader = s.vertexShader.replace('varying vec3 vWehr, vWehrN;', 'varying vec3 vWehr, vWehrN; attribute float bruch; varying float vBruch;').replace('vWehrN = normal;', 'vWehrN = normal; vBruch = bruch;');
   setze('(.80+.36*gross)*(1.-.22*fuge)', '(.80+.36*gross)');
   // Die Fotokarte trägt Tafelfugen, die sich wie Blöcke lesen: dunkler als ihr Mittel wird nichts.
-  setze('#include <map_fragment>', 'diffuseColor.rgb *= max(texture2D(map, vMapUv, 2.).rgb, texture2D(map, vMapUv, 12.).rgb*.94);');
+  setze('#include <map_fragment>', 'diffuseColor.rgb *= max(texture2D(map, vMapUv, 2.).rgb, vec3(0.273, 0.261, 0.230));'); // 0,94 × Mittel der Karte, ein Zugriff wie zuvor
   setze('varying vec3 vWehr, vWehrN;', `varying vec3 vWehr, vWehrN; varying float vBruch;
 vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(float(x),float(y),float(z)),q=i+g; float n=dot(q,vec3(1.,57.,113.)); vec3 o=fract(sin(vec3(n,n+17.3,n+41.7))*43758.5453); float d=length(g+o*.8+.1-f); if(d<a){ b=a; a=d; k=o.x; } else if(d<b) b=d; } return vec2(b-a,k); }`);
   setze('float alge = smoothstep(.55+.5*gross,-.1,h)*smoothstep(-5.,-.4,h);', `float hinten = smoothstep(-.3,.9,vWehr.x-${achse.toFixed(2)}), moosig = step(2.5,vBruch), fluss = step(1.5,vBruch)*(1.-moosig), roh = clamp(vBruch,0.,1.)*(1.-fluss)*(1.-moosig);

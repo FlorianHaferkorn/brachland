@@ -556,6 +556,7 @@ owns: *.ts, *.tsx
 | `world/wehrsturz.ts` | D1788: Hydraulik des Sturzbachs aus dem Abfluss je Feld: Grenztiefe, Tempo am Fuß, Wechselsprung, Wassertiefe im Kiesbett, Welle talab, Schub auf die Figur, Fahrt der losgerissenen Stämme; ohne three.js |
 | `world/wehrumgebung.ts` | D1788: Kiesbett, Steine, Blöcke und Treibholz hinter dem Wehr und die Bäume, die den Blick darauf verstellen; Werte in `content/staubecken.json` `flut.wehr.ziel.umgebung` |
 | `world/wehrkammer.ts` | D1808: Netze und Blicke für Hütte innen, Vorraum mit Stahltür und Kammer (3,6 × 3,2 × 2,10 m) samt Stahltreppe mit zwölf Steigungen |
+| `world/wehrhaufen.ts` | D1788 (`?flut=1&wehrziel=1`): verkeilter Treibholzhaufen vor den Schützblechen der äußeren Felder, auf der Seeseite; Teile kommen in die Netze des Flutholzes, ohne Trefferkörper und ohne Wirkung auf die Strahlen. |
 | `world/wehrhuette.ts` | D1786 (`?flut=1&wehrziel=1`): kleines Schieberhaus statt des amtlichen Hauses: Netze, eigene Trefferkörper, Podest und Treppe, freies Wasser vor der Tür. Maße in `content/staubecken.json` `flut.wehr.ziel.huette` |
 | `world/wehrschilder.ts` | D1786: Blechtafel, Fischzählung in Handschrift, Industriebildschirm mit Leuchtdioden und die blaue Welle der VERIDIA als gezeichnete Stammstücke; Wortlaut aus Fundtext und Ortstexten |
 | `world/welslang.ts` | D1781: Ursprung des langen Flussvaters im mittleren Durchlass und Sperrkreise entlang seines Leibs |
