@@ -12,6 +12,7 @@ import { formeGesicht } from '../spieler/gesichtsform.js';
 import { straehnenBereit } from '../spieler/straehnen.js';
 import { haltungFuer } from '../spieler/koerpermass.js';
 import { entwurf, massstab, mitVorlage } from '../spieler/figurenwahl.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import daten from '../../content/figurenwahl.json';
 
 /** Zwischen Suspense und dem ersten Zeichnen kann die jeweils andere Leinwand
@@ -127,7 +128,7 @@ function Bildfolge({ wahl, reihe }: { wahl: HeldWahl; reihe: boolean }) {
 }
 
 export const Figurenbilder = memo(function Figurenbilder({ wahl, reihe = false }: { wahl: HeldWahl; reihe?: boolean }) {
-  return <Canvas frameloop="demand" dpr={[1, 2]} gl={{ alpha: true, toneMappingExposure: 2.4 }}>
+  return <Canvas frameloop="demand" dpr={[1, 2]} gl={{ ...glPruefung(), alpha: true, toneMappingExposure: 2.4 }}>
     <hemisphereLight args={['#e3e5e3', '#77716a', 1.05]} />
     <directionalLight position={[2, 2.9, -3.5]} intensity={1.75} color="#fff4e8" />
     <directionalLight position={[-2, 2.5, 2.4]} intensity={.8} color="#dbe5e8" />

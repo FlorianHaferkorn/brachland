@@ -471,6 +471,7 @@ owns: *.test.ts
 | `klippensuche.test.ts` | D1806 · Die Klippensuche lässt Felder aus: dieselben Wände wie die alte Suche auf 60 erfundenen Hängen und in den drei Gebieten, dieselbe Bodenhöhe auf Ecke, Kante und Fläche. → `../src/world/klippen.ts`, `../src/world/lod.ts` |
 | `bodenabfragen.test.ts` | D1806 · Wegetest, Haustest, Bodenhöhe am Haus und Torweg am Werkstatthof rechnen weniger: in den drei Gebieten Bit für Bit wie die langsame Rechnung über alle Wege und Häuser. → `../src/world/props.ts`, `../src/world/hausplanum.ts`, `../src/world/dorfwiese.ts` |
 | `mastvorlagen.test.ts` | D1806 · Masten und Laternen je Form einmal gebaut, je Kachel kopiert: gleiche Form, eigene Puffer, auch nach dem Freigeben. → `../src/world/strassenmobiliar.ts` |
+| `shaderpruefung.test.ts` | D1806 · Fehlerprüfung der Shader fällt nur ausgeliefert und nur mit `?shaderpruefung=0` weg, dann an jeder Leinwand. → `../src/world/shaderpruefung.ts` |
 | `buendel.test.ts` | D911: Bündel beim Tod: liegen lassen, aufheben, vom Befall getragen, 3.000 Zufallsschritte ohne Verlust, Speicherrunde. → `../src/spiel/buendel.ts` |
 | `funde.test.ts` | D915: Funde bei den Fundstücken, Eichsiegel in der Marke, alte Stände |
 | `fundwaffen.test.ts` | D912: Start nur mit der Klinge, Axt am Bruch trocken und zu Fuß erreichbar, abseits des Lagers, Saufeder vom Förster, geschärfte Waffen alter Stände bleiben. → `../src/spiel/fundwaffen.ts` |

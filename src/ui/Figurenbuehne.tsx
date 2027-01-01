@@ -25,6 +25,7 @@ import { ladeTalaufnahme, talbild } from '../world/stubental.js';
 import { BALLEN, heustapel, milchkanne, strohstreu } from './buehnengeraet.js';
 import { groesse } from '../../content/figurenwahl.json';
 import { loeseVorschau, useVorschauBereit } from './Figurenbilder.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import { ausschnitt, kamerafahrt, type Blick } from './buehnenkamera.js';
 
 type Licht = 'Morgen' | 'Tag' | 'Dämmerung' | 'Innenraum';
@@ -341,7 +342,7 @@ function Stadel({ licht }: Pick<Vorgabe, 'licht'>) {
 }
 
 export function Figurenbuehne({ wahl, gruppe, licht, blick }: Vorgabe) {
-  return <Canvas flat shadows="percentage" dpr={[1, 2]} gl={{ antialias: false }}>
+  return <Canvas flat shadows="percentage" dpr={[1, 2]} gl={{ ...glPruefung(), antialias: false }}>
     <Kamera wahl={wahl} gruppe={gruppe} blick={blick} />
     <Stadel licht={licht} />
     <Suspense fallback={null}><Figur wahl={wahl} /></Suspense>

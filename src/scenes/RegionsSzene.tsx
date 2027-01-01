@@ -269,6 +269,7 @@ import { Regenschutz } from '../world/regenschutz.js';
 import { Regenfall } from './Regenfall.js';
 import { tierwasser, type Spiegel } from '../world/tierwasser.js';
 import { ProgrammwacheAmBild } from './Programmwache.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import { PROGRAMMWACHE_AN, programmwache } from '../world/programmwache.js';
 import { GELENKARTEN, Gelenktier, Tiervorlauf, tiervorlauf } from './Gelenktier.js';
 import { baueTragehaltung } from '../spieler/tragehaltung.js';
@@ -8511,7 +8512,7 @@ export function RegionsSzene({
       dpr={LOOK_FELS_DICHTE !== null ? LOOK_FELS_DICHTE : [1, qualitaet.dpr]}
       camera={{ fov: 55, near: 0.2, far: KAMERA_FERN, position: [0, GROESSE.kameraHoehe, GROESSE.kameraAbstand] }}
       // Die Rast speichert auch bei stehendem Bild. Nur dann den letzten Zeichenpuffer erhalten.
-      gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance',
+      gl={{ ...glPruefung(), antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance',
         ...(OBERFLAECHE && { preserveDrawingBuffer: true }) }}
     >
       <Pausenuhr />
