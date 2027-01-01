@@ -215,7 +215,7 @@
               "tut": "Er schaut nicht auf."
             },
             {
-              "sagt": "Lesen Sie die Liste neben der Tür am Wehr, bevor Sie zu ihm gehen."
+              "sagt": "Lies die Liste neben der Tür am Wehr, bevor du zu ihm gehst."
             }
           ]
         }
@@ -250,7 +250,7 @@
       ],
       "antworten": [
         {
-          "text": "„Soll ich Ihnen helfen?“",
+          "text": "„Soll ich dir helfen?“",
           "nach": "s1-helfen"
         },
         {
@@ -349,7 +349,7 @@
       ],
       "antworten": [
         {
-          "text": "„Dann kennen Sie die Alte am Zaun.“",
+          "text": "„Dann kennst du die Alte am Zaun.“",
           "wenn": [
             {
               "art": "nicht",
@@ -371,7 +371,7 @@
           "nach": "alte"
         },
         {
-          "text": "„Und das ist Ihnen egal?“",
+          "text": "„Und das ist dir egal?“",
           "nach": "s1-egal"
         }
       ]
@@ -453,7 +453,7 @@
           "nach": "s1-weg"
         },
         {
-          "text": "„Und was machen Sie jetzt?“",
+          "text": "„Und was machst du jetzt?“",
           "nach": "s1-jetzt"
         }
       ]
@@ -519,7 +519,7 @@
       ],
       "antworten": [
         {
-          "text": "„Gehen Sie sie doch besuchen.“",
+          "text": "„Geh sie doch besuchen.“",
           "nach": "alte-besuch"
         },
         {
@@ -543,7 +543,7 @@
       ],
       "antworten": [
         {
-          "text": "„Gehen Sie sie doch besuchen.“",
+          "text": "„Geh sie doch besuchen.“",
           "nach": "alte-besuch"
         },
         {
@@ -577,14 +577,14 @@
               "sagt": "Hier verwandelt der Pilz die Tiere schneller als oben."
             },
             {
-              "sagt": "Fassen Sie da unten nichts an, was noch wächst."
+              "sagt": "Fass da unten nichts an, was noch wächst."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Ist Ihnen nicht kalt?“",
+          "text": "„Ist dir nicht kalt?“",
           "nach": "s2-kalt"
         },
         {
@@ -634,7 +634,7 @@
           "nach": "s2-fertig"
         },
         {
-          "text": "„Bleiben Sie nicht zu lange drin.“",
+          "text": "„Bleib nicht zu lange drin.“",
           "nach": "ende"
         }
       ]
@@ -723,7 +723,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Warten Sie, nicht hineinsteigen! Jetzt sind gerade alle da."
+              "sagt": "Wart, nicht hineinsteigen! Jetzt sind gerade alle da."
             }
           ]
         }
@@ -735,7 +735,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er hebt die Hand, dass Sie stehen bleiben, und zählt weiter."
+              "tut": "Er hebt die Hand, dass du stehen bleibst, und zählt weiter."
             }
           ]
         }
@@ -782,7 +782,7 @@
           "nach": "s3-viele"
         },
         {
-          "text": "„Kennen Sie die Alte am Zaun?“",
+          "text": "„Kennst du die Alte am Zaun?“",
           "wenn": [
             {
               "art": "nicht",
@@ -813,7 +813,7 @@
               "sagt": "Mit reinem Saatgut, reinem Wasser und dem Katalysator. Die Frau am Werkstor hat ein Handbuch, da steht es drin."
             },
             {
-              "sagt": "Fragen Sie sie aber nicht nach ihren Pumpen, sonst kommen Sie heute nicht mehr weiter."
+              "sagt": "Frag sie aber nicht nach ihren Pumpen, sonst kommst du heute nicht mehr weiter."
             }
           ]
         }
@@ -824,7 +824,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Mir wäre lieber, Sie gehen vorbei. Aber jetzt sind Sie halt schon da."
+              "sagt": "Mir wäre lieber, du gehst vorbei. Aber jetzt bist du halt schon da."
             }
           ]
         }
@@ -873,7 +873,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Haben Sie da einen hellen liegen sehen? Ungefähr so groß. Der war von gestern."
+              "sagt": "Hast du da einen hellen liegen sehen? Ungefähr so groß. Der war von gestern."
             }
           ]
         }
@@ -923,10 +923,10 @@
               "tut": "Er steht auf der Wehrkrone, unter ihm ist der Stau leer. Die Kiesel hat er alle hinuntergeworfen."
             },
             {
-              "sagt": "Aus dem Tal ist der Pilz fort. Jetzt sitzt er bloß noch in Ihrer Klammer."
+              "sagt": "Aus dem Tal ist der Pilz fort. Jetzt sitzt er bloß noch in deiner Klammer."
             },
             {
-              "tut": "Dabei schaut er auf Ihren Arm."
+              "tut": "Dabei schaut er auf deinen Arm."
             }
           ]
         }
@@ -937,7 +937,7 @@
           "nach": "s4-was"
         },
         {
-          "text": "„Warum haben Sie die Kiesel weggeworfen?“",
+          "text": "„Warum hast du die Kiesel weggeworfen?“",
           "nach": "s4-kiesel"
         },
         {
@@ -951,7 +951,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dass er auch in Sie hineinwächst. Der hört ja nicht bei den Tieren auf."
+              "sagt": "Dass er auch in dich hineinwächst. Der hört ja nicht bei den Tieren auf."
             },
             {
               "sagt": "Mein Vater hat auch so eine Klammer am Arm gehabt. Am Anfang juckt es, hat er gesagt."
@@ -1011,7 +1011,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Im Fahlmoos sitzt eine Bekannte von mir, die zählt Eier. Sagen Sie ihr einen Gruß."
+              "sagt": "Im Fahlmoos sitzt eine Bekannte von mir, die zählt Eier. Sag ihr einen Gruß."
             },
             {
               "sagt": "Aber leise. Die mag es nicht, wenn einer trampelt."
@@ -1057,10 +1057,10 @@
               "tut": "Er sitzt auf der Kirchenstufe und hat das Heft zugeklappt."
             },
             {
-              "sagt": "Für jedes Tier, das Sie getötet oder geheilt haben, lege ich eine Schraube in den Opferstock. Jetzt geht der Deckel nicht mehr zu."
+              "sagt": "Für jedes Tier, das du getötet oder geheilt hast, lege ich eine Schraube in den Opferstock. Jetzt geht der Deckel nicht mehr zu."
             },
             {
-              "sagt": "Ich weiß schon, dass Sie es gut meinen. Aber lassen Sie einmal eins in Ruhe."
+              "sagt": "Ich weiß schon, dass du es gut meinst. Aber lass einmal eins in Ruhe."
             },
             {
               "tut": "Dann schaut er hinunter aufs Moos."
@@ -1070,7 +1070,7 @@
       ],
       "antworten": [
         {
-          "text": "„Warum heben Sie die Schrauben auf?“",
+          "text": "„Warum hebst du die Schrauben auf?“",
           "nach": "s5-schrauben"
         },
         {
@@ -1102,7 +1102,7 @@
               "sagt": "Ja, das Tal schon."
             },
             {
-              "sagt": "Aber Sie waren halt überall. Oben am Hang ist jeden Abend ein Fuchs gegangen, ein gesunder. Der kommt jetzt auch nicht mehr."
+              "sagt": "Aber du warst halt überall. Oben am Hang ist jeden Abend ein Fuchs gegangen, ein gesunder. Der kommt jetzt auch nicht mehr."
             }
           ]
         }
@@ -1158,10 +1158,10 @@
           "0": {
             "zeilen": {
               "0": {
-                "sagt": "Die Magd hat Saatgut. Der Wirt hat noch ein Glas Quellwasser von vor dem Stau. Und beim Wart im Steinbruch kriegen Sie den Katalysator V3."
+                "sagt": "Die Magd hat Saatgut. Der Wirt hat noch ein Glas Quellwasser von vor dem Stau. Und beim Wart im Steinbruch kriegst du den Katalysator V3."
               },
               "1": {
-                "sagt": "Die Frau am Werkstor hat ein Handbuch. Fragen Sie bloß nicht nach ihren Pumpen, sonst kommen Sie heute nicht mehr weiter."
+                "sagt": "Die Frau am Werkstor hat ein Handbuch. Frag bloß nicht nach ihren Pumpen, sonst kommst du heute nicht mehr weiter."
               }
             }
           }

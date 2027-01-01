@@ -82,15 +82,15 @@ for (const direkt of [true, false]) {
     const nachRegent = laden(abgeben(annehmen(nachFund, imStau), imStau));
     equal(nachRegent.talwandel, undefined);
     match(aktuellerWeg(nachRegent).text, /Werkstor.*Was danach wächst.*an.*ab/);
-    match(zeilen(nachRegent)[0].auftrag.text, /schon eingesetzt.*(berichten|sagen|erzählen)/);
+    match(zeilen(nachRegent)[0].auftrag.text, /schon eingesetzt.*(bericht|sag|erzähl)/);
 
     const offen = laden(annehmen(nachRegent, danach));
-    match(aktuellerWeg(offen).text, /Berichten Sie der Frau.*Was danach wächst.*ab/);
+    match(aktuellerWeg(offen).text, /Berichte der Frau.*Was danach wächst.*ab/);
     equal(mooruebergang(region, offen, 600), undefined);
     const erledigt = laden(abgeben(offen, danach));
     equal(erledigt.talwandel, undefined);
     equal(zeilen(erledigt).length, 0);
-    match(aktuellerWeg(erledigt).text, /Rasten können Sie am Pfahl/);
+    match(aktuellerWeg(erledigt).text, /Rasten kannst du am Pfahl/);
     equal(mooruebergang(region, erledigt, 600), undefined);
 
     const wandel = talwandelBeiRast(erledigt);

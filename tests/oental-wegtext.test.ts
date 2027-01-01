@@ -82,11 +82,11 @@ test('Die Pegellatte führt zum Wirt zurück, auch wenn sie vor der Auftragsanna
   const gelesen = { ...gefragt, fragmente: [pegellatte.id] };
   const vorherGelesen = { ...amSaal, fragmente: [pegellatte.id] };
   deepStrictEqual(abschnitt(gelesen), abschnitt(laden(gelesen)));
-  match(abschnitt(gelesen).text, /Laternenmast nach Westen.*Wirtshaus gegenüber der Saalzufahrt.*Berichten Sie/);
+  match(abschnitt(gelesen).text, /Laternenmast nach Westen.*Wirtshaus gegenüber der Saalzufahrt.*berichte/i);
   const [angebot] = beiGeber([kerbe], wirt.id, vorherGelesen.auftraege, vorherGelesen);
   equal(angebot.lage, 'offen');
   equal(angebot.fortschritt.erfuellt, true);
-  match(abschnitt(laden(vorherGelesen)).text, /Nehmen Sie.*Die letzte Kerbe.*an.*berichten Sie/i);
+  match(abschnitt(laden(vorherGelesen)).text, /Nimm beim Wirt.*Die letzte Kerbe.*an.*berichte/i);
 
   const abgeholt: Spielstand = { ...gelesen, auftraege: { [kerbe.id]: 'abgeholt' } };
   match(abschnitt(laden(abgeholt)).text, /Ostkante.*Uferweg.*Fuß des Hangs.*Stauwehr im Süden.*Werkstor.*südöstlich vom Wehr/);
@@ -102,8 +102,8 @@ test('Das Werkstor und die Wehr-Aufträge lenken auch bei übersprungener Einfü
   match(wehr.text, /Werkstor nach Nordwesten zum Stauwehr/);
   const amWehr = { ...gefragt, fragmente: [stauwehr.id] };
   const frueherFund = laden({ ...direkt, fragmente: [stauwehr.id] });
-  match(abschnitt(frueherFund).text, /Werkstor liegt südöstlich vom Stauwehr.*Nehmen Sie.*Das stehende Wasser.*an/);
-  match(abschnitt(amWehr).text, /Werkstor liegt südöstlich vom Stauwehr.*Berichten Sie ihr vom Wehr/);
+  match(abschnitt(frueherFund).text, /Werkstor liegt südöstlich vom Stauwehr.*Nimm.*Das stehende Wasser.*an/);
+  match(abschnitt(amWehr).text, /Werkstor liegt südöstlich vom Stauwehr.*Berichte ihr vom Wehr/);
   const ersteHeimkehr: Spielstand = { ...amWehr, auftraege: { [wehr.id]: 'abgeholt' } };
   match(abschnitt(laden(ersteHeimkehr)).text, /Was im Stau liegt.*Uferweg am Westufer nach Norden.*Saal/);
   const folge: Spielstand = { ...ersteHeimkehr, auftraege: { ...ersteHeimkehr.auftraege, [imStau.id]: 'angenommen' } };
@@ -135,7 +135,7 @@ test('Das Werkstor und die Wehr-Aufträge lenken auch bei übersprungener Einfü
   const id = protokollNachAnsprache(geheilt, flussvater, true);
   equal(id, FLUSSVATER_PROTOKOLL.id);
   const gelesen = laden({ ...geheilt, fragmente: [...geheilt.fragmente, FLUSSVATER_PROTOKOLL.id] });
-  match(abschnitt(gelesen).text, /Berichten Sie der Frau/);
+  match(abschnitt(gelesen).text, /Berichte der Frau/);
   equal(oentalWegtext(region.id, { ...gelesen, auftraege: { ...gelesen.auftraege, [danach.id]: 'abgeholt' } }), undefined);
   deepStrictEqual(abschnitt(laden({ ...nachRast, orte: [...nachRast.orte, saal.id] })), abschnitt(nachRast));
 });
@@ -176,7 +176,7 @@ test('Frühe Begegnung am Wehr führt zum Fund und nach direkter Heilung zur ech
   const sieg = regentenfortschritt(flussvater, LEERER_STAND, 'sieg');
   ok(sieg);
   const frueherSieg = laden({ ...LEERER_STAND, ...sieg });
-  match(abschnitt(frueherSieg).text, /Lesen Sie.*Am Stauwehr.*Werkstor/);
+  match(abschnitt(frueherSieg).text, /Lies.*Am Stauwehr.*Werkstor/);
   equal(protokollNachAnsprache(frueherSieg, flussvater, true), undefined);
 
   const beutel = Object.fromEntries(flussvater.reinkulturen.map(id => [id, 1]));
@@ -188,7 +188,7 @@ test('Frühe Begegnung am Wehr führt zum Fund und nach direkter Heilung zur ech
   equal(protokollNachAnsprache(direktGeheilt, flussvater, false), undefined);
   equal(protokollNachAnsprache(direktGeheilt, flussvater, true), FLUSSVATER_PROTOKOLL.id);
   const nachAnsprache = laden({ ...direktGeheilt, fragmente: [FLUSSVATER_PROTOKOLL.id] });
-  match(abschnitt(nachAnsprache).text, /Lesen Sie.*Am Stauwehr.*Werkstor/);
+  match(abschnitt(nachAnsprache).text, /Lies.*Am Stauwehr.*Werkstor/);
 });
 
 test('Die Wegangaben passen zu den Regionen, Richtungen und einem freien Pegellatten-Zugang', () => {
@@ -266,7 +266,7 @@ test('Nach frühem Sieg und verpasstem Wirt folgt erst die Rast, dann die fehlen
     auftraege: { [wehr.id]: 'abgeholt', [imStau.id]: 'abgeholt', [danach.id]: 'angenommen' },
     beutel: { 'saatgut-rein': 1, 'katalysator-v3': 1 },
   };
-  match(abschnitt(laden(amWerk)).text, /Rasten können Sie am Pfahl/);
+  match(abschnitt(laden(amWerk)).text, /Rasten kannst du am Pfahl/);
   const wandel = talwandelBeiRast(amWerk);
   ok(wandel);
   const nachRast = laden({ ...amWerk, ...wandel });
@@ -275,7 +275,7 @@ test('Nach frühem Sieg und verpasstem Wirt folgt erst die Rast, dann die fehlen
   match(plan.text, /Wirt gegenüber der Saalzufahrt.*Was der Tresen weiß.*an/);
   ok(!nachRast.orte.includes(wirt.id));
   const frueheTafel = laden({ ...nachRast, fragmente: [...nachRast.fragmente, absetzbeckenRoh.id] });
-  match(abschnitt(frueheTafel).text, /Was der Tresen weiß.*an.*Berichten Sie ihm von der Tafel/);
+  match(abschnitt(frueheTafel).text, /Was der Tresen weiß.*an.*Berichte ihm von der Tafel/);
   const [angebot] = beiGeber([nordprobe], wirt.id, frueheTafel.auftraege, frueheTafel);
   equal(angebot.lage, 'offen');
   equal(angebot.fortschritt.erfuellt, true);

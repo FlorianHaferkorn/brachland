@@ -44,7 +44,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Gut, dass Sie da sind. Halten Sie mal."
+              "sagt": "Gut, dass du da bist. Halt mal."
             }
           ]
         }
@@ -85,7 +85,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Am Rand, und fest. Sehen Sie, Sie können das."
+              "sagt": "Am Rand, und fest. Siehst du, du kannst das."
             },
             {
               "sagt": "Jetzt ist da wieder die ganze Nacht Luft drangekommen, das kann ich alles auf den Mist fahren."
@@ -189,7 +189,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Genau da, wo Sie stehen."
+              "sagt": "Genau da, wo du stehst."
             }
           ]
         }
@@ -246,7 +246,7 @@
               "sagt": "So? Hoffentlich waren das die meinen. Das seh ich dann morgen an der Plane."
             },
             {
-              "sagt": "Nehmen Sie den Kräutersud, drei Flaschen, und den Köder dazu. Den hätt ich heute Abend auslegen wollen."
+              "sagt": "Nimm den Kräutersud, drei Flaschen, und den Köder dazu. Den hätt ich heute Abend auslegen wollen."
             }
           ]
         }
@@ -274,7 +274,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann lassen Sie los. Nein, langsam! So."
+              "sagt": "Dann lass los. Nein, langsam! So."
             }
           ]
         }
@@ -306,7 +306,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Am Samstag. Ja, schauen Sie nicht so, ich weiß selber, was ich im Herbst gesagt hab."
+              "sagt": "Am Samstag. Ja, schau nicht so, ich weiß selber, was ich im Herbst gesagt hab."
             }
           ]
         }
@@ -326,7 +326,7 @@
               "sagt": "Gut. Kräutersud hab ich noch drei Flaschen, und den Köder brauch ich auch nicht, die sind ja so schon gekommen."
             },
             {
-              "sagt": "Und Tor zu, wenn Sie gehen."
+              "sagt": "Und Tor zu, wenn du gehst."
             }
           ]
         }
@@ -354,7 +354,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Immer. Können Sie einem Alpenmurmel den Befall abnehmen? Ich brauch eins, das wieder gesund frisst."
+              "sagt": "Immer. Kannst du einem Alpenmurmel den Befall abnehmen? Ich brauch eins, das wieder gesund frisst."
             },
             {
               "sagt": "Nicht für den Topf!"
@@ -401,7 +401,7 @@
           ]
         },
         {
-          "text": "„Wozu brauchen Sie ein Murmeltier?“",
+          "text": "„Wozu brauchst du ein Murmeltier?“",
           "nach": "nach-haehne-wozu"
         }
       ]
@@ -477,7 +477,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Und? Haben Sie eins?"
+              "sagt": "Und? Hast du eins?"
             }
           ]
         }
@@ -518,7 +518,7 @@
               "sagt": "Dann pfeift da oben in der Früh wieder was. Von den Kranken hat man ja nichts gehört."
             },
             {
-              "sagt": "Die Schlinge da können Sie mitnehmen, und eine Flasche Wasser. Halten Sie mal auf."
+              "sagt": "Die Schlinge da kannst du mitnehmen, und eine Flasche Wasser. Halt mal auf."
             }
           ]
         }
@@ -549,12 +549,12 @@
       "erschlagen": {
         "fassungen": {
           "0": {
-            "zeilen": {"0": {"sagt": "Von mir aus reicht es, wenn Sie die drei verscheuchen. Oder Sie nehmen ihnen den Befall ab."}}
+            "zeilen": {"0": {"sagt": "Von mir aus reicht es, wenn du die drei verscheuchst. Oder du nimmst ihnen den Befall ab."}}
           }
         },
-        "antworten": {"0": {"text": "„Ich glaub, Sie können die Gabel schon wegstellen.“"}}
+        "antworten": {"0": {"text": "„Ich glaub, du kannst die Gabel schon wegstellen.“"}}
       },
-      "woher": {"antworten": {"0": {"text": "„Ich glaub, Sie haben schon Ruhe vor den dreien.“"}}},
+      "woher": {"antworten": {"0": {"text": "„Ich glaub, du hast schon Ruhe vor den dreien.“"}}},
       "schon": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "So? Das seh ich dann morgen an der Plane."}}}}},
       "nach-haehne-da": {"antworten": {"0": {"text": "„Dann hat’s wohl geholfen.“"}}},
       "nach-haehne-zaun": {"antworten": {"0": {"text": "„Hauptsache, die Plane hält.“"}}},

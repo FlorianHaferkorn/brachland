@@ -3,12 +3,12 @@
   "region": "oental",
   "geber": "dorf-wirt",
   "titel": "Die letzte Kerbe",
-  "text": "Die Pegelwartin schreibt jeden Morgen an, dass das Wasser am Wehr wieder gestiegen ist. Ich glaube ihr das nicht mehr. Gehen Sie nach Osten bis zur Hangkante und lesen Sie die Pegellatte am Laternenmast. Aber sagen Sie es nur mir und nicht den Leuten drüben im Saal.",
+  "text": "Die Pegelwartin schreibt jeden Morgen an, dass das Wasser am Wehr wieder gestiegen ist. Ich glaube ihr das nicht mehr. Geh nach Osten bis zur Hangkante und lies die Pegellatte am Laternenmast. Aber sag es nur mir und nicht den Leuten drüben im Saal.",
   "ziel": {"art": "finde", "fragment": "pegellatte"},
   "belohnung": {"kraeutersud": 2},
   "lohn": ["verbrauch", "wissen"],
   "questsprache": {
-    "text": "Die Pegelwartin hat jeden Morgen mehr angeschrieben. Bei mir war immer dieselbe Stufe nass. Gehen Sie nach Osten bis zur Hangkante und schauen Sie sich die Kerben an der Pegellatte am Laternenmast an. Sagen Sie’s aber mir, die im Saal müssen das nicht hören.",
+    "text": "Die Pegelwartin hat jeden Morgen mehr angeschrieben. Bei mir war immer dieselbe Stufe nass. Geh nach Osten bis zur Hangkante und schau dir die Kerben an der Pegellatte am Laternenmast an. Sag’s aber mir, die im Saal müssen das nicht hören.",
     "zielsatz": {
       "offen": "Wie hoch liegen die Kerben an der Pegellatte?",
       "erfuellt": "Die oberen neunzehn Kerben liegen alle gleich hoch."
