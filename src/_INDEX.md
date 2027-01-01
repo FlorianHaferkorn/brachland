@@ -355,6 +355,7 @@ owns: *.ts, *.tsx
 | `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader; läuft unter acht Bildpunkten je Faden aus (D1403). |
 | `spieler/schneiderstoff.ts` | D1690 · Förster unter `?schneider=1`, lokale Nah- und Fernfassung über `spieler/held.ts`. Gebackener Atlas, Stoffmaske, optionale Scans im Fadenlauf, Innenstoff und separate Stiefel mit dem bisherigen Lagenstoff. Stand in `?stube=dorf-foerster&schneider=1`. |
 | `spieler/lebendigclips.ts` | D1711 · Lädt die 30-Hz-Daten aus `../public/figuren/held/lebendig.bin`, überträgt die Drehungen auf die Bindung der Bewohner und setzt die Füße. |
+| `spieler/hautrezept.ts` | D1819 · Gemeinsames Hautrezept aller feinen Köpfe (`?haut=1`): Durchblutung, Poren und Hautfett nach Lage ab der Augenmitte, Stärke je Figur. |
 | `spieler/werkstattaufnahme.ts` | D1711 · Bindet Feile, Hammer und Säge an die Griffspur der Schmiedin und prüft den Kontakt am ruhenden Rohling. |
 | `spieler/bewohneraufnahme.ts` | D1711 · Spielt die Aufnahmen in der Stube und im Freien, Blick bei Ansprache. |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |

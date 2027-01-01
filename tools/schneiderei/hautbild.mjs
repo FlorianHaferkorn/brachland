@@ -8,7 +8,8 @@ import * as T from 'three';
 import { netz } from './einkleiden.mjs';
 
 /** Anteil, der von Falten (5 bis 28 Bildpunkte) und von Poren und Stoppeln (unter 5) bleibt; Helligkeit; Ausgleich der Farbflecken. */
-export const HAUT = { falten: .55, fein: .7, hell: 1.26, flecken: .55 };
+/** D1819: mehr Falten, Poren und Farbflecken als in der ersten Fassung (.55/.7/.55). Dort war das Gesicht um 28 % glatter als im Ganzbild. */
+export const HAUT = { falten: .72, fein: 1, hell: 1.26, flecken: .2 };
 const linear = Float32Array.from({ length: 256 }, (_, i) => i <= 10 ? i / 255 / 12.92 : ((i / 255 + .055) / 1.055) ** 2.4);
 const srgb = x => 255 * (x <= .0031308 ? 12.92 * x : 1.055 * Math.min(1, x) ** (1 / 2.4) - .055);
 const stufe = (a, b, x) => T.MathUtils.smoothstep(x, a, b);
@@ -25,7 +26,11 @@ export async function hautbild(d, { falten, fein, hell, flecken } = HAUT) {
   // Haut: links im Atlas, rötlich. Haarkappe und Brauen sind fast grau, Lippenspalt und Nasenlöcher sehr dunkel.
   const maske = Y.map((y, i) => i % B > B * .515 ? 0 : stufe(1.9, 3.2, F[0][i] / Math.max(1e-4, F[2][i])) * stufe(.012, .035, y));
   const breit = glaette(Y, maske, B, H, 28), eng = glaette(Y, maske, B, H, 5), ton = F.map(f => glaette(f.map((v, i) => v / Y[i]), maske, B, H, 14));
-  const bart = bartdichte(netz(d, 'Kopf'), B, H);
+  const bart = jeBildpunkt(netz(d, 'Kopf'), B, H, bartdichte);
+  // Der Schatten der Nasenlöcher stammt aus dem Porträt und lag nach der Kopfform 4 bis 8 mm tiefer auf der Oberlippe. Dort steht jetzt die Haut daneben.
+  const rinne = jeBildpunkt(netz(d, 'Kopf'), B, H, (x, y, z, vorn) => stufe(.15, .45, vorn) * stufe(1.628, 1.631, y) * (1 - stufe(1.6385, 1.6405, y)) * (1 - stufe(.011, .015, Math.abs(x))) * (1 - stufe(-.075, -.07, z)));
+  const rand = glaette(Y, maske, B, H, 14);
+  for (let i = 0; i < n; i++) { const w = rinne[i] * (1 - stufe(.55, .85, Y[i] / rand[i])); if (!w) continue; for (let k = 0; k < 3; k++) F[k][i] = T.MathUtils.lerp(F[k][i], ton[k][i] * rand[i], w); Y[i] = T.MathUtils.lerp(Y[i], rand[i], w); maske[i] = Math.max(maske[i], w); eng[i] = T.MathUtils.lerp(eng[i], rand[i], w); }
   let zahl = 0;
   for (let i = 0; i < n; i++) {
     const w = maske[i]; if (!w) continue; zahl++;
@@ -39,22 +44,25 @@ export async function hautbild(d, { falten, fein, hell, flecken } = HAUT) {
 const BART = [.47, .66, .80];
 const wuerfel = (x, y) => Math.abs(Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1;
 const korn = (i, B) => .72 + .56 * wuerfel(i % B >> 1, Math.floor(i / B / 3)) ** .7;
-/** Dichte je Bildpunkt aus der Lage auf dem Kopf (m, Bindelage): Oberlippe, Mundwinkel, Kiefer, unter dem Kinn auslaufend. */
-function bartdichte(t, B, H) {
-  const P = t.getAttribute('POSITION'), U = t.getAttribute('TEXCOORD_0'), I = t.getIndices().getArray(), aus = new Float32Array(B * H);
-  const dichte = (x, y, z) => {
-    if (z > .035 || y > 1.665) return 0;
-    const a = Math.abs(x), linie = 1.606 + Math.max(0, a - .026) * 1.25; // Wangengrenze: Mundwinkel bis vor das Ohr
-    const kiefer = (1 - stufe(-.010, .006, y - linie)) * stufe(1.548, 1.572, y) * (1 - stufe(.005, .03, z)) * T.MathUtils.lerp(.45, 1, stufe(.012, .034, a + Math.max(0, 1.580 - y)));
-    const lippe = .55 * stufe(1.610, 1.617, y) * (1 - stufe(1.630, 1.638, y)) * (1 - stufe(.028, .038, a)), mund = stufe(1, 1.35, Math.hypot(a / .030, (y - 1.603) / .010));
-    return Math.max(kiefer, lippe) * mund;
-  };
+/** Bartdichte aus der Lage auf dem Kopf (m, Bindelage): Oberlippe, Mundwinkel, Kiefer, unter dem Kinn auslaufend. */
+function bartdichte(x, y, z) {
+  if (z > .035 || y > 1.665) return 0;
+  const a = Math.abs(x), linie = 1.606 + Math.max(0, a - .026) * 1.25; // Wangengrenze: Mundwinkel bis vor das Ohr
+  // Haare stehen zur Wange hin lichter, nie an einer Linie: Die Grenze schwankt um 6 mm und läuft über 32 mm aus.
+  const zack = .004 * Math.sin(430 * z + 3 * Math.sign(x)) + .002 * Math.sin(1130 * z + 700 * y);
+  const kiefer = (1 - stufe(-.022, .010, y - linie + zack)) ** 1.3 * stufe(1.548, 1.572, y) * (1 - stufe(.005, .03, z)) * T.MathUtils.lerp(.45, 1, stufe(.012, .034, a + Math.max(0, 1.580 - y)));
+  const lippe = .55 * stufe(1.610, 1.617, y) * (1 - stufe(1.630, 1.638, y)) * (1 - stufe(.028, .038, a)), mund = stufe(1, 1.35, Math.hypot(a / .030, (y - 1.603) / .010));
+  return Math.max(kiefer, lippe) * mund;
+}
+/** Wertet `wert(x, y, z, wie weit nach vorn gewandt)` an jedem Bildpunkt des Gesichts aus. */
+function jeBildpunkt(t, B, H, wert) {
+  const P = t.getAttribute('POSITION'), N = t.getAttribute('NORMAL'), U = t.getAttribute('TEXCOORD_0'), I = t.getIndices().getArray(), aus = new Float32Array(B * H);
   for (let k = 0; k < I.length; k += 3) {
-    const e = [0, 1, 2].map(m => ({ u: U.getElement(I[k + m], []), p: P.getElement(I[k + m], []) })); if (Math.max(...e.map(q => q.p[1])) < 1.52) continue;
+    const e = [0, 1, 2].map(m => ({ u: U.getElement(I[k + m], []), p: P.getElement(I[k + m], []), n: N.getElement(I[k + m], [])[2] })); if (Math.max(...e.map(q => q.p[1])) < 1.52) continue;
     const [a, b, c] = e.map(q => [q.u[0] * B - .5, q.u[1] * H - .5]), det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (!det) continue;
     for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))); y <= Math.min(H - 1, Math.ceil(Math.max(a[1], b[1], c[1]))); y++) for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))); x <= Math.min(B - 1, Math.ceil(Math.max(a[0], b[0], c[0]))); x++) {
       const v = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / det, w = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / det; if (v < -.02 || w < -.02 || v + w > 1.02) continue;
-      const q = [0, 1, 2].map(m => e[0].p[m] * (1 - v - w) + e[1].p[m] * v + e[2].p[m] * w); aus[y * B + x] = dichte(...q);
+      const q = [0, 1, 2].map(m => e[0].p[m] * (1 - v - w) + e[1].p[m] * v + e[2].p[m] * w); aus[y * B + x] = wert(...q, -(e[0].n * (1 - v - w) + e[1].n * v + e[2].n * w));
     }
   }
   return aus;
