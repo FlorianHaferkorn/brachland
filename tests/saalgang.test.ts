@@ -291,12 +291,12 @@ test('D1849: Rückwurf und zehn Flächen der M1-Tafel bei blauer Stunde', async 
     ['Wand links', [125,75,47], [46,23,8], f.links, [-2.6,1.8,3,1,0,0]],
     ['Wand rechts', [31,19,16], [29,14,4], f.rechts, [2.6,1.7,-1,-1,0,0]],
     ['Täfer rechts', [26,15,12], [31,12,3], f.taefer, [2.6,.8,-1,-1,0,0]],
-    ['Gang', [115,65,39], [69,34,15], f.gang, [0,0,1,0,1,0]],
+    ['Gang', [157,89,46], [69,34,15], f.gang, [0,0,1,0,1,0]],
     ['Bettzeug', [62,32,19], [80,44,23], [1,1,1], [-1.45,.55,2,0,1,0]],
     ['Tür', [114,52,20], [158,83,37], f.tuer, [0,1.25,6,0,0,-1]],
     ['Tür links', [61,34,21], [90,49,21], f.tuerLinks, [1.3,1.6,6,0,0,-1]],
     ['Tür rechts', [90,48,28], [70,37,15], f.tuerRechts, [-1.3,1.6,6,0,0,-1]],
-    ['Täfer Tür', [68,40,28], [24,5,0], f.taeferTuer, [1.5,.7,6,0,0,-1]],
+    ['Täfer Tür', [68,29,11], [24,5,0], f.taeferTuer, [1.5,.7,6,0,0,-1]],
   ] as const;
   // Three.js, tonemapping_pars_fragment, ACESFilmicToneMapping und
   // positive Lösung der quadratischen Umkehrung. Bei abgeschnittenen
@@ -323,7 +323,9 @@ test('D1849: Rückwurf und zehn Flächen der M1-Tafel bei blauer Stunde', async 
   };
   const neu = (ny: number) => streu.groundColor.clone().lerp(streu.color, .5 + .5 * ny).multiplyScalar(streu.intensity);
   const nachmessung: Record<string, readonly [readonly number[], readonly number[]] | undefined> = {
-    Gang: [[100,49,25], [1.8,1.86,2.1]], 'Täfer Tür': [[79,38,11], [2.4,3.9,6]],
+    // D1832/D1849, Farbkorrektur 01.01.2027: am Windows-Laptop nachgemessen, Mittel je Feld. Türtäfer zwischen Besen und Tür,
+    // im Zielbild dieselbe Stelle (68/29/11; die frühere 68/40/28 lag weiter links im Schatten).
+    Gang: [[164,109,63], [1.6,1.68,1.85]], 'Täfer Tür': [[63,28,11], [1.68,2.66,6.8]],
   };
   let treffer = 0;
   for (const [name, ziel, jetzt, stoff, [x,y,z,nx,ny,nz]] of felder) {
@@ -348,6 +350,14 @@ test('D1849: Rückwurf und zehn Flächen der M1-Tafel bei blauer Stunde', async 
     console.log(name, ziel.join('/'), jetzt.join('/'), rgb(wert).join('/'), Math.round(fehler * 100), '%');
   }
   assert.ok(treffer >= 8, treffer + ' von 10');
+  // Dielen an zwei Stellen: im Schein der vorderen Laterne und daneben vor der Bank, beide gegen dieselbe Stelle im Zielbild.
+  for (const [wo, ziel, jetzt] of [['im Schein', [157,89,46], [164,109,63]], ['daneben', [89,44,21], [77,41,24]]] as const) {
+    const hell = (v: Farbe) => .2126 * v.r + .7152 * v.g + .0722 * v.b;
+    const wert = nachher(vorher(jetzt).multiply(new THREE.Color().fromArray(f.gang.map((v,i) => v / [1.6,1.68,1.85][i]!))));
+    const anteil = hell(wert) / hell(linear(ziel)); console.log('Dielen', wo, rgb(wert).join('/'), anteil.toFixed(2));
+    assert.ok(anteil > .7 && anteil < 1.4, `Dielen ${wo}: ${anteil}`);
+    assert.ok(rgb(wert)[0]! / rgb(wert)[2]! > 2.5, `Dielen ${wo} zu rosa`);
+  }
   // Grenzfälle der Jacke, achromatisch: reiner Rückwurf bzw. direkt
   // unter dem Tank. Keine Aussage über den Median der bewegten Figur.
   const schatten = neu(0).g / alt(0).g;
