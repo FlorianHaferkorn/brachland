@@ -3531,6 +3531,8 @@ export const Bewegung = z.object({
   }).strict().refine(l => l.rennen > l.gehen, 'Rennen muss schneller sein als der Laufschritt')
     .refine(l => l.rennenProbe.includes(l.rennen), 'rennenProbe enthält den Standard nicht')
     .refine(l => l.rennenProbe.every(r => r > l.gehen), 'ein Probewert liegt nicht über dem Laufschritt'),
+  /** D1832: Gehen in begehbaren Räumen. */
+  innen: z.object({ gehen: Tempo, ...Benannt }).strict(),
   schleichen: z.object({
     tempo: Tempo, duckenS: z.number().positive(), hoehe: z.number().positive(),
     beckenTiefer: z.number().positive(), vorGrad: z.number().positive().lt(90),

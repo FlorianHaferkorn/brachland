@@ -21,10 +21,12 @@ import { ladeEinrichtung, platzlage, type Einrichtung, type Platz, type Tuchwahl
 import { ladeTalaufnahme, blaueStunde, daemmere, stubenlicht, talbild } from './stubental.js';
 import { Stubenbau } from './stubenbau.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
+import { BALKEN, BANK, BETT, FREI, LATERNE, LATERNEN, REIHEN, SAAL, TISCH } from './saalmass.js';
+// Die Maße stehen in `saalmass.ts`, damit das Gehen (`saalgang.ts`) dieselben liest, ohne three.js mitzuladen.
+export { BALKEN, BETT, FREI, LATERNEN, REIHEN, SAAL };
 
 const SAAT = 1801;
-/** Innenmaße zwischen den Wandflächen. */
-export const SAAL = { b: 5.2, t: 12, h: 2.8 } as const;
+/** Halbe Innenmaße. */
 const X = SAAL.b / 2, Z = SAAL.t / 2;
 /** Auge anderthalb Meter vor der nicht gebauten Stirnwand, damit Tisch, Gang und die rechte Bettreihe neben die Ortsspalte passen. `versatz` schiebt den Fluchtpunkt nach links (rund 40 % der Breite). */
 export const SAALBLICK = { ort: [-.43, 1.35, 7.5], ziel: [-.43, 1.03, -2.5], fov: 70, versatz: 8.8 } as const;
@@ -35,20 +37,8 @@ export function stelleSaalkamera(cam: THREE.PerspectiveCamera, bildformat: numbe
 }
 /** Täfer bis hier, darüber Putz. */
 const TAEFER = 1;
-/** Balken: Unterkante 2,56 m. 24 cm hoch bei 5,2 m Spannweite und 1,33 m Abstand; mit 20 cm wie im kurzen Saal böge er sich sichtbar durch.
- * Acht Stück, das Raster liegt zur Tür hin: Die vordere Laterne hängt so groß genug im Bild. Zu den Stirnwänden bleiben 1,3 und 1,4 m. */
-export const BALKEN = { hoch: .24, breit: .18, orte: Array.from({ length: 8 }, (_, i) => +(-4.72 + 1.33 * i).toFixed(2)) } as const;
 /** Fenster in der linken Längswand: Mitten in z. Im Haus sitzen sie alle 3,3 m, das Bild zeigt vier hinter Mänteln und Schild; darum enger. */
 export const FENSTER = { orte: [2.95, .35, -2.25, -4.85], breit: 1, unten: 1.06, oben: 2.21, tief: .16 } as const;
-/** Bett: 1,907 × 0,766 m, Kopf an der Wand, Fuß zum Gang. */
-export const BETT = { lang: 1.907, breit: .766, x: X - .05 - .955 } as const;
-const reihe = (vorn: number) => { const hinten = -Z + .5, paar = .95, luecke = (vorn - hinten - 4 * paar) / 5; return Array.from({ length: 10 }, (_, i) => hinten + Math.ceil(i / 2) * luecke + Math.floor(i / 2) * paar).reverse(); };
-/** Bettmitten in z, von vorn nach hinten. Links steht vorn noch der Tisch, darum rückt die Reihe enger zusammen. */
-export const REIHEN = { links: reihe(3.78), rechts: reihe(4.42) } as const;
-/** Das einzige freie Bett: rechts vorn, gemacht, die Decke gefaltet. */
-export const FREI = { seite: 'rechts', nummer: 0 } as const;
-/** Laternen in einer Reihe, jede an einem Balken: Ort und Lichtstärke. Nur die vordere wirft Schatten. */
-export const LATERNEN = [[-1.13, 4.6], [-.86, 1.94], [-.76, -.72]] as const;
 
 // ---------------------------------------------------------------- Hülle
 
@@ -219,8 +209,8 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   yield b;
 
   // --- Vorn links Tisch und Bank, davor alles vom letzten Essen.
-  const tx = -2.145, tz = 5.33, H = .74, tisch = b.gruppe.children.length;
-  stelle(b, [tx, 0, tz], Math.PI / 2, () => brettertisch(b, 1.28, .8, H, 0xc79a68)); stelle(b, [-1.52, 0, 5.32], Math.PI / 2, () => holzbank(b, 1.3, 0xc0925f));
+  const tx = TISCH.x, tz = TISCH.z, H = TISCH.hoch, tisch = b.gruppe.children.length;
+  stelle(b, [tx, 0, tz], Math.PI / 2, () => brettertisch(b, TISCH.lang, TISCH.breit, H, 0xc79a68)); stelle(b, [BANK.x, 0, BANK.z], Math.PI / 2, () => holzbank(b, BANK.lang, 0xc0925f));
   for (const o of b.gruppe.children.slice(tisch)) o.userData.vorn = true;
   topf(b, -2.29, H, 4.94, 0x6a5e52, { mass: [1.32, 1.45], dreh: 1.9, spiegel: raumspiegel(.12 * helligkeit) });
   emailschale(b, -1.91, H, 5.0, -.7, 1.08); emailschale(b, -1.97, H, 4.81, -.5, 1.02);
@@ -228,7 +218,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   stelle(b, [tx + .4, 0, 5.54], Math.PI / 2, () => geschirrtuch(b, 0, H, .34, .2, .25));
   yield b;
 
-  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, [1.79, 1.86, 1.97][i]!, z, SAAL.h - BALKEN.hoch, [0.96, 0.45, 2.45][i]!, { farbe: 0xffc48c, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24 });
+  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, LATERNE.unten[i]!, z, SAAL.h - BALKEN.hoch, [0.96, 0.45, 2.45][i]!, { farbe: 0xffc48c, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24 });
   teileWerkstoffe(b);
   for (const o of b.gruppe.children) if (o instanceof THREE.PointLight && o.castShadow) { o.shadow.camera.far = 9; o.shadow.mapSize.set(1024, 1024); o.shadow.camera.near = .32; o.shadow.autoUpdate = false; } // Der Tank läge sonst als harter Ring auf dem Boden.
 

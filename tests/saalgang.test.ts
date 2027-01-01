@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+// Der Saalbau malt auf eine Zeichenfläche; in Node genügt eine, die alles schluckt.
+const s: any = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : s, set: () => true, apply: () => s });
+(globalThis as any).document ??= { createElement: () => ({ getContext: () => s }) };
+const THREE = await import('three');
+const { raumteile, LANGSAAL } = await import('../tools/mess/stubenstuecke.js'), { baueLangenSaal } = await import('../src/world/saal.js');
+const { gehSchritt, HINDERNISSE, KAMERAFELD, neuerGang, RADIUS, saalgangAn, sperreSpruenge, START, bildzeiten, BODEN, lenkeSaalweg, neuerSaalweg, saalwegAn, TEMPO, WEG } = await import('../src/world/saalgang.js');
+const { BALKEN, LATERNEN, SAAL } = await import('../src/world/saalmass.js');
+const { SPIELER_RADIUS: R } = await import('../src/spieler/kollision.js'), { GEHEN } = await import('../src/spieler/tempo.js'), { Bewegung } = await import('../src/data/schema.js');
+
+const innen = (x: number, z: number) => HINDERNISSE.find(k => Math.hypot(x - Math.min(k.x1, Math.max(k.x0, x)), z - Math.min(k.z1, Math.max(k.z0, z))) < R - 1e-3);
+const frei = (x: number, z: number, wo: string) => { assert.equal(innen(x, z)?.name, undefined, `${wo}: ${x.toFixed(2)} / ${z.toFixed(2)}`); assert.ok(Math.abs(x) <= SAAL.b / 2 - R + 1e-6 && Math.abs(z) <= SAAL.t / 2 - R + 1e-6, `${wo}: durch die Wand bei ${x} / ${z}`); };
+const gehe = (vor: number, seit: number, gier: number, sekunden: number, dt = 1 / 60, g = neuerGang()) => { for (let t = 0; t < sekunden; t += dt) { gehSchritt(g, vor, seit, gier, dt); frei(g.x, g.z, `Blick ${gier.toFixed(2)}, dt ${dt.toFixed(3)}`); } return g; };
+
+test('Figurradius wie in der Welt, und saalgang.ts kommt ohne three.js aus', async () => {
+  assert.equal(RADIUS, R);
+  const { build } = await import('esbuild');
+  const r = await build({ entryPoints: ['src/world/saalgang.ts'], bundle: true, write: false, metafile: true, format: 'esm', platform: 'node', logLevel: 'silent' });
+  assert.deepEqual(Object.keys(r.metafile!.inputs).filter(f => f.includes('node_modules/three/')), []);
+});
+
+test('nur mit saal=1 und saalgang=1', () => {
+  assert.equal(saalgangAn('?saal=1&saalgang=1'), true);
+  for (const suche of ['', '?saal=1', '?saalgang=1', '?saal=1&saalgang=0', '?saal=0&saalgang=1']) assert.equal(saalgangAn(suche), false, suche);
+});
+
+test('die Hindernisse decken, was im gebauten Saal steht', async () => {
+  const e = baueLangenSaal(.79, 0, false); e.bau.gruppe.updateMatrixWorld(true);
+  const kaesten: [string, InstanceType<typeof THREE.Box3>][] = [];
+  for (const o of e.bau.gruppe.children) if (o.userData.vorn) kaesten.push(['Tisch oder Bank', new THREE.Box3().setFromObject(o)]);
+  const v = new THREE.Vector3();
+  for (const { name, geo, lage } of await raumteile(LANGSAAL)) { if (!/raum\/(pritsche|stuhl|hocker)/.test(name)) continue; const p = geo.getAttribute('position'), b = new THREE.Box3(); for (let i = 0; i < p.count; i++) b.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(lage)); kaesten.push([name, b]); }
+  assert.ok(kaesten.filter(([n]) => n.includes('pritsche')).length >= 20);
+  const LUFT = .035;
+  for (const [name, b] of kaesten) assert.ok(HINDERNISSE.some(k => b.min.x >= k.x0 - LUFT && b.max.x <= k.x1 + LUFT && b.min.z >= k.z0 - LUFT && b.max.z <= k.z1 + LUFT), `${name} ragt heraus: x ${b.min.x.toFixed(2)}…${b.max.x.toFixed(2)}, z ${b.min.z.toFixed(2)}…${b.max.z.toFixed(2)}`);
+  e.bau.loese();
+});
+
+test('die Figur steht in der Tür frei und geht durch den Gang bis nach hinten', () => {
+  frei(START.x, START.z, 'Start');
+  const g = gehe(1, 0, START.gier, 12);
+  assert.ok(g.z < -4.5, `nur bis z ${g.z.toFixed(2)}`);
+});
+
+test('in jede Richtung, auch bei langen Bildern: nie in ein Möbel oder durch die Wand', () => {
+  for (const dt of [1 / 60, 1 / 10]) for (let i = 0; i < 16; i++) { const g = gehe(1, 0, i * Math.PI / 8, 4, dt); gehe(0, 1, i * Math.PI / 8, 3, dt, g); gehe(-1, -1, i * Math.PI / 8, 3, dt, g); }
+});
+
+test('schräg gegen die Betten gleitet die Figur an ihnen entlang', () => {
+  const g = neuerGang(); g.x = 0; g.z = 2.5;
+  gehe(1, 0, -Math.PI / 5, 2.5, 1 / 60, g); // Blick nach vorn rechts
+  assert.ok(g.z < .5, `steckt bei z ${g.z.toFixed(2)}`); assert.ok(g.x <= .6416 - R, `zwischen den Betten bei x ${g.x.toFixed(3)}`);
+});
+
+test('Anlaufen und Auslaufen, nur Gehtempo', () => {
+  assert.equal(TEMPO, 1.6); assert.ok(TEMPO < GEHEN); assert.equal(BODEN, 'holz'); assert.equal(START.x, 0);
+  Bewegung.parse(JSON.parse(readFileSync('content/bewegung.json', 'utf8')));
+  const g = neuerGang(); gehSchritt(g, 1, 0, 0, 1 / 60); const erstes = Math.hypot(g.vx, g.vz);
+  assert.ok(erstes > 0 && erstes < TEMPO, `${erstes}`);
+  gehe(1, 1, 0, .6, 1 / 60, g); assert.ok(Math.hypot(g.vx, g.vz) <= TEMPO + 1e-6);
+  gehe(0, 0, 0, 1, 1 / 60, g); assert.ok(Math.hypot(g.vx, g.vz) < 1e-3);
+});
+
+test('die Kamera kommt nicht durch Wand, Decke, Balken oder Laterne, darf aber über Betten', () => {
+  const r = .2, trifft = (x: number, y: number, z: number) => KAMERAFELD.trifftKugel(x, y, z, r);
+  assert.equal(trifft(0, 1.6, 2.6), false, 'Gang');
+  assert.equal(trifft(1.6, 1.6, 2.4), false, 'über dem Bett'); assert.equal(trifft(1.6, .8, 3.2), true, 'im Bett');
+  for (const [x, y, z, was] of [[2.5, 1.6, 0, 'Wand'], [0, 1.6, 5.9, 'Tür'], [0, 2.7, 2.6, 'Decke']] as const) assert.equal(trifft(x, y, z), true, was);
+  assert.equal(trifft(0, SAAL.h - BALKEN.hoch - .1, BALKEN.orte[5]!), true, 'Balken');
+  for (const [x, z] of LATERNEN) assert.equal(trifft(x, 2.0, z), true, 'Laterne');
+});
+
+test('Springen, Rolle und Rennen erreichen die Welt nicht, solange man im Saal geht', () => {
+  const fenster = new EventTarget(), an: string[] = [], taste = (code: string) => fenster.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code }));
+  const loese = sperreSpruenge(fenster);
+  fenster.addEventListener('keydown', e => an.push((e as unknown as { code: string }).code)); // wie die Steuerung der Welt
+  for (const code of ['Space', 'KeyW', 'Escape', 'ShiftLeft']) taste(code);
+  assert.deepEqual(an, ['KeyW', 'Escape']);
+  loese(); taste('Space'); assert.deepEqual(an, ['KeyW', 'Escape', 'Space']);
+});
+
+test('der Messweg geht bis z −5, wendet und kommt bis z 5 zurück', () => {
+  assert.equal(saalwegAn('?saal=1&saalgang=1&saalweg=1'), true); assert.equal(saalwegAn('?saal=1&saalweg=1'), false);
+  const w = neuerSaalweg(), g = neuerGang(); let tiefstes = 9, sekunden = 0;
+  for (; w.teil !== 'fertig' && sekunden < 40; sekunden += 1 / 60) { const l = lenkeSaalweg(w, g, 1 / 60); gehSchritt(g, l.vor, 0, l.gier, 1 / 60); frei(g.x, g.z, 'Messweg'); tiefstes = Math.min(tiefstes, g.z); }
+  assert.equal(w.teil, 'fertig'); assert.ok(Math.abs(tiefstes - WEG.hinten) < .08, `hinten nur z ${tiefstes.toFixed(2)}`);
+  for (let i = 0; i < 30; i++) gehSchritt(g, 0, 0, Math.PI, 1 / 60);
+  assert.ok(Math.abs(g.z - WEG.vorn) < .08, `zurück nur z ${g.z.toFixed(2)}`); assert.ok(sekunden > 13 && sekunden < 16, `${sekunden.toFixed(1)} s`);
+});
+
+test('Bildzeiten: Mittel, p95, längstes', () => {
+  const z = bildzeiten([...Array(19).fill(10), 90]);
+  assert.deepEqual([z.bilder, z.mittel, z.p95, z.laengstes], [20, 14, 10, 90]);
+});
