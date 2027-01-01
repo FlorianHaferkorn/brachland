@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-31
+last-reviewed: 2027-01-01
 shelf-life-days: 90
 owns: *.mjs, *.py
 ---
@@ -48,7 +48,7 @@ node --import tsx tools/schneiderei/wirt.mjs
 | `hautdetail.mjs` | Hände, Hals und Lidstand des Wirts (D1767): Adern, Knöchel, Schmutz und Halsfalten als Farbe und Relief, Lider tiefer, Brauen gelöst, Wange und Kieferrand hängen. Werte in `RUHE` und `HANDTON` |
 | `glattlegen.mjs` | Ärmelansatz glatt von der Schulter, Schlitzleiste an der Hose, Karten dort beruhigt (D1767). Glättung ohne Schrumpfen, sonst wird die Schulter schmaler |
 | `gaengerhose.mjs` | Gefallene Hose der Brachgängerin (D1818) aus dem Stand zurück in die Bindepose: Gewichte vom Körper, Umfang je Höhe nach `schnittmasse.json`, Gesäßtaschen und Knieflicken. `node --import tsx tools/schneiderei/gaengerhose.mjs <hose-hoch.glb> <körperordner> <ziel.json.gz>` |
-| `gaengerabrieb.mjs` | D1823 · Abrieb, Falten und Lehm der Jacke als Karte aus der Ganzkörperstudie der Brachgängerin; Riemen, Tasche und Flicken der Studie ausgespart. `node --import tsx tools/schneiderei/gaengerabrieb.mjs <gebaute Figur.glb> assets/kleid/brachgaengerin/gang/abrieb.webp` |
+| `gaengerabrieb.mjs` | D1823, D1825 · Abrieb an Kanten, Nähten, Saum und Ellenbogen (Rot) und Falten als Relief (Grün, Blau) der Jacke als Karte aus der Ganzkörperstudie der Brachgängerin, ohne deren Licht und Schatten; Riemen, Tasche und Flicken der Studie ausgespart. `node --import tsx tools/schneiderei/gaengerabrieb.mjs <gebaute Figur.glb> assets/kleid/brachgaengerin/gang/abrieb.webp` |
 | `umhaengetasche.mjs` | D1823 · Umhängetasche in gewachstem Leinen mit gerollter Decke, Stammstück für weitere Figuren |
 | `trocken.py` | Hose ohne Blender und ohne Sperre anlegen und fallen lassen, rund zwei Minuten je Versuch (D1818). `SCHNEIDER_KOERPER=<ordner> python3 tools/schneiderei/trocken.py <bild.png> [anlegen]` |
 | `halskragen.mjs` | D1739 · Offener Hemdkragen am Hals des Wirts. `kopfrahmen` rechnet die Tafeln auf Kinn und Ohrbreite des jeweiligen Kopfes um (D1767). |

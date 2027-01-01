@@ -115,7 +115,8 @@ try {
     if (m) return r.fulfill({ body: await readFile(resolve(m[1])) });
     // D1690: Stoffkarten der Schneiderei, `SCHNEIDER=1` davor.
     if (/^\/figuren\/held\/schneider\/[\w-]+\.webp$/.test(p)) return r.fulfill({ body: await readFile("public" + p), contentType: 'image/webp' });
-    if (/^\/figuren\/held\/[\w-]+-straehnen\.bin$/.test(p)) return r.fulfill({ body: await readFile('public' + p), contentType: 'application/octet-stream' });
+    if (/^\/figuren\/held\/(?:gangkleid\/)?[\w-]+-straehnen\.bin$/.test(p)) return r.fulfill({ body: await readFile('public' + p), contentType: 'application/octet-stream' });
+    if (/\.(bin|glb|webp)$/.test(p)) { fehler.push('Datei nicht ausgeliefert: ' + p); return r.fulfill({ status: 404, body: '' }); } // D1825: Die Strähnen aus einem Unterordner fehlten, und das Bild zeigte still nur die Haarkarten.
     return r.fulfill({ body: '<!doctype html><body></body>', contentType: 'text/html' });
   });
   const stufe = process.env.FOERSTERSTOFF;

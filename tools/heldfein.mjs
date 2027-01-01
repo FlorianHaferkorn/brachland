@@ -449,6 +449,7 @@ if (!MAGD) {
     const [x, y, z] = innen.pos.slice(i, i + 3), g = vorn(x, z); innen.pos[i] = x * .88; innen.pos[i + 1] = y + .007 - .012 * g - .03 * stufe(.085, .118, fern(x, z)) * (1 - g); innen.pos[i + 2] = .03 + (z - .03) * .9;
     const ton = .75 + .5 * krume([x, y, z], .03, 5); [.105, .062, .038].forEach((c, q) => { innen.far[i + q] = c * ton; });
   }
+  if (ABRIEB) for (let i = 0; i < k.far.length; i += 3) k.far[i] = Math.min(k.far[i], 1.06 * k.far[i + 1]); // D1825: Die Studie hatte vorn im Tuch einen roten Widerschein, auf dem grünen Stoff stand er als Fleck.
   teile.set('Innenkapuze/Köper', { n: innen, mat: kragen.mat }); protokoll.push(['Innenkapuze', 'Köper', 0, innen.idx.length / 3]);
 }
 /** Umkehrung einer Gelenkmatrix aus Drehung, Weg und gleichmässiger Skala. */
@@ -462,6 +463,7 @@ const WEIT = .09, STRAHLEN = 56;
 function verschatte(steh) { // `steh`: Die Schürze hängt zwischen den Beinen, ihr Schatten gilt in der Standhaltung.
   const D = [], brust = [], ZELLE = .012, gitter = new Map(), schluessel = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + c + 512;
   for (const [k, { n }] of teile) { if (/^(Brauen|Flicken|Knoepfe)/.test(k) || (FIGUR.haar?.hell || FIGUR.haar?.licht) && /^(Haargrund|Knoten)/.test(k) /* Weisses und am Ansatz dünnes Haar lässt Licht durch. Als Deckel zog es einen dunklen Strich über die Stirn. */ || steh && !(DORF ? /^(Hose|Umschlag|Stiefel|Sohle|Rock|Unterrock|Struempfe|Jacke|Weste|Guertel)/ : /^(Schuerze|Hose|Stiefel|Baender)/).test(k)) continue; const { pos } = steh?.(n) ?? n; for (let t = 0; t < n.idx.length; t += 3) {
+    if (NEU && k === 'Hemdschoss' && [0, 1, 2].some(j => n.pos[3 * n.idx[t + j] + 1] > .85)) continue; // D1825: Das Hemd gehört unter die Jacke, sein oberer Rand steht im Netz stellenweise davor. Als Deckel zog er Brandflecken über den Saum.
     const P = [0, 1, 2].map(j => pos.slice(3 * n.idx[t + j], 3 * n.idx[t + j] + 3)), u = [0, 1, 2].map(j => Math.floor(Math.min(P[0][j], P[1][j], P[2][j]) / ZELLE)), o = [0, 1, 2].map(j => Math.floor(Math.max(P[0][j], P[1][j], P[2][j]) / ZELLE)), nr = D.length / 9; brust.push(k.startsWith('Kopf/') && n.idx[t] >= brustAb);
     D.push(...P[0], ...sub(P[1], P[0]), ...sub(P[2], P[0])); for (let a = u[0]; a <= o[0]; a++) for (let b = u[1]; b <= o[1]; b++) for (let c = u[2]; c <= o[2]; c++) { const q = schluessel(a, b, c); (gitter.get(q) ?? gitter.set(q, []).get(q)).push(nr); }
   } }
@@ -943,7 +945,7 @@ else if (MAGD) { LAGEN.forEach(([art]) => { for (const [k, b] of Object.entries(
 /** D1823: Gewebe der Jacke aus der Leinenaufnahme (`schneiderei/stoffkarten.mjs`, CC0): Helligkeit um 128, Normale, Rauheit. 27 cm der Aufnahme liegen auf 15 cm, Segeltuch ist feiner gewebt. */
 const leinenscan = async b => {
   const d = await sharp('public/figuren/held/schneider/leinen.webp').resize(b, b).ensureAlpha().raw().toBuffer(), farbe = Buffer.alloc(b * b * 3), normale = Buffer.alloc(b * b * 3), rau = Buffer.alloc(b * b * 3); let m = 0; for (let i = 0; i < b * b; i++) m += d[4 * i] / (b * b);
-  for (let i = 0; i < b * b; i++) { const n = eins([(d[4 * i + 1] / 127.5 - 1) * .8, (d[4 * i + 2] / 127.5 - 1) * .8, 1]), h = 205 * (1 + .8 * (d[4 * i] / m - 1)); for (let q = 0; q < 3; q++) { farbe[3 * i + q] = Math.max(0, Math.min(255, Math.round(h))); normale[3 * i + q] = Math.round((n[q] + 1) * 127.5); } rau.set([255, d[4 * i + 3], 0], 3 * i); }
+  for (let i = 0; i < b * b; i++) { const n = eins([(d[4 * i + 1] / 127.5 - 1) * 1.7, (d[4 * i + 2] / 127.5 - 1) * 1.7, 1]), h = 205 * (1 + 1.15 * (d[4 * i] / m - 1)); for (let q = 0; q < 3; q++) { farbe[3 * i + q] = Math.max(0, Math.min(255, Math.round(h))); normale[3 * i + q] = Math.round((n[q] + 1) * 127.5); } rau.set([255, d[4 * i + 3], 0], 3 * i); }
   return { farbe, normale, rau };
 };
 if (NEU) { for (const [art] of GAENGERLAGEN) for (const [k, b] of Object.entries(ABRIEB && art === 'Leinen' ? await leinenscan(LG) : magdstoff(art, LG, { wolken, gewebe: (b, f) => gewebe(b, f, .45) }))) stapel[k].push(b); for (const k of magdhand.teile.keys()) { dazu(kleid, teil(k).n); saume(k === 'Feldjacke' ? 1 : /^(Haende|Hose|Hosenbesatz)$/.test(k) ? 0 : .98); } }

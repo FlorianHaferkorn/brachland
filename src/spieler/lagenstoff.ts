@@ -73,7 +73,7 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
   // dunkler Stoffe. Sonst hebt der Mindestwert die Abdunklung wieder auf.
   const filz = falten && Array.isArray(mat.userData.filzabgleich)
     ? new THREE.Vector3().fromArray(mat.userData.filzabgleich) : null;
-  // D1823: Abrieb, Falten und Lehm der Jacke aus der Studie, als Faktor je Farbe auf UV1 (0,5 = unverändert, Wurzelmass bis 4).
+  // D1823, D1825: Abrieb der Jacke auf UV1. Rot ist die Farbe als Faktor (0,5 = unverändert, Wurzelmass bis 4), GB sind die Neigungen der Falten wie bei `falten`.
   const abrieb = mat.userData.abrieb === true && !!mat.aoMap;
   const gruen = Math.sign(mat.normalScale.y) || 1;
   if (abrieb) mat.aoMapIntensity = 0; // Der Platz trägt Farbe, keine Verdeckung.
@@ -97,7 +97,7 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
         varying float vLage;`)
       .replace('#include <map_fragment>', `vec3 stoffort = vec3(vStoffUv, floor(vLage + .5));
         diffuseColor *= vec4(texture(lagenFarbe, stoffort).rgb, 1.);
-        ${abrieb ? 'if (stoffort.z == 0.) { vec3 ab = texture2D(aoMap, vAoMapUv).rgb * 2.; ab *= ab; diffuseColor.rgb *= ab; abgewetzt = dot(ab, vec3(1. / 3.)); }' : ''}
+        ${abrieb ? 'if (stoffort.z == 0.) { float ab = texture2D(aoMap, vAoMapUv).r * 2.; abgewetzt = ab * ab; /* Blanke Baumwolle ist grauer als gewachste. */ diffuseColor.rgb = abgewetzt * mix(diffuseColor.rgb, dot(diffuseColor.rgb, STOFFLUM) * vec3(1.16, .98, .8), clamp(.7 * (abgewetzt - 1.), 0., .5)); }' : ''}
         { // D1342: Mittel der Lage samt Eckfarbe
           vec3 mittel = max(textureLod(lagenFarbe, stoffort, 16.).rgb * vColor.rgb, vec3(.0005)); float m = dot(mittel, STOFFLUM);
           if (uKleidton.a > 0. && mod(floor(uOberteil / exp2(stoffort.z)), 2.) > .5) {
@@ -123,7 +123,7 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
         vec3 T = qy * dxUv.x + qx * dyUv.x, B = qy * dxUv.y + qx * dyUv.y;
         float laenge = max(dot(T, T), dot(B, B)), mass = laenge == 0. ? 0. : inversesqrt(laenge);
         vec3 karte = texture(lagenNormale, stoffort).xyz * 2. - 1.;
-        ${falten ? 'karte.xy += (texture2D(aoMap, vAoMapUv).gb - vec2(128. / 255.)) * vec2(1., -1.) * karte.z;' : ''}
+        ${falten || abrieb ? 'karte.xy += (texture2D(aoMap, vAoMapUv).gb - vec2(128. / 255.)) * vec2(1., -1.) * karte.z;' : ''}
         normal = normalize(T * (mass * karte.x * faceDirection) + B * (${gruen.toFixed(1)} * mass * karte.y * faceDirection) + normal * karte.z);
       }`);
   };

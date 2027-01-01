@@ -15,7 +15,7 @@ const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 lader.register(parser => { parser.loadTextureImage = async () => new THREE.Texture(); return { name: 'Netzprobe' }; });
 
 for (const [name, pfad] of Object.entries(STRAEHNEN_DATEI).map(([n, d]) => [n, d.datei] as const)) {
-  const datei = pfad.split('/').pop()!, grenze = HELD_STRAEHNEN.get(datei)!, wahl = name === 'w-magd' || name === 'w-schmiedin' ? { ...STANDARD_HELD, eigen: name } : name === 'm-waldlaeufer' ? { ...STANDARD_HELD, geschlecht: 'm' as const, koerper: 'm' as const } : STANDARD_HELD;
+  const datei = pfad.replace('/figuren/held/', ''), grenze = HELD_STRAEHNEN.get(datei)!, wahl = name === 'w-magd' || name === 'w-schmiedin' ? { ...STANDARD_HELD, eigen: name } : name === 'm-waldlaeufer' ? { ...STANDARD_HELD, geschlecht: 'm' as const, koerper: 'm' as const } : STANDARD_HELD;
   assert(grenze, datei + ' ohne Grenze'); assert.equal(grenze.figur, name + '-fein.glb');
   const g = baueStraehnen(lies(pfad)), p = g.getAttribute('position'), index = g.index!, stufen = g.userData.stufen as Strangstufe[], dreiecke = stufen[0]!.zahl / 3;
   for (let i = 0; i < index.count; i++) assert(index.getX(i) < p.count);

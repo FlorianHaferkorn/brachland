@@ -31,10 +31,14 @@ test('D1823: Nur Jacke und Schulterbesatz tragen den Abrieb, Tasche und Hose nic
   assert(drauf / jacke > .7, `nur ${(100 * drauf / jacke).toFixed(0)} % der Jacke auf der Karte`);
 });
 
-test('D1823: Die Abriebkarte ändert den Stoff, nicht seine mittlere Helligkeit', async () => {
+/** D1825: Die erste Karte trug die Faltenschatten der Studie. Auf anderen Falten sahen sie wie Brandflecken aus. */
+test('D1825: Die Abriebkarte trägt nur Abrieb an Kanten, kein Licht und keinen Schatten', async () => {
   const m = (await lade(NEU)).getMaterial()!; assert.deepEqual(m.getExtras(), { abrieb: true });
   const { data, info } = await sharp(m.getOcclusionTexture()!.getImage()!).removeAlpha().raw().toBuffer({ resolveWithObject: true }); assert.equal(info.width, KANTE);
-  const [x0, y0, x1, y1] = [60, 60, 400, 300]; let s = 0, q = 0, n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const v = (data[3 * (y * KANTE + x) + 1]! / 127.5) ** 2; s += v; q += v * v; n++; }
-  const mittel = s / n, streu = Math.sqrt(q / n - mittel ** 2) / mittel; assert(mittel > .8 && mittel < 1.25, 'Mittel ' + mittel.toFixed(2)); assert(streu > .1 && streu < .5, 'Streuung ' + streu.toFixed(2));
+  const feld = (x0: number, y0: number, x1: number, y1: number) => { let s = 0, q = 0, n = 0, tief = 9; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const v = (data[3 * (y * KANTE + x)]! / 127.5) ** 2; s += v; q += v * v; n++; tief = Math.min(tief, v); } const mittel = s / n; return { mittel, streu: Math.sqrt(Math.max(0, q / n - mittel ** 2)) / mittel, tief }; };
+  const { wo, platz } = BEREICHE[0] as { wo: number[]; platz: number[] }, [x, y] = [platz[0]!, platz[1]!], [b, h] = [(wo[2]! - wo[0]!) * platz[2]!, (wo[3]! - wo[1]!) * platz[2]!], an = (u: number, v: number) => [Math.round(x + u * b), Math.round(y + v * h)] as const;
+  const mitte = feld(...an(.1, .15), ...an(.4, .6)), rand = feld(823, 30, 829, 260), alles = feld(...an(0, 0), ...an(1, 1)); // `rand`: Rückennaht, sie läuft auf der Karte senkrecht.
+  assert(mitte.streu < .08, 'Ruhige Fläche fleckig: ' + mitte.streu.toFixed(3)); assert(mitte.mittel > .95 && mitte.mittel < 1.1, 'Mittel ' + mitte.mittel.toFixed(2));
+  assert(alles.tief > .7, /* knapp unter 1 schwingt nur die Bildverdichtung */ 'Dunkle Stelle in der Karte: ' + alles.tief.toFixed(2)); assert(rand.mittel > mitte.mittel + .04, `Naht ${rand.mittel.toFixed(2)}, Fläche ${mitte.mittel.toFixed(2)}`);
   const r = Math.floor(RUHIG[0] * KANTE); assert(Math.abs(data[3 * (r * KANTE + r)]! - 128) <= 2, 'Ruhiger Punkt ist neutral');
 });

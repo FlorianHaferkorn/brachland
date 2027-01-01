@@ -24,6 +24,7 @@ export const HELD_NAH: ReadonlyMap<string, number> = new Map([
  */
 export const HELD_STRAEHNEN: ReadonlyMap<string, { figur: string; kb: number; nah: number; spiel: number }> = new Map([
   ['w-waldlaeufer-straehnen.bin', { figur: 'w-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
+  ['gangkleid/w-waldlaeufer-straehnen.bin', { figur: 'gangkleid/w-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }], // D1825: dieselbe Figur hinter `?gangkleid=1`, lockerer Dutt, gleiche Grenzen
   // D1343: Der Brachgänger trägt ihre Frisur und dieselben Grenzen. Freigegeben hat Flo sie für sie; für ihn ist es die Übertragung auf die zweite Fassung derselben Spielfigur, es steht immer nur eine von beiden im Bild.
   ['m-waldlaeufer-straehnen.bin', { figur: 'm-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
   // D1233: Ausnahme nur für die Magd, technische Entscheidung der Leitung vom 25.12.2026; seit D1346 (Auftrag der Leitung) auch als Vorgabe.

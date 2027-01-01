@@ -444,7 +444,7 @@ if (existsSync('public/figuren/held')) {
     console.log(`  · [Held] ${f}: ${kb.toFixed(0)} KB`);
   }
   // D1231: Strähnendateien zählen mit ihrer Figur zusammen.
-  for (const f of readdirSync('public/figuren/held').filter(f => f.endsWith('.bin'))) {
+  for (const f of [...readdirSync('public/figuren/held'), ...neuschnitt].filter(f => f.endsWith('.bin'))) {
     const gross = (n: string) => statSync(join('public/figuren/held', n)).size / 1024, figur = HELD_STRAEHNEN.get(f)?.figur;
     if (!herkunft.includes(f)) stop('Held', `${f} ohne Herkunftsangabe`);
     for (const v of straehnenVerstoesse(f, gross(f), figur ? gross(figur) : 0)) stop('Held', v);

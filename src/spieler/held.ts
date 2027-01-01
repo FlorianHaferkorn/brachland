@@ -129,6 +129,8 @@ export function bewohnerNahPfad(w: Pick<HeldWahl, 'eigen'> | null, stoffprobe: b
   if (stoffprobe && w?.eigen === 'm-foerster') return `/.cache/d1575-foerster-${stoffprobe === 5 ? 5 : 4}.glb`;
   return w?.eigen ? `/figuren/held/${w.eigen}-fein.glb` : null;
 }
+/** D1825: Zur neu geschneiderten Brachgängerin gehört der hellere, lockere Dutt. */
+export const straehnenFigur = (w: Pick<HeldWahl, 'koerper' | 'kleid'>, gangkleid = GANGKLEID_AN): string => `${gangkleid && w.koerper === 'w' && w.kleid === 'waldlaeufer' ? 'gangkleid/' : ''}${w.koerper}-${w.kleid}`;
 /** D1818: `?gangkleid=1` zeigt die Brachgängerin mit neu geschneiderter Hose und geformten Ärmeln. Vorgabe aus, bis Flo den Vergleich gesehen hat. */
 export const gangkleidGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('gangkleid') === '1';
 const GANGKLEID_AN = typeof location !== 'undefined' && gangkleidGewaehlt(location.search);
@@ -790,7 +792,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
     if (n.startsWith('Haar_')) {
       const art = n.slice(5);
       m.visible = art === 'Beard' ? frisur.bart : art === frisur.haar;
-      if (STRAEHNEN_AN && HELDFEIN && art === 'Long' && m instanceof THREE.SkinnedMesh) { const datei = STRAEHNEN_DATEI[w.eigen ?? `${w.koerper}-${w.kleid}`]; if (datei) legeStraehnen(m, haar.clone().multiplyScalar(4.3), STRICHGLANZ, datei); }
+      if (STRAEHNEN_AN && HELDFEIN && art === 'Long' && m instanceof THREE.SkinnedMesh) { const datei = STRAEHNEN_DATEI[w.eigen ?? straehnenFigur(w)]; if (datei) legeStraehnen(m, haar.clone().multiplyScalar(4.3), STRICHGLANZ, datei); }
     }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;

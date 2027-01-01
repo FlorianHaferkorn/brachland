@@ -36,6 +36,33 @@ test('D1818: Gegenprobe, die bisherige Kleidung fällt durch', async () => {
   for (const n of ['Ellenbogen', 'Schenkel', 'über dem Knie']) assert(f.includes(n), n);
 });
 
+/** D1825: Von hinten war der Ärmel bis zu 42 % zu breit, obwohl Umfang und Kante passten: Er war dafür zu flach. Deshalb zählt die Breite für sich. */
+const BREITE = .12, AERMEL = /^(Oberarm|Ellenbogen|Unterarm|Ärmel)/;
+test('D1825: Die Ärmel liegen von hinten so schmal an wie in der Studie', async () => {
+  const breit = async (datei: string) => missGlieder(await inStudienhaltung(id, datei), stellen).filter(e => AERMEL.test(e.name) && e.soll.breite).map(e => ({ wo: `${e.name} ${e.seite}`, ab: e.ist.breite / e.soll.breite! - 1 }));
+  const neu = await breit(NEU); assert(neu.length >= 8, 'nur ' + neu.length + ' Stellen');
+  for (const { wo, ab } of neu) assert(Math.abs(ab) <= BREITE, `${wo}: ${(100 * ab).toFixed(0)} % neben der Studie`);
+  assert((await breit('public' + gestaltPfad(WAHL, false))).filter(e => Math.abs(e.ab) > BREITE).length >= 2, 'Gegenprobe: bisherige Kleidung');
+});
+
+/** Ärmelecken, die tiefer als 12 mm hinter der Jacke am Rumpf liegen, als Anteil aller Ärmelecken. Die Achsel bleibt außen vor, dort läuft der Ärmel in den Rumpf. Geprüft wird, wo der Arm selbst frei liegt: Zu Beginn der Axthiebe führt die Bewegung das linke Ellenbogengelenk bis zu 12 cm in den Rumpf (`Axt_Quer` .45), auch in der bisherigen Kleidung. Das kann kein Schnitt beheben. */
+test('D1825: Beim Ausholen, Gehen und Laufen steckt der Ärmel nicht in der Jacke', async () => {
+  const { scene, clips } = await ladeHeld('w', false, NEU), mixer = new T.AnimationMixer(scene), v = new T.Vector3(); let m: T.SkinnedMesh | undefined;
+  scene.traverse(o => { const s = o as T.SkinnedMesh; if (s.isSkinnedMesh && s.geometry.attributes._lage && !s.name.startsWith('Schattenhuelle')) m = s; }); assert(m);
+  const g = m.geometry, L = g.attributes._lage!, I = g.index!, J = g.attributes.skinIndex!, W = g.attributes.skinWeight!, n = L.count, namen = m.skeleton.bones.map(b => b.name), anteil = (i: number, r: RegExp) => [0, 1, 2, 3].reduce((w, c) => w + (r.test(namen[J.getComponent(i, c)]!) ? W.getComponent(i, c) : 0), 0);
+  const rumpf: number[] = [], arm = new Set<number>(); for (let i = 0; i < I.count; i += 3) { const q = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (!q.every(k => Math.floor(L.getX(k)) === 0)) continue; if (q.every(k => anteil(k, /spine|pelvis/) > .9)) rumpf.push(...q); if (q.every(k => anteil(k, /^(lowerarm|hand)/) > .5)) q.forEach(k => arm.add(k)); }
+  assert(arm.size > 300 && rumpf.length > 3000, `${arm.size} Ecken am Unterarm, ${rumpf.length / 3} Dreiecke am Rumpf`);
+  const steckt = (name: string, t: number, schub = 0) => {
+    const c = clips.find(c => c.name === name)!; assert(c, name); mixer.stopAllAction(); mixer.clipAction(c).play(); mixer.setTime(t * c.duration); scene.updateMatrixWorld(true); m!.skeleton.update();
+    const P = Array.from({ length: n }, (_, i) => m!.getVertexPosition(i, v).applyMatrix4(m!.matrixWorld).toArray()), D: { o: T.Vector3; n: T.Vector3 }[] = [];
+    for (let i = 0; i < rumpf.length; i += 3) { const [a, b, q] = [0, 1, 2].map(k => new T.Vector3(...P[rumpf[i + k]!]!)) as [T.Vector3, T.Vector3, T.Vector3]; const no = b.clone().sub(a).cross(q.clone().sub(a)).normalize(); D.push({ o: a.add(b).add(q).divideScalar(3), n: no }); }
+    let drin = 0; for (const i of arm) { const p = new T.Vector3(...P[i]!); p.x -= Math.sign(p.x) * schub; let nah = D[0]!, d = 9; for (const e of D) { const w = e.o.distanceToSquared(p); if (w < d) { d = w; nah = e; } } if (d < .0064 && p.sub(nah.o).dot(nah.n) < -.012) drin++; } return drin / arm.size;
+  };
+  for (const [name, t] of [['Koerper_Gang', .1], ['Koerper_Gang', .6], ['Koerper_Laufschritt', .3], ['Koerper_Laufschritt', .8], ['Koerper_Rolle', .4], ['Koerper_Sprint', .7], ['Axt_Hieb', .3], ['Axt_Hieb', .6], ['Axt_Quer', .3], ['Axt_Schwer', .45], ['Axt_Schwer', .6]] as const) { const a = steckt(name, t); if (process.env.ZEIG) console.log(name, t, (100 * a).toFixed(1)); assert(a < STECKT, `${name} ${t}: ${(100 * a).toFixed(1)} % der Ärmelecken in der Jacke`); }
+  const tief = steckt('Koerper_Gang', .1, .1); assert(tief > STECKT, `Gegenprobe, zehn Zentimeter weiter innen: ${(100 * tief).toFixed(1)} %`);
+});
+const STECKT = .05;
+
 /** Aussenkante und Mitte beider Beine von vorn, Haltung der Studie. Die erste Fassung traf den Umfang, war aber auf 33 cm Höhe 21 mm eingeschnürt und sah x-beinig aus. */
 test('D1818: Die Beine laufen wie in der Studie gleichmässig zum Knöchel', async () => {
   const f = await inStudienhaltung(id, NEU), netze = f.netze(), sohle = Math.min(...netze.flatMap(n => Array.from({ length: n.P.length / 3 }, (_, i) => n.P[3 * i + 1]!)));
