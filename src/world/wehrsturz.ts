@@ -59,4 +59,4 @@ export function sturzschub(x: number, z: number, y: number): [number, number] | 
   const k = Math.min(1, (d.tiefe - .25) / .5) * .75, mitte = L.felder[1]! - STURZ.zug * Math.max(0, ab - 6); return [d.tempo * k, (z < mitte ? -1 : 1) * d.tempo * k * .3];
 }
 /** Maße für das Wehr im Œntal. `bett` ist das Gelände 1 bis 4 m hinter der Achse, `lang` und `seite` die Fläche des Bilds, `wolken` die Gischt. */
-export const STURZ = { sohle: 3.35, bett: 42.45, gefaelle: .012, breit: 21, rauh: 28, von: 2.7, voll: 9, lang: 66, seite: 14, wolken: 84, /** So viele Meter zieht das Tal je Meter nach Norden. */ zug: .3, /** Nach so vielen Sekunden ist jeder Stamm fort. */ fort: 24 } as const;
+export const STURZ = { sohle: 3.35, bett: 42.45, gefaelle: .012, breit: 21, rauh: 28, /* Regel der Leitung, 01.01.2027: Der Durchlass wird begehbar, wenn Tiefe mal Tempo unter 1 m²/s fällt, bei 5,4 m Weite also unter 5,4 m³/s. Bis dahin bleibt das Wasser reissend, danach klingt es ab. */ von: 4, voll: 5.9, lang: 66, seite: 14, wolken: 84, /** So viele Meter zieht das Tal je Meter nach Norden. */ zug: .3, /** Nach so vielen Sekunden ist jeder Stamm fort. */ fort: 24 } as const;

@@ -1,6 +1,7 @@
 /** D1788: Hydraulik des Sturzbachs gegen die Vorgabe der Leitung (rund 50 m³/s je Feld, gut 7 m/s) und gegen Handrechnung. */
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { abtrieb, feldsturz, G, STURZ, STURZLAGE, sturzdruck, sturzschub, sturzstand, taltiefe, zieheSturz, type Sturzplan } from '../src/world/wehrsturz.js';
+import { readFileSync } from 'node:fs'; import { anfangsstand, FELDSTROM, zieheFlutpegel } from '../src/world/flutpegel.js';
+import { abtrieb, anteil, feldsturz, G, STURZ, STURZLAGE, sturzdruck, sturzschub, sturzstand, taltiefe, zieheSturz, type Sturzplan } from '../src/world/wehrsturz.js';
 const P: Sturzplan = STURZ, WEITE = 5.4, FALL = 46.5 - 3.35 - 42.45;
 
 test('Volles Feld: Grenztiefe, Tempo und Wechselsprung stimmen mit der Handrechnung', () => {
@@ -30,4 +31,10 @@ test('Der Strom schiebt nur im Wasser, talab und zum Ufer', () => {
   Object.assign(L, { an: true, achse: 1087, spiegel: 46.5, weite: WEITE, felder: [866, 859, 852], strom: [50, 50, 50], stand });
   const s = sturzschub(1092, 859, 42.4)!; assert(s[0] > 3 && s[0] < 8, `${s}`); assert(sturzschub(1092, 851, 42.4)![1] < 0); assert(sturzschub(1092, 866, 42.4)![1] > 0);
   assert.equal(sturzschub(1088, 845, 46.7), null, 'auf dem Hüttenboden'); assert.equal(sturzschub(1080, 859, 42.6), null, 'im See'); assert.equal(sturzschub(1100, 868, 45.8), null, 'auf der Straße'); L.an = false;
+});
+test('Reissend, solange der Durchlass gesperrt ist (Tiefe mal Tempo ab 1 m²/s), danach bald nur noch Bach', () => {
+  const a = JSON.parse(readFileSync('content/staubecken.json', 'utf8')).flut.auslauf, stand = anfangsstand(false), bruch = Math.max(...a.felder.map((f: { bruch: number; dauer: number }) => f.bruch + f.dauer)); let frei = 0;
+  for (let t = .05; t < 300; t += .05) { zieheFlutpegel(stand, .05, true, a); if (t < bruch) continue; const q = FELDSTROM[1]! / WEITE, k = anteil(P, FELDSTROM[1]!);
+    if (q >= 1) assert(k > .8, `bei ${t.toFixed(0)} s noch gesperrt, aber nur ${k.toFixed(2)}`); else { frei ||= t; if (t > frei + 30) assert(k < .05, `bei ${t.toFixed(0)} s frei, aber noch ${k.toFixed(2)}`); } }
+  assert(frei > 150 && frei < 200, `frei nach ${frei}`);
 });
