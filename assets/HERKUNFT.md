@@ -79,6 +79,18 @@ Karten gerechnet, Gelenke und Clips aus `flussvater-wehr.glb`, um 1,2 vergrösse
 Stäbe, Bretter, Schaltkasten, Gelenke und Clips gerechnet. Vorlagen sind die Zielbilder `docs/bilder/zielbild/regent-flussvater-*.jpg` und
 Fotos lebender Welse, nur angesehen, nicht enthalten.
 
+D1850 ergänzt die Farbkarte des langen Leibs und `public/creatures/flussvater-feinhaut.webp`.
+[Poly Haven · fabric_leather_02](https://polyhaven.com/a/fabric_leather_02) und
+[Poly Haven · brown_leather](https://polyhaven.com/a/brown_leather) von Rob Tuytel,
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), Bearbeitung und Weitergabe im Spiel erlaubt.
+Aus dem ersten Scan stammen Normalen und der feine Anteil der Rauheit rechts der Naht
+(Ausschnitt 926/460, 1088 × 1088 aus 2K), überblendet zur Kachel für 2,50 m.
+Die Höhenkarte des zweiten liefert die Verteilung der Stützstellen und Pigmentstärken
+für Marmorierung und Lippensprenkel sowie die Abstände der Querrunzeln.
+Form und Maßstab folgen den Zielbildern des Flussvaters am Wehr.
+Quelle im Altbestand `.cache/cc0/menschen/herkunft.json`. Bau mit `tools/tiere/welslang.mjs`,
+`WELSHAUT` kann auf den Ordner mit den beiden Scanverzeichnissen zeigen.
+
 `public/creatures/altwels.glb` (D1789, lädt nur nach dem Tod des Flussvaters mit `?flut=1&welslang=1`) entsteht mit `tools/tiere/altwels.mjs`:
 Körper, Haut, Flossen und Barteln gerechnet, Maße nach denselben Fotos, nur angesehen, nicht enthalten.
 
@@ -269,6 +281,7 @@ Die drei aufbereiteten Modelle in `assets/referenz/` bleiben außerhalb des PWA-
 | Datei | Rolle | Autor | Lizenz | Quelle |
 |---|---|---|---|---|
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Gestein der Biberklause, Farbe und geschätzte Normale | Edelmauswaldgeist, Bearbeitung BRACHLAND | CC0 | [Biberklause Brannenburg 2](https://commons.wikimedia.org/wiki/File:Biberklause_Brannenburg_2.jpg), Ortsfoto der Nagelfluh |
+| `flussvater-lang.glb`, `flussvater-feinhaut.webp` | Marmorierung und Feinhaut am langen Flussvater (D1850) | Rob Tuytel, Bearbeitung BRACHLAND | CC0 | [Poly Haven · brown_leather](https://polyhaven.com/a/brown_leather) und [fabric_leather_02](https://polyhaven.com/a/fabric_leather_02) |
 | `spuerfuchs.glb` | Spürfuchs | Quaternius | CC0 | poly.pizza, Animated Animal Pack |
 | `k7-wolf.glb` | K7-Wolf | Quaternius | CC0 | poly.pizza, Animated Animal Pack |
 | `kampf/k7-wolf.glb` | K7-Wolf mit Rig für den Kampf (D172) | Quaternius | CC0 | dasselbe Modell, gebunden an Skelett und Clips der Quelle (Animated Animal Pack, „Wolf“: Idle, Walk, Gallop, Attack, HitReact, Death) mit `tools/kampftierbau.py` |
@@ -521,6 +534,7 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 
 - **Zielbilder** `docs/bilder/zielbild/raum-remise-am-steig.jpg`, `raum-terrasse-saal.jpg`, `raum-feldscheune-waldrand.jpg`, `raum-dorf-foerster.jpg`, `raum-almhuette.jpg`, `raum-blockstelle.jpg` und `raum-dorf-wirt.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe war ein eigener Text nach den Ortstexten, für Licht und Malweise dazu das eigene Zielbild des Wirtshauses, bei Förster, Almhütte und Blockstelle das der Remise, beim Wirt das der Försterstube. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbilder** `docs/bilder/zielbild/ort-wehr.jpg` und `ort-wehr-hinten.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text, je ein eigenes Spielbild vom Wehr für Lage und Größe und die eigenen Zielbilder des Flussvaters für Stimmung und Material, beim zweiten dazu das erste. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+- **Zielbilder** `docs/bilder/zielbild/regent-flussvater-kopf-spiel.jpg` und `regent-flussvater-heck-spiel.jpg`: am 01.01.2027 mit dem Bildwerkzeug von OpenAI erzeugt, als Übermalung je eines eigenen Spielbilds. Vorgabe waren ein eigener Text und die eigenen Zielbilder des Flussvaters. Nur Vorlage zum Ansehen und Abmessen; ausgeliefert ist davon nichts.
 - **Zielbild** `docs/bilder/zielbild/raum-saal-lang.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und das eigene Zielbild des kurzen Saals. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbild** `docs/bilder/zielbild/raum-saal-tuerwand.jpg`: am 01.01.2027 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und das eigene Zielbild des langen Saals. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbild** `docs/bilder/zielbild/raum-wehrkammer.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und ein eigener erster Entwurf desselben Raums. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.

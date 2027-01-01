@@ -1,4 +1,7 @@
 /** D1535–D1542. Darstellungssetzungen in m und linearer Reflexion. */
+import type { Material } from 'three';
+import erloesen from '../../content/erloesen.json';
+import { Liegegras, LIEGEPLATZ, LIEGEGRAS_AN } from '../spiel/liegende.js';
 import { WIESE_UNVERAENDERT } from './bergwiese.js';
 
 export type Graszone = readonly [number, number, number];
@@ -191,3 +194,126 @@ float wiesenBild(vec2 ort, vec2 hang, vec2 fuss, float weit, float welle) {
   float insel = 1. - smoothstep(-.25, .25, zug);
   return 1. + kontrast * (.14 * zug + .02 * quer * filterung * insel) + .035 * welle;
 }`;
+
+/** D1848. Alle Wiesenschichten lesen dieselben Weltmeter. Keine Änderung
+ * der Instanzdaten, auch wenn die Spielfigur die acht nächsten Plätze wechselt. */
+export const LIEGEGRAS = new Liegegras();
+const [innenM, aussenM] = erloesen.liegegras.randM;
+const [untenM, obenM] = erloesen.liegegras.auflageM;
+const liegeUniforms = { uLiegezahl: LIEGEGRAS.zahl, uLiegeort: LIEGEGRAS.ort,
+  uLiegemass: LIEGEGRAS.mass, uLiegehang: LIEGEGRAS.hang };
+const liegeKopf = /* glsl */`
+uniform int uLiegezahl;
+uniform vec4 uLiegeort[${LIEGEPLATZ}];
+uniform vec4 uLiegemass[${LIEGEPLATZ}];
+`;
+
+/** Verdeckung des Himmels im vorhandenen Bodenpass. Stärkste Stelle wie
+ * der Sockelkontakt in bodenmaterial.ts, weich über eine Randbreite. */
+export function mitLiegeschatten(m: Material) {
+  if (!LIEGEGRAS_AN) return;
+  const vorher = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => key() + '-liegeschatten';
+  m.onBeforeCompile = (sh, renderer) => {
+    vorher.call(m, sh, renderer);
+    Object.assign(sh.uniforms, liegeUniforms);
+    sh.fragmentShader = liegeKopf + sh.fragmentShader.replace('#include <aomap_fragment>', /* glsl */`
+      #include <aomap_fragment>
+      if (uLiegezahl > 0) {
+        float kontaktL = 0.;
+        for (int i = 0; i < uLiegezahl; ++i) {
+          vec4 o = uLiegeort[i], m = uLiegemass[i];
+          vec2 d = vWeltPos.xz - o.xy;
+          if (max(abs(d.x),abs(d.y)) > m.x + m.y + ${innenM}) continue;
+          vec2 q = d * mat2(o.zw, vec2(o.w,-o.z));
+          float rand = length(q / m.xy) - 1.;
+          kontaktL = max(kontaktL, m.w * (1. - smoothstep(-${innenM}, ${innenM}, rand * min(m.x,m.y))));
+        }
+        reflectedLight.indirectDiffuse *= 1. - .16 * kontaktL;
+      }`);
+  };
+}
+
+const liegeGlsl = liegeKopf + /* glsl */`
+uniform vec2 uLiegehang[${LIEGEPLATZ}];
+
+// Abstand zur orientierten Körperhülle. Die Wurzel bestimmt die Seite
+// für die ganze Pflanze, auch wenn der Wind die Spitze darüber weht.
+vec3 legeHalm(vec2 wurzel, vec3 trieb, float saat, float einsatz, vec2 flanke) {
+  float druck = 0.;
+  vec2 weg = vec2(0.), hang = vec2(0.);
+  for (int i = 0; i < uLiegezahl; ++i) {
+    vec4 ort = uLiegeort[i];
+    vec3 mass = uLiegemass[i].xyz;
+    vec2 d = wurzel - ort.xy;
+    if (max(abs(d.x), abs(d.y)) > mass.x + mass.y + ${aussenM} + max(abs(trieb.x), abs(trieb.z))) continue;
+    mat2 achsen = mat2(ort.zw, vec2(ort.w, -ort.z));
+    vec2 lokal = d * achsen;
+    vec2 rand = abs(lokal) - mass.xy;
+    float luft = length(max(rand, vec2(0.)));
+    // Auch eine von außen hereingewehte Spitze darf das Fell nicht durchstoßen.
+    vec2 spitze = abs(lokal + trieb.xz * achsen) - mass.xy;
+    float abstand = min(luft, length(max(spitze, vec2(0.))));
+    float last = mass.z * (1. - smoothstep(0., mix(${innenM}, ${aussenM}, saat), abstand));
+    if (last <= druck) continue;
+    druck = last;
+    hang = uLiegehang[i];
+    vec2 seite = mix(vec2(-1.), vec2(1.), step(vec2(0.), lokal));
+    vec2 aussen = luft > 0. ? max(rand, vec2(0.)) / luft
+      : (rand.x > rand.y ? vec2(1.,0.) : vec2(0.,1.));
+    weg = achsen * (seite * aussen);
+  }
+  if (druck <= 0.) return trieb;
+  // Die Breite der gekreuzten Horstkarten ist keine Halmlänge. Beide
+  // Flanken desselben Blattes knicken um denselben Winkel.
+  vec2 mitte = trieb.xz - flanke;
+  float hoch = trieb.y + einsatz - dot(hang, flanke);
+  if (hoch <= 0.) return trieb;
+  float vor = dot(mitte, weg);
+  float radius = length(vec2(vor, hoch));
+  float steigung = dot(hang, weg);
+  // Der Hub darf am Fuß nie länger als das Halmstück sein.
+  float polster = mix(${untenM}, ${obenM}, saat) * min(1., hoch / ${obenM + untenM});
+  float hub = polster + dot(hang, mitte - weg * vor);
+  // Kreis um den Fuß mit der um den Polsterhub versetzten Hanggeraden
+  // schneiden. So bleibt die Länge auch bergauf erhalten.
+  float winkel = atan(vor, hoch);
+  float ziel = atan(1., steigung) - asin(clamp(hub / (radius * sqrt(1. + steigung * steigung)), -1., 1.));
+  float knick = druck * (ziel - winkel);
+  float c = cos(knick), s = sin(knick);
+  trieb.xz += weg * (hoch * s + vor * (c - 1.));
+  trieb.y += hoch * (c - 1.) - vor * s;
+  return trieb;
+}
+`;
+
+/** Erst nach Wind und Regen biegen. Bei null Stellen bleibt selbst die
+ * Umrechnung in Weltmeter aus. Die Saat der Instanzen steckt im Fußpunkt. */
+export function mitLiegegras<T extends Material>(m: T, art: 'teppich' | 'rasen' | 'staude' = 'staude', einsatz = 0): T {
+  if (!LIEGEGRAS_AN) return m;
+  const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => schluessel() + '-liegegras-' + art;
+  m.onBeforeCompile = (sh, renderer) => {
+    vorher.call(m, sh, renderer);
+    Object.assign(sh.uniforms, liegeUniforms);
+    const knick = art === 'teppich' ? `
+      vec3 wurzelL = vec3(ort.x,boden.r,ort.y);
+      vec3 triebL = transformed - wurzelL;
+      transformed += legeHalm(ort, triebL, h4, ${einsatz.toFixed(3)}, ach * position.x * breite) - triebL;` : art === 'rasen' ? `
+      vec3 triebL = transformed - fuss.xyz;
+      transformed += legeHalm(wurzel.xz, triebL, fract(dot(wurzel.xz, vec2(127.1,311.7))), ${einsatz.toFixed(3)}, vec2(0.)) - triebL;` : `
+      #ifdef USE_INSTANCING
+        mat4 weltL = modelMatrix * instanceMatrix;
+        mat3 basisL = mat3(weltL);
+        vec2 ortL = weltL[3].xz;
+        vec3 triebL = basisL * transformed;
+        vec3 deltaL = legeHalm(ortL, triebL, fract(dot(ortL, vec2(127.1,311.7))), ${einsatz.toFixed(3)}, vec2(0.)) - triebL;
+        if (any(notEqual(deltaL,vec3(0.)))) transformed += inverse(basisL) * deltaL;
+      #endif`;
+    sh.vertexShader = liegeGlsl + sh.vertexShader.replace('#include <project_vertex>', `
+    if (uLiegezahl > 0) {${knick}
+    }
+    #include <project_vertex>`);
+  };
+  return m;
+}

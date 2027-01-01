@@ -1,4 +1,5 @@
 /** D747: Nesselherde und Blattkraut an verlassenen Höfen. Gezeichnet wird nur, was im Bild steht. */
+import { mitLiegegras } from '../world/grasfluss.js';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { WIND_INSTANZ, mitWindfeld } from '../world/windfeld.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -35,7 +36,7 @@ export function krautMaterial(basis: THREE.MeshStandardMaterial, zeit: { value: 
     sh.fragmentShader = mitDurchlicht(sh.fragmentShader);
   };
   m.customProgramCacheKey = () => 'hofkraut';
-  return m;
+  return mitLiegegras(m);
 }
 
 export function Hofkraut({ ort, ziel }: { ort: Krautstandort; ziel: React.RefObject<THREE.Object3D | null> }) {

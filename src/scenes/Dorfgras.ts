@@ -1,5 +1,6 @@
 /** D1635. Gescannte Begleitpflanzen. Der ruhende Bestand bleibt
  * im Weltmaß, nur die Teildeckung wechselt mit der Entfernung. */
+import { mitLiegegras } from '../world/grasfluss.js';
 import * as T from 'three';
 import dorf from '../../content/dorfheute.json';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
@@ -83,7 +84,7 @@ function halme(karten:[T.Texture,T.Texture,T.Texture], fern:boolean, zeit:{value
         #endif`);
   };
   mitKameralaub(m);
-  return m;
+  return mitLiegegras(m, 'staude', .002);
 }
 
 // Von den schmalen Gräsern erfasst der Scan nur einen Austrieb. Die
