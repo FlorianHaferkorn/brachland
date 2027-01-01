@@ -58,10 +58,14 @@ test('Vollständige Bindung, Griff aus D1327, nur erreichbare Tischabschnitte', 
       const spur = (n: string) => c.tracks.find(t => t.name === n + '.quaternion')!;
       if (/^62_/.test(c.name)) {
         assert.deepEqual(spur('index_01_r').values, Float32Array.from(GRIFFE.griffe['w-waldlaeufer+mass'].axt.r.finger[0]));
+      } else if (/^(Arms(Folded|BySide)|HandsInPockets|40_10e$)/.test(c.name) && id === 'dorf-wirt') {
+        // D1820: Am Tresen liegen beide Hände auf der Platte, geprüft weiter unten.
+        assert(spur('upperarm_r').times.length > 60, 'Arm gleicht die Atmung aus');
+        assert.equal(spur('index_01_r').times.length, 1);
       } else if (/^ArmsFolded/.test(c.name)) {
         // D1739: Arme und Finger liegen fest wie in der geprüften Haltung des Försters.
         const ruhe = clips.find(k => k.name === 'Idle_Ruhig')!;
-        for (const n of ['clavicle_l', 'upperarm_r', 'hand_r', 'index_01_r', 'pinky_03_r', ...(id === 'dorf-wirt' ? [] : ['lowerarm_l', 'hand_l', 'index_01_l'])])
+        for (const n of ['clavicle_l', 'upperarm_r', 'hand_r', 'index_01_r', 'pinky_03_r', 'lowerarm_l', 'hand_l', 'index_01_l'])
           assert.deepEqual([...spur(n).values], [...ruhe.tracks.find(t => t.name === n + '.quaternion')!.values.slice(0, 4)], id + ' ' + n);
         assert(spur('spine_03').times.length > 60, 'Rumpf bleibt Aufnahme');
       } else {
@@ -319,4 +323,43 @@ test('D1767 · Knöpfe, Knopflöcher und Taschen der Weste bleiben in jeder Halt
     }
     assert(alle > 1500 && zu / alle < .05, `${clip.name}: ${zu} von ${alle} Dreiecken unter dem Stoff`);
   }
+});
+
+test('D1820 · Am Tresen liegen beide Hände des Wirts auf der Platte, die Ellbogen bleiben frei', async () => {
+  const { scene, clips } = await ladeStand('dorf-wirt', true), mixer = new T.AnimationMixer(scene), kante = TRESEN.mitte - TRESEN.tiefe / 2;
+  const anlage = (PLAN.bewohner as Record<string, { handanlage?: Parameters<typeof lebendigClips>[5] }>)['dorf-wirt'].handanlage, start = new Map<string, T.Vector3>();
+  for (const clip of lebendigClips(daten, scene, clips, ['ArmsFolded_ID', 'ArmsFolded_IDb', 'ArmsFolded_IDc', 'ArmsBySide_ID', 'ArmsBySide_IDb', 'ArmsBySide_IDc', 'HandsInPockets_ID', 'HandsInPockets_IDb', 'HandsInPockets_IDg', 'HandsInPockets_IDh', '40_10e'], TRESEN.hoehe, anlage)) for (const anteil of [0, .3, .7]) {
+    mixer.stopAllAction(); mixer.clipAction(clip).play(); mixer.setTime(anteil * clip.duration); scene.updateMatrixWorld(true);
+    const lokal = scene.matrixWorld.clone().invert(), ort = (n: string) => new T.Vector3().setFromMatrixPosition(scene.getObjectByName(n)!.matrixWorld).applyMatrix4(lokal);
+    for (const s of ['l', 'r']) {
+      let tief = Infinity, hinter = Infinity; const kuppen = new Map<string, number>();
+      scene.traverse(o => {
+        if (!(o instanceof T.SkinnedMesh) || !/Kopf/.test(o.name)) return;
+        const { skinIndex, skinWeight, position } = o.geometry.attributes;
+        for (let i = 0; i < position.count; i++) {
+          const k = [0, 1, 2, 3].reduce((a, c) => skinWeight.getComponent(i, c) > skinWeight.getComponent(i, a) ? c : a);
+          const glied = new RegExp('^(thumb|index|middle|ring|pinky)_03_' + s + '$').exec(o.skeleton.bones[skinIndex.getComponent(i, k)].name)?.[1]; if (glied) kuppen.set(glied, Math.min(kuppen.get(glied) ?? 9, o.getVertexPosition(i, new T.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(lokal).y));
+          if (!new RegExp('^(hand|index_0.|middle_0.|ring_0.|pinky_0.)_' + s + '$').test(o.skeleton.bones[skinIndex.getComponent(i, k)].name)) continue;
+          const p = o.getVertexPosition(i, new T.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(lokal); if (p.y < tief) tief = p.y; hinter = Math.min(hinter, -p.z - kante);
+        }
+      });
+      const hand = ort('hand_' + s), name = `${clip.name} ${anteil} ${s}`;
+      assert(tief > TRESEN.hoehe - .003 && tief < TRESEN.hoehe + .008, `${name}: ${(1000 * (tief - TRESEN.hoehe)).toFixed(1)} mm über der Platte`);
+      assert.equal(kuppen.size, 5); for (const [f, y] of kuppen) assert(Math.abs(y - TRESEN.hoehe) < .004, `${name}: Kuppe ${f} ${(1000 * (y - TRESEN.hoehe)).toFixed(1)} mm über der Platte`);
+      // Der Ellbogen bleibt vor der Kante, der Arm locker gebeugt: weder durchgedrückt noch angezogen.
+      const ell = ort('lowerarm_' + s), beuge = ell.clone().sub(ort('upperarm_' + s)).angleTo(hand.clone().sub(ell)) * 180 / Math.PI;
+      assert(-ell.z < kante && beuge > 20 && beuge < 100, `${name} Ellbogen ${beuge.toFixed(0)} Grad`);
+      const alt = start.get(s); if (alt) assert(alt.distanceTo(hand) < .06, name + ' Hand wandert'); else start.set(s, hand);
+    }
+  }
+});
+
+test('D1820 · Die Hände des Wirts bleiben auch auf der Platte, wenn er sich dem Spieler zuwendet', async () => {
+  const { scene, clips } = await ladeStand('dorf-wirt', true), mixer = new T.AnimationMixer(scene), ort = (n: string) => scene.getObjectByName(n)!.getWorldPosition(new T.Vector3()), gier = () => new T.Vector3(0, 0, 1).applyQuaternion(scene.getObjectByName('Head')!.getWorldQuaternion(new T.Quaternion()));
+  const a = baueAufnahme(daten, scene, clips, 'dorf-wirt', true, TRESEN.hoehe)!, lage: Record<string, T.Vector3> = {}, kopf: T.Vector3[] = []; mixer.clipAction(clips.find(c => c.name === 'Idle_Ruhig')!).play();
+  for (let i = 0; i < 1800; i++) { // Eine Minute, der Spieler steht seitlich.
+    a.loese(); mixer.update(1 / 30); a.schritt(1 / 30, true, new T.Vector3(-.9, 1.5, -2.2)); if (i % 15) continue; scene.updateMatrixWorld(true); if (i === 0 || i === 300) kopf.push(gier());
+    for (const s of ['l', 'r']) { const h = ort('hand_' + s), m = ort('middle_03_' + s); lage[s] ??= h; assert(h.distanceTo(lage[s]) < .03, `${i / 30} s ${s}: Hand ${(1000 * h.distanceTo(lage[s])).toFixed(0)} mm gewandert`); assert(Math.abs(h.y - TRESEN.hoehe - .036) < .006, `${i / 30} s ${s}: Handgelenk ${(1000 * (h.y - TRESEN.hoehe)).toFixed(0)} mm über der Platte`); assert(m.y > TRESEN.hoehe && m.y < TRESEN.hoehe + .022, `${i / 30} s ${s}: Finger ${(1000 * (m.y - TRESEN.hoehe)).toFixed(0)} mm`); }
+  }
+  assert(kopf[0].angleTo(kopf[1]) > .05, 'Der Kopf muss sich trotzdem zuwenden');
 });

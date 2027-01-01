@@ -17,6 +17,7 @@ import { faerbeOberteil, lagenShader } from './lagenstoff.js';
 import { SCHNEIDER_AN, SCHNEIDER_FIGUREN, SCHNEIDER_TOENE, schneiderShader } from './schneiderstoff.js';
 import { webShader } from './webstoff.js';
 import * as THREE from 'three';
+import { augenmitte, hautart, HAUTREZEPT_AN, HAUT_BILD_FARBE, HAUT_BILD_KOPF, HAUT_BILD_RELIEF, HAUT_ECKE, HAUT_ECKE_KOPF, HAUT_LICHT } from './hautrezept.js';
 import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
 import { saumRadius } from './kleiderfall.js';
 import { useSyncExternalStore } from 'react';
@@ -350,7 +351,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   const haut = !!ton;
   /** D1226: Nur das Strähnenbild `Haarfoto` läuft auf jeder Karte von der Wurzel zur Spitze (`tools/haarfoto.mjs`), dort glänzt das Haar entlang der Strähne. */
   const strich = haar && !!mat.alphaTest && !!mat.map?.name.startsWith('Haarfoto');
-  const schluessel = kopflicht ? 'brachland-brachgaengerin-kopflicht-v3' : haar ? (strich ? 'brachland-haar-strich-v7' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') + (mat.userData.haarrand ? '-rand' : '') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v10' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const rezept = !!brauenton && !!mat.userData.hautMitte;
+  const schluessel = (rezept ? 'haut1819-' : '') + (kopflicht ? 'brachland-brachgaengerin-kopflicht-v3' : haar ? (strich ? 'brachland-haar-strich-v7' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') + (mat.userData.haarrand ? '-rand' : '') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v10' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2');
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   const rand = !!mat.userData.haarrand;
@@ -452,7 +454,12 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       diffuseColor.rgb = vColor.a > .75 ? diffuseColor.rgb : vColor.a > .25 ? bildfarbe : brauenTon;
       // D922: Haarwurzeln und Stoppeln sind auf die Haut gemalt. Zwischen ihnen glänzt nichts, sonst steht am Ansatz im Streiflicht ein heller Streif.
       // D1401: Zwischen .8 und 1 trägt die Deckkraft den Glanz: Stirn, Nase und Lippe fettig, die Wange matt. Ältere Köpfe stehen überall auf 1.
-      float hautglanz = vColor.a > .75 ? mix(.4, 1., smoothstep(.8, 1., vColor.a)) * mix(.12, 1., smoothstep(.22, .62, hautL / ${HAUT_MITTEL.toFixed(3)})) : 1.;` : ''}`);
+      float hautglanz = vColor.a > .75 ? mix(.4, 1., smoothstep(.8, 1., vColor.a)) * mix(.12, 1., smoothstep(.22, .62, hautL / ${HAUT_MITTEL.toFixed(3)})) : 1.;` : ''}${rezept ? HAUT_BILD_FARBE : ''}`);
+      if (rezept) {
+        sh.uniforms.hautMitte = { value: mat.userData.hautMitte }; sh.uniforms.hautArt = { value: mat.userData.hautArt };
+        f = HAUT_BILD_KOPF + '\n' + f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + HAUT_BILD_RELIEF);
+        sh.vertexShader = HAUT_ECKE_KOPF + '\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + HAUT_ECKE);
+      }
       if (brauenton) f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         material.specularColor *= hautglanz; material.specularColorBlended *= hautglanz; material.specularF90 *= hautglanz;`);
     }
@@ -504,6 +511,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
             licht.color.gb += gesicht * min(licht.color.gb * .11, vec2(warm));
           }` : ''}
           RE_Direct_Physical(licht, ort, n, blick, lack, stoff, aus);
+          ${rezept ? HAUT_LICHT : ''}
           if (vColor.a > .75) {
             const vec3 WEITE = vec3(${STREUWEITE.join(', ')});
             float nl = dot(n, licht.direction);
@@ -784,6 +792,10 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
       if (/Superhero|Regular/.test(mn)) {
         const kopflicht = KOPFLICHT && HELDFEIN && !w.eigen && w.koerper === 'w' && w.kleid === 'waldlaeufer'
           && n === 'Kopf' && mn === 'MI_Superhero_Kopfatlas';
+        if (HAUTREZEPT_AN && HELDFEIN && mn.endsWith('Kopfatlas') && m instanceof THREE.SkinnedMesh) {
+          const mitte = augenmitte(m), art = hautart(w.eigen ?? `${w.koerper}-${w.kleid}`);
+          if (mitte) { mat.userData.hautMitte = mitte; mat.userData.hautArt = new THREE.Vector3(art.blut, art.fett, art.poren); }
+        }
         figurShader(mat, haut, null, false, false, mn.endsWith('Kopfatlas') ? haar : null, kopflicht);
         if (HELDFEIN && mn.endsWith('Kopfatlas') && m instanceof THREE.SkinnedMesh) legeWimpern(m, haar, STRICHGLANZ);
         continue;
