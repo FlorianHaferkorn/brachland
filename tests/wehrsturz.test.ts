@@ -94,3 +94,14 @@ test('D1788: Auf trockenem Kies steht man nach Reibung µ·g, nicht erst nach de
   // Im Strom bleibt es beim Wasser, auch mit Stand.
   const a = { x: 0, z: 0 }, b = { x: 0, z: 0 }; zieheWasser(a, .5, [6.21, 0], null, 1 / 60, true); zieheWasser(b, .5, [6.21, 0], null, 1 / 60); assert.deepEqual(a, b);
 });
+
+test('D1788 P1: Kantenlicht nur mit wehrziel=1 und nur am Wehr, weich auslaufend, Maximum mit dem Ortslicht', async () => {
+  const { wehrkantenlicht, KANTENORT: K } = await import('../src/world/wehrstimmung.js');
+  // Diese Datei lädt ohne Schalter: Vorgabe null, auch an den zwei festen Kameras.
+  const kameras: [number, number][] = [[1063.07, 863.5], [1104.59, 860.83]];
+  for (const [x, z] of kameras) { assert.equal(wehrkantenlicht(x, z), 0); assert.equal(wehrkantenlicht(x, z, true), 1); }
+  let davor = 1;
+  for (let x = K.x1; x <= K.x1 + 20; x += .5) { const a = wehrkantenlicht(x, 860, true); assert(a <= davor && davor - a < .1, `${x}: ${a}`); davor = a; }
+  assert.equal(davor, 0); assert.equal(wehrkantenlicht(0, 0, true), 0);
+  assert.match(readFileSync('src/scenes/Kontur.tsx', 'utf8'), /uAOLicht\.value = Math\.max\(amOrt, wehrkantenlicht\(k\.position\.x, k\.position\.z\)\);/);
+});

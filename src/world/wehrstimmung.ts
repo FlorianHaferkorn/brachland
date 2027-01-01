@@ -4,6 +4,7 @@
  * Himmel mit Zeichnung, nasses dunkles Grün und hellere Schatten gelten nur bei Regen und nur um das Wehr. Die allgemeine Stimmung bleibt, wie sie ist.
  */
 import beckenplan from '../../content/staubecken.json';
+import { WEHRZIEL_AN } from './echt.js';
 
 /** Wie stark sie gerade gilt, 0 bis 1: Regendecke mal Nähe der Kamera. Dieselbe Liste liegt als Uniform im Himmel und im Nebelbaustein. */
 export const WEHRSTIMMUNG = new Float32Array(1);
@@ -12,6 +13,14 @@ export const STIMMUNGSORT = { x: 1087, z: 860, voll: 55, ende: 95 } as const;
 export function setzeWehrstimmung(x: number, z: number, decke: number): void {
   const t = Math.max(0, Math.min(1, (Math.hypot(x - STIMMUNGSORT.x, z - STIMMUNGSORT.z) - STIMMUNGSORT.voll) / (STIMMUNGSORT.ende - STIMMUNGSORT.voll)));
   WEHRSTIMMUNG[0] = decke * (1 - t * t * (3 - 2 * t));
+}
+
+/** D1788, Versuch P1: Rund ums Wehr entfällt die Kantenschattierung auf hellen Flächen wie im Ortslicht, sonst reiht sie dunkle Punkte an den Wasserfuß.
+ * Anteil 0 bis 1 nach dem Abstand der Kamera zu diesem Rechteck, weich über 12 m wie `ortsnaehe`; ohne `wehrziel=1` null. Gilt bei jedem Wetter. */
+export const KANTENORT = { x0: 1060, x1: 1108, z0: 830, z1: 882, rand: 12 } as const;
+export function wehrkantenlicht(x: number, z: number, an: boolean = WEHRZIEL_AN): number {
+  const K = KANTENORT, t = Math.min(1, Math.hypot(Math.max(K.x0 - x, 0, x - K.x1), Math.max(K.z0 - z, 0, z - K.z1)) / K.rand);
+  return an ? 1 - t * t * (3 - 2 * t) : 0;
 }
 
 /** Schlammweg im Bodenshader: getretene Rinne auf der kartierten Linie, darin Trittlöcher mit Regenwasser, zum Gras hin ausgefranst. */
