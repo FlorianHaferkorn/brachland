@@ -110,6 +110,8 @@ export class Programmwache {
   blendeAus(gl: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.Camera, jetzt: number, nurProtokoll = false): void {
     const neue: THREE.Mesh[] = [];
     const marke = this.marke;
+    // Mit und ohne Nebel sind es zwei Programme.
+    const dunst = szene.fog ? ((szene.fog as THREE.FogExp2).isFogExp2 ? 'q' : 'n') : '-';
     let platz = this.bedienbar ? ANMELDUNGEN_JE_BILD : Infinity;
     const pruefe = (o: THREE.Object3D): void => {
       const sichtbar = o.visible;
@@ -119,11 +121,11 @@ export class Programmwache {
         let wartet = false, neu = false;
         if (this.auftritte && !this.seit.has(o)) this.seit.set(o, jetzt);
         if (!nurProtokoll) for (const m of materialien(netz)) {
-          const art = programmart(netz, m);
+          const art = programmart(netz, m) + dunst;
           if (this.fertig.has(art)) continue;
           wartet = true;
           if (!this.posten.has(art) && platz > 0) {
-            const ohne = programmart(netz, m, ''), n = (this.anlaeufe.get(ohne) ?? 0) + 1; this.anlaeufe.set(ohne, n);
+            const ohne = programmart(netz, m, '') + dunst, n = (this.anlaeufe.get(ohne) ?? 0) + 1; this.anlaeufe.set(ohne, n);
             platz--; this.posten.set(art, { material: m, seit: jetzt, texturen: null, zaehlt: n <= 1 + WIEDERHOLT_HOECHSTENS }); this.angemeldet++; neu = true;
           }
         }

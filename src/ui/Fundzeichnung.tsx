@@ -26,7 +26,10 @@ export const Fundzeichnung = memo(function Fundzeichnung({ art, ersatz }: { art:
             <path d="M44 280L86 191L144 147L180 156L225 61" stroke="#814232" strokeWidth="3" fill="none"/>
             <path d="M138 40V309M37 171H240" stroke="#504735" opacity=".55"/>
           </> : art === 'stammkarte-null' ?
-            reihe(54, i => <rect key={i} x={52+i%9*20} y={65+Math.floor(i/9)*34+i%3*3} width="6" height="11" fill="#28241c"/>)
+            <>
+              <path d={'M52 60H224M52 60V286M224 60V286' + reihe(8, i => `M52 ${88+i*28}H224`).join('') + reihe(5, i => `M${80.7+i*28.7} 60V284`).join('')} fill="none" stroke="#4b4438" strokeWidth="1.5" opacity=".7"/>
+              {reihe(48, i => <path key={i} d={`M${59+i%6*28.7} ${74+Math.floor(i/6)*28+i%3}l5 7l${9+i*5%4} -15`} fill="none" stroke="#2f3a52" strokeWidth="2.4"/>)}
+            </>
             : reihe(art === 'zettel-harz-auf-leinen' ? 3 : 14, i => <path key={i}
               d={`M55 ${73+i*15}h${48+i*23%52}m9 -1l${29+i*5%27} 1`} stroke="#433a32" strokeWidth="2.7" opacity=".76"/>)}
           <path d="M238 274L208 308L237 304Z" fill={leinen} opacity=".7"/>
@@ -67,19 +70,25 @@ export const Fundzeichnung = memo(function Fundzeichnung({ art, ersatz }: { art:
           {art === 'kohlensaeure' && <rect x="92" y="36" width="96" height="17" rx="6" fill={leder}/>}
         </g>;
       }
-      case 'herzfunke': case 'zaunbatterie': case 'regelkarte-inkubator':
+      case 'regelkarte-inkubator':   // D1808: flache Chipkarte statt Steckkarte, Technik von 2026
+        return <g transform="rotate(-14 140 175)">
+          <rect x="22" y="103" width="240" height="152" rx="11" fill="#2b2822"/>
+          <rect x="20" y="99" width="240" height="152" rx="11" fill="#c9c5b8" stroke="#8e8979" strokeWidth="2"/>
+          <path d="M21 126V110q0 -10 10 -10H249q10 0 10 10V126Z" fill="#56656a"/>
+          <rect x="44" y="150" width="50" height="40" rx="6" fill="#b89a5c" stroke="#6d5a34" strokeWidth="1.5"/>
+          <path d="M44 163H60M44 177H60M78 163H94M78 177H94M60 150V190M78 150V190M60 170H78" fill="none" stroke="#6d5a34" strokeWidth="1.5"/>
+          <path d="M116 158H232M116 172H204M116 186H219" stroke="#5c594f" strokeWidth="4"/>
+          <path d="M44 224H132" stroke="#77736a" strokeWidth="3"/>
+          <path d="M176 251L198 208L189 193M232 120L247 150M38 205L61 214" fill="none" stroke="#7f7a6c" strokeWidth="1.4" opacity=".8"/>
+        </g>;
+      case 'herzfunke': case 'zaunbatterie':
         return <>
           <path d="M39 96L72 72H246L214 96Z" fill={stahl}/>
           <path d="M214 96L246 72V252L214 284Z" fill={leder}/>
           <rect x="37" y="96" width="177" height="188" rx="5" fill="#464942" stroke="#938b7e" strokeWidth="3"/>
-          {art === 'regelkarte-inkubator' ? <>
-            {reihe(10,i => <path key={i} d={`M${51+i*15} 269v-49l${40-i*7} -33V118`} fill="none" stroke="#bd9771" strokeWidth="3"/>)}
-            <rect x="75" y="119" width="91" height="64" fill="#262522"/>
-          </> : <>
-            <rect x="68" y="60" width="32" height="26" fill={stahl}/><rect x="177" y="60" width="32" height="26" fill={stahl}/>
-            <rect x="63" y="141" width="121" height="66" fill={leinen}/>
-            <path d="M71 157H170M71 167H170M71 188H115" stroke="#4b453c" strokeWidth="3"/>
-          </>}
+          <rect x="68" y="60" width="32" height="26" fill={stahl}/><rect x="177" y="60" width="32" height="26" fill={stahl}/>
+          <rect x="63" y="141" width="121" height="66" fill={leinen}/>
+          <path d="M71 157H170M71 167H170M71 188H115" stroke="#4b453c" strokeWidth="3"/>
           {niet(50,108)}{niet(201,108)}
         </>;
       case 'schluessel-schieberhaus': case 'plombenzange': case 'schlussstein-stange': case 'federstahl':

@@ -98,7 +98,7 @@
               "sagt": "Der Hund. Der ist heute spät dran, sonst kann ich die Uhr nach ihm stellen."
             },
             {
-              "sagt": "Sind Sie wegen dem Wasser da?"
+              "sagt": "Bist du wegen dem Wasser da?"
             }
           ]
         }
@@ -119,7 +119,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann sind Sie der Erste. Sonst war schon jeder wegen dem Wasser da, und erklärt hat es mir auch jeder. Der Letzte hat gemeint, das ist der Biber."
+              "sagt": "Dann bist du der Erste. Sonst war schon jeder wegen dem Wasser da, und erklärt hat es mir auch jeder. Der Letzte hat gemeint, das ist der Biber."
             }
           ]
         }
@@ -196,7 +196,7 @@
           ]
         },
         {
-          "text": "„Warum gehen Sie nicht selbst?“",
+          "text": "„Warum gehst du nicht selbst?“",
           "nach": "selbst"
         }
       ]
@@ -248,7 +248,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Waren Sie am Wehr? Aber bitte keine Vermutung."
+              "sagt": "Warst du am Wehr? Aber bitte keine Vermutung."
             }
           ]
         }
@@ -312,7 +312,7 @@
               "sagt": "Das hab ich auch in meinen Zahlen. Rauf und runter, und keiner hat es mir geglaubt. Der Letzte hat gesagt, das ist der Biber."
             },
             {
-              "sagt": "Für Sie hab ich zwei Flaschen Quellwasser da und zweimal Kräutersud."
+              "sagt": "Für dich hab ich zwei Flaschen Quellwasser da und zweimal Kräutersud."
             }
           ]
         }
@@ -362,7 +362,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Dann ist es der Flussvater. Machen Sie ein Ende mit ihm. Wenn das Wasser danach wieder richtig läuft, hab ich recht gehabt."
+              "sagt": "Dann ist es der Flussvater. Mach ein Ende mit ihm. Wenn das Wasser danach wieder richtig läuft, hab ich recht gehabt."
             }
           ]
         }
@@ -432,7 +432,7 @@
       ],
       "antworten": [
         {
-          "text": "„Dann haben Sie richtig gerechnet.“",
+          "text": "„Dann hast du richtig gerechnet.“",
           "nach": "nach-stau-laeuft"
         },
         {
@@ -453,7 +453,7 @@
       ],
       "antworten": [
         {
-          "text": "„Aber gerechnet haben Sie richtig.“",
+          "text": "„Aber gerechnet hast du richtig.“",
           "nach": "nach-stau-laeuft"
         }
       ]
@@ -466,7 +466,7 @@
               "sagt": "Meine Rechnung stimmt, bis auf vier Zentimeter. Da muss ich noch einmal drübergehen."
             },
             {
-              "sagt": "Das Akkuherz war für eine dritte Pumpe, die brauche ich jetzt nicht mehr. Nehmen Sie es mit, und das andere da auch."
+              "sagt": "Das Akkuherz war für eine dritte Pumpe, die brauche ich jetzt nicht mehr. Nimm es mit, und das andere da auch."
             }
           ]
         }
@@ -500,7 +500,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Das wollte ich Sie fragen. Vorher hat es noch nach ihm gerochen, und jetzt riecht es bloß nach nassem Laub."
+              "sagt": "Das wollte ich dich fragen. Vorher hat es noch nach ihm gerochen, und jetzt riecht es bloß nach nassem Laub."
             }
           ]
         },
@@ -519,14 +519,14 @@
               "sagt": "Nein, die kranken Tiere sind immer noch krank. In meinem Handbuch steht, was hilft: reines Saatgut, reines Wasser und ein Katalysator, der liegt im Steinbruch. Das muss alles dahin, wo er gelegen ist."
             },
             {
-              "sagt": "Wenn Sie das machen, erzählen Sie mir, was sich tut. Ich schreibe mit."
+              "sagt": "Wenn du das machst, erzähl mir, was sich tut. Ich schreibe mit."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Ich sage Ihnen Bescheid.“",
+          "text": "„Ich sage dir Bescheid.“",
           "nach": "ende",
           "wenn": [
             {
@@ -585,7 +585,7 @@
               "sagt": "Moment, ich brauche eine neue Seite."
             },
             {
-              "sagt": "So. Jetzt erzählen Sie."
+              "sagt": "So. Jetzt erzähl."
             }
           ]
         }
@@ -629,7 +629,7 @@
               "sagt": "Unter Vorkommnisse hab ich achtzehn Jahre lang ‚keine‘ geschrieben. Jetzt reicht mir die Zeile nicht."
             },
             {
-              "sagt": "Eine Reinkultur hab ich noch, und Quellwasser. Das steht Ihnen zu, das hab ich nachgeschaut."
+              "sagt": "Eine Reinkultur hab ich noch, und Quellwasser. Das steht dir zu, das hab ich nachgeschaut."
             }
           ]
         }
@@ -643,7 +643,7 @@
       ],
       "antworten": [
         {
-          "text": "„Dann nehmen Sie zwei.“",
+          "text": "„Dann nimm zwei.“",
           "nach": "nach-danach-zwei"
         },
         {
@@ -695,7 +695,7 @@
               "sagt": "Hingelegt hat er sich. Mitten auf den Weg."
             },
             {
-              "sagt": "Der Sud ist für Sie, und die Reinkultur auch. Die hab ich eigentlich für die Hunde aufgehoben."
+              "sagt": "Der Sud ist für dich, und die Reinkultur auch. Die hab ich eigentlich für die Hunde aufgehoben."
             }
           ]
         }
@@ -773,14 +773,14 @@
           "0": {
             "zeilen": {
               "0": {
-                "sagt": "Das will ich ja wissen. Gehen Sie vom Tor nach Nordwesten zum Stauwehr. Schauen Sie sich die Schieber an und sagen Sie mir, was davor liegt."
+                "sagt": "Das will ich ja wissen. Geh vom Tor nach Nordwesten zum Stauwehr. Schau dir die Schieber an und sag mir, was davor liegt."
               }
             }
           }
         }
       },
       "nach-wehr-da": {
-        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Waren Sie am Wehr? Was haben Sie an den Schiebern gesehen?"}}}},
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Warst du am Wehr? Was hast du an den Schiebern gesehen?"}}}},
         "antworten": {"0": {"text": "„Im Gitter hängt Holz bis oben hin.“"}}
       },
       "nach-wehr-schieber": {
@@ -809,7 +809,7 @@
           "1": {
             "zeilen": {
               "0": {
-                "sagt": "Der läuft verkehrt, solang der Flussvater davorliegt. Stellen Sie ihn am Wehr. Wenn Sie ihn reinigen wollen, holen Sie vorher die drei Proben."
+                "sagt": "Der läuft verkehrt, solang der Flussvater davorliegt. Stell ihn am Wehr. Wenn du ihn reinigen willst, hol vorher die drei Proben."
               }
             }
           }
@@ -848,7 +848,7 @@
           "0": {
             "zeilen": {
               "1": {
-                "sagt": "Das Akkuherz war für die dritte Pumpe. Nehmen Sie es. In der Kiste liegen noch zwei Reinkulturen und drei Flaschen Quellwasser für Sie."
+                "sagt": "Das Akkuherz war für die dritte Pumpe. Nimm es. In der Kiste liegen noch zwei Reinkulturen und drei Flaschen Quellwasser für dich."
               }
             }
           }
@@ -856,11 +856,11 @@
       },
       "nach-stau-vorbei": {
         "fassungen": {
-          "0": {"zeilen": {"0": {"sagt": "Am Zulauf riecht’s bloß noch nach nassem Laub. Was haben Sie am Wehr gemacht?"}}},
+          "0": {"zeilen": {"0": {"sagt": "Am Zulauf riecht’s bloß noch nach nassem Laub. Was hast du am Wehr gemacht?"}}},
           "1": {
             "zeilen": [
               {
-                "sagt": "Im Handbuch steht, was ans Wehr muss. Das Saatgut hat die Magd, die Quellwasserprobe der Wirt. Fragen Sie den Wart im Steinbruch nach dem Katalysator V3. Sagen Sie mir nachher, was sich am Stau tut."
+                "sagt": "Im Handbuch steht, was ans Wehr muss. Das Saatgut hat die Magd, die Quellwasserprobe der Wirt. Frag den Wart im Steinbruch nach dem Katalysator V3. Sag mir nachher, was sich am Stau tut."
               }
             ]
           }
@@ -872,12 +872,12 @@
           "0": {
             "zeilen": {
               "2": {
-                "sagt": "Im Schrank ist noch eine Reinkultur. Nehmen Sie die und drei Flaschen Quellwasser. Die trag ich gleich mit ein."
+                "sagt": "Im Schrank ist noch eine Reinkultur. Nimm die und drei Flaschen Quellwasser. Die trag ich gleich mit ein."
               }
             }
           }
         },
-        "antworten": {"0": {"text": "„Dann nehmen Sie zwei Zeilen.“"}}
+        "antworten": {"0": {"text": "„Dann nimm zwei Zeilen.“"}}
       },
       "nach-danach-zwei": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Dann stimmt meine Einteilung nimmer."}}}}},
       "nach-runde-da": {
@@ -885,7 +885,7 @@
           {
             "zeilen": [
               {
-                "sagt": "Sie haben doch neulich mit mir gewartet. Heute ist einer pünktlich durch das Tor gekommen. An der Halle bleibt er stehen."
+                "sagt": "Du hast doch neulich mit mir gewartet. Heute ist einer pünktlich durch das Tor gekommen. An der Halle bleibt er stehen."
               }
             ],
             "wenn": [{"art": "merker", "merker": "mitgewartet"}]
@@ -903,7 +903,7 @@
       },
       "verspaetet": {
         "fassungen": [{"zeilen": [{"sagt": "Jetzt hab ich den Strich schon gemacht. Dabei ist er noch gar nicht da."}]}],
-        "antworten": [{"nach": "hund", "text": "„Auf wen warten Sie?“"}]
+        "antworten": [{"nach": "hund", "text": "„Auf wen wartest du?“"}]
       },
       "nach-runde-buch": {
         "fassungen": [{"zeilen": [{"tut": "Sie setzt den Stift an. In der Spalte für die nächste Runde bleibt das Feld leer."}]}],
@@ -916,14 +916,14 @@
       },
       "nach-danach-da": {"antworten": {"1": {"text": "„Ich hab die Proben am Wehr eingesetzt.“"}}},
       "nach-danach-dunst": {
-        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Aufgerissen. Gleich, wie Sie die Proben eingesetzt haben?"}}}},
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Aufgerissen. Gleich, wie du die Proben eingesetzt hast?"}}}},
         "antworten": {"0": {"text": "„Danach. Dann hat’s am Ufer wieder geraschelt.“"}}
       },
       "nach-runde-liegt": {
         "fassungen": {
           "0": {
             "zeilen": {
-              "1": {"sagt": "Die zwei Flaschen Sud sind für Sie. Die Reinkultur hab ich für die Hunde aufgehoben. Nehmen Sie die auch."}
+              "1": {"sagt": "Die zwei Flaschen Sud sind für dich. Die Reinkultur hab ich für die Hunde aufgehoben. Nimm die auch."}
             }
           }
         }

@@ -267,7 +267,7 @@
       ],
       "antworten": [
         {
-          "text": "„Elf Karten. Auf einer steht nur KOMMEN.“",
+          "text": "„Elf Karten. Bei einer steht nur KOMMEN.“",
           "nach": "nach-karten-elf"
         },
         {
@@ -291,7 +291,7 @@
       ],
       "antworten": [
         {
-          "text": "„Elf. Auf einer steht nur KOMMEN.“",
+          "text": "„Elf. Bei einer steht nur KOMMEN.“",
           "nach": "nach-karten-elf"
         }
       ]
@@ -675,7 +675,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie blättert ganz nach vorn, zu der Zeile, in der nur eine Uhrzeit steht, und schaut auf Ihren Arm."
+              "tut": "Sie blättert ganz nach vorn, zu der Zeile, in der nur eine Uhrzeit steht, und schaut auf deinen Arm."
             },
             {
               "sagt": "Dann müssten Sie sich aber auch noch abmelden. Und die Batterie und den Verband hier mitnehmen, das liegt unter Ihrer Nummer."

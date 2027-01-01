@@ -1,4 +1,4 @@
-/** D1410: Dorfwirtshaus aus dem Altbau-Baukasten und sein Hof (`?wirtshof=1`). Der Hausgenerator lässt das Haus dafür aus. */
+/** D1410: Dorfwirtshaus aus dem Altbau-Baukasten und sein Hof (Vorgabe seit D1834, `?wirtshof=0` schaltet ab). Der Hausgenerator lässt das Haus dafür aus. */
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';

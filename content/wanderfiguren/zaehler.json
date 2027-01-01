@@ -10,7 +10,7 @@
       "wo": "Hof am Stau",
       "ort": [47.72614, 12.0947],
       "blick": -142,
-      "text": "Er sitzt über dem Stau und legt Kiesel in eine Reihe, einen für jedes gesunde Tier, das heute zum Trinken da war. Es sind nicht viele. „Der da unten war einmal ein ganz normaler Fisch“, sagt er und schaut nicht auf. „Lesen Sie die Liste neben der Tür am Wehr, bevor Sie zu ihm gehen.“",
+      "text": "Er sitzt über dem Stau und legt Kiesel in eine Reihe, einen für jedes gesunde Tier, das heute zum Trinken da war. Es sind nicht viele. „Der da unten war einmal ein ganz normaler Fisch“, sagt er und schaut nicht auf. „Lies die Liste neben der Tür am Wehr, bevor du zu ihm gehst.“",
       "danach": { "wenn": { "art": "regent", "regent": "flussvater" }, "text": "Er sitzt über dem leeren Stau und hat keinen Kiesel in der Hand. „Ein Reh war da und ist wieder umgekehrt“, sagt er." },
       "bis": { "art": "finde", "fragment": "stauwehr" }
     },
@@ -18,7 +18,7 @@
       "wo": "Ufer am Absetzbecken",
       "ort": [47.74647, 12.0835],
       "blick": -30,
-      "text": "Er steht bis zu den Knien im Becken und zählt, was sich bewegt. „Hier verwandelt der Pilz die Tiere schneller als oben“, sagt er. „Fassen Sie da unten nichts an, was noch wächst.“",
+      "text": "Er steht bis zu den Knien im Becken und zählt, was sich bewegt. „Hier verwandelt der Pilz die Tiere schneller als oben“, sagt er. „Fass da unten nichts an, was noch wächst.“",
       "bis": { "art": "finde", "fragment": "absetzbecken" }
     },
     {
@@ -32,7 +32,7 @@
       "wo": "Wehrkrone",
       "ort": [47.72527, 12.09552],
       "blick": -110,
-      "text": "Er steht auf der Wehrkrone, unter ihm ist der Stau leer. Die Kiesel hat er alle hinuntergeworfen. „Aus dem Tal ist der Pilz fort“, sagt er. „Jetzt sitzt er bloß noch in Ihrer Klammer.“ Dabei schaut er auf Ihren Arm.",
+      "text": "Er steht auf der Wehrkrone, unter ihm ist der Stau leer. Die Kiesel hat er alle hinuntergeworfen. „Aus dem Tal ist der Pilz fort“, sagt er. „Jetzt sitzt er bloß noch in deiner Klammer.“ Dabei schaut er auf deinen Arm.",
       "ab": { "art": "heile", "regent": "flussvater" },
       "bis": { "art": "misstraut", "anzahl": 40, "gewichte": { "getoetet": 1, "gereinigt": 0.25 }, "unberuehrtMindestens": 0.5 }
     },
@@ -40,7 +40,7 @@
       "wo": "Kirche am Nordhang, Stufe",
       "ort": [47.74882, 12.07798],
       "blick": 160,
-      "text": "Er sitzt auf der Kirchenstufe und hat das Heft zugeklappt. „Für jedes Tier, das Sie getötet oder geheilt haben, lege ich eine Schraube in den Opferstock“, sagt er. „Jetzt geht der Deckel nicht mehr zu. Ich weiß schon, dass Sie es gut meinen. Aber lassen Sie einmal eins in Ruhe.“ Dann schaut er hinunter aufs Moos, bis Sie gehen."
+      "text": "Er sitzt auf der Kirchenstufe und hat das Heft zugeklappt. „Für jedes Tier, das du getötet oder geheilt hast, lege ich eine Schraube in den Opferstock“, sagt er. „Jetzt geht der Deckel nicht mehr zu. Ich weiß schon, dass du es gut meinst. Aber lass einmal eins in Ruhe.“ Dann schaut er hinunter aufs Moos, bis du gehst."
     }
   ],
   "questsprache": {

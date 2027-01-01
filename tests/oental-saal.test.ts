@@ -20,7 +20,7 @@ const wirt = Ort.parse(wirtRoh);
 test('Magd nennt die Rast am Saal auch bei übersprungener Lehrstrecke und beim Wiedersehen', () => {
   const erstsatz = lehrankunft(magd.region, magd.id, []);
   for (const zeile of [erstsatz, magd.text, magd.textAbend]) {
-    assert.ok(zeile?.includes('Saal') && zeile.includes('Querholz') && zeile.toLowerCase().includes('rasten'));
+    assert.ok(zeile?.includes('Saal') && zeile.includes('Querholz') && zeile.toLowerCase().includes('rast'));
   }
   assert.equal(lehrankunft(magd.region, magd.id, [magd.id]), undefined);
   assert.equal(magd.abends, wirt.id);

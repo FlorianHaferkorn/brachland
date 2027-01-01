@@ -27,7 +27,7 @@ const FUNDTEXTE: Readonly<Record<string, string>> = {
   herzfunke: 'Ein Akkuherz, halb entladen.',
   reinprobe: 'Ein Glas Erde aus einem Revier, das zur Ruhe gekommen ist.',
   halfter: 'Hing im Stall am Haken, seit es keine Pferde mehr gibt. Das letzte Tragtier des Hofs ist verwildert und befallen.',
-  'schluessel-schieberhaus': 'Vierkant mit Blechmarke, Nummer 3. Gehört zum Schieberhaus am Wehr.',
+  'schluessel-schieberhaus': 'Vierkant mit Blechmarke, Nummer 3. Gehört zur Außentür vom Schieberhaus am Wehr.',
   plombenzange: 'Werkseigentum. Eine Zange für Verschlüsse aus Draht und Blei.',
 };
 
@@ -40,10 +40,10 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       kontext: 'Im Kampf nur bei leerer Sudflasche.',
     } : {
       wirkung: `Heilt bis zu ${prozent(w.anteil)} des vollen Lebens.`,
-      kontext: 'Für Sie, außerhalb des Kampfs.' + (g.id === 'kraeutersud' ? ' Ist die Sudflasche leer, trinken Sie ihn auch im Kampf.' : g.id === 'harzverband' ? schmiede : ''),
+      kontext: 'Für dich, außerhalb des Kampfs.' + (g.id === 'kraeutersud' ? ' Ist die Sudflasche leer, trinkst du ihn auch im Kampf.' : g.id === 'harzverband' ? schmiede : ''),
     };
     case 'wiederbelebung': return g.id === 'herzfunke'
-      ? AUSRUESTUNG_AN || WAFFENBAU_AN ? { wirkung: 'Für die Schmiedestufen brauchen Sie jetzt Material.' }
+      ? AUSRUESTUNG_AN || WAFFENBAU_AN ? { wirkung: 'Für die Schmiedestufen brauchst du jetzt Material.' }
         : { wirkung: 'Tauschgut für Waffenaufwertungen.', kontext: 'Bei der Schmiedin.' }
       : { wirkung: 'Rückholmittel.' };
     case 'reinigung': return {
@@ -64,7 +64,7 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       ? { wirkung: 'Tauschgut für Waffenaufwertungen.', kontext: 'Bei der Schmiedin.' } : { wirkung: `Materialstufe ${w.stufe}.` };
     case 'werkzeug':
       if (g.id === 'tauchzeug') return { wirkung: WERKZEUG[w.faehigkeit], kontext: 'In der Welt durch Besitz verfügbar' };
-      if (g.id === 'gleiter') return { wirkung: WERKZEUG[w.faehigkeit], kontext: LOHN_AN ? 'Öffnet sich von selbst, wenn Sie tief fallen. Springen klappt ihn wieder zusammen.' : 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.' };
+      if (g.id === 'gleiter') return { wirkung: WERKZEUG[w.faehigkeit], kontext: LOHN_AN ? 'Öffnet sich von selbst, wenn du tief fällst. Springen klappt ihn wieder zusammen.' : 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.' };
       return { wirkung: `Werkzeug · ${WERKZEUG[w.faehigkeit]}` };
     case 'marke': return { wirkung: AUSRUESTUNG_AN ? `Im Beutel +${w.laeuterung} Läuterung je Siegel.` : 'Fund zur Marke.' };
     case 'zutat': return { wirkung: `Rohstoff · ${ZUTAT[w.fuer]}` };
@@ -282,11 +282,11 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
         {info.kontext && <p className="feldbuch-kontext">
           {STOFF_AN && kleidung?.tragbar(aktiv.g.id)
             ? `${kleidung.getragen ? 'Angelegt · ' + gegenstaende.get(kleidung.getragen)?.name : 'Ein Platz frei.'} ${info.kontext}`
-            : kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Sie tragen es.' : 'Ein Kleidungsstück zur Zeit.' : info.kontext}</p>}
+            : kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Du trägst es.' : 'Ein Kleidungsstück zur Zeit.' : info.kontext}</p>}
         {heilmittel && aktiv.g.wirkung.art === 'heilung' && (
           <button type="button" className={knopf} style={{ marginTop: 8 }} disabled={heilmittel.leben >= 1} onClick={() => heilmittel.nimm(aktiv.g.id)}>
             {OBERFLAECHE ? (aktiv.g.id === 'harzverband' ? 'Verbinden' : 'Trinken')
-              : heilmittel.leben >= 1 ? 'Sie sind unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}
+              : heilmittel.leben >= 1 ? 'Du bist unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}
           </button>
         )}
         {OBERFLAECHE && heilmittel && aktiv.g.wirkung.art === 'heilung' &&

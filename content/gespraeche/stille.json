@@ -172,7 +172,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie zeigt auf Ihre eigenen Fußstapfen. Auf denen sollen Sie auch wieder zurückgehen."
+              "tut": "Sie zeigt auf deine eigenen Fußstapfen. Auf denen sollst du auch wieder zurückgehen."
             }
           ]
         }
@@ -183,7 +183,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie schaut Ihnen auf die Hände, erst auf die eine, dann auf die andere."
+              "tut": "Sie schaut dir auf die Hände, erst auf die eine, dann auf die andere."
             }
           ]
         }
@@ -204,7 +204,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie greift hinter sich ins Schilf und gibt Ihnen einen Torfkern, in ein Tuch gewickelt, und eine Flasche Wasser. Das Tuch will sie wiederhaben."
+              "tut": "Sie greift hinter sich ins Schilf und gibt dir einen Torfkern, in ein Tuch gewickelt, und eine Flasche Wasser. Das Tuch will sie wiederhaben."
             }
           ]
         }
@@ -238,7 +238,7 @@
           ],
           "zeilen": [
             {
-              "tut": "Sie schreibt in den Schlamm: War vor dem Moor da. Dann zieht sie Sie am Ärmel ein Stück weiter und zeigt auf eine Spur, drei lange Zehen nach vorn."
+              "tut": "Sie schreibt in den Schlamm: War vor dem Moor da. Dann zieht sie dich am Ärmel ein Stück weiter und zeigt auf eine Spur, drei lange Zehen nach vorn."
             }
           ]
         },
@@ -264,7 +264,7 @@
       ],
       "antworten": [
         {
-          "text": "„Ich sage es Ihnen, wenn die Wärme aufhört.“",
+          "text": "„Ich sage es dir, wenn die Wärme aufhört.“",
           "nach": "ende",
           "wenn": [
             {
@@ -311,7 +311,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie hält Ihnen den Arm hin, dass Sie stehen bleiben. Vor Ihren Stiefeln ist eine Spur im Schlamm, drei lange Zehen nach vorn."
+              "tut": "Sie hält dir den Arm hin, dass du stehen bleibst. Vor deinen Stiefeln ist eine Spur im Schlamm, drei lange Zehen nach vorn."
             }
           ]
         }
@@ -349,7 +349,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie nickt, dreimal, viermal. Dann sucht sie in ihrer Tasche und gibt Ihnen eine Wurzel, die scharf riecht, und eine Flasche Wasser."
+              "tut": "Sie nickt, dreimal, viermal. Dann sucht sie in ihrer Tasche und gibt dir eine Wurzel, die scharf riecht, und eine Flasche Wasser."
             },
             {
               "tut": "Neben die Spur schreibt sie: Einer. Bitte außen herum."
@@ -371,7 +371,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie nickt Ihnen zu und schaut wieder ins Schilf."
+              "tut": "Sie nickt dir zu und schaut wieder ins Schilf."
             }
           ]
         }

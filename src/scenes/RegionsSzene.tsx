@@ -1200,7 +1200,9 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
     hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
     wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
     belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02
-      || !!feld.wildbach?.hochgrasGesperrt(x, z) || !!feld.haussaum?.(x, z) || bauplatzGesperrt(x, z, 'streu'),
+      || !!feld.wildbach?.hochgrasGesperrt(x, z) || !!feld.haussaum?.(x, z) || bauplatzGesperrt(x, z, 'streu')
+      // D1834: Im Wirtshof wächst nur der kurze Hofwuchs, keine Bergwiese.
+      || !!hofwuchs(x, z),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   const zugaenge = useMemo(() => DORFWIESE_AN ? rasenzugaenge() : undefined, [feld]);
   const rasenort = useMemo(() => zugaenge && pflanzort && aufWeg.zurWegkante ? {
@@ -5147,8 +5149,9 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
    * Der Dunst am Horizont trägt dieselbe Farbe wie der Nebel — nur dann geht fernes
    * Gelände in den Himmel über, statt als Silhouette davor zu kleben. Deshalb steht
    * `dunst` hier nicht als eigener Wert in der Stimmung, sondern kommt aus `nebel`.
+   * Vor dem ersten Bild gesetzt: Sonst übersetzt die Programmwache alles einmal ohne Nebel und danach noch einmal mit (D1806).
    */
-  useEffect(() => {
+  useLayoutEffect(() => {
     scene.fog = new THREE.Fog(s.nebel, s.nebelNah, s.nebelFern);
     scene.background = null;
     return () => { scene.fog = null; };
