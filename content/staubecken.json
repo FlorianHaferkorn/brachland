@@ -51,8 +51,10 @@
       "ziel": {
         "grundlage": "D1786, nur mit `?wehrziel=1`. Aussehen nach ort-wehr.jpg und ort-wehr-hinten.jpg (D1785). `unten` über dem Spiegel, `hoch` Blech, `kipp` Schieflage über die Feldweite, alles Meter. Mittlere Tafel (Vorgabe der Leitung, 31.12.2026): Unterkante im Mittel 2,0 m über dem Spiegel und leicht verkantet, weil der Flussvater sie hochgedrückt hat. Gekürzt, damit sie unter der Oberkante des Stegs bleibt; auf ihr sitzt die Winde, der Steg ist darum herum gebrochen. Bruchkante und Bewehrung hängen nicht tiefer als die Tafel.",
         "schwellen": [{ "z": 866, "tiefe": 3.35 }, { "z": 852, "tiefe": 3.35 }],
-        "tafel": { "unten": 0.62, "hoch": 1.95, "kipp": 0.3 },
-        "tafelmitte": { "unten": 2.0, "hoch": 0.85, "kipp": 0.2 },
+        "steg": 3.5,
+        "tafel": { "unten": 0.62, "hoch": 2.7, "kipp": 0.3 },
+        "tafelmitte": { "unten": 2.0, "hoch": 1.6, "kipp": 0.2 },
+        "seitenmauer": { "grundlage": "D1788, Leitung 01.01.2027: `steg` ersetzt den Wert oben, beide Tafeln wachsen mit. Die Mauer am Südende reicht wie in ort-wehr.jpg bis zum Steg und läuft als Treppe zum Hang aus. Sie endet, wo die alte Mauer endet: Dahinter führt der Weg vom Tal zum Südufer vorbei. Nur Form, am Fuss hängt eine Kette.", "fuss": 1.35, "stufen": 13, "auftritt": 0.29 },
         "bruch": { "tief": 0.8, "winde": 0.04, "kipp": 6 },
         "umgebung": {
           "grundlage": "D1788, Leitung 31.12.2026 nach Bildern vom M1. Talseite nach ort-wehr-hinten.jpg: Kies, Blöcke, Treibholz statt Wiese. Die Fläche endet vor der Straße (OSM, z 868 bis 872) und dem Zufahrtsweg (x 1107 bis 1115) und liegt südlich der Hütte. `lichten`: Stammfüsse aus stauwehr-baeume.json, die in einem der zwei Blicke vor dem Bauwerk stehen oder dahinter die Krone füllen.",

@@ -10,7 +10,7 @@ const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, 
 const { baueWehrziel, schuetzwinde, Zielnetz } = await import('../src/world/wehrziel.js'), { welslager, WELSFELD } = await import('../src/world/welslang.js'), { lade } = await import('./tierlader.js'), { landschaftsStrauchGeometrie } = await import('../src/world/hofstrauch.js'), { STRAUCH_BEGINN, STRAUCHARTEN } = await import('../src/world/straucharten.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, W = becken.plan.wehr!, Z = W.ziel!, X = becken.plan.damm.linie[0]![0], halb = W.weite / 2, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
-const ziel = baueWehrziel(feld)!, alt = baueWehr(feld)!, mitte = [...W.felder].sort((a, b) => a - b)[1]!, decke = S + W.steg + .28;
+const ziel = baueWehrziel(feld)!, alt = baueWehr(feld)!, mitte = [...W.felder].sort((a, b) => a - b)[1]!, decke = S + Z.steg + .28;
 const ecken = (g: BufferGeometry) => { const p = g.getAttribute('position'); return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i)); };
 const beton = ecken(ziel.beton), stahl = ecken(ziel.stahl);
 
@@ -70,7 +70,17 @@ test('Winde: ein Stammstück, dreimal aufgestellt, in der Mitte gesackt; Aufwand
   const w = Z.bruch.kipp * Math.PI / 180, fuss = [-.45, 1.55].map(z => decke - Z.bruch.winde - z * Math.sin(w) - ziel.unterkante(mitte - .95 + z) - Z.tafelmitte.hoch); assert(Math.min(...fuss) > -.03 && Math.min(...fuss) < .06, `Winde und Tafel: ${fuss}`);
   const gruen = ziel.bewuchs.map(({ art, lage }) => { const o = new Vector3().setFromMatrixPosition(lage); assert(art < 3 && Math.abs(o.z - mitte) > halb, 'Busch im mittleren Feld'); return landschaftsStrauchGeometrie(STRAUCH_BEGINN + art, 'fern').index!.count / 3; });
   assert.equal(STRAUCHARTEN[0]!.name, 'Hasel');
-  const zahl = [ziel.beton, ziel.stahl, ziel.steine, ziel.dach].reduce((s, q) => s + q.getAttribute('position').count / 3, 0) + gruen.reduce((s, n) => s + n, 0); assert(zahl < 10500 /* D1786, Farbrunde: davon rund 1500 für die Moospolster auf vier Pfeilern */, `${zahl} Dreiecke`);
+  const zahl = [ziel.beton, ziel.stahl, ziel.steine, ziel.dach].reduce((s, q) => s + q.getAttribute('position').count / 3, 0) + gruen.reduce((s, n) => s + n, 0); assert(zahl < 11100 /* D1786, Farbrunde: davon rund 1500 für die Moospolster auf vier Pfeilern; D1788: rund 550 für Seitenmauer, Treppe und Geländer */, `${zahl} Dreiecke`);
   for (const q of [ziel.beton, ziel.stahl, ziel.steine, ziel.strahlen, ziel.dach]) for (const a of ['position', 'normal', 'uv']) for (const w of q.getAttribute(a).array) assert(Number.isFinite(w), a);
   assert(Math.min(...stahl.map(p => p.y)) > 40);
+});
+
+test('Steg 3,5 m über dem See; die Seitenmauer reicht hinauf, läuft zum Hang aus und lässt den Weg dahinter frei', () => {
+  const r = (W.weite + W.pfeiler) / 2, innen = Math.max(...W.felder) + r + W.pfeiler / 2, { stufen, auftritt, fuss } = Z.seitenmauer, kopf = W.sued - stufen * auftritt, m = beton.filter(p => p.z > innen + .1);
+  assert.equal(Z.steg, 3.5); assert(Z.tafel.unten + Z.tafel.hoch + Z.tafel.kipp / 2 < Z.steg && W.steg === 2.75, 'ohne Schalter bleibt der Steg');
+  assert(m.some(p => Math.abs(p.y - decke) < .01 && Math.abs(p.z - kopf) < .01)); assert(kopf > innen + 2, 'Oben bleibt ein ebenes Stück');
+  assert(Math.max(...m.map(p => p.z)) <= W.sued + .01, 'Die Mauer ist länger geworden');
+  assert(Math.abs(S + fuss - boden(X, W.sued)) < .35, `Die Treppe endet nicht am Hang: ${boden(X, W.sued) - S}`);
+  // Wer davorsteht, stösst an die Sperre, bevor er im Beton steckt. Der Anlauf unter der alten Krone ist wie ohne Schalter.
+  for (const p of m) if (p.y > S + W.krone + .01) assert(ziel.sperren.some(([x, z, q]) => Math.hypot(x - p.x, z - p.z) < q + .35), `Beton ohne Sperre bei ${p.x}/${p.z}`);
 });

@@ -43,7 +43,7 @@ export const SCHWELLEN: Record<Raumname, Partial<Record<Raumname | 'draussen', P
   kammer: { vorraum: { auge: [-1.2, 1.32, .55], ziel: [-1.2, 1.32, -3] } },
 };
 /** Dauer eines Übergangs in s: hinaus und hinein. Flo über die Leitung, 31.12.2026: höchstens rund eine Sekunde. */
-export const FAHRT = { aus: .46, ein: .48 } as const;
+export const FAHRT = { aus: .30, ein: .32 } as const;
 
 class Raumbau {
   readonly teile = new Map<Raumstoff, THREE.BufferGeometry[]>();

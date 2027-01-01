@@ -2,7 +2,7 @@
  * BRACHLAND — Betonwehr nach den Zielbildern (D1786, `?flut=1&wehrziel=1`, Vorgabe aus)
  *
  * Vorlagen: `docs/bilder/zielbild/ort-wehr.jpg` (Seeseite) und `ort-wehr-hinten.jpg` (trockene Rückseite), Freigabe D1785. Achse, Felder, Pfeilerbreite,
- * Krone und Steg kommen unverändert aus `wehrbau.ts` (D1780), ebenso alle Sperren: Hier entsteht nur das Bild.
+ * Krone und Sperren kommen unverändert aus `wehrbau.ts` (D1780): Hier entsteht nur das Bild. Der Steg liegt seit D1788 höher, eigenes Mass in `ziel.steg`.
  *
  * Bauart nach Schützenwehren: Die Tafel gleitet in Führungen an den Pfeilern und hängt an einer Zahnstange, auf dem Steg steht die Winde mit Handrad,
  * Ritzel und grossem Zahnrad. Benannte Abweichung (D398): eine Stange in der Mitte wie im Zielbild; üblich sind bei dieser Breite zwei. Einseitig
@@ -134,7 +134,7 @@ export function dachstueck(am: (a: number, b: number, h: number) => P, reihen = 
 export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
   const alt = baueWehr(feld), becken = feld.staubecken, W = becken?.plan.wehr, Z = W?.ziel; if (!alt || !becken || !W || !Z) return;
   const S = becken.spiegel, X = becken.plan.damm.linie[0]![0], halb = W.dick / 2, beton = new Zielnetz(X, 2.4), stahl = new Zielnetz(X, 1.6), stein = new Zielnetz(X, 2.4), zuf = mulberry(178_601);
-  const grund = (ab: number, z: number) => hoeheAufFlaeche(feld, X + ab, z), krone = S + W.krone, steg = S + W.steg, deck = steg + .28, p = W.pfeiler / 2, b = W.weite / 2;
+  const grund = (ab: number, z: number) => hoeheAufFlaeche(feld, X + ab, z), krone = S + W.krone, steg = S + Z.steg, deck = steg + .28, p = W.pfeiler / 2, b = W.weite / 2;
   const felder = [...W.felder].sort((a, c) => c - a), mitte = Math.floor(felder.length / 2), kanten = [...new Set(felder.flatMap(m => [m + b + p, m - b - p]).map(z => Math.round(z * 100) / 100))].sort((a, c) => c - a);
   const rau = (a: number, c: number, d: number) => { const s = Math.sin(a * 12.9898 + c * 78.233 + d * 37.719) * 43758.5453; return s - Math.floor(s); };
 
@@ -151,7 +151,22 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
       else for (let z = z0 + .3; z < z1; z += .45) stahl.stab([-.1 + .2 * zuf(), hoehe - .1, z], [-.25 + .5 * zuf(), hoehe + .2 + .25 * zuf(), z + (zuf() - .5) * .3], .016, .016);
     }
   };
-  mauer(W.sued, kanten[0]! + p); mauer(Z.huette ? Z.huette.nord + .25 : kanten.at(-1)! - p, W.nord); // Im Schieberhaus ersetzt dessen Fundament die Mauer.
+  // D1788: Seitenmauer. Bis zur alten Krone dasselbe Profil mit Anlauf, darüber senkrecht, damit sie nirgends weiter vorsteht als ihre Sperre.
+  const seite = (von: number, bis: number) => {
+    const { fuss, stufen, auftritt } = Z.seitenmauer, kopf = von - stufen * auftritt, hub = (deck - S - fuss) / stufen, fuge = (kopf + bis) / 2 + .6;
+    for (const [z1, z0] of [[von, fuge], [fuge - .024, bis]] as const) {
+      let tief = Infinity; for (const z of [z0, (z0 + z1) / 2, z1]) for (const ab of [-1.2, 0, 1.2, 2.4]) tief = Math.min(tief, grund(ab, z));
+      const y0 = tief - .8; beton.prisma(recht(-halb, halb, z0, z1), y0, krone, recht(-halb, halb + W.anlauf * (krone - y0), z0, z1));
+    }
+    for (const [z1, z0] of [[kopf, fuge], [fuge - .024, bis]] as const) { const platte = recht(-halb - .09, halb + .12, z0, z1); beton.prisma(recht(-halb, halb, z0, z1), krone, deck - .22); beton.prisma(platte, deck - .22, deck, platte, true); }
+    for (let i = 0; i < stufen; i++) { const z = von - i * auftritt; beton.prisma(recht(-halb, halb, z - auftritt, z), krone, S + fuss + i * hub); }
+    const tritt = (z: number) => (z < kopf ? deck : S + fuss + (von - z) / auftritt * hub - .06);
+    for (const [ab, saat] of [[-halb + .07, 178_613], [halb - .07, 178_614]] as const) { rohrgelaender(stahl, ab, bis - .06, kopf, tritt, saat); rohrgelaender(stahl, ab, kopf, von - .12, tritt, saat + 2); stahl.rohr([[ab, tritt(von - .12) - .1, von - .12], [ab, tritt(von - .12) + 1.1, von - .12]], .035, 5); }
+    // Alte Kette am Fuss der Treppe: Hier geht niemand mehr hinauf.
+    const glieder = 14, y = tritt(von) + .92, am = (t: number): P => [(-halb + .07) * (1 - 2 * t), y - .26 * 4 * t * (1 - t), von - .12];
+    for (let k = 0; k < glieder; k++) { const a = am(k / glieder), c = am((k + 1) / glieder); stahl.stab(a, c, k % 2 ? .05 : .016, k % 2 ? .016 : .05, true); }
+  };
+  seite(W.sued, kanten[0]! + p); mauer(Z.huette ? Z.huette.nord + .25 : kanten.at(-1)! - p, W.nord); // Im Schieberhaus ersetzt dessen Fundament die Mauer.
 
   // Pfeiler: runder Vorkopf gegen den Strom, bis auf Höhe des Stegs. Talseitig hat das Wasser den Fuss ausgespült, Zuschlag und Stahl liegen frei.
   const kopf = -2.8 + p, hinten = 2.5, umriss: [ab: number, z: number][] = [];
