@@ -280,7 +280,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehb
   // --- Linke Wand vorn: Liste, Mäntel, Schild. Örtliches x ist −z.
   let male: (schrift: string) => void = () => {};
   links(b, () => {
-    aushang(b, -4.83, 1.53, .2, .4, 'zettel', 44, .025); nagel(b, -4.83, 1.735, .02); bleistift(b, -4.725, 1.71, .19);
+    aushang(b, -4.83, 1.53, .2, .4, begehbar ? 'liste' : 'zettel', 44, .025, false, 0, { bild: begehbar ? 448 : undefined }); nagel(b, -4.83, 1.735, .02); bleistift(b, -4.725, 1.71, .19);
     haken(b, -4.62, -3.92, 1.93, 4, { gross: true, farbe: 0x6a4a2e });
     male = blechschild(b, -4.2, 2.29, .66, .38, -.03, begehbar ? 0xd6e4f2 : 0x8c9ca6, begehbar);
     b.grob = true; for (const [i, z] of FENSTER.orte.entries()) gardinenstange(b, -z - (i ? .62 : .88), -z + (i ? .62 : .60), 2.33, .1); b.grob = false;
@@ -319,7 +319,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehb
   { const [x, z] = ablageort(1, ...ABLAGE.pferd.ort); holzpferd(b, x, begehbar ? .535 : ABLAGE.pferd.y, z, Math.PI + .25); }
 
   const mantelfarben = begehbar
-    ? [[0x4b4633, 0x3a3233], [0x464342, 0x4a3828], [0x624a35, 0x3d2c24], [0x58432f, 0x3d2e22]] as const
+    ? [[0x4b4633, 0x46464a], [0x464342, 0x4a3828], [0x624a35, 0x3d2c24], [0x58432f, 0x3d2e22]] as const
     : [[0x36342a, 0x3e4046], [0x24262e, 0x302f30], [0x3e3022, 0x3e3022], [0x423022, 0x423022]] as const;
   const vorhang: Tuchwahl = { gewebe: 'leinen', grob: 1.4, flicken: begehbar ? 0x4e2420 : 0x5e2420 };
   const plaetze: Platz[] = [
@@ -329,7 +329,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehb
       const z = 4.62 - (i + .5) * .175, hoehe = begehbar ? 1.92 : [1.965, 1.96, 1.95, 1.955][i]!;
       const breite = [1, .94, 1, .96][i]!;
       return [i ? 'tuch/mantel-leicht' : 'tuch/mantel', -X + (begehbar ? .07 : .135), hoehe, z, Math.PI / 2, farbe,
-        { grob: 2.4, flicken, mass: [breite, [1.0, .98, .95, .97][i]!, begehbar ? .95 : .8] }];
+        { grob: begehbar ? 1.7 : 2.4, flicken, mass: [breite, [1.0, .98, .95, .97][i]!, begehbar ? .95 : .8] }];
     }),
     ['tuch/vorhang', -X + .1, begehbar ? 2.33 : 2.325, 3.6, Math.PI / 2, begehbar ? 0x806f59 : 0x665b47, { ...vorhang, mass: [begehbar ? .94 : .72, .93, 1] }],
     // Hinten je Fenster zwei schmale Bahnen, zur Seite geschoben.
@@ -530,9 +530,9 @@ async function stelleModelle({ bau, plaetze, stand, lage, begehbar }: Langsaal, 
     const p = plaetze[nummern[0]!]!, [name, , , , , , wie = {}] = p, vorbild = await hole(p); if (!vorbild || signal.aborted) return;
     vorbild.updateMatrixWorld(true); const netze: THREE.Mesh[] = []; vorbild.traverse(o => { if (o instanceof THREE.Mesh) netze.push(o); });
     for (const q of netze) {
-      const alt = q.material as THREE.MeshStandardMaterial, geflickt = alt.name === 'Flicken'; let m = alt;
+      const alt = q.material as THREE.MeshStandardMaterial, faden = alt.name === 'Naht', geflickt = faden || alt.name === 'Flicken'; let m = alt;
       if (name.startsWith('tuch/')) {
-        m = tuch(bau, geflickt ? wie.flicken ?? 0x5e2c22 : 0xffffff, geflickt ? 'leinen' : wie.gewebe ?? 'loden', geflickt ? 1.4 : wie.grob ?? 1.8, wie.muster);
+        m = tuch(bau, faden ? 0xb8a078 : geflickt ? wie.flicken ?? 0x5e2c22 : 0xffffff, geflickt ? 'leinen' : wie.gewebe ?? 'loden', geflickt ? 1.4 : wie.grob ?? 1.8, wie.muster);
         await weben(m, geflickt ? 'leinen' : wie.gewebe ?? 'loden', geflickt ? 1.4 : wie.grob ?? 1.8, geflickt ? 0 : wie.muster ?? 0, geflickt ? undefined : wie.streif); if (signal.aborted) { m.dispose(); return; }
       } else { m.userData.instanz = true; altere(m, 'matt', lage, rausch); }
       const n = new THREE.InstancedMesh(q.geometry, m, nummern.length), f = new THREE.Color();

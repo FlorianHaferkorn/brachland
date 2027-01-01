@@ -465,8 +465,8 @@ export function* scheibenschritte(saat: number, stark: number): Generator<void> 
 
 /** Druckziffern aus geraden Strichen: oben, rechts oben, rechts unten, unten, links unten, links oben, Mitte. */
 const ZIFFERN = ['1111110', '0110000', '1101101', '1111001', '0110011', '1011011', '1011111', '1110000', '1111111', '1111011'];
-/** `fetzen`: leeres, vergilbtes Blatt mit ausgerissenem Rand. */
-export type Papierart = 'karte' | 'gelaende' | 'kalender' | 'zettel' | 'zeichnung' | 'fetzen';
+/** `fetzen`: leeres, vergilbtes Blatt mit ausgerissenem Rand. `liste`: linierte Zeilen in Schreibschrift, unlesbar, kaum Flecken. */
+export type Papierart = 'karte' | 'gelaende' | 'kalender' | 'zettel' | 'liste' | 'zeichnung' | 'fetzen';
 /** Bedrucktes, gealtertes Papier als Bild. Geländekarte 720, Karte 352, sonst 224 Bildpunkte breit. Mit `spaeter` bleibt es leer, bis die übergebene Arbeit in Schritten durchgelaufen ist. */
 export function papierbild(art: Papierart, saat: number, breit: number, hoch: number, spaeter?: (arbeit: Generator<void>) => void, n = art === 'gelaende' ? 720 : art === 'karte' ? 352 : 224): THREE.DataTexture {
   const m = Math.round(n * hoch / breit), w = mulberry(saat), ph = w() * 60, bild = new Float32Array(n * m * 3);
@@ -534,6 +534,16 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     for (let j = 0; j < m * .38; j++) for (let i = 0; i < n; i++) { if (!i && j % 4 === 0) yield; const x = i / n, y = j / m / .38; if (x < .07 || x > .93 || y < .12) continue; const berg = .75 - .42 * wertrauschen(x * 3 + ph, 1, 31) - .12 * wertrauschen(x * 11, 1, 32), vorn = .92 - .2 * wertrauschen(x * 4 + ph, 5, 33); setze(i, j, y > vorn ? [92, 98, 66] : y > berg ? [120, 130, 132] : [176, 184, 178], .8); }
   }
   if (art === 'zettel') { let y = .09; while (y < .9) { yield; let x = .1; const ende = .55 + .35 * w(); while (x < ende) { const l = .03 + .07 * w(), p: [number, number][] = []; for (let q = 0; q <= 8; q++) p.push([x + l * q / 8, y + (w() - .5) * .022]); strich(p, blei, .9, .85); x += l + .022; } if (w() < .3) strich([[.09, y], [ende, y + .008]], tinte, 1, .8); y += .058 + (w() < .2 ? .04 : 0); } }
+  // Je Zeile zwei bis drei Wörter aus verbundenen Bögen: Kleinbuchstaben als Wellen, dazwischen Ober- und Unterlängen, am Wortanfang höher. Maße in Blattbreiten.
+  if (art === 'liste') for (let z = 0; z < 13; z++) {
+    yield; const H = hoch / breit, y = (.15 + z * (H - .22) / 13) / H, schief = (w() - .5) * .01; let x = .09 + .02 * w();
+    strich([[.07, y + .004], [.93, y + .004 + schief]], tinte, .8, .4);
+    for (let wort = 0; wort < (w() < .55 ? 2 : 3) && x < .7; wort++) {
+      const p: [number, number][] = [], zahl = 3 + Math.floor(w() * 4);
+      for (let b = 0; b < zahl; b++) { const g = (b ? w() < .25 ? .085 : .042 : .092) * (.85 + .3 * w()), tief = b && w() < .14 ? .03 : 0; for (let q = 0; q < 6; q++) { const t = q / 6 * 2 * Math.PI, h = .5 - .5 * Math.cos(t); p.push([x + .036 * (b + q / 6) + .013 * Math.sin(t) + .3 * g * h, y + (schief * x) - (g * h - tief * Math.max(0, -Math.sin(t))) / H]); } }
+      strich(p, [38, 27, 18], 1.5, 1); x += .036 * zahl + .055;
+    }
+  }
   if (art === 'zeichnung') {
     const z = (p: [number, number][], f: number[], d = 2) => { for (let k = 0; k < 2; k++) strich(p.map(([a, c]): [number, number] => [a + (w() - .5) * .012, c + (w() - .5) * .012]), f, d, .6); };
     z([[.3, .78], [.3, .5], [.62, .5], [.62, .78], [.3, .78]], [120, 60, 44]); z([[.26, .52], [.46, .3], [.66, .52]], [120, 60, 44]); z([[.42, .78], [.42, .62], [.5, .62], [.5, .78]], tinte);
@@ -542,7 +552,7 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     for (const [x, g] of [[.76, .16], [.84, .12]]) { z([[x!, .8], [x!, .8 - g! * .6]], tinte); z([[x! - .03, .8 - g! * .45], [x! + .03, .8 - g! * .45]], tinte); z(Array.from({ length: 7 }, (_, k): [number, number] => [x! + .02 * Math.cos(k), .8 - g! * .78 + .022 * Math.sin(k)]), tinte); }
   }
   // Alter: Ränder braun, Wasserflecken mit dunklem Saum, Knicke hell und dunkel.
-  const flecken = Array.from({ length: art === 'gelaende' ? 1 : 3 }, () => [w(), w() * hoch / breit, .06 + .14 * w()] as const), kx = [1 / 3, 2 / 3], ky = [.5];
+  const flecken = Array.from({ length: art === 'liste' ? 0 : art === 'gelaende' ? 1 : 3 }, () => [w(), w() * hoch / breit, .06 + .14 * w()] as const), kx = [1 / 3, 2 / 3], ky = [.5];
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
     if (!i && j % 4 === 3) yield;
     const x = i / n, y = j / n, k = (j * n + i) * 3, r = Math.min(x, 1 - x, y, m / n - y), v = wertrauschen(x * 6 + ph, y * 6, 41); let f = 1 - .4 * Math.exp(-r / (.02 + .05 * v)) - .16 * v;

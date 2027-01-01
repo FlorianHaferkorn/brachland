@@ -973,7 +973,7 @@
       ],
       "stamm": "src/world/hausrat.ts#aushang",
       "varianten": [
-        "Karte, Kalender, Zettel oder Zeichnung",
+        "Karte, Kalender, Zettel, Liste in Schreibschrift oder Zeichnung",
         "Breite und Höhe",
         "Startwert",
         "Drehung"
