@@ -7,9 +7,9 @@ import wild from '../../content/wildwuchs.json';
 import { meldeWildwand } from './efeukarten.js';
 import { WILDWUCHS_AN } from './wildwuchs.js';
 import type { Efeuwand } from './wildefeu.js';
-import { aufgegebenerBlock, balkonfugen, bauzeit, dorfstufe, dorfmessAus, DORFHEUTE_AN, DORF_SCHATTEN, DORFEFEU_AN } from './dorfheute.js';
+import { DACHFEIN_AN, aufgegebenerBlock, balkonfugen, bauzeit, dorfstufe, dorfmessAus, DORFHEUTE_AN, DORF_SCHATTEN, DORFEFEU_AN } from './dorfheute.js';
 import { blockgruen, dorfRanke, dorfGehoelz, giebelefeu } from './dorfwuchs.js';
-import { halbrinne, type Deckfeld } from './dorfdeckung.js';
+import { halbrinne, dachaufbau, dachwetter, zeichneDeckung, type Deckfeld } from './dorfdeckung.js';
 import { blockdach, blockwand, blocklaibung, haustuer, bankkontakt, werklicht, sturzriss, fluegelfenster, fensterbruch, innenraum, sektionaltor, betonbalkon } from './dorfwand.js';
 import { amtlichesZubehoer, dachzubehoer, regenfass, werkstatthof, nutzbeet } from './dorfzubehoer.js';
 import type { Blockhaut, Dorfaufnahme, Dorfteil, Giebelwuchs } from './dorfteil.js';
@@ -2773,6 +2773,8 @@ export function baueGebaeude(
           const dachform: Winkeldach = { traufe, first: firstH, ueber, ueberGiebel, dick: .22,
             neigung: s => echt2 ? gemessen : 2 * (s <= 14 ? steil : s >= 34 ? .11 : steil + (.11 - steil) * (s - 14) / 20),
             flach: !!echt2 && (echt2.d === 1000 || echt2.d === 2100), walm: !!echt2 && (echt2.d === 3200 || echt2.d === 3300) };
+          const feindach = DACHFEIN_AN && istMilbingerRegion(welt) &&
+            dorf.dachfein.haeuser.some(i=>welt.gebaeude[i]?.punkte===g.punkte);
           if (modern && !dachform.flach && !dachform.walm) {
             const felder=dachteile(fluegel,dachform);
             for(const fl of felder) {
@@ -2824,7 +2826,9 @@ export function baueGebaeude(
                       const u=a+(b-a)*j/8;
                       const heil=j%3===1;
                       const ende=heil?von+seite*.42:bis+(von-bis)*(.43+.12*Math.sin(j));
-                      baueBruchholz(tri,P(u,bis-seite*.44,.054),P(u,ende,heil?.054:-.45),.13,.16,781+j,true,!heil);
+                      // Oberkante der 16-cm-Sparren unter Schalung und Latte.
+                      const lager=feindach ? dachform.dick-(.035+.032)*Math.hypot(1,fl.steigung)-.08 : .054;
+                      baueBruchholz(tri,P(u,bis-seite*.44,lager),P(u,ende,heil?lager:-.45),.13,.16,781+j,true,!heil);
                     }
                     if(teile && !nebenbruch) {
                       const q=(von+bis)/2, u=a+(b-a)*.4375, [x,y,z]=P(u,q,.22);
@@ -2844,8 +2848,24 @@ export function baueGebaeude(
             else dorfRanke(teile,r);
           }
           meldeDach({ umriss: p, boden, fuss, dach: dachform, fluegel, ring, welt: wand.welt });
+          const dachAb = positionen.length;
           const huelle=block ? blockdach(block,dachFarbe,traufe+dachform.dick,quadNach) : quadNach;
           const hoeheAuf = baueHausfluegel(ring, fluegel, dachform, wand.welt, huelle, { deckung: dachFarbe, untersicht: SCHALUNG_TOENE[1], stirn: HAUSAUSBAU_AN ? SPARREN : TUER, wand: Number.isFinite(holzAb) ? SCHALUNG : WAND });
+          if (feindach && deckung?.length) {
+            for(const f of deckung) f.fein={stufe:stufeJetzt,licht:aufnahme?.lichtAmDach};
+            dachwetter(deckung,dorf.dachfein.haeuser.findIndex(i=>welt.gebaeude[i]?.punkte===g.punkte),
+              Math.floor(schadSaat*2147483647));
+            for(const f of deckung) {
+              dachaufbau(f,quadNach,dachFarbe,(a,b,saat)=>baueBruchholz(tri,a,b,.052,.032,saat,true),{positionen,raumUv});
+              if(!f.luecke) continue;
+              // D314. Unter der Öffnung bleiben unbrauchbare Splitter liegen.
+              const u=(f.luecke.von+f.luecke.bis)/2, v=(f.luecke.nah+f.luecke.fern)/2-1;
+              const nx=-f.seite*f.uz,nz=f.seite*f.ux;
+              baueRuinenschutt(tri,[f.first[0]+u*f.ux+v*nx,f.first[2]+u*f.uz+v*nz],
+                [f.ux,f.uz],[nx,nz],grund,f.saat,(x,z)=>!imPolygon([x,z],p));
+            }
+            zeichneDeckung(deckung,dachAb,positionen,raumUv,rollen,quadNach,dachFarbe.clone());
+          }
           if (wildwaende) for(const wand of wildwaende) meldeWildwand(wand);
           if (teile && rankwand) dorfRanke(teile,rankwand);
           if (teile && !wohnblock && (solar || schuessel) && haupt.laengsU && !dachform.flach && !dachform.walm) {

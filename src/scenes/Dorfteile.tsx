@@ -1,6 +1,6 @@
 /** D1621. Die Hauskachel liefert ganze Baugruppen, gezeichnet in Instanzpuffern. */
 import dorf from '../../content/dorfheute.json';
-import { DORFEFEU_AN, DORF_LAUB, DORF_PUFFER, DORF_PFANNEN, dorfmessAus } from '../world/dorfheute.js';
+import { DACHFEIN_AN, DORFEFEU_AN, DORF_LAUB, DORF_PUFFER, DORF_PFANNEN, dorfmessAus } from '../world/dorfheute.js';
 import { schnitte } from './Dorfputz.js';
 import { blattlicht, efeupuffer } from './Dorflaub.js';
 import { efeu } from './Mustergarten.js';
@@ -58,6 +58,7 @@ function puffersatz(licht: (m: THREE.MeshStandardMaterial) => THREE.MeshStandard
 /** Puffer und Sichtauswahl auch für die kameragesteuerte Ortsprobe. */
 export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile=dorfmessAus('kleinteile')) {
   const netze = puffersatz(licht), pfannen = pfannensatz(licht), teile=Object.values(netze);
+  const dachfein=DACHFEIN_AN ? pfannensatz(licht,true) : undefined;
   const efeu=DORFEFEU_AN && !ohneKleinteile && !dorfmessAus('ranken')
     ? efeupuffer(netze.ranke.material,dorf.wuchs.giebelefeu.ferneM) : undefined;
   const fern=efeu ? new WeakMap<Dorfgruppe,Dorfgruppe>() : undefined;
@@ -66,7 +67,7 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile
     blendeFerne(efeu.netz.material,62,82);
   }
   const s = { block:new THREE.Group(), ansicht:undefined as ReturnType<typeof baueBlockhaut>|undefined,
-    alle: [...teile,pfannen.netz,...(efeu ? [efeu.netz] : [])], matrix: new THREE.Matrix4(), farbe: new THREE.Color(),
+    alle: [...teile,pfannen.netz,...(dachfein ? [dachfein.netz] : []),...(efeu ? [efeu.netz] : [])], matrix: new THREE.Matrix4(), farbe: new THREE.Color(),
     stand: -1, wandstand: -1, ort: new THREE.Vector3(Infinity,0,0), zeit: -Infinity };
   // Auch außerhalb des Hofs die Massenpuffer für Triebe und Blätter
   // blockweise prüfen. Kästen, Kugeln und Fässer behalten ihre Auswahl.
@@ -101,6 +102,7 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile
     // Der Pfannensatz aktualisiert die Kameramatrix einmal für alle Netze.
     if(!hof && !DORF_PFANNEN) camera.updateMatrixWorld();
     pfannen.sichte(camera);
+    dachfein?.sichte(camera);
     for(const sicht of (hof && auswahl ? auswahl : ranken)) sicht.sichte(camera);
   }
   function aktualisiere(q: Quelle['current'], camera: THREE.Camera, zeit:number) {
@@ -159,7 +161,10 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile
     // Die Pfannen haben zusätzlich eine Sichtweite je Instanz. Ihren
     // Anker nur beim Neuaufbau nachführen (38 m Vorrat, bei 34 m ausgeblendet).
     s.ort.copy(camera.position);
-    pfannen.setze(dorfmessAus('dach') ? [] : nah.filter(g=>!g.block),s.ort,imHof || DORF_PFANNEN,DORF_PUFFER);
+    const dachgruppen=dorfmessAus('dach') ? [] : nah.filter(g=>!g.block);
+    const reserviert=pfannen.setze(dachgruppen,s.ort,imHof || DORF_PFANNEN,DORF_PUFFER);
+    if(dachfein) dachfein.setze(dachgruppen,s.ort,true,true,
+      Math.min(dachfein.netz.instanceMatrix.count,Math.floor(reserviert*32/16)));
     // Der Einzelversuch ohne Pfannensicht braucht den vollständigen
     // Upload des Dachpuffers auch bei unverändertem Zubehör.
     if(gleich && (imHof || (DORF_PUFFER && DORF_PFANNEN))) return sichte(camera);
@@ -192,7 +197,7 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile
     }
     for(const sicht of ranken) sicht.merke();
     for (const n of s.alle) {
-      if(n===efeu?.netz || n===netze.ranke || n===netze.blatt || n===netze.rohr || (DORF_PFANNEN && n===pfannen.netz)) continue;
+      if(n===efeu?.netz || n===dachfein?.netz || n===netze.ranke || n===netze.blatt || n===netze.rohr || (DORF_PFANNEN && n===pfannen.netz)) continue;
       n.visible = n.count > 0;
       if (!n.visible) continue;
       for(const puffer of [n.instanceMatrix,n.instanceColor]) if(puffer) {
