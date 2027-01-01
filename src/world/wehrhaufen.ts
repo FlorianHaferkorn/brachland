@@ -42,24 +42,26 @@ export function wehrnass(feld: HoehenFeld, holz: readonly Treibstamm[]): Treibst
 
 export function wehrhaufen(feld: HoehenFeld, holz: readonly Treibstamm[]): Treibstamm[] {
   const A = aussenfelder(feld); if (!A) return [];
-  const { S, X, halb, W, Z } = A, wurf = mulberry(178_878), aus: Treibstamm[] = [];
+  const { S, X, halb, W, Z } = A, wurf = mulberry(179_144), aus: Treibstamm[] = [];
   const fest = (p: Punkt3) => Math.max(0, p[1] - hoeheAufFlaeche(feld, p[0], p[2])) + .01, auf = (a: Punkt3, b: Punkt3, t: number): Punkt3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const dick = (h: Treibstamm) => (h.art === 'wurzel' ? h.r * .6 : h.r);
   for (const m of A.felder) {
     const nahe = holz.filter(h => (h.art === 'bruch' || h.art === 'moder') && Math.min(h.a[2], h.b[2]) < m + halb && Math.max(h.a[2], h.b[2]) > m - halb && Math.max(h.a[0], h.b[0]) > X + HAUFEN.vorn - 1);
     const teile: Treibstamm[] = [];
     for (let versuch = 0; versuch < 60_000 && teile.length < HAUFEN.staemme; versuch++) {
-      const r = .1 + .1 * wurf() ** 1.3, lang = 2.5 + 2 * wurf(), kipp = (25.5 + 24 * wurf()) * Math.PI / 180;
-      // Abwechselnd nach links und rechts ansteigend, dazu bis 40° auf das Blech zu: Von vorn liegen sie über Kreuz.
-      const seite = teile.length % 2 ? 1 : -1, dreh = .7 * wurf(), flach = lang * Math.cos(kipp), ds = seite * Math.cos(dreh) * flach, dab = Math.sin(dreh) * flach, hoch = lang * Math.sin(kipp);
-      // Die Führungsschienen stehen 10 cm vor der Wange.
+      const r = .1 + .1 * wurf() ** 1.3, lang = 2.5 + 2 * wurf(), kipp = (25.2 + (wurf() < .8 ? 10 : 24) * wurf()) * Math.PI / 180;
+      // Die oberen Enden verteilen sich über die Feldbreite: neun Plätze, reihum, meist am Blech.
       const quer = halb - .1 - r - .005, vor = HAUFEN.vorn + r, hinten = HAUFEN.blech - r - .005;
-      const oben = teile.length < 5 ? 1.32 + .36 * wurf() : .8 + .85 * wurf(), hb = oben - r, ha = hb - hoch;
-      const anBlech = wurf() < .4 && hb > Z.tafel.unten, sb = anBlech ? -quer + Math.max(0, ds) + wurf() * (2 * quer - Math.abs(ds)) : seite * quer, xb = anBlech ? hinten : vor + dab + wurf() * (hinten - vor - dab);
-      const xa = xb - dab, sa = sb - ds;
-      if (Math.abs(ds) > 2 * quer || xa < vor || xb > hinten + 1e-6 || Math.abs(sa) > quer + 1e-6 || (xa + xb) / 2 > HAUFEN.mitte || ha - r > .05 || ha < HAUFEN.tauch) continue;
+      const oben = teile.length < 5 ? 1.35 + .33 * wurf() : 1 + .65 * wurf(), hb = oben - r, anBlech = wurf() < .75 && hb > Z.tafel.unten;
+      const platz = (teile.length * 4 % 9 + wurf()) / 9, sb = anBlech ? (2 * platz - 1) * quer : (platz < .5 ? -1 : 1) * quer;
+      // Abwechselnd nach links und rechts ansteigend, dazu bis 40° auf das Blech zu: Von vorn liegen sie über Kreuz.
+      const seite = sb >= 0 ? 1 : -1, dreh = .7 * wurf(), flach = lang * Math.cos(kipp), ds = seite * Math.cos(dreh) * flach, dab = Math.sin(dreh) * flach, hoch = lang * Math.sin(kipp);
+      const ha = hb - hoch, xb = anBlech ? hinten : vor + dab + wurf() * (hinten - vor - dab), xa = xb - dab, sa = sb - ds;
+      if (xa < vor || xb > hinten + 1e-6 || Math.abs(sa) > quer + 1e-6 || (xa + xb) / 2 > HAUFEN.mitte || ha < HAUFEN.tauch) continue;
       const a: Punkt3 = [X + xa, S + ha, m + sa], b: Punkt3 = [X + xb, S + hb, m + sb];
       if ([...nahe, ...teile].some(o => streckenabstand(a, b, o.a, o.b) - r - dick(o) < -.02)) continue;
+      // Das untere Ende liegt im Wasser oder auf einem anderen Stamm.
+      if (ha - r > .05 && ![...nahe, ...teile].some(o => streckenabstand(a, auf(a, b, .15), o.a, o.b) - r - dick(o) <= .02)) continue;
       const bricht = { feld: W.felder.indexOf(m), mitte: auf(a, b, .5), los: wurf(), quer: wurf() };
       teile.push({ art: wurf() < .6 ? 'bruch' : 'moder', a, b, r, rolle: wurf() * 6.28, ruht: [fest(a), fest(b)], schwimmt: false, bricht });
     }

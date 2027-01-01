@@ -24,8 +24,8 @@ test('Je Aussenfeld 8 bis 10 kräftige Stämme, schräg nach beiden Seiten, vor 
       assert(lang >= 2.49 && lang <= 4.51 && h.r >= .1 && h.r <= .2 && neigung >= 25 && neigung <= 50, `Länge ${lang}, Halbmesser ${h.r}, Neigung ${neigung}`);
       for (const p of [h.a, h.b]) assert(Math.abs(p[2] - m) + h.r <= halb - .09 && p[0] + h.r <= X + HAUFEN.blech && p[0] - h.r >= X + HAUFEN.vorn - .01);
       assert((h.a[0] + h.b[0]) / 2 <= X + HAUFEN.mitte, 'zu dicht am Blech');
-      // Das untere Ende liegt im Wasser, der Auftrieb trägt es.
-      assert(h.a[1] - h.r <= S + .05 && h.a[1] >= S + HAUFEN.tauch);
+      // Das untere Ende liegt im Wasser (Auftrieb) oder auf einem anderen Stamm.
+      assert(h.a[1] >= S + HAUFEN.tauch && (h.a[1] - h.r <= S + .05 || [...holz.filter(istStamm), ...hier].some(o => o !== h && streckenabstand(h.a, h.a.map((v, j) => v + (h.b[j]! - v) * .15) as [number, number, number], o.a, o.b) - h.r - o.r <= .02)), `unteres Ende ${h.a[1] - h.r - S} m frei in der Luft`);
     }
     const oben = Math.max(...hier.map(h => h.b[1] + h.r - S)); assert(oben >= 1.3 && oben <= 1.7 + 1e-6, `Oberkante ${oben}`);
     for (const seite of [1, -1]) assert(hier.filter(h => Math.sign(h.b[2] - h.a[2]) === seite).length >= 3, 'nicht über Kreuz');
@@ -33,13 +33,21 @@ test('Je Aussenfeld 8 bis 10 kräftige Stämme, schräg nach beiden Seiten, vor 
   assert(haufen.every(h => h.bricht && !h.weg && !h.schwimmt));
 });
 
-test('In der Seekamera nimmt er je Feld mindestens 60 % der Breite und 1,2 m Höhe ein', () => {
-  const k = [1063.07, 48.7, 863.5], ebene = X + HAUFEN.blech, zahl = 54, breit = W.weite / zahl;
+test('In der Seekamera bleiben je Feld mindestens 60 % der Breite und 1,2 m Höhe sichtbar, alte Stämme und Pfeiler davor abgezogen', () => {
+  const k: [number, number, number] = [1063.07, 48.7, 863.5], ebene = X + HAUFEN.blech, zahl = 54, breit = W.weite / zahl, p = W.pfeiler / 2, alt = holz.filter(istStamm);
+  // Pfeiler: 4,5 m lang mit rundem Vorkopf, bis zum Steg. Den Flussvater lässt die Rechnung weg, von seinem Leib werden keine Maße abgeleitet.
+  const pfeiler = [...W.felder].sort((a, b) => a - b).flatMap((m, i) => (i ? [m + halb + p] : [m - halb - p, m + halb + p]));
+  const imPfeiler = (x: number, z: number) => pfeiler.some(zp => { const ab = x - X, dz = z - zp; return ab >= -2 ? ab <= 2.5 && Math.abs(dz) <= p : (ab + 2) ** 2 + dz * dz <= p * p; });
+  const sichtbar = (q: [number, number, number]) => {
+    for (let i = 0; i <= 60; i++) { const t = 1 - i / 240, y = k[1] + (q[1] - k[1]) * t; if (y < S + 3.03 && imPfeiler(k[0] + (q[0] - k[0]) * t, k[2] + (q[2] - k[2]) * t)) return false; }
+    return !alt.some(h => streckenabstand(k, q, h.a, h.b) < h.r - .01);
+  };
   for (const m of aussen) {
     const spalten = new Array<number>(zahl).fill(0);
-    // Sichtstrahlen durch den Leib über dem Wasser bis auf die Ebene des Blechs.
-    for (const h of staemme.filter(h => imFeld(h) === m)) for (let i = 0; i <= 200; i++) { const p = h.a.map((v, j) => v + (h.b[j]! - v) * i / 200); for (const dy of [-h.r, 0, h.r]) {
-      if (p[1]! + dy < S) continue; const t = (ebene - k[0]!) / (p[0]! - k[0]!), y = k[1]! + (p[1]! + dy - k[1]!) * t, z = k[2]! + (p[2]! - k[2]!) * t, c = Math.floor((z - m + halb) / breit); if (c >= 0 && c < zahl) spalten[c] = Math.max(spalten[c]!, y - S); } }
+    // Sichtstrahlen zum Leib über dem Wasser, gezählt auf der Ebene des Blechs.
+    for (const h of staemme.filter(h => imFeld(h) === m)) for (let i = 0; i <= 60; i++) { const q = h.a.map((v, j) => v + (h.b[j]! - v) * i / 60); for (const dy of [-h.r * .8, 0, h.r * .8]) {
+      const pt: [number, number, number] = [q[0]!, q[1]! + dy, q[2]!]; if (pt[1] < S) continue; const t = (ebene - k[0]) / (pt[0] - k[0]), y = k[1] + (pt[1] - k[1]) * t, z = k[2] + (pt[2] - k[2]) * t, c = Math.floor((z - m + halb) / breit);
+      if (c >= 0 && c < zahl && y - S > spalten[c]! && sichtbar(pt)) spalten[c] = y - S; } }
     assert(spalten.filter(v => v > 0).length / zahl >= .6 && Math.max(...spalten) >= 1.2, `${m}: ${spalten.filter(v => v > 0).length} Spalten, höchste ${Math.max(...spalten).toFixed(2)}`);
   }
 });
