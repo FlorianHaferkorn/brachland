@@ -14,6 +14,16 @@
     "schritt": { "dateien": ["schritt-1.ogg", "schritt-2.ogg", "schritt-3.ogg"], "pegel": 0.35, "streuPegel": 0.2, "streuHalbton": 1.5 },
     "griff": { "dateien": ["griff-1.ogg", "griff-2.ogg"], "pegel": 0.18, "streuPegel": 0.1, "streuHalbton": 1.0 }
   },
+  "untergrund": {
+    "wiese": { "dateien": ["schritt-wiese-1.ogg", "schritt-wiese-2.ogg", "schritt-wiese-3.ogg", "schritt-wiese-4.ogg", "schritt-wiese-5.ogg", "schritt-wiese-6.ogg"], "pegel": 0.35, "streuPegel": 0.2, "streuHalbton": 1.5, "leise": 0.8, "laut": 1.2 },
+    "wald": { "dateien": ["schritt-laub-1.ogg", "schritt-laub-2.ogg"], "pegel": 0.35, "streuPegel": 0.2, "streuHalbton": 1.5, "leise": 0.8, "laut": 1.2 },
+    "kies": { "dateien": ["schritt-kies-1.ogg", "schritt-kies-2.ogg"], "pegel": 0.35, "streuPegel": 0.2, "streuHalbton": 1.5, "leise": 0.8, "laut": 1.2 },
+    "stein": { "dateien": ["schritt-stein-1.ogg", "schritt-stein-2.ogg", "schritt-stein-3.ogg", "schritt-stein-4.ogg", "schritt-stein-5.ogg", "schritt-stein-6.ogg"], "pegel": 0.35, "streuPegel": 0.2, "streuHalbton": 1.5, "leise": 0.8, "laut": 1.2 },
+    "holz": { "dateien": ["schritt-holz-1.ogg", "schritt-holz-2.ogg", "schritt-holz-3.ogg"], "pegel": 0.35, "streuPegel": 0.2, "streuHalbton": 1.5, "leise": 0.8, "laut": 1.2 },
+    "schlamm": { "dateien": ["schritt-schlamm-1.ogg", "schritt-wiese-2.ogg", "schritt-wiese-5.ogg"], "pegel": 0.35, "streuPegel": 0.2, "streuHalbton": 1.5, "leise": 0.8, "laut": 1.2 },
+    "wasser": { "dateien": ["schritt-1.ogg", "schritt-2.ogg", "schritt-3.ogg"], "pegel": 0.35, "streuPegel": 0.2, "streuHalbton": 1.5, "leise": 0.8, "laut": 1.2 }
+  },
+  "trittquelle": "D1831. Wiese und Stein Fantozzi, Holz, Wald (Laub), Kies und Schlamm TinyWorlds, beide CC0. Seichtes Wasser hat noch keine eigene Aufnahme und behält Kenney, RPG Audio, CC0. Für Schlamm gibt es nur eine Aufnahme, im Original sehr leise (Spitze rund −40 dBFS) und stark angehoben; zwei Aufnahmen vom weichen Grasboden wechseln sich mit ihr ab. D427 gibt auch die Grenzen für den Tempofaktor vor (1 ± 20 % als Mischentscheidung). Bezug ist die Fallgeschwindigkeit aus der Hubschwelle in fussspuren.json. Keine gemessenen Materialpegel.",
   "oberflaechen": {
     "standard": "fell",
     "je": { "keiler": "rinde", "wolf": "fell", "wachwolf": "fell", "fuchs": "fell", "gams": "fell", "myzelmolch": "stoff", "grathorn": "fell", "uebungsgegner": "rinde", "wegelagerer": "stoff", "speermann": "stoff", "axtmann": "stoff" },

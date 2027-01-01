@@ -437,10 +437,10 @@ Poimandres, CC0-1.0); D223 hat sie ersetzt.
 
 ## Kampfton (D427)
 
-Alle Dateien unter `public/ton/kampf/`, **CC0 1.0** (ADR-0013), geladen am 22.11.2026 von OpenGameArt; Lizenz je
+Alle Dateien unter `public/ton/kampf/`, **CC0 1.0** (ADR-0013), geladen am 22.11.2026 (Schritte je Boden, D1831: 01.01.2027) von OpenGameArt; Lizenz je
 Seite geprüft (einzige Lizenz „CC0“, bei Kenney zusätzlich `license.txt` im Paket, bei qubodup und remaxim
 `*.txt` im Paket: „public domain, Gemeindegut, cc0-licensed or WTFPL“). Bearbeitung je Datei mit `tools/kampftonbau.py`: Stille vorn weg, Ende nach der Hüllkurve (höchstens 0,3–0,6 s), 25 ms Abblende, Spitze auf −1 dBFS,
-mono 48 kHz, Opus 48 kbit/s in Ogg. Zusammen 63 KB. Zuordnung zu Ereignis und Oberfläche: `content/kampfton.json`.
+mono 48 kHz, Opus 48 kbit/s in Ogg. Zusammen 107 KB. Zuordnung zu Ereignis und Oberfläche: `content/kampfton.json`.
 **Ausgewählt nach Messung** (Hüllkurve, Anstieg, Klangmitte), **nicht nach Gehör** — am M1 anhören.
 
 | Datei | Rolle | Urheber | Quelle (Seite → Datei im Paket) |
@@ -459,6 +459,12 @@ mono 48 kHz, Opus 48 kbit/s in Ogg. Zusammen 63 KB. Zuordnung zu Ereignis und Ob
 | `rolle-1.ogg`, `rolle-2.ogg` | Rolle (Kleidung) | Kenney (Kenney Vleugels) | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) (RPG Audio) → `cloth1`, `cloth3` |
 | `schritt-1.ogg`, `schritt-2.ogg`, `schritt-3.ogg` | Fussaufsatz nach der Rolle | Kenney | dieselbe Seite → `footstep00`, `05`, `06` |
 | `griff-1.ogg`, `griff-2.ogg` | Reinigen-Griff (leise) | Kenney | dieselbe Seite → `cloth4`, `handleSmallLeather` |
+| `schritt-wiese-1.ogg`, `schritt-wiese-2.ogg`, `schritt-wiese-3.ogg`, `schritt-wiese-4.ogg`, `schritt-wiese-5.ogg`, `schritt-wiese-6.ogg` | Schritt auf Wiese (Aufnahme auf Gras und Sand) | Fantozzi, eingestellt von qubodup | [Fantozzi’s Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-SandL1`, `R1`, `L2`, `R2`, `L3`, `R3` |
+| `schritt-stein-1.ogg`, `schritt-stein-2.ogg`, `schritt-stein-3.ogg`, `schritt-stein-4.ogg`, `schritt-stein-5.ogg`, `schritt-stein-6.ogg` | Schritt auf Stein | Fantozzi, eingestellt von qubodup | dieselbe Seite → `Fantozzi-StoneL1`, `R1`, `L2`, `R2`, `L3`, `R3` |
+| `schritt-holz-1.ogg`, `schritt-holz-2.ogg`, `schritt-holz-3.ogg` | Schritt auf Holz | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `wood01`, `02`, `03` |
+| `schritt-laub-1.ogg`, `schritt-laub-2.ogg` | Schritt auf Waldboden | TinyWorlds | dieselbe Seite → `leaves01`, `02` |
+| `schritt-kies-1.ogg`, `schritt-kies-2.ogg` | Schritt auf Kies | TinyWorlds | dieselbe Seite → `gravel`, zwei Schritte aus einer Datei |
+| `schritt-schlamm-1.ogg` | Schritt auf Schlamm | TinyWorlds | dieselbe Seite → `mud02` |
 
 ## Was im Spiel stehen muss
 
@@ -514,6 +520,7 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 - **Zielbilder** `docs/bilder/zielbild/raum-remise-am-steig.jpg`, `raum-terrasse-saal.jpg`, `raum-feldscheune-waldrand.jpg`, `raum-dorf-foerster.jpg`, `raum-almhuette.jpg`, `raum-blockstelle.jpg` und `raum-dorf-wirt.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe war ein eigener Text nach den Ortstexten, für Licht und Malweise dazu das eigene Zielbild des Wirtshauses, bei Förster, Almhütte und Blockstelle das der Remise, beim Wirt das der Försterstube. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbilder** `docs/bilder/zielbild/ort-wehr.jpg` und `ort-wehr-hinten.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text, je ein eigenes Spielbild vom Wehr für Lage und Größe und die eigenen Zielbilder des Flussvaters für Stimmung und Material, beim zweiten dazu das erste. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbild** `docs/bilder/zielbild/raum-saal-lang.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und das eigene Zielbild des kurzen Saals. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+- **Zielbild** `docs/bilder/zielbild/raum-saal-tuerwand.jpg`: am 01.01.2027 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und das eigene Zielbild des langen Saals. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbild** `docs/bilder/zielbild/raum-wehrkammer.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und ein eigener erster Entwurf desselben Raums. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 
 ## Dorfwirtshaus: Zielbild und Baustoffe (D1410, Stand 26.12.2026)

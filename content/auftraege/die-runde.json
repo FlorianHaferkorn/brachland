@@ -3,13 +3,13 @@
   "region": "oental",
   "geber": "werk-schichtbuch",
   "titel": "Die Runde",
-  "text": "Ein paar von den Wachhunden sind weggelaufen und ziehen jetzt mit den Wegelagerern herum. Suchen Sie einen Hund und nehmen Sie ihm den Befall ab, aber bringen Sie ihn nicht um. Die Hunde können ja nichts dafür. Man hat sie so abgerichtet, und keiner hat ihnen gesagt, dass Schluss ist. Vielleicht kommt er dann heim.",
+  "text": "Ein paar von den Wachhunden sind weggelaufen und ziehen jetzt mit den Wegelagerern herum. Such einen Hund und nimm ihm den Befall ab, aber bring ihn nicht um. Die Hunde können ja nichts dafür. Man hat sie so abgerichtet, und keiner hat ihnen gesagt, dass Schluss ist. Vielleicht kommt er dann heim.",
   "ziel": { "art": "reinige", "kreatur": "k7-wolf", "anzahl": 1 },
   "belohnung": {
     "reinkultur": 1,
     "kraeutersud": 2
   },
   "questsprache": {
-    "text": "Ein paar von den Hunden laufen jetzt mit den Leuten, die an den Wegen lagern. Wenn einer von den K7 noch befallen ist, reinigen Sie ihn mit Ihrer Marke, aber bringen Sie ihn nicht um. Die sind ja nicht kaputt, die hat bloß nie wer abgestellt. Ich will sehen, ob die Runde ohne ihn weitergeht."
+    "text": "Ein paar von den Hunden laufen jetzt mit den Leuten, die an den Wegen lagern. Wenn einer von den K7 noch befallen ist, reinige ihn mit deiner Marke, aber bring ihn nicht um. Die sind ja nicht kaputt, die hat bloß nie wer abgestellt. Ich will sehen, ob die Runde ohne ihn weitergeht."
   }
 }

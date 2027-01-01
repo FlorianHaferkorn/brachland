@@ -123,7 +123,7 @@
       ],
       "antworten": [
         {
-          "text": "„Haben Sie es gelesen?“",
+          "text": "„Hast du es gelesen?“",
           "nach": "oktober"
         }
       ]
@@ -143,7 +143,7 @@
       ],
       "antworten": [
         {
-          "text": "„Ich lese sie für Sie.“",
+          "text": "„Ich lese sie für dich.“",
           "nach": "ende",
           "folgen": [
             {
@@ -154,7 +154,7 @@
           ]
         },
         {
-          "text": "„Das sollten Sie selbst lesen.“",
+          "text": "„Das solltest du selbst lesen.“",
           "nach": "selbst"
         },
         {
@@ -179,7 +179,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Sie waren am Schöpfwerk."
+              "sagt": "Du warst am Schöpfwerk."
             }
           ]
         }
@@ -190,7 +190,7 @@
           "nach": "nach-heft-pumpe"
         },
         {
-          "text": "„Soll ich Ihnen sagen, was drinsteht?“",
+          "text": "„Soll ich dir sagen, was drinsteht?“",
           "nach": "nach-heft-sagen"
         }
       ]
@@ -267,7 +267,7 @@
               "tut": "Er schaut in den Graben, bis das Wasser wieder klar ist."
             },
             {
-              "sagt": "Den Branntkalk können Sie haben. Der war für den Schacht."
+              "sagt": "Den Branntkalk kannst du haben. Der war für den Schacht."
             }
           ]
         }
@@ -281,7 +281,7 @@
       ],
       "antworten": [
         {
-          "text": "„Schalten Sie sie wieder ein?“",
+          "text": "„Schaltest du sie wieder ein?“",
           "nach": "nach-heft-jetzt"
         },
         {
@@ -369,7 +369,7 @@
           "nach": "nach-pumpe-pegel"
         },
         {
-          "text": "„Schreiben Sie es wieder auf?“",
+          "text": "„Schreibst du es wieder auf?“",
           "nach": "nach-pumpe-schreibt"
         }
       ]
@@ -386,7 +386,7 @@
       ],
       "antworten": [
         {
-          "text": "„Schreiben Sie es auf?“",
+          "text": "„Schreibst du es auf?“",
           "nach": "nach-pumpe-schreibt"
         }
       ]
@@ -399,7 +399,7 @@
               "sagt": "In sein Heft. Da sind noch Seiten frei gewesen."
             },
             {
-              "sagt": "Und die zwei Verbände sind für Sie. Beim Wasser reißt man sich immer was auf."
+              "sagt": "Und die zwei Verbände sind für dich. Beim Wasser reißt man sich immer was auf."
             }
           ]
         }
@@ -472,12 +472,12 @@
             "zeilen": [{"sagt": "Und? Muss ich Teile besorgen? Was steht auf der letzten Seite?"}],
             "wenn": [{"art": "merker", "merker": "teile"}]
           },
-          {"zeilen": [{"sagt": "Sie waren am Schöpfwerk."}], "wenn": [{"art": "nicht", "b": {"art": "merker", "merker": "teile"}}]}
+          {"zeilen": [{"sagt": "Du warst am Schöpfwerk."}], "wenn": [{"art": "nicht", "b": {"art": "merker", "merker": "teile"}}]}
         ]
       },
       "defekt": {
         "fassungen": [{"zeilen": [{"sagt": "Wenn ich das wüsst. Ich könnt Teile besorgen. Bloß welche?"}]}],
-        "antworten": [{"nach": "keiner", "text": "„Hat Ihr Vater nichts dazu aufgeschrieben?“"}]
+        "antworten": [{"nach": "keiner", "text": "„Hat dein Vater nichts dazu aufgeschrieben?“"}]
       }
     }
   }

@@ -64,7 +64,7 @@ export function fahlmoosKapitelweg(
     if (naechster.fortschritt.erfuellt) {
       return { titel: etappe.rueckkehr.titel, text: `${etappe.rueckkehr.text} ${texte.vorherErledigt}` };
     }
-    return { titel: texte.beiHinterauer, text: `Nehmen Sie bei Hinterauer „${etappe.auftrag.titel}“ an.` };
+    return { titel: texte.beiHinterauer, text: `Nimm bei Hinterauer „${etappe.auftrag.titel}“ an.` };
   }
 
   const { text } = etappe.auftrag;

@@ -55,8 +55,8 @@ export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('hausausbau') === '1';
 /** D759: Dachfarbe, Putz, Läden, Fenstertiefe und Nahschicht der Dorfhäuser. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hausausbau=1` zeigt es. */
 export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
-/** D1410: Hof des Dorfwirtshauses nach Zielbild, Haus aus dem Altbau-Baukasten. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?wirtshof=1` zeigt es. */
-export const WIRTSHOF_AN = suche.get('wirtshof') === '1';
+/** D1410: Hof des Dorfwirtshauses nach Zielbild, Haus aus dem Altbau-Baukasten. Vorgabe seit D1834; `?wirtshof=0` zeigt den Stand davor. */
+export const WIRTSHOF_AN = suche.get('wirtshof') !== '0';
 /** D1414: Umgebungsverdeckung liest Ort und Tiefe am selben Bildpunkt und zählt nur, was über der Fläche liegt. `?aoebene=0` zeigt den Stand davor. */
 export const AO_EBENE_AN = suche.get('aoebene') !== '0';
 /** D1430: Torfstadel am Filzenrand nach Zielbild, bei Dämmerung mit Laterne, Bodennebel und Pfützen. Vorgabe an seit der Freigabe vom 26.12.2026; `?torfstadel=0` zeigt den Stand davor. Einzeln abschaltbar zum Messen: `torfnebel=0`, `torfpfuetzen=0`, `torflaterne=0`. */

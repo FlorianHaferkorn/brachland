@@ -46,7 +46,9 @@ import { mitRegionslicht } from '../world/regionslicht.js';
 import { uferlicht } from '../world/uferlicht.js';
 import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
 import { baueSpuren, Spurkontext, Spurzeichnung } from './Fussspuren.js';
-import { fusslagen, modelltritte } from '../spiel/fussspuren.js';
+import { spielerschritte } from '../ton/umwelt.js';
+import { spieleTritt } from '../ton/kampfton.js';
+import { fusslagen, modelltritte, UNTERGRUND_AN } from '../spiel/fussspuren.js';
 import { Bachsteg, Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
 import { Schieberschluessel } from './Schieberschluessel.js';
 import { SCHIEBERHAUS, SCHIEBERHAUS_AN } from '../spiel/schieberhaus.js';
@@ -302,7 +304,7 @@ import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, bere
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
-import { trittflaeche, trittnetz } from '../world/trittflaeche.js';
+import { trittflaeche, trittnetz, type Wasserprobe } from '../world/trittflaeche.js';
 import { baueNahwasser, type Wehrwasser } from '../world/wehrwasser.js';
 import { loeseFuesse, setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
 import { findeLiegende, legeAufBoden } from '../figur/niederlage.js';
@@ -1215,7 +1217,9 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
     hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
     wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
     belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02
-      || !!feld.wildbach?.hochgrasGesperrt(x, z) || !!feld.haussaum?.(x, z) || bauplatzGesperrt(x, z, 'streu'),
+      || !!feld.wildbach?.hochgrasGesperrt(x, z) || !!feld.haussaum?.(x, z) || bauplatzGesperrt(x, z, 'streu')
+      // D1834: Im Wirtshof wächst nur der kurze Hofwuchs, keine Bergwiese.
+      || !!hofwuchs(x, z),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   const zugaenge = useMemo(() => DORFWIESE_AN ? rasenzugaenge() : undefined, [feld]);
   const rasenort = useMemo(() => zugaenge && pflanzort && aufWeg.zurWegkante ? {
@@ -1325,7 +1329,7 @@ function Strassenkulissen({ welt, feld, abschnitte, strassenwuchs }: {
   useLayoutEffect(() => {
     const oberseiten = kulissen.flatMap(k => k.gruppe.children.flatMap(o =>
       o instanceof THREE.Mesh && o.name === 'Vermessener Straßenkörper' ? [o.geometry] : []));
-    return trittflaeche(feld).anmelden(oberseiten, true);
+    return trittflaeche(feld).anmelden(oberseiten, true, UNTERGRUND_AN ? () => 'stein' : undefined);
   }, [kulissen, feld]);
   useEffect(() => () => { for (const s of kulissen) s.entsorge(); }, [kulissen]);
   useFrame(({ camera }) => {
@@ -5182,8 +5186,9 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
    * Der Dunst am Horizont trägt dieselbe Farbe wie der Nebel — nur dann geht fernes
    * Gelände in den Himmel über, statt als Silhouette davor zu kleben. Deshalb steht
    * `dunst` hier nicht als eigener Wert in der Stimmung, sondern kommt aus `nebel`.
+   * Vor dem ersten Bild gesetzt: Sonst übersetzt die Programmwache alles einmal ohne Nebel und danach noch einmal mit (D1806).
    */
-  useEffect(() => {
+  useLayoutEffect(() => {
     scene.fog = new THREE.Fog(s.nebel, s.nebelNah, s.nebelFern);
     scene.background = null;
     return () => { scene.fog = null; };
@@ -5653,6 +5658,19 @@ type Laufschritt = {
 /** D1821: Tempo des Wassers am Ort der Figur, je Bild überschrieben. */
 const SOG: [number, number] = [0, 0];
 
+/** Dasselbe Lot für Bewegung und Sohlen. */
+function nahwasserAn(feld: HoehenFeld, wehrwasser?: Wehrwasser, beckenStufe?: Beckenstufe, beckenRahmen?: BeckenRahmen) {
+  return (x: number, z: number, boden: number, probe?: Wasserprobe) => {
+    // Im gesamten Sonderbecken gilt die eigene Stufe. Fehlt im Nahwasser
+    // dagegen noch eine Quellkachel, bleibt ihr Zustand unbekannt.
+    if (!wehrwasser || (beckenStufe && beckenRahmen && x >= beckenRahmen[0] && z >= beckenRahmen[1]
+      && x <= beckenRahmen[2] && z <= beckenRahmen[3])) return null;
+    const lot = wehrwasser.messe(x, z, boden, probe), tiefer = feld.staubecken?.gefallen(x, z) ?? 0;
+    // D1367: Das Lot misst die gebaute Fläche; gezeichnet liegt sie nach dem Sieg tiefer.
+    return lot && tiefer > 0 ? { ...lot, pegelY: lot.pegelY === undefined ? undefined : lot.pegelY - tiefer, watTiefe: Math.max(0, lot.watTiefe - tiefer) } : lot;
+  };
+}
+
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
 function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
                    gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser, durchlass = null }: {
@@ -5744,15 +5762,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
   const ortsblick = useRef(neuerOrtsblick());
   const erstmalsImWasser = useRef(true);
 
-  function nahwasser(x: number, z: number, boden: number) {
-    // Im gesamten Sonderbecken gilt die eigene Stufe. Fehlt im Nahwasser
-    // dagegen noch eine Quellkachel, bleibt ihr Zustand unbekannt.
-    if (!wehrwasser || (beckenStufe && beckenRahmen && x >= beckenRahmen[0] && z >= beckenRahmen[1]
-      && x <= beckenRahmen[2] && z <= beckenRahmen[3])) return null;
-    const lot = wehrwasser.messe(x, z, boden), tiefer = feld.staubecken?.gefallen(x, z) ?? 0;
-    // D1367: Das Lot misst die gebaute Fläche; gezeichnet liegt sie nach dem Sieg tiefer.
-    return lot && tiefer > 0 ? { ...lot, pegelY: lot.pegelY === undefined ? undefined : lot.pegelY - tiefer, watTiefe: Math.max(0, lot.watTiefe - tiefer) } : lot;
-  }
+  const nahwasser = nahwasserAn(feld, wehrwasser, beckenStufe, beckenRahmen);
 
   function lotAn(x: number, z: number, sohle: number, tiefe: number, pegelY?: number) {
     if (tiefe < SCHWIMMEN_AB) return null;
@@ -6900,6 +6910,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
   const spuren = useContext(Spurkontext);
   const schuh = useMemo(() => spuren?.fuer('spieler'), [spuren]);
   const wechsel = useMemo(() => spuren?.wechsel(), [sohle, spuren]);
+  useLayoutEffect(() => {
+    if (UNTERGRUND_AN && FUESSE_AN && sohle && schuh && hoeheAn) return spielerschritte.anmelden();
+  }, [sohle, schuh, !!hoeheAn]);
   const beine = useMemo(() => {
     const k = (n: string) => scene.getObjectByName(n.replace('.', '')) ?? scene.getObjectByName(n) ?? null;
     if (scene.getObjectByName('pelvis')) {
@@ -7309,7 +7322,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     const bodenkontakt = FUESSE_AN && fusskontaktErlaubt && hoeheAn && !reittier && sitz.current < .01 && !luft?.current.inLuft
       && (!k || k.phase === 'bereit');
     const duckung = SCHLEICHEN_AN && !k && !reittier ? schritt.current.ducken ?? 0 : 0;
-    if (bodenkontakt) sohle?.liesSchritt();
+    if (bodenkontakt) sohle?.liesSchritt(UNTERGRUND_AN ? dt : undefined);
     if (fein) {
       // D457: Körper über den Clips — Drehkette, Neigen, Blick, Atem, Trefferantwort, Füsse (`figur/laufzeit.ts`).
       const L = lz!, t0 = performance.now();
@@ -7375,10 +7388,16 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && schritt.current.kurve, (k ? KAMPFSCHRITTE : AUFNAHMEN) ? FIGUR.fuss.hang.becken : 0);
     else sohle?.loeseStand();
     if (wechsel && schuh) {
+      if (spuren?.tropfen?.netz.visible) spuren.tropfen.schritt(dt);
+      const ende = UNTERGRUND_AN && (art === 'stand' || art === 'hut' || art === 'landung');
       if (luft?.current.inLuft) wechsel.abgehoben();
-      else if (bodenkontakt && hoeheAn && (art === 'gang' || art === 'bremsen' || art === 'landung' || art === 'wende')) {
+      else if (UNTERGRUND_AN && art === 'rolle' && hoeheAn && FUESSE_AN && fusskontaktErlaubt && !reittier) {
+        sohle?.tritte(wechsel, schuh, laufblick, hoeheAn, false, undefined, 'rolle', 0, dt);
+      } else if (bodenkontakt && hoeheAn && (ende || art === 'gang' || art === 'bremsen' || art === 'landung' || art === 'wende')) {
         const kurs = art === 'wende' ? laufblick : schritt.current.bahn ?? laufblick;
-        sohle?.tritte(wechsel, schuh, kurs, hoeheAn, art === 'gang', fein ? lz.zyklus + lz.phase : undefined);
+        const falltempo = UNTERGRUND_AN && landNeu && landung ? Math.sqrt(2 * SCHWERKRAFT * landung.current.fallhoehe) : 0;
+        sohle?.tritte(wechsel, schuh, kurs, hoeheAn, art === 'gang', fein ? lz.zyklus + lz.phase : undefined,
+          ende ? 'auslauf' : undefined, falltempo);
       } else wechsel.loese();
     }
     // D1335: freie Hände geben im Gelenk nach (rechts nur ohne Waffe, links nie mit Eimer oder im Kampf).
@@ -8248,8 +8267,6 @@ export function RegionsSzene({
     ?? (beckenProbe?.phase ? beckenProbe.probe[beckenProbe.phase] : undefined);
   // Beide Live-Stufen haben dasselbe Gelände. Straßen, übrige Gewässer und Trittregister bleiben stabil.
   const feld = beckenLive && beckenProbe ? beckenProbe.probe.vorher.feld : beckenStufe?.feld ?? basisfeld;
-  const spuren = useMemo(() => ORTSPARAMETER.get('fussspuren') === '1'
-    ? baueSpuren(welt, feld, beckenStufe?.feld ?? feld, ref) : null, [welt, feld, beckenStufe?.feld, ref]);
   useMemo(() => { if (HOF_AN) waehleHof(welt, feld); }, [welt, feld]);
   const kacheln = useMemo(() => baueKachelraster(basisfeld), [basisfeld]);
   const pegellatte = useMemo(() => {
@@ -8263,6 +8280,11 @@ export function RegionsSzene({
   const wehrwasser = useMemo(() => WELTLOOK_AN && !WEIHER_AN && !istAus('wasser')
     && ORTSPARAMETER.get('wehrwasser') !== '0' ? baueNahwasser(regionsinhalt?.id, feld, kacheln) : undefined,
   [regionsinhalt?.id, feld, kacheln]);
+  const zeichneSpuren = ORTSPARAMETER.get('fussspuren') === '1';
+  const spuren = useMemo(() => zeichneSpuren || UNTERGRUND_AN
+    ? baueSpuren(welt, feld, beckenStufe?.feld ?? feld, ref, zeichneSpuren, UNTERGRUND_AN ? {
+      spiele: spieleTritt, lot: nahwasserAn(feld, wehrwasser, beckenStufe, beckenProbe?.rahmen),
+    } : undefined) : null, [welt, feld, beckenStufe, ref, zeichneSpuren, wehrwasser, beckenProbe?.rahmen]);
   const beckenAktiv = !!beckenStufe;
   const beckenLod0 = useMemo(() => beckenAktiv && beckenProbe && beckenNahkacheln(kacheln, beckenProbe.rahmen), [kacheln, beckenProbe, beckenAktiv]);
   // D560: Hofdunst des Zielbilds über der Felsmulden-Terrasse (Kasten aus dem Render, Höhen auf der Spielterrasse).
@@ -8329,7 +8351,8 @@ export function RegionsSzene({
   }, [moor,welt,feld]);
   useLayoutEffect(() => {
     if (!hochrunstBoden) return;
-    const abmelden = trittflaeche(feld).anmelden([hochrunstBoden],true);
+    const abmelden = trittflaeche(feld).anmelden([hochrunstBoden], true,
+      UNTERGRUND_AN ? (g, y) => y > g.getAttribute('position').getY(0) ? 'stein' : 'holz' : undefined);
     return () => { abmelden(); hochrunstBoden.dispose(); };
   }, [feld, hochrunstBoden]);
   const altbestand = useMemo(() => {
@@ -8402,7 +8425,7 @@ export function RegionsSzene({
   const wehrbau = useMemo(() => (WEHRZIEL_AN ? baueWehrziel(feld) : baueWehr(feld)), [feld]);
   /** D1786, Flo 31.12.2026: kleine Hütte statt des amtlichen Schieberhauses, mit eigenem Trefferkörper. */
   const wehrhuette = useMemo(() => (WEHRZIEL_AN ? baueWehrhuette(feld) : undefined), [feld]);
-  useLayoutEffect(() => wehrhuette && trittflaeche(feld).anmelden([wehrhuette.tritt], true), [wehrhuette, feld]);
+  useLayoutEffect(() => wehrhuette && trittflaeche(feld).anmelden([wehrhuette.tritt], true, UNTERGRUND_AN ? () => 'stein' : undefined), [wehrhuette, feld]);
   const wehrschrift = useMemo(() => { const f = wehrhuette && FRAGMENTE.get('stauwehr'); return f ? wehrtexte(f.text) : undefined; }, [wehrhuette]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);

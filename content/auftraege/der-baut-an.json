@@ -3,7 +3,7 @@
   "region": "aschefeld",
   "geber": "kieswerk-kranfuehrerin",
   "titel": "Der baut an",
-  "text": "Achtzehn Tonnen holt der sich, jede Nacht. Damit wären wir mit dem Damm schon an der Brücke, und er mauert da drüben für sich allein. Drehen Sie ihm das ab, im Werk. Wie Sie das machen, müssen Sie wissen, ich hab nur einen Kran.",
+  "text": "Achtzehn Tonnen holt der sich, jede Nacht. Damit wären wir mit dem Damm schon an der Brücke, und er mauert da drüben für sich allein. Dreh ihm das ab, im Werk. Wie du das machst, musst du wissen, ich hab nur einen Kran.",
   "ziel": {
     "art": "regent",
     "regent": "werksleib"
@@ -14,6 +14,6 @@
   },
   "vorher": "kies-ohne-rechnung",
   "questsprache": {
-    "text": "Achtzehn Tonnen hat der sich geholt, jede Nacht. Und damit soll er da drüben für sich allein gemauert haben? Wir wären mit dem Damm schon an der Brücke. Wenn das Band noch läuft, drehen Sie ihm das ab, im Werk. Wie Sie das machen, müssen Sie wissen, ich hab nur einen Kran."
+    "text": "Achtzehn Tonnen hat der sich geholt, jede Nacht. Und damit soll er da drüben für sich allein gemauert haben? Wir wären mit dem Damm schon an der Brücke. Wenn das Band noch läuft, dreh ihm das ab, im Werk. Wie du das machst, musst du wissen, ich hab nur einen Kran."
   }
 }

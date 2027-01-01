@@ -312,7 +312,7 @@ const WEGELAGER: {
   { id: 'lager-bruchweg', name: 'Klinge am Bruchweg', bei: 'steinbruch-wart', versatz: [55, 40], aufstellung: ['wegelagerer', 'wolf'],
     meldung: 'Ein Mann mit Klinge tritt auf den Weg. Sein Hund knurrt.', beute: { kraeutersud: 1, harzverband: 1 }, stufe: 8 },
   { id: 'lager-hofgraben', name: 'Die Frau hinter der Hecke', bei: 'hof-tremmel', versatz: [-60, 35], aufstellung: ['speermann', 'fuchs'],
-    meldung: 'Hinter der Hecke steht eine mit einem Speer. Sie hat auf jemanden wie Sie gewartet.', beute: { koeder: 2, netzschlinge: 1 }, stufe: 10 },
+    meldung: 'Hinter der Hecke steht eine mit einem Speer. Sie hat auf jemanden wie dich gewartet.', beute: { koeder: 2, netzschlinge: 1 }, stufe: 10 },
   { id: 'lager-almsteig', name: 'Zwei am Almsteig', bei: 'almhuette', versatz: [45, -50], aufstellung: ['wegelagerer', 'axtmann', 'wolf'],
     meldung: 'Eine Klinge, eine Axt am Steig, und ein Wolf dazwischen. Das ist kein Zufall.', beute: { kraeutersud: 2, herzfunke: 1 }, stufe: 16 },
 ];
@@ -708,7 +708,7 @@ function App() {
     const nach = nachbarAn(REGION, seite);
     const text = nach
       ? `Hier endet das ${REGION.name}. Dahinter liegt das ${REGIONEN.get(nach)?.name ?? nach}.`
-      : `Hier endet das ${REGION.name}. Weiter kommen Sie nicht.`;
+      : `Hier endet das ${REGION.name}. Weiter kommst du nicht.`;
     setUebergang(nach ? { nach, text } : null);
     setHinweis(text);
   }, []);
@@ -756,7 +756,7 @@ function App() {
           try {
             suche = vermerkeReise(sessionStorage, ziel, { platz, von: AKTIVE_REGION, nach, quellbeleg }, neueNavigationskennung());
           } catch {
-            setHinweis('Die Reise braucht freien Sitzungsspeicher. Sie bleiben hier.');
+            setHinweis('Die Reise braucht freien Sitzungsspeicher. Du bleibst hier.');
             return false;
           }
           if (!seitennavigation.fahreAb()) return false;
@@ -841,7 +841,7 @@ function App() {
         if (!bestaetigt) return;
         if (punkt && zuflucht) {
           setLehrblick(punkt[2]);
-          setHinweis(`Sie wachen in ${zuflucht.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat Sie hergebracht.'}`);
+          setHinweis(`Du wachst in ${zuflucht.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat dich hergebracht.'}`);
           return;
         }
         const einstieg = fahlmoosAnkunftshinweis(stand.region, geschrieben.region, geschrieben.orte);
@@ -1203,7 +1203,7 @@ function App() {
     spielerSprung.current = punkt;
     lebensvorrat.current = VOLL;
     if (!MESSADRESSE) sichereRef.current?.({}, teamRef.current);
-    setHinweis(`${zusatz}Sie wachen in ${z.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat Sie hergebracht.'}${liegt}`);
+    setHinweis(`${zusatz}Du wachst in ${z.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat dich hergebracht.'}${liegt}`);
     return true;
   }, []);
   useEffect(() => {
@@ -1272,16 +1272,16 @@ function App() {
     if (alt.wild) {
       if (meldung.art === 'rueckzug') {
         sichereFolgen();
-        setHinweis('Sie haben den Kampf verlassen.');
+        setHinweis('Du hast den Kampf verlassen.');
         return;
       }
-      if (!sieg) nachNiederlage(zusatz, zusatz || 'Sie haben sich zurückgezogen.');
+      if (!sieg) nachNiederlage(zusatz, zusatz || 'Du hast dich zurückgezogen.');
       else {
         sichereFolgen();
         // Der Wolf des Stücks bleibt nicht im Revier, er geht mit (D798). Die kurze Meldung verschwindet von selbst.
         if (folgen?.gereinigt && alt.id === STUECK?.wolf.id) setQuittung({ text: 'Der Wolf ist gereinigt.' });
         else setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? ['Das Tier ist gereinigt und bleibt im Revier.', folgen.hinweis].filter(Boolean).join(' ')
-          : [folgen?.hinweis, funde(material) && `Sie nehmen: ${funde(material)}.`].filter(Boolean).join(' ') || null);
+          : [folgen?.hinweis, funde(material) && `Du nimmst: ${funde(material)}.`].filter(Boolean).join(' ') || null);
       }
       return;
     }
@@ -1309,7 +1309,7 @@ function App() {
     const liste = funde(erbeutet);
     // D416 → D417: je Gegner eine Begegnung an die Reviere — nach dem Sichern, damit die Updater aufeinander aufbauen.
     for (const e of folgen?.ereignisse ?? []) meldeBegegnungRef.current(e);
-    setHinweis(`Das Lager ist still.${reinText} ${liste ? `Sie nehmen: ${liste}.` : 'Es bleibt nichts zu nehmen.'}`);
+    setHinweis(`Das Lager ist still.${reinText} ${liste ? `Du nimmst: ${liste}.` : 'Es bleibt nichts zu nehmen.'}`);
   }, [wacheAuf]);
   /**
    * D412: Folgen für den Körper aus der Bewegung (`spieler/bewegung.ts`) — Sturz und Kälte. Leben
@@ -1320,7 +1320,7 @@ function App() {
    * Arbeitswerte, nicht am M1 gespielt.
    */
   const koerperFolgeMelden = useCallback((art: 'sturz' | 'kaelte', leben: number, szenenkampf: Weltkampf | null) => {
-    const grund = art === 'sturz' ? 'Der Sturz war zu tief.' : 'Das Wasser hat Sie ausgekühlt.';
+    const grund = art === 'sturz' ? 'Der Sturz war zu tief.' : 'Das Wasser hat dich ausgekühlt.';
     const kampf = weltKampfRef.current;
     if (szenenkampf && (szenenkampf.abschluss.durchUmweltBeendet() || (kampf && kampf !== szenenkampf))) return;
     // D780: Der Sturz zieht vom Vorrat ab; `leben` ist bei ihm, was ein voller Körper davon übrig hätte.
@@ -1482,14 +1482,14 @@ function App() {
       if (neu && neu !== alt) void speichereStand(neu);
       return neu;
     });
-    return neues && neues.length > (vorher?.length ?? 0) ? ` Wo Sie gefallen sind, liegt noch: ${mengentext(neues.at(-1)!.inhalt)}.` : '';
+    return neues && neues.length > (vorher?.length ?? 0) ? ` Wo du gefallen bist, liegt noch: ${mengentext(neues.at(-1)!.inhalt)}.` : '';
   } : null;
   const hebeBuendelAuf = useCallback(() => {
     const s = standRef.current, p = spielerRef.current?.position;
     if (!s || !p || rastSchreibt.current || !menueFrei.current()) return;
     const fund = hebeAuf(s, { region: AKTIVE_REGION, x: p.x, z: p.z }, GEGENSTAENDE.values());
     if (fund) sichere(fund.stand, teamRef.current);
-    setQuittung({ text: fund ? `Ihr Bündel: ${mengentext(fund.genommen)}` : 'Der Beutel ist voll.' });
+    setQuittung({ text: fund ? `Dein Bündel: ${mengentext(fund.genommen)}` : 'Der Beutel ist voll.' });
   }, [sichere]);
   const nimmVomTier = () => {
     const s = standRef.current, p = spielerRef.current?.position;
@@ -1542,7 +1542,7 @@ function App() {
     const fund = BUENDEL_AN && !MESSADRESSE && standRef.current ? vomTraeger(standRef.current, GEGENSTAENDE.values()) : null;
     if (!fund) return;
     sichere(fund.stand, teamRef.current);
-    setQuittung({ text: `Es trug Ihr Bündel: ${mengentext(fund.genommen) || 'kein Platz, es liegt am Boden'}` });
+    setQuittung({ text: `Es trug dein Bündel: ${mengentext(fund.genommen) || 'kein Platz, es liegt am Boden'}` });
   }, [begegnungen, draussen, sichere]);
 
   const umbau = useCallback((auftrag: Umbau) => {
@@ -1805,7 +1805,7 @@ function App() {
       // sonst steht man mit 0 KP in der Welt und jede Begegnung endet sofort.
       const geheilt = team.map(k => { k.kp = k.maxKp; return k; });
       setTeam([...geheilt]);
-      setHinweis('Das Team ist erschöpft. Sie haben sich zurückgezogen.');
+      setHinweis('Das Team ist erschöpft. Du hast dich zurückgezogen.');
       sichere({}, geheilt);
       return;
     }
@@ -2096,7 +2096,7 @@ function App() {
     if (!FLASCHE_AN || !s || !menueFrei.current() || menueSchalter.aktiv() || rastSchreibt.current || gleitet || tauchlage.current !== 'land') return;
     const schluck = trinke(s, lebensvorrat.current);
     if (schluck.art !== 'getrunken') {
-      setQuittung({ text: schluck.art === 'heil' ? 'Sie sind unverletzt.' : 'Die Sudflasche ist leer. Bei der nächsten Rast wird sie voll.' });
+      setQuittung({ text: schluck.art === 'heil' ? 'Du bist unverletzt.' : 'Die Sudflasche ist leer. Bei der nächsten Rast wird sie voll.' });
       return;
     }
     lebensvorrat.current = schluck.leben;
@@ -2361,7 +2361,7 @@ function App() {
   }
   if (fehler && !ankunftOffen && !ankunftFehler) return <div ref={ausweg} className={OBERFLAECHE ? 'of-fehler' : undefined} role="alert"
     style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
-    <p>{REGION.name} konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.</p>
+    <p>{REGION.name} konnte nicht geladen werden. Prüf die Verbindung und versuch es noch einmal.</p>
     <button type="button" onClick={() => location.reload()} style={{
       border: '1px solid #61e2b1', background: '#152720', color: '#dcf4e7', padding: '10px 16px', cursor: 'pointer',
     }}>Erneut laden</button>
@@ -2638,7 +2638,7 @@ function App() {
                   {fundtext?.text ?? '…'}
                 </div>
                 {istErsterLehrfund(fragment) && <p style={{ color: 'var(--brach-matt)', fontSize: '0.875rem', margin: '12px 0 0' }}>
-                  Nach dem Lesen finden Sie Kampf, Sprint und Kamera im Feldbuch unter „Steuerung“.
+                  Nach dem Lesen findest du Kampf, Sprint und Kamera im Feldbuch unter „Steuerung“.
                 </p>}
                 <div className="brach-matt" style={{ fontSize: 12, marginTop: 14, textAlign: 'right' }}>
                   {fundtext && `${gelesen.size} von ${FUNDTEXTE.size} Fundstücken · ${pad ? 'A weiter · LT / RT blättern' : 'Eingabe / Esc / Pad A'}`}{' '}

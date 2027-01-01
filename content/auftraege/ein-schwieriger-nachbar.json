@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "dorf-foerster",
   "titel": "Ein schwieriger Nachbar",
-  "text": "Drei Keiler graben mir im Hangwald die jungen Tannen wieder aus. Sonst geht ein Keiler immer allein, das kommt vom Befall. Schießen mag ich sie nicht, da ist es danach wochenlang still im Hang. Nehmen Sie ihnen den Befall ab. Dann kriegen Sie das Halfter, und ich sage Ihnen, wo das letzte Ross vom Hof ist.",
+  "text": "Drei Keiler graben mir im Hangwald die jungen Tannen wieder aus. Sonst geht ein Keiler immer allein, das kommt vom Befall. Schießen mag ich sie nicht, da ist es danach wochenlang still im Hang. Nimm ihnen den Befall ab. Dann kriegst du das Halfter, und ich sage dir, wo das letzte Ross vom Hof ist.",
   "ziel": {
     "art": "reinige",
     "kreatur": "wurzelkeiler",
@@ -14,6 +14,6 @@
   },
   "vorher": "bis-zur-kante",
   "questsprache": {
-    "text": "Drei Keiler haben mir im Hangwald die Tannen ausgegraben. Wenn die noch befallen sind, nehmen Sie ihnen den Befall ab. Schießen möcht ich sie nicht, danach ist es wochenlang still am Hang. Das Halfter von unserem letzten Ross können Sie haben."
+    "text": "Drei Keiler haben mir im Hangwald die Tannen ausgegraben. Wenn die noch befallen sind, nimm ihnen den Befall ab. Schießen möcht ich sie nicht, danach ist es wochenlang still am Hang. Das Halfter von unserem letzten Ross kannst du haben."
   }
 }

@@ -439,7 +439,7 @@ console.log('\nKampfton (D427):');
     const k = r.data, fehlt: string[] = [];
     const herkunft = existsSync('assets/HERKUNFT.md') ? readFileSync('assets/HERKUNFT.md', 'utf8') : '';
     let dateien = 0;
-    for (const [band, b] of Object.entries(k.baender)) for (const f of b.dateien) {
+    for (const [band, b] of Object.entries({ ...k.baender, ...k.untergrund })) for (const f of b.dateien) {
       dateien++;
       if (!existsSync(join('public', k.ordner, f))) fehlt.push(`${band}: public/${k.ordner}/${f} fehlt`);
       if (!herkunft.includes(f)) fehlt.push(`${band}: ${f} ohne Herkunft in assets/HERKUNFT.md`);
@@ -448,7 +448,7 @@ console.log('\nKampfton (D427):');
     for (const o of new Set([k.oberflaechen.standard, k.oberflaechen.spielerin, k.oberflaechen.gedeckt, ...Object.values(k.oberflaechen.je)]))
       if (!(`treffer-${o}` in k.baender)) fehlt.push(`Oberfläche '${o}' hat kein Band treffer-${o}`);
     if (fehlt.length) { for (const f of fehlt) console.log(`  ✗ kampfton.json: ${f}`); fehler += fehlt.length; }
-    else { console.log(`  ✓ kampfton.json: ${Object.keys(k.baender).length} Bänder, ${dateien} Dateien mit Herkunft`); ok++; }
+    else { console.log(`  ✓ kampfton.json: ${Object.keys(k.baender).length} Bänder, ${Object.keys(k.untergrund).length} Trittarten, ${dateien} Dateiverweise mit Herkunft`); ok++; }
   }
 }
 

@@ -259,6 +259,8 @@ Im Browser mit Softwarebild beim Wirt: annehmen, Fundstück lesen, abholen, Folg
 
 ## Paket 40 — Eine Anrede im ganzen Spiel (D918, A-87), 23.12.2026
 
+> **Überholt seit D1807 (31.12.2026):** Das Spiel duzt. „Sie“ bleibt nur bei sechs Figuren.
+
 **Commit:** Betreff „D918: Anrede“. Wirkt sofort, kein Schalter, nur Text.
 **Was sich ändert:** Weghinweise, Regententexte, Menü und Meldungen sprechen den Spieler mit „Sie“ an; vorher gab es „ihr“, „du“ und „Sie“ nebeneinander. Weghinweise nennen Ufer, Hang, Gräben und Gabel statt mehrerer Himmelsrichtungen hintereinander.
 **Geprüft:** `make check` grün. Die Tests der Weghinweise verlangen weiter jede Station; nur der Wortlaut ist angepasst.

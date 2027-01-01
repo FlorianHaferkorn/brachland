@@ -8,6 +8,9 @@ import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 const modelle = new WeakMap<BufferGeometry, ReturnType<typeof indiziere>>();
 const felder = new WeakMap<HoehenFeld, ReturnType<typeof neuerBoden>>();
 
+/** Materialkennung aus wasserlauf.w, nur auf Wunsch am Aufsetzpunkt. */
+export interface Wasserprobe { kennung?: number }
+
 export function indiziere(g: BufferGeometry, fachweite = 4) {
   const p = g.getAttribute('position'), index = g.index;
   const raster = new Map<number, Map<number, number[]>>();
@@ -35,7 +38,7 @@ export function indiziere(g: BufferGeometry, fachweite = 4) {
     const zuwachs = hub * (profil.getX(i) + hub * profil.getY(i));
     return faktor / (1 + Math.hypot(lauf.getX(i),lauf.getY(i)) * zuwachs / BACHWERTE.abfluss);
   };
-  return (x: number, z: number, h: number, strom?: [number, number]) => {
+  return (x: number, z: number, h: number, strom?: [number, number], probe?: Wasserprobe) => {
     const fach = raster.get(Math.floor(x/fachweite))?.get(Math.floor(z/fachweite));
     if (!fach) return h;
     for (const i of fach) {
@@ -59,6 +62,10 @@ export function indiziere(g: BufferGeometry, fachweite = 4) {
           strom[0] = lauf ? wa*lauf.getX(a) + wb*lauf.getX(b) + wc*lauf.getX(c) : 0;
           strom[1] = lauf ? wa*lauf.getY(a) + wb*lauf.getY(b) + wc*lauf.getY(c) : 0;
         }
+        if (probe && y > h) {
+          const band = g.getAttribute('wasserlauf');
+          probe.kennung = band && (band.getW(a) * (1-u-v) + band.getW(b) * u + band.getW(c) * v);
+        }
         h = Math.max(h, y);
       }
     }
@@ -74,10 +81,10 @@ export function indiziere(g: BufferGeometry, fachweite = 4) {
  */
 export function baueWasserlot(wasser: readonly BufferGeometry[], grund: (x: number, z: number) => number) {
   const netze = wasser.map(g => indiziere(g));
-  return (x: number, z: number, trittY?: number) => {
+  return (x: number, z: number, trittY?: number, probe?: Wasserprobe) => {
     let pegelY = -Infinity;
     const strom: [number, number] | undefined = PHYSIK_AKTIV ? [0, 0] : undefined;
-    for (const netz of netze) pegelY = netz(x, z, pegelY, strom);
+    for (const netz of netze) pegelY = netz(x, z, pegelY, strom, probe);
     if (!Number.isFinite(pegelY)) return undefined;
     const bodenY = grund(x, z);
     if (!Number.isFinite(bodenY) || (trittY !== undefined && !Number.isFinite(trittY))) return undefined;
@@ -106,7 +113,11 @@ export function trittnetz(g: BufferGeometry, matrix: Matrix4): BufferGeometry {
   return aus;
 }
 
+type Belag = 'stein' | 'holz';
+type Auflage = { belag?: Belag };
+
 function neuerBoden(feld: HoehenFeld) {
+  const stoff = new WeakMap<BufferGeometry, (g: BufferGeometry, y: number) => Belag | undefined>();
   const aktiv = new Set<readonly BufferGeometry[]>();
   const nachbarn: BufferGeometry[] = [];
   let zuletztX = NaN, zuletztZ = NaN;
@@ -132,24 +143,31 @@ function neuerBoden(feld: HoehenFeld) {
     return h;
   } };
   return {
-    anmelden(flaechen: readonly BufferGeometry[], vermessen = false) {
+    anmelden(flaechen: readonly BufferGeometry[], vermessen = false,
+      belag?: (g: BufferGeometry, y: number) => Belag | undefined) {
       for (const g of flaechen) {
+        if (belag) stoff.set(g, belag);
         if (!g.boundingBox) g.computeBoundingBox();
         // Der vermessene Straßenkörper enthält Bord- und Einfahrtsdreiecke im
         // Dezimeterbereich. Beim Laden indizieren, bevor die erste Sohle ihn berührt.
         if (vermessen && !modelle.has(g)) modelle.set(g, indiziere(g, 1));
       }
       aktiv.add(flaechen); zuletztX = NaN;
-      return () => { aktiv.delete(flaechen); zuletztX = NaN; };
+      return () => {
+        if (belag) for (const g of flaechen) stoff.delete(g);
+        aktiv.delete(flaechen); zuletztX = NaN;
+      };
     },
-    hoehe(x: number, z: number) {
+    hoehe(x: number, z: number, auflage?: Auflage) {
       let h = hoeheAufFlaeche(raster, x, z);
       for (const g of nah(x,z)) {
         const box = g.boundingBox!;
         if (x < box.min.x || x > box.max.x || z < box.min.z || z > box.max.z) continue;
         let query = modelle.get(g);
         if (!query) modelle.set(g, query = indiziere(g));
-        h = query(x, z, h);
+        const oben = query(x, z, h);
+        if (auflage && oben > h) auflage.belag = stoff.get(g)?.(g, oben);
+        h = oben;
       }
       return h;
     },

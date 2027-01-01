@@ -277,6 +277,7 @@ export interface Feldrain {
 }
 
 export interface WegTest {
+  wegAn?: (x: number, z: number) => Weltdaten['wege'][number] | undefined;
   (x: number, z: number): boolean;
   zurWegkante?: (x: number, z: number) => number;
   zumFeldrain?: (x: number, z: number) => Feldrain | undefined;
@@ -293,7 +294,9 @@ export function wegTest(
   mitHangsaum = false,
   breiteVon = fahrbahnbreite,
   feldweg?: (weg: Weltdaten['wege'][number]) => boolean,
+  mitBelag = false,
 ): WegTest {
+  const wege: Weltdaten['wege'][number][] | undefined = mitBelag ? [] : undefined;
   const pflege = mitHausfrontPflege ? hausfrontPflegeTest(welt, terrain) : null;
   const [sued, west, nord, ost] = welt.bbox;
   /** Abstand zur Wegkante, den ein Prop mindestens hält. */
@@ -313,9 +316,11 @@ export function wegTest(
       ((lon - west) / (ost - west) - 0.5) * terrain.breiteMeter,
       ((nord - lat) / (nord - sued) - 0.5) * terrain.tiefeMeter,
     ] as [number, number]);
-    for (let k = 0; k < p.length - 1; k++)
+    for (let k = 0; k < p.length - 1; k++) {
+      wege?.push(w);
       segmente.push({ ax: p[k][0], az: p[k][1], bx: p[k + 1][0], bz: p[k + 1][1],
                       halb: breite / 2 + RAND, brache, radkante, osmWeg: w.quelle?.osmId, kies });
+    }
   }
   // Gehäufter, bestehender Segmentindex: kein zusätzlicher Bild- oder Texeltest.
   const wehr = welt.gebaeude.find(g => schieberhausKoerper(g.punkte));
@@ -366,6 +371,17 @@ export function wegTest(
       if (rand < s.halb && !(s.brache && randbewuchs?.(x, z, rand / (s.halb - RAND)))) return true;
     }
     return false;
+  };
+  // D1831. Die Sohle trifft nur die Fahrbahn, ohne den Pflanzabstand.
+  if (wege) test.wegAn = (x, z) => {
+    let ort: Weltdaten['wege'][number] | undefined, abstand = Infinity;
+    for (const i of nah(x, z) ?? []) {
+      const s = segmente[i];
+      if (!wege[i] || weiterAls(s, x, z, s.halb - RAND)) continue;
+      const d = zurAchse(s, x, z);
+      if (d < abstand) { ort = wege[i]; abstand = d; }
+    }
+    return ort;
   };
   if (mitHangsaum) test.zurWegkante = (x, z) => {
     let abstand = 15;

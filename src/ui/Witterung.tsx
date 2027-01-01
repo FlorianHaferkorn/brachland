@@ -18,6 +18,7 @@ import { OBERFLAECHE } from './oberflaeche.js';
  * React-State bei 60 Bildern je Sekunde wäre für einen gedrehten Strich absurd.
  */
 import { useEffect, useRef } from 'react';
+import { LADEBILD_AN, ladezeit } from '../scenes/ladezeit.js';
 import type { Naehe } from '../scenes/RegionsSzene.js';
 import { WETTER } from '../spiel/wetter.js';
 import { WETTERWERTE } from '../engine/wetter.js';
@@ -112,6 +113,11 @@ const WETTERSATZ: Partial<Record<string, string>> = {
   nieselregen: 'Es nieselt.', landregen: 'Es regnet.', gewitter: 'Ein Gewitter zieht auf.', nebel: 'Nebel zieht auf.', foehn: 'Der Föhn kommt durch.',
 };
 const SATZ_MS = 5000;
+/** So lange blendet das Ladebild aus. */
+const LADEBLENDE_MS = 800;
+
+/** Der Wetterhinweis wartet, bis das Ladebild weg ist: Sonst läge er darüber, und der Satz zum Regen liefe ungesehen ab. `offenSeit` ist null, solange noch geladen wird. */
+export const wetterhinweisFrei = (ladebild: boolean, offenSeit: number | null, jetzt: number) => !ladebild || (offenSeit !== null && jetzt - offenSeit >= LADEBLENDE_MS);
 
 /** Was man beim Umschlag liest. Trocken und bedeckt sieht man, nur das Ende des Regens steht da. */
 export function wettersatz(vorher: { lage: string; rutschig: boolean } | undefined, jetzt: { lage: string; rutschig: boolean }): string {
@@ -124,11 +130,12 @@ export function wettersatz(vorher: { lage: string; rutschig: boolean } | undefin
 export function Wetterzeile({ messung }: { messung: boolean }) {
   const zeile = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let vorher: { lage: string; rutschig: boolean } | undefined, bis = 0;
+    let vorher: { lage: string; rutschig: boolean } | undefined, bis = 0, offenSeit: number | null = null;
     const schreibe = () => {
       const w = WETTER.aktuell, el = zeile.current;
       if (!el) return;
-      if (!w) { el.hidden = true; return; }
+      if (offenSeit === null && ladezeit() !== null) offenSeit = performance.now();
+      if (!w || !wetterhinweisFrei(LADEBILD_AN, offenSeit, performance.now())) { el.hidden = true; return; }
       if (!messung) {
         const jetzt = { lage: w.lage, rutschig: w.bodennaesse > WETTERWERTE.tritt.matschAb };
         const satz = wettersatz(vorher, jetzt);

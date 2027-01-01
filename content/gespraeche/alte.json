@@ -56,7 +56,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Gehen Sie ein Stück auf die Seite, Sie stehen mir genau davor."
+              "sagt": "Geh ein Stück auf die Seite, du stehst mir genau davor."
             }
           ]
         }
@@ -84,7 +84,7 @@
       ],
       "antworten": [
         {
-          "text": "„Wofür zählen Sie die?“",
+          "text": "„Wofür zählst du die?“",
           "nach": "wofuer"
         },
         {
@@ -105,7 +105,7 @@
       ],
       "antworten": [
         {
-          "text": "„Wofür zählen Sie die?“",
+          "text": "„Wofür zählst du die?“",
           "nach": "wofuer"
         },
         {
@@ -119,14 +119,14 @@
         {
           "zeilen": [
             {
-              "sagt": "Fangen Sie links an, beim Pfosten. Und den mit dem halben Ohr nicht doppelt, der läuft immer herum."
+              "sagt": "Fang links an, beim Pfosten. Und den mit dem halben Ohr nicht doppelt, der läuft immer herum."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Wofür zählen Sie die?“",
+          "text": "„Wofür zählst du die?“",
           "nach": "wofuer"
         },
         {
@@ -163,7 +163,7 @@
               "sagt": "Einer, dem ich das Zählen beigebracht hab, wie er noch klein war."
             },
             {
-              "sagt": "Könnten Sie da hinten reinschauen, auf der letzten Seite? Ob von meinen Zahlen welche dabei sind. Bis zur Kirche komme ich nicht mehr."
+              "sagt": "Könntest du da hinten reinschauen, auf der letzten Seite? Ob von meinen Zahlen welche dabei sind. Bis zur Kirche komme ich nicht mehr."
             }
           ]
         }
@@ -278,7 +278,7 @@
               "sagt": "Ja."
             },
             {
-              "sagt": "Den Köder hab ich wieder eingesammelt, den hat keiner angerührt. Nehmen Sie den mit."
+              "sagt": "Den Köder hab ich wieder eingesammelt, den hat keiner angerührt. Nimm den mit."
             }
           ]
         }
@@ -296,7 +296,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Sie waren drüben."
+              "sagt": "Du warst drüben."
             }
           ]
         }
@@ -414,7 +414,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie bewegt die Lippen und schaut an Ihnen vorbei."
+              "tut": "Sie bewegt die Lippen und schaut an dir vorbei."
             }
           ]
         }
@@ -426,14 +426,14 @@
       "nach-hasen-da": {"antworten": {"0": {"text": "„Also wieder neunzehn.“"}}},
       "nach-heft-da": {"antworten": {"0": {"text": "„Datum und Zahl. Was gezählt wird, steht nicht dabei.“"}}},
       "nach-heft-satz": {
-        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Sätze. Dann lesen Sie mir einen vor."}}}},
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Sätze. Dann lies mir einen vor."}}}},
         "antworten": {"0": {"text": "„Den Fuchs am Hang hab ich gestern noch mitgezählt. Heut ist er ausgeblieben.“"}}
       },
       "nach-heft-kleiner": {
         "fassungen": {
           "0": {
             "zeilen": {
-              "1": {"sagt": "Dann zählt er noch. Da, das Quellwasser hat mir der Bursche gebracht. Den Zunder nehmen Sie auch mit."},
+              "1": {"sagt": "Dann zählt er noch. Da, das Quellwasser hat mir der Bursche gebracht. Den Zunder nimmst du auch mit."},
               "0": {"sagt": "Dann zählt er noch."}
             }
           }
@@ -444,7 +444,7 @@
           "0": {
             "zeilen": {
               "0": {"sagt": "Einer, dem ich das Zählen beigebracht hab, wie er noch klein war."},
-              "1": {"sagt": "Schauen Sie hinten ins Heft. Ich würd gern wissen, ob meine Zahlen noch drinstehen."}
+              "1": {"sagt": "Schau hinten ins Heft. Ich würd gern wissen, ob meine Zahlen noch drinstehen."}
             }
           }
         }

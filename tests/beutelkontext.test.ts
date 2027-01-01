@@ -26,7 +26,7 @@ const beutel = (id: string) => renderToStaticMarkup(createElement(BeutelReiter, 
 
 test('Kräutersud nennt 35 Prozent und die leere Flasche; der alte Wehrkampf bleibt hinter `?regenten=0` erreichbar', () => {
   const sud = gegenstand('kraeutersud');
-  assert.match(beutel(sud.id), /35.*vollen Lebens.*Ist die Sudflasche leer, trinken Sie ihn auch im Kampf/);
+  assert.match(beutel(sud.id), /35.*vollen Lebens.*Ist die Sudflasche leer, trinkst du ihn auch im Kampf/);
   const kampf = lese('src/ui/BattleScreen.tsx');
   assert.match(lese('src/main.tsx'), /aktion === 'stellen'[^]*?setRegentKampf\(gegner\)/);
   assert.match(kampf, /benutze\(schnellmittel, aktiv\)/);
