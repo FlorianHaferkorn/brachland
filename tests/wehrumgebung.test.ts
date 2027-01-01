@@ -56,3 +56,13 @@ test('Der Schlammweg folgt der kartierten Strasse, bleibt frei von Gras und lieg
   assert.ok(strasse.length >= 5); for (const b of strasse) assert.ok(schlammabstand(P, (b.ax + b.bx) / 2, (b.az + b.bz) / 2) < .3, `${b.ax}/${b.az}`);
   for (const [x, z] of P.schlammweg.linie) { assert.equal(ufergras(P, x, z), 0); assert.ok(feld.wasserTiefe(x, z) < .25, `${x}/${z}`); }
 });
+
+test('Schrittklang am Wehr: Schlammweg gibt Schlamm statt Stein der kartierten Strasse, flaches Wasser Wasser', async () => {
+  const { baueSpuren } = await import('../src/scenes/Fussspuren.js'), { Group } = await import('three');
+  const figur = new Group(), folge: unknown[] = [], spuren = baueSpuren(welt, feld, feld, { current: figur }, false, { spiele: art => folge.push(art) });
+  const hoere = (x: number, z: number) => { folge.length = 0; figur.position.set(x, feld.hoehe(x, z), z); spuren.fuer('spieler')!(x, z, 0, 1, 1); return folge[0]; };
+  const L = P.schlammweg.linie;
+  for (let i = 1; i < L.length; i++) assert.equal(hoere((L[i - 1]![0] + L[i]![0]) / 2, (L[i - 1]![1] + L[i]![1]) / 2), 'schlamm', `Abschnitt ${i}`);
+  assert.equal(hoere(1040, 840), 'wasser');
+  spuren.entsorge();
+});
