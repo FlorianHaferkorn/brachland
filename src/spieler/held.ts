@@ -817,5 +817,5 @@ export function setzeHeldWahl(w: HeldWahl): void { aktuell = FIGURENEDITOR ? ent
 export function heldWahl(): HeldWahl | null { return aktuell; }
 export function abonniereHeld(f: () => void): () => void { hoerer.add(f); return () => { hoerer.delete(f); }; }
 export function useHeldWahl(): HeldWahl | null {
-  return useSyncExternalStore(abonniereHeld, heldWahl);
+  return useSyncExternalStore(abonniereHeld, heldWahl, heldWahl);
 }

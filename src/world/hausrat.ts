@@ -647,11 +647,11 @@ export function flaschenofen(b: Stubenbau, x: number, z: number, wand = 2.56, gl
 export function topf(b: Stubenbau, x: number, y: number, z: number, farbe = 0x6f7f86, { mass, dreh = 0, spiegel }: { /** Breite und Höhe gegen die übliche Größe (21 × 17 cm). */ mass?: [number, number]; dreh?: number; /** Blankes, gebrauchtes Metall statt Email: was sich darin spiegelt (`raumspiegel`). */ spiegel?: THREE.Texture } = {}) {
   if (mass) { const ab = b.gruppe.children.length; topf(b, 0, 0, 0, farbe, { spiegel }); const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z).multiply(new THREE.Matrix4().makeScale(mass[0], mass[1], mass[0])); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage); return; }
   if (spiegel) {
-    // Eisen vom Herd: Wand rußig und fleckig, blank am Bördelrand, an der Deckelkante und an den Griffen.
-    const m = gealtert('patina', .34, .72, spiegel), G = 0x8a7e70; stelle(b, [x, y, z], 0, () => {
-      gefaess(b, m, [[.090, 0, .1], [.099, .003, .9], [.102, .010, .5], [.103, .05, .22], [.103, .10, .3], [.104, .124, .5], [.109, .127, 1], [.110, .131, 1], [.106, .134, .9], [.101, .135, 0], [.104, .138, .9], [.100, .143, .45], [.074, .151, .12], [.036, .157, .12], [0, .159, .2]], farbe, 1, 30).name = 'Topf';
-      rohr(b, m, [[-.030, .156, 0], [-.027, .174, 0], [0, .180, 0], [.027, .174, 0], [.030, .156, 0]], () => .0048, G, .3, 6);
-      for (const s of [-1, 1]) rohr(b, m, [[s * .100, .098, -.032], [s * .132, .102, -.024], [s * .138, .103, 0], [s * .132, .102, .024], [s * .100, .098, .032]], () => .0052, G, .3, 6);
+    // Eisen vom Herd: Wand rußig und fleckig, Deckelfläche und Griffe angelaufen, blank nur am Bördelrand und an der Deckelkante.
+    const m = gealtert('patina', .26, .85, spiegel), G = 0x3a3027, D = 0x463b2f, K = 0xc2a57c; m.name = 'Topf'; stelle(b, [x, y, z], 0, () => {
+      gefaess(b, m, [[.090, 0, .1], [.099, .003, .9], [.102, .010, .5], [.103, .05, .22], [.103, .10, .3], [.104, .124, .5], [.109, .127, 1, K], [.110, .131, 1, K], [.106, .134, .9, K], [.101, .135, 0, D], [.104, .138, 1, K], [.100, .143, .3, D], [.074, .151, .18, D], [.036, .157, .15, D], [0, .159, .15, D]], farbe, 1, 30).name = 'Topf';
+      rohr(b, m, [[-.030, .156, 0], [-.027, .174, 0], [0, .180, 0], [.027, .174, 0], [.030, .156, 0]], () => .0048, G, .15, 6);
+      for (const s of [-1, 1]) rohr(b, m, [[s * .100, .098, -.032], [s * .132, .102, -.024], [s * .138, .103, 0], [s * .132, .102, .024], [s * .100, .098, .032]], () => .0052, G, .15, 6);
     }); return;
   }
   const email = lack(b, farbe, .4, .1), rand = lack(b, 0x23262a, .5);
