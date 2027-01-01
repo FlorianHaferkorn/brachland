@@ -237,7 +237,7 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
     for (let k = 0; k < n; k++) for (let versuch = 0; versuch < 240; versuch++) {
       // Quer gleichmässig verteilt, die Höhen gewürfelt: keine gemeinsame Oberkante.
       const z = m + (((k * 5 + .15 + .7 * w()) % n) / n * 2 - 1) * (b - .3), h = .25 + (tief - .25) * ((k * .618 + .3 * w()) % 1), y = S - h, kopf = stamm.reduce((q, s) => { const t = (z - s.a[2]) / (s.b[2] - s.a[2]); return t < 0 || t > 1 || Math.abs(s.a[1] + (s.b[1] - s.a[1]) * t - y) > s.r + .3 ? q : Math.max(q, s.a[0] + (s.b[0] - s.a[0]) * t); }, .45);
-      const von: P = [kopf, y, z], v0 = AUSTRITT * Math.sqrt(2 * 9.81 * h), gier = (w() - .5) * .6, nick = (w() - .6) * .35, breit = k < stark ? .15 + .10 * w() : .012 + .03 * w() ** 1.5;
+      const von: P = [kopf, y, z], v0 = AUSTRITT * Math.sqrt(2 * 9.81 * h), gier = (w() - .5) * .6, nick = (w() - .6) * .35, breit = k < stark ? .24 + .14 * w() : .012 + .03 * w() ** 1.5;
       if (luft(von) < .03) continue;
       // Ein Austritt zerfällt in Strähnen, die etwas auseinanderlaufen.
       const buendel: Strahl[] = [];
@@ -285,7 +285,7 @@ function strahlnetz(strahl: readonly Strahl[], X: number, felder: readonly numbe
   const tafel = (p: P, breit: number, hoch: number, l: P) => { for (const [s, g] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const) ecke([p[0], p[1] + hoch * g, p[2]], s, g, l, [0, 0, 0, breit]); };
   strahl.forEach(({ von, nach, v, zeit, breit, stamm, trifft }, nr) => {
     // Im ersten Drittel bleibt der Strahl geschlossen und wird mit dem Tempo schmaler, dann reisst er auf und fächert weit aus.
-    const faechert = (t: number, u: number) => breit * (1 - .25 * Math.min(1, u * 3)) + (.10 + 3.2 * breit) * Math.max(0, u - .28) ** 1.25 * Math.sqrt(t / .6);
+    const faechert = (t: number, u: number) => breit * (1 - .25 * Math.min(1, u * 3)) + (.10 + Math.min(3.2 * breit, .5 + .9 * breit)) * Math.max(0, u - .28) ** 1.25 * Math.sqrt(t / .6);
     const m = stamm || breit < .06 ? Math.max(3, Math.min(6, Math.ceil(zeit * 10))) : n, reihe = Array.from({ length: m + 1 }, (_, i) => { const t = zeit * i / m; return { p: [von[0] + v[0] * t, von[1] + v[1] * t - 4.905 * t * t, von[2] + v[2] * t] as P, z: [v[0], v[1] - 9.81 * t, v[2], stamm ? breit + (.16 + .9 * breit) * t ** 1.3 : faechert(t, i / m)] as const, t: t + nr * 3.7, w: i / m }; });
     // Am Stamm liegt das Band quer zum Weg über die Rundung; mit 1 m/s gerechnet.
     if (stamm) { const weg = Math.hypot(...stamm[0]!.map((x, i) => x - stamm[2]![i]!)), z = [v[0] * .5, -.35, v[2] * 1.6] as const, l = Math.hypot(...z); reihe.forEach(r => { r.w = .3 + .7 * r.w; }); reihe[0]!.z = [v[0], -.3, v[2], breit]; reihe.unshift(...stamm.slice(0, 2).map((p, i) => ({ p, z: [z[0] / l, z[1] / l, z[2] / l, breit * (.45 + .3 * i)] as const, t: nr * 3.7 - weg * (1 - i / 2), w: .15 * i }))); }

@@ -88,7 +88,7 @@ function strahlstoff(spiegel: number, feldgrenzen: readonly [number, number], ti
           float w = vLauf.z, schl = step(.2,vLauf.y), rinn = step(.06,vLauf.y)*(1.-schl), t = vStrahl.y-wehrUhr, riss = wehrN(vec2(vStrahl.x*(1.+7.*vBreit)+vLauf.x*9.,t*2.3))*.6+wehrN(vec2(vStrahl.x*(3.+16.*vBreit)-vLauf.x*5.,t*5.7))*.4, faden = wehrN(vec2(vStrahl.x*(2.+11.*vBreit)+vStrahl.y*.1,t*4.))*.5+wehrN(vec2(vStrahl.x*(5.+30.*vBreit),t*9.))*.5;
           // Strahl (Art 0): oben schmal und klar, ab einem Drittel fasert er auf, unten breit, weiss und halb durchsichtig mit Lücken.
           float auf = mix(smoothstep(.22,.62,w+.16*(riss-.5)),w,schl);
-          a = smoothstep(mix(.02,.42,auf),mix(.38,.84,auf),faden+.16*(1.-quer))*(1.-smoothstep(.45,1.,quer+.55*(faden-.5)))*smoothstep(0.,mix(.16,.24,schl),w+.18*(faden-.35))*(1.-smoothstep(.80,1.,w+.3*(faden-.5)))*smoothstep(mix(-.3,.34,auf)+.08*schl,mix(.0,.62,auf)+.06*schl,riss)*mix(mix(.50,.80,auf),.62,schl);
+          a = smoothstep(mix(.02,.42,auf),mix(.38,.84,auf),faden+.16*(1.-quer))*(1.-smoothstep(.45,1.,quer+.55*(faden-.5)))*smoothstep(0.,mix(.16,.24,schl),w+.18*(faden-.35))*(1.-smoothstep(.80,1.,w+.3*(faden-.5)))*smoothstep(mix(-.3,.34,auf)+.08*schl,mix(.0,.54,auf)+.14*schl,riss)*mix(mix(.58,.95,auf),.66,schl);
           // Rinnsal (Art 0,12): dünner Faden, der in Tropfen zerreisst.
           a *= 1.-rinn*(1.-.62*smoothstep(.34,.60,wehrN(vec2(vLauf.x*13.,t*11.))*.6+.4*riss));
           diffuseColor.rgb = mix(vec3(.30,.34,.34), vec3(.94), smoothstep(.36,.72,faden)*mix(mix(.10,1.,auf),.72*w+.12,schl)); }
