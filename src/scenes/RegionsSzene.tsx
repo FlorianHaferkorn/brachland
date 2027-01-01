@@ -159,7 +159,9 @@ import { baueWehrziel } from '../world/wehrziel.js';
 import { hangfest, ohneSchub, soganteil, sturzschub, zieheWasser } from '../world/wehrsturz.js';
 import { LAUF } from '../world/durchfluss.js';
 import { Wehrsturz } from './Wehrsturz.js';
-import { setzeWehrstimmung } from '../world/wehrstimmung.js';
+import { setzeWehrsonne, setzeWehrstimmung, WEHRSTIMMUNG } from '../world/wehrstimmung.js';
+import { baueWehrlicht } from '../world/wehrlicht.js';
+import { sonnenbahn } from '../world/sonnenlauf.js';
 import { kiesanteil, schlammabstand, wehrbestand } from '../world/wehrumgebung.js';
 import { Wehrbild } from './Wehrbau.js';
 import { Wehrhuettenbild } from './Wehrhuette.js';
@@ -5180,6 +5182,8 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     atmosphaere: s.atmosphaere,
   }, ortsfoto), [s, ortsfoto]);
   const regenlicht = useMemo(() => REGENBILD_AN ? { setze: baueRegenlicht(), zuletzt: 0 } : null, []);
+  const wehrlicht = useMemo(() => WEHRZIEL_AN ? baueWehrlicht() : null, []);
+  useEffect(() => () => wehrlicht?.loese(), [wehrlicht]);
   useLayoutEffect(() => {
     SPIEGELMATERIAL.add(himmel.material as THREE.Material);
   }, [himmel]);
@@ -5227,6 +5231,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     const l = sonne.current;
     if (PCF_SPAR_AN && l && !l.shadow.map) legePcfKarteAn(l, gl);
     if (!p || !l) return;
+    wehrlicht?.loese();
     const amHof = hofgiebel ? (1 - THREE.MathUtils.smoothstep(
       Math.hypot(p.x - hofgiebel.ort[0], p.z - hofgiebel.ort[2]), 55, 135))
       * THREE.MathUtils.smoothstep(s.sonneStaerke, .85, 1.8) : 0;
@@ -5301,7 +5306,11 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       const dt = clock.elapsedTime - regenlicht.zuletzt;
       regenlicht.zuletzt = clock.elapsedTime;
       regenlicht.setze(dt, himmel, fernMaterial, l, halbkugel.current, scene.fog, !!lichtbasis && !s.kalender, s, direktlicht);
-      if (WEHRZIEL_AN) setzeWehrstimmung(camera.position.x, camera.position.z, REGENDECKE.value);
+      if (wehrlicht) {
+        setzeWehrstimmung(camera.position.x, camera.position.z, REGENDECKE.value);
+        setzeWehrsonne(sonnenbahn(tageszeit));
+        wehrlicht.setze(WEHRSTIMMUNG[0]!, halbkugel.current, scene.fog, fernMaterial.uniforms);
+      }
     }
   });
 

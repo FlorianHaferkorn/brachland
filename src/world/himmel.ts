@@ -27,7 +27,8 @@ import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { HAUFENWOLKEN_AN, HOF_ZIELTREUE_AN, MITTAGSHIMMEL_AN, WEHRZIEL_AN } from './echt.js';
-import { WEHRSTIMMUNG } from './wehrstimmung.js';
+import { WEHRSONNE, WEHRSTIMMUNG } from './wehrstimmung.js';
+import { WEHRLICHT } from './wehrlicht.js';
 import { HOEHENINTERVALLE } from './mittagshimmel.js';
 import { phaseRayleigh, phaseMie } from './atmosphaere.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT } from './milbingerlicht.js';
@@ -108,17 +109,22 @@ vec3 mittagshimmel(float h, float c) {
 `;
 
 /**
- * D1788: Regenwolken über dem Wehr. Eine geschlossene Decke ist nicht glatt: dunkle Bäuche, hellere dünne Stellen, und unter ihrem Rand ein heller Streifen
- * über dem nördlichen Horizont. Dass er nach Norden zeigt, folgt den beiden Zielbildern; blass statt orange, weil dort nie die Sonne steht.
+ * D1788: Regenwolken über dem Wehr. Eine geschlossene Decke ist nicht glatt: dunkle Bäuche, hellere dünne Stellen. Der ganze Himmel ist dabei abgedunkelt
+ * (`WEHRLICHT`), und bei niedriger Sonne steht unter dem Wolkenrand ein warmer Spalt in ihrer wahren Richtung (`WEHRSONNE`).
  */
 const WEHRHIMMEL = /* glsl */ `
   if (wehrStimmung[0] > 0.0 && h > -.01) {
     vec2 w = r.xz / (max(h, 0.0) + .17) * vec2(.62, .92) + vec2(uZeit * .004, uZeit * .0016);
     float n = himmelFbm(w) * .68 + himmelFbm(w * 2.9 + 4.0) * .32;
     farbe = mix(farbe, farbe * mix(vec3(.46, .49, .54), vec3(1.42, 1.40, 1.36), smoothstep(.28, .66, n)), wehrStimmung[0] * smoothstep(0.0, .10, h));
-    float riss = himmelFbm(vec2(atan(r.x, -r.z) * 3.2, h * 17.0) + 2.0), nord = smoothstep(-.25, .85, -r.z / max(length(r.xz), 1e-3));
-    float streif = smoothstep(.015, .06, h) * (1.0 - smoothstep(.10, .20, h + .12 * (riss - .5)));
-    farbe = mix(farbe, horizont * vec3(2.30, 1.86, 1.36), wehrStimmung[0] * streif * nord * smoothstep(.34, .58, riss) * .85);
+  }
+  if (wehrStimmung[0] > 0.0) {
+    farbe *= mix(1.0, ${WEHRLICHT.himmel.toFixed(3)}, wehrStimmung[0]);
+    // Der Spalt: rund 30 Grad breit zur Sonne hin, 2 bis 7 Grad über dem Horizont, ausgefranst. Er bleibt beim Abdunkeln aussen vor.
+    float riss = himmelFbm(vec2(atan(r.x, -r.z) * 7.0, h * 34.0) + 2.0);
+    float zur = smoothstep(.9397, .9848, dot(normalize(r.xz + 1e-5), wehrSonne.xy) + .03 * (riss - .5));
+    float streif = smoothstep(.022, .048, h + .02 * (riss - .5)) * (1.0 - smoothstep(.095, .135, h + .06 * (riss - .5)));
+    farbe = mix(farbe, vec3(.62, .40, .27), wehrStimmung[0] * wehrSonne.z * zur * streif * (.45 + .55 * smoothstep(.30, .60, riss)));
   }`;
 const verlauf = (kalender: boolean) => /* glsl */ `
 uniform vec3 zenit;
@@ -131,7 +137,7 @@ uniform float scheibe;
 uniform float hof;
 uniform float wolken;
 uniform float klarverlauf;
-uniform float uZeit;${WEHRZIEL_AN ? '\nuniform float wehrStimmung[1];' : ''}${MITTAGSHIMMEL_AN ? mittagsverlauf() : ''}
+uniform float uZeit;${WEHRZIEL_AN ? '\nuniform float wehrStimmung[1];\nuniform vec3 wehrSonne;' : ''}${MITTAGSHIMMEL_AN ? mittagsverlauf() : ''}
 ${HOF_ZIELTREUE_AN ? 'uniform sampler2D uHofWolken;\nuniform float uHofWolkenAnteil;' : ''}
 varying vec3 vRichtung;
 
@@ -351,7 +357,7 @@ uniform float uWolkenanteil, uWolkendrehung;`)
       hof: { value: w.hof },
       wolken: { value: w.wolken ?? WOLKEN_VORGABE },
       klarverlauf: { value: w.klarverlauf ?? 0 },
-      uZeit: { value: 0 }, ...(WEHRZIEL_AN && { wehrStimmung: { value: WEHRSTIMMUNG } }),
+      uZeit: { value: 0 }, ...(WEHRZIEL_AN && { wehrStimmung: { value: WEHRSTIMMUNG }, wehrSonne: { value: WEHRSONNE } }),
       ...(ortsfoto === 'klar' ? {
         uAlpenhimmel: { value: alpenhimmel }, uAlpenanteil: { value: 0 },
         uAlpendrehung: { value: MILBINGER_TAGESLICHT.wolkenDrehung },
