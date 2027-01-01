@@ -21,6 +21,10 @@ test('Volle Wehrstimmung am Tag: Halbkugel mal 2,4 mit weniger Grün, Dunst und 
   assert.equal(licht.setze(1, 30, halb, nebel, fern), WEHRLICHT.himmel);
   const einmal = stand(halb, nebel, fern), gruen = halb.color.g / halb.color.r / (vorher[2]! / vorher[1]!);
   assert.ok(Math.abs(halb.intensity - .6 * WEHRLICHT.halb) < 1e-9 && Math.abs(gruen - WEHRLICHT.gruen) < 1e-9, `${halb.intensity} ${gruen}`);
+  // Blau nur im Licht von oben, nicht im Bodenlicht, und bei tiefer Sonne gleich.
+  const blau = () => [halb.color.b / halb.color.r / (vorher[3]! / vorher[1]!), halb.groundColor.b / halb.groundColor.r / (vorher[6]! / vorher[4]!)];
+  for (const grad of [30, 3]) { licht.setze(1, grad, halb, nebel, fern); const [oben, unten] = blau(); assert.ok(Math.abs(oben! - WEHRLICHT.blau) < 1e-9 && Math.abs(unten! - 1) < 1e-9, `${grad}°: ${oben} ${unten}`); }
+  licht.setze(1, 30, halb, nebel, fern);
   assert.ok(Math.abs(nebel.color.r - vorher[7]! * WEHRLICHT.himmel) < 1e-9);
   assert.ok(Math.abs(SPIEGELHIMMEL.zenit.r - zenit * WEHRLICHT.glanz) < 1e-9 && Math.abs(SPIEGELHIMMEL.horizont.r - horizont * WEHRLICHT.himmel) < 1e-9);
   for (let i = 0; i < 500; i++) licht.setze(1, 30, halb, nebel, fern);

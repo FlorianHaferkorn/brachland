@@ -10,9 +10,9 @@ import * as THREE from 'three';
 import { WEHRZIEL_AN } from './echt.js';
 import { SPIEGELHIMMEL } from './regenlicht.js';
 
-/** Faktoren bei voller Wehrstimmung. `halb`/`himmel` ab 20° Sonnenhöhe, `…Tief` ab 6° abwärts; `warm` auf Rot/Blau, `gruen` auf das Grün des Halbkugellichts;
+/** Faktoren bei voller Wehrstimmung. `halb`/`himmel` ab 20° Sonnenhöhe, `…Tief` ab 6° abwärts; `warm` auf Rot/Blau, `gruen` auf das Grün des Halbkugellichts, `blau` auf das Blau seines Lichts von oben (bei jeder Sonnenhöhe gleich);
  * `glanz` auf den gespiegelten Zenit (Horizont und Dunst folgen `himmel`); `blech` auf die Grundfarbe der Schützbleche (Stoff, nicht Licht), `blechwarm` wärmt darauf nur den Lack (Rot hoch, Blau runter, gegen das blaue Himmelslicht); `seeton` auf den Betonton der Seeseite; `wasser` auf die Farbe von Strahlen und Gischt. */
-export const WEHRLICHT = { halb: 3.2, halbTief: 5, himmel: .65, himmelTief: .95, warm: 1, gruen: .93, glanz: 1.6, blech: 2.6, blechwarm: .2, seeton: 1.22, wasser: .45 };
+export const WEHRLICHT = { halb: 2.4, halbTief: 5, himmel: .65, himmelTief: .95, warm: 1, gruen: .93, blau: 1.2, glanz: 1.6, blech: 2.6, blechwarm: .2, seeton: 1.22, wasser: .45 };
 
 /** Halbkugel- und Himmelsfaktor zur Sonnenhöhe in Grad, zwischen 6° und 20° weich. */
 export function wehrwerte(hoehe: number, werte: Readonly<typeof WEHRLICHT> = WEHRLICHT): { halb: number; himmel: number } {
@@ -41,7 +41,7 @@ export function baueWehrlicht(werte: Readonly<typeof WEHRLICHT> = WEHRLICHT) {
         const stark = halb.intensity, warm = werte.warm ** (anteil / 2);
         zurueck.push(() => { halb.intensity = stark; });
         halb.intensity = stark * mal(w.halb);
-        faerbe(halb.color, warm, mal(werte.gruen), 1 / warm); faerbe(halb.groundColor, warm, mal(werte.gruen), 1 / warm);
+        faerbe(halb.color, warm, mal(werte.gruen), mal(werte.blau) / warm); faerbe(halb.groundColor, warm, mal(werte.gruen), 1 / warm);
       }
       for (const c of [nebel?.color, fern.uFernDunst?.value, fern.uFernUmfeld?.value, SPIEGELHIMMEL.horizont]) faerbe(c, mal(w.himmel));
       faerbe(SPIEGELHIMMEL.zenit, mal(werte.glanz));
