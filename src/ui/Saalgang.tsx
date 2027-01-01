@@ -4,6 +4,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import ROH_SPUREN from '../../content/fussspuren.json';
+import { Fussspuren } from '../data/schema.js';
+import { aufsetzanteil, schuhwechsel, UNTERGRUND_AN, type Auftritt } from '../spiel/fussspuren.js';
+import { spieleTritt } from '../ton/kampfton.js';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { RIG_MENSCH } from '../figur/ebenen.js';
 import { gangMischung, type Gang } from '../figur/fortbewegung.js';
@@ -20,10 +24,13 @@ import { baueLidschlag } from '../spieler/lidschlag.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { benutzeSteuerung } from '../spieler/steuerung.js';
 import { RENNEN } from '../spieler/tempo.js';
-import { bildzeiten, gehSchritt, KAMERA, kameraSchritt, lenkeSaalweg, neuerGang, neuerSaalweg, saalprobeAn, saalwegAn, START, type Kamerastand } from '../world/saalgang.js';
+import { bildzeiten, BODEN, gehSchritt, KAMERA, kameraSchritt, lenkeSaalweg, neuerGang, neuerSaalweg, saalprobeAn, saalwegAn, START, type Kamerastand } from '../world/saalgang.js';
 import { loeseVorschau, useVorschauBereit } from './Figurenbilder.js';
 
 const boden = () => 0;
+/** Schritte wie draußen (D1831): derselbe Sohlenauslöser und dieselben Aufnahmen, nur steht der Boden fest auf Dielen. Keine Spuren. Mit `untergrund=0` still. */
+const SPUREN = Fussspuren.parse(ROH_SPUREN);
+const tritt: Auftritt = (_x, _z, _kurs, _seite, _skala, sohle) => spieleTritt(BODEN, aufsetzanteil(SPUREN, sohle?.aufsetztempo ?? 0));
 /** Der Schatten wird neu gerechnet, wenn sich die Figur um so viel bewegt, dreht oder den Kopf wendet (m, rad), und so lange danach noch (s). */
 const SCHATTEN = { weg: .004, dreh: .015, kopf: .03, nach: .5 } as const;
 /** Messweg: So lange steht die sichtbare Figur, bevor er beginnt; so zählt ihr erstes Zeichnen nicht als Gehen. */
@@ -51,7 +58,7 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     const stand = mixer.clipAction(finde('Idle')!), schritt = mixer.clipAction(clip);
     const fein: FeinEingabe = { steht: true, gier: START.gier, tempo: 0, rennen: RENNEN, straff: 0, fokus: null, hoeheAn: boden, fuesse: true, halten: true, staerke: 1, weite: 1 };
     return {
-      mixer, stand, schritt, gehen, fein, zyklus: 0, weg: saalwegAn(location.search) ? neuerSaalweg() : null, gewartet: 0, zeiten: [] as number[], gemeldet: false,
+      mixer, stand, schritt, gehen, fein, zyklus: 0, strecke: 0, wechsel: UNTERGRUND_AN ? schuhwechsel(SPUREN) : null, weg: saalwegAn(location.search) ? neuerSaalweg() : null, gewartet: 0, zeiten: [] as number[], gemeldet: false,
       gang: neuerGang(), gier: START.gier as number, neigung: KAMERA.neigung as number, richtung: START.gier as number,
       feinwerk: new Koerperfein(figur, RIG_MENSCH), pose: new PosenTraegheit(sammleKnochen(figur)),
       lid: baueLidschlag(figur), sohle: baueSohlenkontakt(figur),
@@ -84,7 +91,7 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     w.__saalgang = {
       gl, szene: holen().scene,
       lage: () => ({ arm: spiel.kamera?.arm ?? 0, verdeckt: spiel.verdeckt, x: spiel.gang.x, z: spiel.gang.z, v: Math.hypot(spiel.gang.vx, spiel.gang.vz), gier: spiel.gier, neigung: spiel.neigung, sichtbar: figur.visible, zyklus: spiel.zyklus }),
-      stelle: (x: number, z: number, gier: number) => { Object.assign(spiel.gang, { x, z, vx: 0, vz: 0 }); spiel.gier = gier; spiel.richtung = gier; spiel.kamera = null; spiel.schatten.x = NaN; },
+      stelle: (x: number, z: number, gier: number) => { Object.assign(spiel.gang, { x, z, vx: 0, vz: 0 }); spiel.gier = gier; spiel.richtung = gier; spiel.kamera = null; spiel.schatten.x = NaN; spiel.wechsel?.loese(); },
     };
     return () => { delete w.__saalgang; };
   }, [gl, holen, spiel, figur]);
@@ -123,7 +130,7 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
 
     // Stand und Gehen. Was das Tempo über den Clip hinaus verlangt, teilen sich Schrittfrequenz und Schrittweite.
     const m = gangMischung(tempo, s.gehen, s.gehen, FIGUR.gang), geht = Math.min(1, tempo / .4);
-    if (tempo > .05) s.zyklus = (s.zyklus + m.rate * dt) % 1;
+    if (tempo > .05) { s.zyklus = (s.zyklus + m.rate * dt) % 1; s.strecke += m.rate * dt; }
     s.stand.setEffectiveWeight(1 - geht); s.schritt.setEffectiveWeight(geht); s.schritt.time = s.zyklus * s.gehen.dauer;
     s.mixer.update(dt);
     s.pose.nachMixer(dt);
@@ -134,10 +141,12 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     h.rotation.set(lage.nicken, lage.huefte, lage.rollen, 'YXZ');
     h.updateMatrixWorld(true);
     // Reihenfolge wie in der Welt: erst den Clip lesen, dann die Beine richten. „Steht“ gilt nur im Stand, sonst gleitet der Standfuß.
-    s.sohle?.liesSchritt();
+    s.sohle?.liesSchritt(s.wechsel ? dt : undefined);
     s.feinwerk.knochen(dt, s.fein);
     s.lid?.schritt(dt);
     s.sohle?.setze(boden, dt, s.fein.steht);
+    // Beim Gehen zählt der andere Fuß, beim Ausschwingen in den Stand jeder, der noch aufsetzt.
+    if (s.wechsel && dt > 0) s.sohle?.tritte(s.wechsel, tritt, s.richtung, boden, !s.fein.steht, s.strecke, s.fein.steht ? 'auslauf' : undefined);
     if (GELENKE_AN) stelleGelenke(figur, camera.position);
     s.pose.ende();
 
