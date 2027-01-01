@@ -104,6 +104,9 @@ def innenpruefung(p,f):
         return len(treffer)%2
     return innen
 
+# Körperumfänge des Försters in m, seine Maßtafel enthält sie schon mit Zugabe (D1767).
+HUEFTE, SCHENKEL = .88709, .50086
+
 
 class Hose(unittest.TestCase):
     @classmethod
@@ -147,10 +150,10 @@ class Hose(unittest.TestCase):
     def test_zugaben_und_umschlag(self):
         s = self.s
         huefte = sum(s.mass(spur) for name,spur in s.wege.items() if name.startswith('Hüfte'))
-        self.assertAlmostEqual(huefte-hose.HUEFTE,.090)
+        self.assertAlmostEqual(huefte-HUEFTE,.090)
         for z in ('+','-'):
             bein = sum(s.mass(s.wege['Schenkel'+t+z]) for t in ('Vorderteil','Hinterteil'))
-            self.assertAlmostEqual(bein-hose.SCHENKEL,.080)
+            self.assertAlmostEqual(bein-SCHENKEL,.080)
             saum = s.wege['Saum'+z]
             self.assertTrue(s.doppelt.issuperset(saum))
             self.assertAlmostEqual(s.flach[saum[0]][1]-(hose.TAILLE-hose.SCHAFT),.035)
@@ -224,8 +227,8 @@ class Hose(unittest.TestCase):
     @unittest.skipUnless(DATEI.is_file(),'lokaler Standexport fehlt')
     def test_koerper_und_fuesse(self):
         p,f = stand()
-        self.assertAlmostEqual(max(umfang(p,f,.944)),hose.HUEFTE,places=5)
-        self.assertAlmostEqual(max(umfang(p,f,.760)),hose.SCHENKEL,places=5)
+        self.assertAlmostEqual(max(umfang(p,f,.944)),HUEFTE,places=5)
+        self.assertAlmostEqual(max(umfang(p,f,.760)),SCHENKEL,places=5)
         innen = innenpruefung(p,f)
         self.assertTrue(innen((.011,.010,1.04)))
         self.assertFalse(any(map(innen,self.s.lage)))
@@ -326,6 +329,21 @@ class Hose(unittest.TestCase):
         *_,(_,q,tempo) = fall.fall(p,kontakt,federn,ebene,float('inf'),1600)
         self.assertAlmostEqual(q[0,2]-hose.DICKE,.160)
         self.assertAlmostEqual(tempo,0.)
+
+    @unittest.skipUnless(find_spec('numpy'),'NumPy für die Kraftprüfung fehlt')
+    def test_guertel_haelt_den_bund(self):
+        # D1767: Unter dem geschlossenen Gürtel behält der Bund seine Höhe, der Rest fällt. Ohne `halt` fällt auch der Bund.
+        import numpy as np
+        s,v = self.s,np.array(self.v)
+        p = np.empty((max(self.v)+1,3))
+        p[v] = s.lage
+        federn = hose.system(s,v,np.array(s.flaechen))
+        bund = np.unique(v[[i for k in range(6) for i in s.wege['Bund'+str(k)]]])
+        lauf = lambda halt: list(fall.fall(p,np.full(len(p),.001),federn,lambda r:r*[1,1,0],float('inf'),400,halt))[-1][1]
+        mit,ohne = lauf(bund),lauf(None)
+        np.testing.assert_allclose(mit[bund,2],p[bund,2],atol=1e-12)
+        self.assertLess(mit[:,2].min(),p[:,2].min())
+        self.assertLess((ohne[bund,2]-p[bund,2]).mean(),-1e-5)
 
     @unittest.skipUnless(find_spec('numpy'),'NumPy für die Kraftprüfung fehlt')
     def test_last_und_freier_fall(self):

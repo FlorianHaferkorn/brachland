@@ -18,7 +18,7 @@ export const ladeOentalAntritt = () => geteilteWelt ??= baueOentalAntritt();
 
 async function baueOentalAntritt() {
   // D538-Weltstandard aktivieren, bevor die szenenabhängigen Module geladen werden.
-  Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1' + (process.argv.includes('--becken') || process.env.BECKEN ? '&staubecken=1' : '')), configurable: true });
+  Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1' + (process.argv.includes('--becken') || process.env.BECKEN ? '&staubecken=1' : '') + (process.env.WEHRZIEL ? '&flut=1&welslang=1&wehrziel=1' : '')), configurable: true });
   const { entpackeWelt, fahrbahnbreite } = await import('../../src/world/osm.js');
   const { baueHoehenfeld, hoeheAufFlaeche, aufsatzboden, baueKachelraster, KACHEL } = await import('../../src/world/lod.js');
   const { baueTerrain } = await import('../../src/world/terrain.js');
@@ -110,7 +110,15 @@ async function baueOentalAntritt() {
     return !(Math.abs(u) < 3.05 && v > 0 && v < 8.5);
   });
   maske?.textur.dispose();
-  const kollision = baueKollision(props, welt, basis.breiteMeter, basis.tiefeMeter);
+  // D1786: mit `WEHRZIEL=1` stehen Betonwehr, kleine Hütte, Treibholz und der Leib im Durchlass wie in der Szene.
+  const { baueWehrhuette, raeumeHuette } = await import('../../src/world/wehrhuette.js'), huette = process.env.WEHRZIEL ? baueWehrhuette(feld) : undefined;
+  const kollision = baueKollision(props, welt, basis.breiteMeter, basis.tiefeMeter, undefined, false, undefined,
+    huette && new Map([[feld.staubecken!.plan.wehr!.ziel!.huette!.gebaeude, huette.koerper]]));
+  if (huette) {
+    const { treibholz, treibholzSperren } = await import('../../src/world/treibholz.js'), { baueWehrziel } = await import('../../src/world/wehrziel.js'), { leibsperren, WELSFELD, welslager } = await import('../../src/world/welslang.js');
+    kollision.ergaenze(treibholzSperren(feld, raeumeHuette(feld, treibholz(feld, WELSFELD)))); kollision.ergaenze(baueWehrziel(feld)!.sperren); kollision.ergaenze(leibsperren(welslager(feld)!));
+    trittflaeche(feld).anmelden([huette.tritt], true);
+  }
   kollision.ergaenze(restHindernisse(verteileSiedlungsreste(region.id, welt, basis, kollision)));
   if (klause) kollision.ergaenze(klause.sperren);
   const lehrstart = lehrbeginn(region.id, new URL('http://localhost/'), true);
@@ -184,7 +192,7 @@ async function baueOentalAntritt() {
   }
   return { start: punkt(lehrstart.ort), blick: lehrstart.blick, anker, punkt, weltfragmente, pruefeOrtsradius, basisHoehe, trittHoehe, kampfkontakte, kampfkorridorFrei,
     schub, wildpunkte: wild.map(({ position: [x, , z] }): Punkt => [x, z]), halbB: feld.breiteMeter / 2, halbT: feld.tiefeMeter / 2,
-    schiebeRaus: kollision.schiebeRaus, trifftKugel: kollision.trifftKugel, wasserTiefe, istWeg: (p: Punkt) => wegprobe(...p), trittnetze };
+    schiebeRaus: kollision.schiebeRaus, trifftKugel: kollision.trifftKugel, wasserTiefe, becken: feld.staubecken, istWeg: (p: Punkt) => wegprobe(...p), trittnetze };
 }
 
 export type OentalAntritt = Awaited<ReturnType<typeof ladeOentalAntritt>>;

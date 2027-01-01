@@ -7,13 +7,17 @@ from __future__ import annotations
 
 from random import Random
 
+import figur
 from schnitt import Schnitt
 from westenbesatz import Auflage, RAPPORT, ausschnitt, bahn, stoffprobe
 
 WOLLE, DICKE = .400, .0012  # kg/m² und m, Setzung innerhalb der Vorgabe
 
 
-def zuschnitte() -> list[Auflage]:
+def zuschnitte(eigene=None) -> list[Auflage]:
+    if eigene is not None:
+        # Auflagen der Figur, je [Name, Seite, Mitte, Breite, Höhe, Winkel, Lagen] (D1767).
+        return [Auflage(n,k,tuple(m),b,h,w,lagen*DICKE,lagen*WOLLE) for n,k,m,b,h,w,lagen in eigene]
     # Alle Maße und Winkel (rad) nach der Vorlage gesetzt. +X ist Träger-links.
     teile = [
         Auflage('Knieflicken rechts', -1, (.094, .501), .078, .104, .076, DICKE, WOLLE),
@@ -27,7 +31,7 @@ def zuschnitte() -> list[Auflage]:
     return teile
 
 
-AUFLAGEN = zuschnitte()
+AUFLAGEN = zuschnitte(figur.tafel('hose')['auflagen'])
 
 
 def traeger(s: Schnitt, teil: Auflage) -> Schnitt:

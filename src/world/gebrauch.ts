@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { mulberry, wertrauschen } from './wandschaden.js';
-import type { Stubenbau } from './stubenbau.js';
+import { amStueck, type Stubenbau } from './stubenbau.js';
 
 const glatt = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -38,7 +38,7 @@ export function neigung(feld: Feld, x: number, y: number, z: number): THREE.Matr
 }
 
 /** Schneidet Dreiecke an Ebenen quer zu `achse`, damit sich ein langes Teil biegen kann. */
-function schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schritt: number, n: number): THREE.BufferGeometry {
+function* schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schritt: number, n: number): Generator<void, THREE.BufferGeometry> {
   const quelle = g.index ? g.toNonIndexed() : g, namen = Object.keys(quelle.attributes), breiten = namen.map(k => quelle.attributes[k]!.itemSize), weit = breiten.reduce((a, c) => a + c, 0);
   const po = namen.slice(0, namen.indexOf('position')).reduce((a, _, i) => a + breiten[i]!, 0) + achse, aus: number[][] = [], q = quelle.attributes;
   const ecke = (i: number) => namen.flatMap(k => Array.from({ length: q[k]!.itemSize }, (_, c) => q[k]!.getComponent(i, c)));
@@ -52,6 +52,7 @@ function schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schrit
     return r;
   };
   for (let i = 0; i < q.position!.count; i += 3) {
+    if (i % 300 === 0) yield;
     let rest = [ecke(i), ecke(i + 1), ecke(i + 2)];
     for (let k = 1; k < n && rest.length > 2; k++) {
       const wert = von + k * schritt, links = halb(rest, wert, -1);
@@ -67,32 +68,35 @@ function schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schrit
 }
 
 /** Macht den fertig gebauten Raum krumm. Aufgehängtes (`userData.lot`) bleibt im Lot und wandert als Ganzes mit seinem Haken. */
-export function verziehe(b: Stubenbau, feld: Feld, saat: number) {
+export const verziehe = (...a: Parameters<typeof verzugsschritte>) => amStueck(verzugsschritte(...a));
+export function* verzugsschritte(b: Stubenbau, feld: Feld, saat: number): Generator<void, void> {
   const w = mulberry(saat ^ 0x77a1), v = new THREE.Vector3(), m = new THREE.Matrix4();
   for (const o of b.gruppe.children) {
+    yield;
     const lot = o.userData.lot as [number, number, number] | undefined;
     if (o.userData.draussen || o.userData.fest) continue;
     if (o instanceof THREE.InstancedMesh) {
-      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); v.setFromMatrixPosition(m).add(o.position); const d = feld(v.x, v.y, v.z); m.elements[12]! += d[0]; m.elements[13]! += d[1]; m.elements[14]! += d[2]; o.setMatrixAt(i, m); }
+      for (let i = 0; i < o.count; i++) { if (i % 400 === 399) yield; o.getMatrixAt(i, m); v.setFromMatrixPosition(m).add(o.position); const d = feld(v.x, v.y, v.z); m.elements[12]! += d[0]; m.elements[13]! += d[1]; m.elements[14]! += d[2]; o.setMatrixAt(i, m); }
       continue;
     }
     if (!(o instanceof THREE.Mesh) || lot) { const p = lot ?? o.position.toArray() as [number, number, number], d = feld(...p); o.position.x += d[0]; o.position.y += d[1]; o.position.z += d[2]; continue; }
     let g = o.geometry as THREE.BufferGeometry; g.computeBoundingBox();
     const mass = g.boundingBox!.getSize(new THREE.Vector3()).toArray(), lang = Math.max(...mass), achse = mass.indexOf(lang) as 0 | 1 | 2, quader = (g.type === 'BoxGeometry' || g.type === 'RoundedBoxGeometry') && o.material !== b.putz;
     if (quader && lang > .7) {
-      const n = Math.min(9, Math.ceil(lang / (o.material === b.holz && g.type === 'BoxGeometry' ? .9 : 1.9))), neu = schneide(g, achse, g.boundingBox!.min.getComponent(achse), lang / n, n); g.dispose(); o.geometry = g = neu;
+      const n = Math.min(9, Math.ceil(lang / (o.material === b.holz && g.type === 'BoxGeometry' ? .9 : 1.9))), neu = yield* schneide(g, achse, g.boundingBox!.min.getComponent(achse), lang / n, n); g.dispose(); o.geometry = g = neu;
     }
     if (quader && o.material === b.holz && lang > .35) {
       // Gewachsenes, gesägtes und lange trocknendes Holz: ungleiche Kanten nach innen, leichter Bogen. Nur schmaler, nie breiter, sonst steckten Bretter ineinander. Balken bleiben oben und unten gerade, daran hängen die Laternen.
       const p = g.attributes.position!, [i, j] = [0, 1, 2].filter(a => a !== achse).sort((a, c) => (mass[c]! - mass[a]!) * (o.userData.balken ? -1 : 1)) as [number, number], ph = [w(), w(), w()].map(x => x * 50), kerbe = (o.userData.schale === 'wand' && !o.userData.balken ? b.gruppe.userData.ruhig ?? 1 : 1) * Math.min(.009, mass[i]! * .05), bogen = o.userData.balken ? 0 : Math.min(.004, .002 * lang * lang) * (w() - .5) * 2;
       for (let k = 0; k < p.count; k++) {
+        if (k % 400 === 399) yield;
         const s = p.getComponent(k, achse), a = p.getComponent(k, i), rand = a > 0 ? ph[0]! : ph[1]!;
         const ein = kerbe * (.65 * wertrauschen(s * 1.7 + rand, 0, 3) + .35 * wertrauschen(s * 5 + rand, 1, 4)) * glatt(.2, 1, Math.abs(a) / (mass[i]! / 2));
         p.setComponent(k, i, a - Math.sign(a) * ein); p.setComponent(k, j, p.getComponent(k, j) + bogen * (1 - (2 * s / lang) ** 2));
       }
     }
     o.updateMatrix(); g.applyMatrix4(o.matrix); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
-    const p = g.attributes.position!; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), d = feld(x, y, z); p.setXYZ(k, x + d[0], y + d[1], z + d[2]); }
+    const p = g.attributes.position!; for (let k = 0; k < p.count; k++) { if (k % 400 === 399) yield; const x = p.getX(k), y = p.getY(k), z = p.getZ(k), d = feld(x, y, z); p.setXYZ(k, x + d[0], y + d[1], z + d[2]); }
     g.computeBoundingBox(); g.computeBoundingSphere();
   }
 }
@@ -110,7 +114,8 @@ export function naegel(b: Stubenbau, orte: readonly (readonly [number, number, n
 }
 
 /** Nach dem Verziehen: legt jeden Nagel samt Fahne 1,5 mm vor sein Brett und kürzt die Fahne, bis sie auf demselben Brett endet. Ein Nagel ohne Brett entfällt. */
-export function legeNaegel(b: Stubenbau) {
+export function legeNaegel(b: Stubenbau) { amStueck(nagelschritte(b)); }
+export function* nagelschritte(b: Stubenbau): Generator<void> {
   const n = b.gruppe.children.find((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh && o.name === 'Naegel'); if (!n) return;
   b.gruppe.updateMatrixWorld(true);
   const bretter = b.gruppe.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.userData.schale === 'wand' && !(o instanceof THREE.InstancedMesh));
@@ -118,6 +123,7 @@ export function legeNaegel(b: Stubenbau) {
   const treffer = (p: THREE.Vector3, wahl: readonly THREE.Mesh[]) => { strahl.set(start.copy(p).addScaledVector(aus, .04), aus.clone().negate()); strahl.far = .08; return strahl.intersectObjects([...wahl], false).sort((a, c) => Math.abs(a.distance - .04) - Math.abs(c.distance - .04))[0]; };
   let zahl = 0;
   for (let i = 0; i < n.count; i++) {
+    if (i % 12 === 0) yield;
     n.getMatrixAt(i, m); aus.setFromMatrixColumn(m, 2).normalize();
     const kopf = new THREE.Vector3().setFromMatrixPosition(m), quer = new THREE.Vector3().setFromMatrixColumn(m, 0), ab = new THREE.Vector3().setFromMatrixColumn(m, 1);
     const oben = treffer(kopf, bretter.filter((_, k) => kaesten[k]!.containsPoint(kopf))); if (!oben) continue;
@@ -148,27 +154,31 @@ export function putzflaeche(breit: number, hoch: number, tief: number, saat: num
 
 /** Kachel 256 × 256: RG Neigung und B Höhe eines Wolkenfelds, A ein zweites, unabhängiges Feld. */
 let rausch: THREE.DataTexture | undefined;
-export function rauschkarte(): THREE.DataTexture {
-  if (rausch) return rausch;
-  const n = 256, feld = (saat: number) => {
+export function rauschkarte(): THREE.DataTexture { if (!rausch) amStueck(rauschschritte()); return rausch!; }
+/** Rechnet die Kachel in Schritten vor, danach gibt `rauschkarte` sie sofort zurück. */
+export function* rauschschritte(): Generator<void> {
+  if (rausch) return;
+  const n = 256, feld = function* (saat: number): Generator<void, Float32Array> {
     const w = mulberry(saat), h = new Float32Array(n * n);
     for (const [zellen, anteil] of [[5, .46], [11, .28], [23, .17], [47, .09]] as const) {
       const gitter = Float32Array.from({ length: zellen * zellen }, () => w());
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        if (!i && j % 16 === 0) yield;
         const x = i / n * zellen, y = j / n * zellen, a = Math.floor(x), c = Math.floor(y), u = glatt(0, 1, x - a), v = glatt(0, 1, y - c), g = (p: number, q: number) => gitter[((q % zellen) * zellen + p % zellen)]!;
         h[j * n + i]! += anteil * ((g(a, c) * (1 - u) + g(a + 1, c) * u) * (1 - v) + (g(a, c + 1) * (1 - u) + g(a + 1, c + 1) * u) * v);
       }
     }
-    const s = Float32Array.from(h).sort(), unten = s[Math.floor(n * n * .02)]!, oben = s[Math.floor(n * n * .98)]!;
+    yield; const s = Float32Array.from(h).sort(), unten = s[Math.floor(n * n * .02)]!, oben = s[Math.floor(n * n * .98)]!;
     return h.map(x => Math.min(1, Math.max(0, (x - unten) / (oben - unten))));
   };
-  const h = feld(1762), z = feld(1763), aus = new Uint8Array(n * n * 4);
+  const h = yield* feld(1762), z = yield* feld(1763), aus = new Uint8Array(n * n * 4);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    if (!i && j % 16 === 0) yield;
     const k = j * n + i, dx = h[j * n + (i + 1) % n]! - h[j * n + (i + n - 1) % n]!, dy = h[((j + 1) % n) * n + i]! - h[((j + n - 1) % n) * n + i]!;
     aus.set([Math.min(255, Math.max(0, 128 + dx * 900)), Math.min(255, Math.max(0, 128 + dy * 900)), h[k]! * 255, z[k]! * 255], k * 4);
   }
   const t = new THREE.DataTexture(aus, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  return rausch = t;
+  rausch ??= t;
 }
 
 export type Alterart = 'holz' | 'putz' | 'erde' | 'stoff' | 'lack' | 'metall' | 'papier' | 'matt' | 'ziegel' | 'heu' | 'oel' | 'glasur' | 'fliese' | 'zink' | 'patina' | 'keramik' | 'email';
@@ -267,7 +277,12 @@ const ARTEN: Record<Alterart, string> = {
   diffuseColor.rgb *= mix(vec3(1.), vec3(.86, .78, .6), smoothstep(.55, .85, aG.a));
   #ifndef BRUCHPUTZ
   float bruch = .5 * aG.b + .3 * aM.a + .2 * aF.b, loch = smoothstep(.705, .72, bruch), saum = smoothstep(.67, .705, bruch) * (1. - loch);
+  #ifdef DUNKELGRUND
+  // Getönter Putz: Der Grund in den Ausbrüchen bleibt dunkler als die Fläche, der Rand leuchtet nicht (D1801).
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .15, .1) * (.5 + aF.a) * .6 * min(1., vColor.r / .686), loch); diffuseColor.rgb *= 1. + .12 * saum;
+  #else
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .15, .1) * (.5 + aF.a), loch); diffuseColor.rgb *= 1. + .5 * saum;
+  #endif
   float riss = aLinie(aM.b, .022) * smoothstep(.5, .75, aG.a); aRiss = max(riss, loch * .4); diffuseColor.rgb *= 1. - .55 * riss;
   aNeig = .30 * (aG.rg - .5) + .42 * (aM.rg - .5) + .2 * (aF.rg - .5) * (1. + 2. * loch) + 1.4 * saum * (aM.rg - .5);
   #ifdef GLATTPUTZ
@@ -368,15 +383,15 @@ const ARTEN: Record<Alterart, string> = {
 export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: THREE.Texture, gewebe?: { karte: { value: THREE.Texture | null }; jeMeter: number; muster: number; /** Farbe von Streifen und Karo. */ streif?: number }) {
   if (m.userData.gealtert || !(m instanceof THREE.MeshStandardMaterial)) return;
   m.userData.gealtert = true;
-  const vorher = m.onBeforeCompile, foto = !!m.userData.foto, bruch = !!(m.userData.bruch || m.userData.heil), streif = gewebe?.streif === undefined ? undefined : new THREE.Color(gewebe.streif), faser = ['holz', 'stoff', 'glasur', 'patina', 'keramik', 'email'].includes(art), russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
+  const vorher = m.onBeforeCompile, instanz = m.userData.instanz ? ' * instanceMatrix' : '', foto = !!m.userData.foto, bruch = !!(m.userData.bruch || m.userData.heil), streif = gewebe?.streif === undefined ? undefined : new THREE.Color(gewebe.streif), faser = ['holz', 'stoff', 'glasur', 'patina', 'keramik', 'email'].includes(art), russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
   const mitte = l.mitte ? ` vOrt -= vec3(${l.mitte[0].toFixed(3)}, 0., ${l.mitte[1].toFixed(3)});` : '';
   m.onBeforeCompile = function (s, r) {
     vorher.call(this, s, r);
     Object.assign(s.uniforms, { uRausch: { value: rausch }, uRuss: { value: russ }, uFensterort: { value: new THREE.Vector4(...l.fenster) }, uRaummass: { value: new THREE.Vector4(l.mass[0] / 2 - .06, l.mass[1] / 2 - .06, l.mass[2], l.stark) }, uTuer: { value: l.tuer }, ...(l.trocken ? { uStand: { value: Array.from({ length: 4 }, (_, i) => { const s = l.stand?.[i], [mx, mz] = l.mitte ?? [0, 0]; return s ? new THREE.Vector4(s[0] - mx, s[1] - mz, s[2] - mx, s[3] - mz) : new THREE.Vector4(99, 99, 99, 99); }) } } : {}) },
       art === 'stoff' && gewebe ? { uGewebe: gewebe.karte, uJeMeter: { value: gewebe.jeMeter }, uMuster: { value: gewebe.muster }, uStreif: { value: streif ?? new THREE.Color().setRGB(.36, .31, .22) }, uStreif2: { value: streif ?? new THREE.Color().setRGB(.42, .36, .25) } } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vOrt, vRicht;${faser ? ' varying vec2 vFaser;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix * vec4(position, 1.)).xyz;${mitte} vRicht = mat3(modelMatrix) * normal;${faser ? ' vFaser = uv;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix${instanz} * vec4(position, 1.)).xyz;${mitte} vRicht = mat3(modelMatrix${instanz}) * normal;${faser ? ' vFaser = uv;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.dunkelgrund ? '\n#define DUNKELGRUND' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAGE}\n  {${ARTEN[art]}\n  }
   diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .27, .2), aSchmutz * ${art === 'stoff' || art === 'papier' ? '.45' : '.85'}); diffuseColor.rgb *= (1. - .82 * clamp(aRuss, 0., 1.)) * aDunkel;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .165) * (.7 + .5 * aF.b), aStaub * ${art === 'stoff' ? '.18' : art === 'erde' ? '0.' : '.42'});`)
@@ -387,7 +402,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
   };
   // Als Eigenschaft am Werkstoff, damit `entsorgeRaum` die Kachel mit freigibt; beim nächsten Raum lädt sie neu.
   Object.assign(m, { rauschkachel: rausch });
-  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}`; m.needsUpdate = true;
+  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.dunkelgrund ? '-dunkelgrund' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}${instanz ? '-instanz' : ''}`; m.needsUpdate = true;
 }
 
 /** Bretter der sechs Streifen aus `haus6/holz` (D1720): 0/1 grau verwittert, 2/3 braun mit offener Maserung, 4/5 abgeblätterter grüner Anstrich.
@@ -428,17 +443,22 @@ export function fadenlauf(g: THREE.BufferGeometry) {
 
 // ---------------------------------------------------------------- Scheibe und Papier
 
+const SCHEIBEN = new Map<string, THREE.DataTexture>();
 /** Blinde Scheibe: Ränder und Ecken zugesetzt, Läufer, eine freigewischte Stelle. Schwarz mit Deckung, liegt vor dem Blick ins Tal. */
-export function schmutzscheibe(saat: number, stark: number): THREE.DataTexture {
+export function schmutzscheibe(saat: number, stark: number): THREE.DataTexture { amStueck(scheibenschritte(saat, stark)); return SCHEIBEN.get(`${saat} ${stark}`)!.clone(); }
+/** Rechnet die Deckung in Schritten vor, danach gibt `schmutzscheibe` sie sofort zurück. */
+export function* scheibenschritte(saat: number, stark: number): Generator<void> {
+  if (SCHEIBEN.has(`${saat} ${stark}`)) return;
   const n = 128, aus = new Uint8Array(n * n * 4), w = mulberry(saat), wx = .3 + .4 * w(), wy = .35 + .25 * w(), ph = w() * 90;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    if (!i && j % 8 === 7) yield;
     const x = i / n, y = j / n, sx = Math.min(x % .5, .5 - x % .5) * 2, sy = Math.min(y % .5, .5 - y % .5) * 2, rand = Math.exp(-sx / .16) + Math.exp(-sy / .14) * (y % .5 < .25 ? 1.3 : .7);
     const wolke = .6 * wertrauschen(x * 4 + ph, y * 4, 5) + .4 * wertrauschen(x * 13 + ph, y * 13, 6), lauf = glatt(.6, .85, wertrauschen(x * 26 + ph, y * 1.6, 7));
     const wisch = glatt(.24, .1, Math.hypot((x - wx) * 1.2, (y - wy) * 1.5) + .06 * wertrauschen(x * 9, y * 9 + ph, 8));
     const d = Math.min(.94, stark * (.02 + .42 * rand + .3 * wolke * wolke + .16 * lauf) * (1 - .75 * wisch)), k = (j * n + i) * 4;
     aus.set([34, 27, 19, d * 255], k);
   }
-  const t = new THREE.DataTexture(aus, n, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(aus, n, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; SCHEIBEN.set(`${saat} ${stark}`, t);
 }
 
 /** Druckziffern aus geraden Strichen: oben, rechts oben, rechts unten, unten, links unten, links oben, Mitte. */
@@ -446,18 +466,19 @@ const ZIFFERN = ['1111110', '0110000', '1101101', '1111001', '0110011', '1011011
 /** `fetzen`: leeres, vergilbtes Blatt mit ausgerissenem Rand. */
 export type Papierart = 'karte' | 'gelaende' | 'kalender' | 'zettel' | 'zeichnung' | 'fetzen';
 /** Bedrucktes, gealtertes Papier als Bild. Geländekarte 720, Karte 352, sonst 224 Bildpunkte breit. Mit `spaeter` bleibt es leer, bis die übergebene Arbeit in Schritten durchgelaufen ist. */
-export function papierbild(art: Papierart, saat: number, breit: number, hoch: number, spaeter?: (arbeit: Generator<void>) => void): THREE.DataTexture {
-  const n = art === 'gelaende' ? 720 : art === 'karte' ? 352 : 224, m = Math.round(n * hoch / breit), w = mulberry(saat), ph = w() * 60, bild = new Float32Array(n * m * 3);
+export function papierbild(art: Papierart, saat: number, breit: number, hoch: number, spaeter?: (arbeit: Generator<void>) => void, n = art === 'gelaende' ? 720 : art === 'karte' ? 352 : 224): THREE.DataTexture {
+  const m = Math.round(n * hoch / breit), w = mulberry(saat), ph = w() * 60, bild = new Float32Array(n * m * 3);
   const papier = art === 'gelaende' ? [224, 176, 108] : art === 'fetzen' ? [172, 134, 88] : art === 'karte' ? [198, 184, 146] : [205, 192, 160];
   const setze = (i: number, j: number, f: readonly number[], d: number) => { if (i < 0 || j < 0 || i >= n || j >= m) return; const k = (j * n + i) * 3; for (let c = 0; c < 3; c++) bild[k + c]! += (f[c]! - bild[k + c]!) * d; };
   const strich = (p: readonly (readonly [number, number])[], f: readonly number[], dick: number, d = .8) => { for (let s = 1; s < p.length; s++) { const [ax, ay] = p[s - 1]!, [bx, by] = p[s]!, l = Math.max(1, Math.ceil(Math.hypot((bx - ax) * n, (by - ay) * m))); for (let q = 0; q <= l; q++) { const x = (ax + (bx - ax) * q / l) * n, y = (ay + (by - ay) * q / l) * m; for (let a = -Math.ceil(dick); a <= Math.ceil(dick); a++) for (let c = -Math.ceil(dick); c <= Math.ceil(dick); c++) { const e = Math.hypot(a, c); if (e <= dick) setze(Math.round(x + a), Math.round(y + c), f, d * (1 - .5 * e / (dick + .01)) * (.75 + .25 * w())); } } } };
   const aus = new Uint8Array(n * m * 4), t = new THREE.DataTexture(aus, n, m); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
   const arbeit = (function* () {
-  for (let i = 0; i < n * m; i++) bild.set(papier, i * 3);
+  for (let i = 0; i < n * m; i++) { if (i % (16 * n) === 0) yield; bild.set(papier, i * 3); }
   const tinte = [58, 48, 38], blei = [92, 84, 74];
   if (art === 'karte') {
     const h = (x: number, y: number) => .6 * wertrauschen(x * 3.1 + ph, y * 3.1, 21) + .28 * wertrauschen(x * 7 + ph, y * 7, 22) + .12 * wertrauschen(x * 15 + ph, y * 15, 23) - .35 * Math.exp(-(((x - .55 - .16 * Math.sin(y * 5 + ph)) / .2) ** 2));
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+      if (!i && j % 4 === 0) yield;
       const x = i / n, y = j / n, a = h(x, y), dx = h(x + 1 / n, y) - a, dy = h(x, y + 1 / n) - a, g = Math.max(1e-4, Math.hypot(dx, dy)), stufe = a * 26, r = Math.abs(stufe - Math.round(stufe)) / (26 * g), dick = Math.round(stufe) % 5 === 0;
       if (wertrauschen(x * 5 + ph, y * 5 + 9, 24) > .5 && a > .14) setze(i, j, [128, 142, 92], .45);
       setze(i, j, [70, 56, 38], Math.max(0, Math.min(.35, (dx - dy) * 14)));
@@ -484,16 +505,16 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     };
     const e = 1 / n, H = m / n, neigung = (x: number, y: number) => { const a = hoehe(x, y); return [a, (hoehe(x + 2 * e, y) - a) / 2, (hoehe(x, y + 2 * e / H) - a) / 2] as const; };
     // Die Neigung nimmt den übernächsten Bildpunkt, darum genügt eine Höhe je Punkt statt drei.
-    const N = n + 2, raster = new Float64Array(N * (m + 2)); for (let j = 0; j < m + 2; j++) { if (j % 60 === 59) yield; for (let i = 0; i < N; i++) raster[j * N + i] = hoehe(i * e, j / m); }
+    const N = n + 2, raster = new Float64Array(N * (m + 2)); for (let j = 0; j < m + 2; j++) { if (j % 4 === 3) yield; for (let i = 0; i < N; i++) raster[j * N + i] = hoehe(i * e, j / m); }
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-      if (!i && j % 90 === 0) yield;
+      if (!i && j % 4 === 0) yield;
       const x = i * e, y = j / m, k = j * N + i, a = raster[k]!, dx = (raster[k + 2]! - a) / 2, dy = (raster[k + 2 * N]! - a) / 2, schatten = Math.max(-1, Math.min(1, (dx * .5 - dy) * -130)), rau = .5 + wertrauschen(x * 40, y * 40, 65);
       if (a > .03) setze(i, j, schatten > 0 ? [96, 112, 74] : [158, 144, 84], Math.min(1, a * 5) * (schatten > 0 ? .3 + .4 * schatten : .42) * rau);
       setze(i, j, [126, 84, 44], .2 * wertrauschen(x * 90, y * 90, 66) ** 2);
     }
     // Schraffur in Falllinie, auf der Schattenseite dichter und dunkler.
     for (let s = 0; s < 5200; s++) {
-      if (s % 700 === 0) yield;
+      if (s % 40 === 0) yield;
       let x = .05 + .9 * w(), y = .05 + .9 * w(); const p: [number, number][] = [[x, y]], [a, gx, gy] = neigung(x, y); if (a < .05) continue;
       const dunkel = gx * .5 - gy < 0; if (!dunkel && w() < .35) continue;
       for (let k = 0; k < 5; k++) { const [, dx, dy] = neigung(x, y), l = Math.hypot(dx, dy); if (l < 5e-4) break; x -= dx / l * .0062; y -= dy / l * .0062 / H; p.push([x, y]); }
@@ -506,11 +527,11 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     for (let s = 0; s < 26; s++) { const x = .1 + w() * .76, y = .1 + w() * .8; for (let q = 0; q < 5; q++) strich([[x + q * .009, y], [x + q * .009 + .004, y + .006 * (w() - .5)]], tinte, .6, .55); }
   }
   if (art === 'kalender') {
-    for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) { const x = .1 + c * .118, y = .5 + r * .078, rot = c === 6; if (r * 7 + c > 2 && r * 7 + c < 34) { const z = r * 7 + c - 2, f = rot ? [140, 48, 36] : tinte; for (const [k, zi] of [...String(z)].entries()) { const o = x + k * .032, e: [number, number][] = [[0, 0], [.02, 0], [.02, .017], [.02, .034], [0, .034], [0, .017], [0, 0]]; [...ZIFFERN[Number(zi)]!].forEach((an, q) => { const [a, c] = q < 6 ? [e[q]!, e[q + 1]!] : [e[5]!, e[2]!]; if (an === '1') strich([[o + a[0], y + a[1]], [o + c[0], y + c[1]]], f, 1.2, .95); }); } if (z < 12) strich([[x - .02, y + .035], [x + .055, y - .008]], [150, 44, 34], 1, .8); } }
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) { if (!c) yield; const x = .1 + c * .118, y = .5 + r * .078, rot = c === 6; if (r * 7 + c > 2 && r * 7 + c < 34) { const z = r * 7 + c - 2, f = rot ? [140, 48, 36] : tinte; for (const [k, zi] of [...String(z)].entries()) { const o = x + k * .032, e: [number, number][] = [[0, 0], [.02, 0], [.02, .017], [.02, .034], [0, .034], [0, .017], [0, 0]]; [...ZIFFERN[Number(zi)]!].forEach((an, q) => { const [a, c] = q < 6 ? [e[q]!, e[q + 1]!] : [e[5]!, e[2]!]; if (an === '1') strich([[o + a[0], y + a[1]], [o + c[0], y + c[1]]], f, 1.2, .95); }); } if (z < 12) strich([[x - .02, y + .035], [x + .055, y - .008]], [150, 44, 34], 1, .8); } }
     strich([[.08, .465], [.92, .465]], tinte, 1); for (let q = 0; q < 9; q++) strich([[.3 + q * .045, .415], [.32 + q * .045, .44 - .02 * w()]], [140, 48, 36], 1.8, .9);
-    for (let j = 0; j < m * .38; j++) for (let i = 0; i < n; i++) { const x = i / n, y = j / m / .38; if (x < .07 || x > .93 || y < .12) continue; const berg = .75 - .42 * wertrauschen(x * 3 + ph, 1, 31) - .12 * wertrauschen(x * 11, 1, 32), vorn = .92 - .2 * wertrauschen(x * 4 + ph, 5, 33); setze(i, j, y > vorn ? [92, 98, 66] : y > berg ? [120, 130, 132] : [176, 184, 178], .8); }
+    for (let j = 0; j < m * .38; j++) for (let i = 0; i < n; i++) { if (!i && j % 4 === 0) yield; const x = i / n, y = j / m / .38; if (x < .07 || x > .93 || y < .12) continue; const berg = .75 - .42 * wertrauschen(x * 3 + ph, 1, 31) - .12 * wertrauschen(x * 11, 1, 32), vorn = .92 - .2 * wertrauschen(x * 4 + ph, 5, 33); setze(i, j, y > vorn ? [92, 98, 66] : y > berg ? [120, 130, 132] : [176, 184, 178], .8); }
   }
-  if (art === 'zettel') { let y = .09; while (y < .9) { let x = .1; const ende = .55 + .35 * w(); while (x < ende) { const l = .03 + .07 * w(), p: [number, number][] = []; for (let q = 0; q <= 8; q++) p.push([x + l * q / 8, y + (w() - .5) * .022]); strich(p, blei, .9, .85); x += l + .022; } if (w() < .3) strich([[.09, y], [ende, y + .008]], tinte, 1, .8); y += .058 + (w() < .2 ? .04 : 0); } }
+  if (art === 'zettel') { let y = .09; while (y < .9) { yield; let x = .1; const ende = .55 + .35 * w(); while (x < ende) { const l = .03 + .07 * w(), p: [number, number][] = []; for (let q = 0; q <= 8; q++) p.push([x + l * q / 8, y + (w() - .5) * .022]); strich(p, blei, .9, .85); x += l + .022; } if (w() < .3) strich([[.09, y], [ende, y + .008]], tinte, 1, .8); y += .058 + (w() < .2 ? .04 : 0); } }
   if (art === 'zeichnung') {
     const z = (p: [number, number][], f: number[], d = 2) => { for (let k = 0; k < 2; k++) strich(p.map(([a, c]): [number, number] => [a + (w() - .5) * .012, c + (w() - .5) * .012]), f, d, .6); };
     z([[.3, .78], [.3, .5], [.62, .5], [.62, .78], [.3, .78]], [120, 60, 44]); z([[.26, .52], [.46, .3], [.66, .52]], [120, 60, 44]); z([[.42, .78], [.42, .62], [.5, .62], [.5, .78]], tinte);
@@ -521,7 +542,7 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
   // Alter: Ränder braun, Wasserflecken mit dunklem Saum, Knicke hell und dunkel.
   const flecken = Array.from({ length: art === 'gelaende' ? 1 : 3 }, () => [w(), w() * hoch / breit, .06 + .14 * w()] as const), kx = [1 / 3, 2 / 3], ky = [.5];
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    if (!i && j % 90 === 89) yield;
+    if (!i && j % 4 === 3) yield;
     const x = i / n, y = j / n, k = (j * n + i) * 3, r = Math.min(x, 1 - x, y, m / n - y), v = wertrauschen(x * 6 + ph, y * 6, 41); let f = 1 - .4 * Math.exp(-r / (.02 + .05 * v)) - .16 * v;
     for (const [fx, fy, fr] of flecken) { const e = Math.hypot(x - fx, y - fy) / fr + .5 * (wertrauschen(x * 8, y * 8 + ph, 42) - .5); f *= 1 - .12 * glatt(1, .9, e) - .22 * Math.exp(-(((e - .97) / .05) ** 2)); }
     const knick = art === 'zeichnung' ? [.5] : kx; for (const a of knick) f *= 1 - .3 * Math.exp(-(((x - a) * n / 1.3) ** 2)) + .12 * Math.exp(-((((x - a) * n - 3) / 1.6) ** 2)); for (const a of ky) f *= 1 - .3 * Math.exp(-(((j / m - a) * m / 1.3) ** 2));
@@ -535,6 +556,6 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
   }
   t.needsUpdate = true;
   })();
-  if (spaeter) spaeter(arbeit); else for (const _ of arbeit);
+  if (spaeter) spaeter(arbeit); else amStueck(arbeit);
   return t;
 }

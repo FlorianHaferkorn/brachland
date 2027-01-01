@@ -10,10 +10,11 @@ from time import monotonic
 
 import numpy as np
 
+import figur
 from schnitt import BUND, DICKE, KRAGENREIHEN, MANSCHETTE, STEGREIHEN, Schnitt, kragenmasse
 
 SPIEL = .0075  # m zwischen Haut und Innenseite der gedoppelten Einlage
-HALSOEFFNUNG = .036  # m, Weite der Anlegelage zwischen den Stoffmitten
+HALSOEFFNUNG = figur.tafel('hemd')['halsoeffnung']  # m, Weite der Anlegelage zwischen den Stoffmitten
 ZUGGRENZE = .33  # numerische Obergrenze mit Reserve zum Prüfwert 40 %
 
 
@@ -399,10 +400,10 @@ def setzen(p, s: Schnitt, v, f, haut, hindernis, frist):
     lagen = v[np.array([r for r,j in s.faltenlagen if j])]
     stiche = (lagen[:,[1,3,5]], lagen[:,[2,6]])
     # Den größeren Hub am Nacken in der oberen Passe ausgleichen, bevor
-    # die Auflage des Kragens bestimmt wird. 1,36 m als untere Grenze
-    # dieser lokalen Rechnung am Förster (Setzung).
+    # die Auflage des Kragens bestimmt wird. Die untere Grenze dieser
+    # lokalen Rechnung steht je Figur in schnittmasse.json (Setzung).
     schulter = s.teile['Passe'] + s.teile['Vorderteil+'] + s.teile['Vorderteil-']
-    umfeld = f[(q[v[f[:,0]],2] > 1.36) & np.isin(f[:,0], schulter)]
+    umfeld = f[(q[v[f[:,0]],2] > figur.tafel('hemd')['passenhoehe']) & np.isin(f[:,0], schulter)]
     entlasten(q, umfeld, np.asarray(s.flach), v, haut, frist, stiche, fest=steg[0])
     unterlage = v[f[~np.isin(f[:,0], s.teile['Kragen'])]]
     q[kragen] = umlegen(unten, oben, hindernis(q,unterlage))

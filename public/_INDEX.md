@@ -44,6 +44,7 @@ Halle 1684 und die Scans in `material/dorf11/` bleiben vom Vorladen ausgenommen.
 | `stuben/werkzeugkasten.glb`, `stuben/hammer.glb`, `stuben/saege.glb`, `stuben/schluessel.glb`, `stuben/eimer.glb` | D1651 · Schmiede, CC0, Werkzeug in Auflagestellung. |
 | `stuben/raum/feuerstelle.glb`, `stuben/raum/fass.glb`, `stuben/raum/schlitten.glb` | D1762 · Remise mit `?einrichtung=1`, Eigenbau aus `tools/stubenmodelle.py`, erst beim Öffnen geladen. |
 | `stuben/raum/pritsche.glb`, `stuben/raum/stuhl.glb`, `stuben/raum/leiterstuhl.glb`, `stuben/raum/hocker.glb`, `stuben/raum/stiefel.glb` | D1762 · Saal mit `?einrichtung=1`, Eigenbau aus `tools/stubenmodelle.py`, erst beim Öffnen geladen. |
+| `stuben/raum/schnuerschuhe.glb` | D1801 · Langer Saal mit `?saal=1`, niedrige Variante der Stiefel aus `tools/stubenmodelle.py`. |
 | `stuben/tuch/decke-hang.glb`, `stuben/tuch/decke-wirr.glb`, `stuben/tuch/gefaltet.glb`, `stuben/tuch/kissen.glb`, `stuben/tuch/mantel.glb`, `stuben/tuch/vorhang.glb` | D1762 · Stoffe des Saals aus `tools/stubenstoffe.py`, Farbe und Gewebe je Aufruf. |
 | `stuben/putz.webp`, `stuben/putz-normal.webp` | D1651 · Putz für Schmiede und Wirtshaus, Farbe und Normale, CC0. |
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Nagelfluh der Biberklause, zwei 512-Pixel-Karten aus einem CC0-Foto. |

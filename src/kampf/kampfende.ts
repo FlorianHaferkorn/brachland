@@ -50,6 +50,8 @@ export interface GegnerBericht {
   /** D426: Er hatte aufgegeben — bei `getoetet` heisst das: nach der Aufgabe getötet. */
   aufgegeben: boolean;
   x: number; z: number;
+  /** Wohin es am Ende schaut, damit ein Erlöster so liegen bleibt. Kleintiere haben keinen. */
+  blick?: number;
 }
 
 export interface Kampfbericht {
@@ -67,7 +69,7 @@ export function kampfbericht(w: Kampfwelt, aufstellung: readonly string[]): Kamp
   const gegner = w.gegner.map((g, i): GegnerBericht => {
     const art = aufstellung[i] ?? g.id.replace(/-\d+$/, '');
     return { id: g.id, art, kreatur: KREATUR_DER_ART[art] ?? art, mensch: !!g.werte.mensch, platz: i + 1,
-             ausgang: ausgangVon(g), aufgegeben: g.aufgegeben !== undefined, x: g.x, z: g.z };
+             ausgang: ausgangVon(g), aufgegeben: g.aufgegeben !== undefined, x: g.x, z: g.z, blick: g.blick };
   });
   return {
     sieg: w.spielerin.phase !== 'gefallen' && gegner.every(g => g.ausgang !== 'steht'),

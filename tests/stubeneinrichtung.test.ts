@@ -7,7 +7,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { EINGERICHTET, EINRICHTUNG_VORGABE, eingerichteteRaeume, hatEinrichtung, hatStubenbild } from '../src/ui/oberflaeche.js';
 import { ANSICHT, baueStube, RAUM, type InnenArt } from '../src/world/stube.js';
-import { baueEinrichtung, RAEUME } from '../src/world/stubeneinrichtung.js';
+import { baueEinrichtung, einrichtungsschritte, RAEUME } from '../src/world/stubeneinrichtung.js';
 
 test('Vorgabe aus, jeder Raum gehört zu einem Ort mit einfacher Stube', () => {
   assert.deepEqual(EINRICHTUNG_VORGABE, []);
@@ -21,6 +21,18 @@ test('Vorgabe aus, jeder Raum gehört zu einem Ort mit einfacher Stube', () => {
     assert.equal(hatEinrichtung(id), false);
     assert.equal(hatStubenbild(id), false);
     assert.ok(JSON.parse(readFileSync(`content/orte/${id}.json`, 'utf8')).innen in RAUM, id);
+  }
+});
+
+test('Jeder Raum entsteht in Häppchen, auch Papier und Bündeln, und wird derselbe wie am Stück', () => {
+  for (const id of EINGERICHTET) {
+    const art = JSON.parse(readFileSync(`content/orte/${id}.json`, 'utf8')).innen as InnenArt, fenster = baueStube(art, id).fenster;
+    let n = 0; const s = einrichtungsschritte(art, id, fenster); let r = s.next(); for (; !r.done; r = s.next()) n++;
+    const { bau } = r.value, alt = baueEinrichtung(art, id, fenster).bau; assert.ok(n > 200, `${id}: nur ${n} Schritte`);
+    for (const a of bau.nachher) { let k = 0; for (const _ of a) k++; assert.ok(k > 30, `${id}: Papier in ${k} Schritten`); }
+    let b = 0; for (const _ of bau.buendelschritte()) b++; assert.ok(b > 10, `${id}: ${b} Schritte beim Bündeln`); alt.buendeln();
+    const summe = (g: THREE.Group) => g.children.map(o => o instanceof THREE.Mesh ? (o.geometry.attributes.position!.array as Float32Array).reduce((a, x) => a + x, 0) : 0);
+    assert.deepEqual(summe(bau.gruppe), summe(alt.gruppe), id); bau.loese(); alt.loese();
   }
 });
 

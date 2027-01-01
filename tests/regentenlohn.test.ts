@@ -6,6 +6,7 @@ import test from 'node:test';
 import type { Kampfbericht } from '../src/kampf/kampfende.js';
 import { folgenDerBegegnung } from '../src/spiel/begegnungen.js';
 import { regentenfortschritt } from '../src/spiel/heilung.js';
+import { nimmVomLiegenden } from '../src/spiel/liegende.js';
 import { LOHN, LOHN_AN, freigaben, gleiterNachLohn } from '../src/spiel/regentenlohn.js';
 import { exportiere, importiere } from '../src/spiel/speicherformat.js';
 import { LEERER_STAND, ergaenzeStand, type Spielstand } from '../src/spiel/spielstand.js';
@@ -25,6 +26,8 @@ const treffe = (s: Spielstand, ausgang: Parameters<typeof bericht>[0], lohn: boo
   folgenDerBegegnung(s, bericht(ausgang), { begegnung: id, vorkommen: id, region: 'oental', zeit: 1 }, undefined, lohn);
 const sieg = (s: Spielstand, lohn: boolean): Spielstand => ({ ...s, ...regentenfortschritt(FLUSSVATER, s, 'sieg', false, lohn) });
 const frei = (s: Spielstand) => gleiterNachLohn(s.regenten, s);
+/** Ein Erlöster behält den Gleiter, bis man ihn nimmt (`liegende.test.ts`). */
+const nimm = (s: Spielstand): Spielstand => ({ ...s, ...nimmVomLiegenden(s, { region: 'oental', x: 0, z: 0 }, [])?.stand });
 
 test('Vorgabe aus: Sieg und Grathorn schreiben, was sie immer schrieben', () => {
   assert.equal(LOHN_AN, false);
@@ -39,7 +42,8 @@ test('Mit der Regel gibt der Regent keinen Gleiter, das Grathorn schon, in jeder
   const nachSieg = lade(sieg(stand(), true));
   assert.deepEqual([nachSieg.ohneGleiter, frei(nachSieg), gleiterFrei(nachSieg.regenten)], [['flussvater'], false, true]);
   for (const ausgang of ['getoetet', 'gereinigt', 'erloest'] as const) for (const vorher of [stand(), nachSieg]) {
-    const f = treffe(vorher, ausgang, true), s = lade(f.stand);
+    const f = treffe(vorher, ausgang, true), liegt = lade(f.stand), s = nimm(liegt);
+    assert.equal(frei(liegt), ausgang !== 'erloest', ausgang);
     assert.deepEqual([s.beutel.gleiter, frei(s)], [1, true], ausgang);
     assert(f.hinweis!.endsWith(LOHN.gleiter.hinweis), ausgang);
     assert.equal(frei(sieg(s, true)), true);
@@ -50,7 +54,7 @@ test('Mit der Regel gibt der Regent keinen Gleiter, das Grathorn schon, in jeder
 
 test('Was der Fund verspricht, stimmt: Der Gleiter trägt sofort, öffnet sich von selbst, und Springen klappt ihn zusammen', () => {
   assert.equal(LOHN.gleiter.hinweis, 'Im Geweih hängt ein Gleiter. Springen Sie damit von einer hohen Kante, dann öffnet er sich von selbst und trägt Sie.');
-  const nachSieg = sieg(stand(), true), fund = treffe(nachSieg, 'erloest', true).stand;
+  const nachSieg = sieg(stand(), true), fund = nimm(treffe(nachSieg, 'erloest', true).stand);
   const falle = (s: Spielstand, tief: number, falten = false) =>
     gleitSchritt(neuerFall(100), { y: 100 - tief, steigen: -12, amBoden: false, gesperrt: false, frei: frei(s), falten });
   assert.deepEqual([falle(fund, GLEIT_AB).gleitet, falle(fund, GLEIT_AB).steigen], [true, -GLEIT_SINKEN]);

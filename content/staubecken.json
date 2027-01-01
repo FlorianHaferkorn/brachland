@@ -34,17 +34,56 @@
     },
     "einlass": [1040, 884],
     "verhau": { "hoch": 2.6, "tief": 5.5, "lagen": 6, "treiber": 46, "saum": 0.3 },
-    "auslauf": { "grundlage": "D1367. Nach dem Sieg: von 46,5 auf 43,6 m, den Pegel des Südarms am Lager (43,3 bis 43,5 m).", "tiefe": 2.9, "dauer": 45 },
+    "auslauf": {
+      "grundlage": "D1367, D1813. Nach dem Sieg: von 46,5 auf 43,6 m, den Pegel des Südarms am Lager (43,3 bis 43,5 m). Fläche aus dem Höhenfeld gemessen. Beiwert: breite Schwelle 1,705 mal 0,92 für Reibung und Einschnürung (Bos; USBR Water Measurement Manual). Zeiten in Sekunden nach dem Fallen des Flussvaters: Er liegt bis 17 still; ab 19 schiessen Strahlen an ihm vorbei, bei 27 bricht der Leib im mittleren Feld, danach reissen die Stämme der äusseren Felder.",
+      "tiefe": 2.9, "bachhoehe": 0.45, "beiwert": 1.57, "weite": 5.4,
+      "flaeche": [6168, 4908, 3976, 3348, 2916, 2596, 2284, 2044, 1808, 1656, 1468],
+      "felder": [{ "bruch": 30.5, "dauer": 1.6 }, { "strahl": 19, "spalt": 0.08, "bruch": 27, "dauer": 0.7 }, { "bruch": 33, "dauer": 1.6 }]
+    },
     "rinne": { "von": [1069.5, 868.8], "bis": [1084.5, 861.9], "tiefe": 4.4, "sohle": 1.9, "hang": 6.4, "kante": 4.5, "welle": 0.3 },
     "bank": { "grundlage": "D1368. Anlandung an der Flanke des Tiers: kniehoch überspült, Böschung 1 : 2 statt einer Wand.", "seite": 1, "breit": 4.8, "tief": 0.42, "flach": 0, "vor": 0, "hinter": -2.6, "boesch": 1.8 },
     "schlick": 0.15,
     "wehr": {
       "grundlage": "D1780. Erfundenes Hochwasserwehr am Riegel der Flut. Felder: aussen die beiden Bacharme (z 866 und 852), in der Mitte der Durchlass, in dem der Flussvater steckt. Bauteile nach Foto Mühlbachwehr Berchtesgaden, Masse geschätzt. `damm` und `verhau` ersetzen die gleichnamigen Werte der Flut: Der Erdriegel verschwindet in der Mauer, das Holz liegt nur noch davor.",
       "sued": 878.6, "nord": 819, "felder": [866, 859, 852], "weite": 5.4, "pfeiler": 1.6, "krone": 0.4, "steg": 2.75, "dick": 1.3, "anlauf": 0.18,
-      "damm": { "krone": 0.08, "halb": 0.35, "vorn": 0.12, "hinten": 0.12, "scharten": [{ "ort": [1087, 866], "nord": false, "halb": 1.9, "tiefe": 0.2 }, { "ort": [1087, 852], "nord": true, "halb": 1.9, "tiefe": 0.2 }] },
-      "verhau": { "hoch": 1.1, "lagen": 4, "vor": 1.1 }
+      "damm": { "krone": 0.08, "halb": 0.35, "vorn": 0.12, "hinten": 0.12, "scharten": [{ "ort": [1087, 866], "nord": false, "halb": 1.9, "tiefe": 0.2 }, { "ort": [1087, 859], "halb": 2.1, "tiefe": 3.35 }, { "ort": [1087, 852], "nord": true, "halb": 1.9, "tiefe": 0.2 }] },
+      "verhau": { "hoch": 1.1, "lagen": 4, "vor": 1.1 },
+      "ziel": {
+        "grundlage": "D1786, nur mit `?wehrziel=1`. Aussehen nach ort-wehr.jpg und ort-wehr-hinten.jpg (D1785). `unten` über dem Spiegel, `hoch` Blech, `kipp` Schieflage über die Feldweite, alles Meter. Mittlere Tafel (Vorgabe der Leitung, 31.12.2026): Unterkante im Mittel 2,0 m über dem Spiegel und leicht verkantet, weil der Flussvater sie hochgedrückt hat. Gekürzt, damit sie unter der Oberkante des Stegs bleibt; auf ihr sitzt die Winde, der Steg ist darum herum gebrochen. Bruchkante und Bewehrung hängen nicht tiefer als die Tafel.",
+        "tafel": { "unten": 0.62, "hoch": 1.95, "kipp": 0.3 },
+        "tafelmitte": { "unten": 2.0, "hoch": 0.85, "kipp": 0.2 },
+        "bruch": { "tief": 0.8, "winde": 0.04, "kipp": 6 },
+        "fuss": { "tief": 0.36, "hoch": 2.1 },
+        "huette": {
+          "grundlage": "Flo 31.12.2026: kleine Hütte wie auf dem Zielbild. Ersetzt mit `?wehrziel=1` das amtliche Haus. z in Spielmetern, `vorn`/`hinten`/`ab` stromab der Achse, Höhen über dem Spiegel.",
+          "gebaeude": 70,
+          "nord": 841.6,
+          "vorn": -2.1,
+          "hinten": 2.3,
+          "boden": 0.2,
+          "traufe": 2.35,
+          "first": 3.35,
+          "wand": 0.3,
+          "tuer": {"z": 845.7, "breit": 0.95, "unten": 0.2, "hoch": 1.95},
+          "fenster": {"z": 843.2, "breit": 1.15, "unten": 0.98, "hoch": 1.0},
+          "hinterfenster": {"z": 843.9, "breit": 1.0, "unten": 0.95, "hoch": 0.95},
+          "tafel": {"z": 846.7, "y": 1.72, "breit": 0.68, "hoch": 0.46},
+          "zaehlung": {"z": 846.7, "y": 1.19, "breit": 0.38, "hoch": 0.52},
+          "welle": {"z": 845.7, "y": 1.72, "breit": 0.18, "hoch": 0.135},
+          "anzeige": {"ab": -1.32, "z": 843.2, "y": 1.5, "breit": 0.71, "hoch": 0.4},
+          "podest": { "oben": 0.05, "tief": 1.3, "stufe": 0.18, "auftritt": 0.28, "gelaender": 0.9 },
+          "abgang": { "ab": -0.2, "nord": 841.95, "lang": 1.5, "breit": 0.8 },
+          "frei": { "tief": 7, "nord": 0.4, "sued": 1.6 }
+        }
+      }
     },
     "wende": { "ort": [1078.0, 860.6], "radius": 5.1, "tiefe": 3.9, "saum": 3 },
-    "fund": [1074, 881.5]
+    "fund": [1074, 881.5],
+    "steg": {
+      "grundlage": "D1787. Alter Bretterweg vom rechten Ufer, bricht beim ersten Schlag des Flussvaters. Das Ende liegt 6,4 m von seiner Mitte, der Schlag reicht 6,8 m. Tiefe darunter höchstens 0,55 m.",
+      "von": [1079.2, 878.0], "richtung": 20, "lang": 6.0, "breit": 1.1, "oben": 0.25, "stoss": [1074.7, 866.4],
+      "brett": { "breit": 0.2, "dick": 0.04, "fuge": 0.012, "fehlt": 17 },
+      "joche": [0.3, 2.2, 4.1, 5.9], "pfosten": { "ab": 0.64, "r": 0.085, "hoch": [[0, -1, 0.9], [3, 1, 0.75], [2, -1, 0.42]] }
+    }
   }
 }

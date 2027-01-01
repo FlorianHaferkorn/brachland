@@ -12,7 +12,7 @@
  */
 import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import type { baueWehrbett } from './wehrbett.js';
-import { FLUTPEGEL } from './flutpegel.js';
+import { FLUTPEGEL, type Auslauf } from './flutpegel.js';
 import type { Wehrplan } from './wehrbau.js';
 
 type Ort = readonly [x: number, z: number];
@@ -22,15 +22,15 @@ export interface Beckenplan {
   /** Bis zu diesem x fliesst der Arm mit seinem eigenen Pegel zu. */
   zulauf: { sued: number; nord: number };
   /** D1366: Verhau über dem Riegel und Treibgut auf der Flut. `hoch` über dem Spiegel, `tief` gegen den Strom, beides Meter; `lagen` Stämme je 2,2 m, `treiber` schwimmende Stämme, `saum` Anteil der Uferzellen mit Schwemmgut. */
-  /** D1367: So weit fällt das Wasser nach dem Sieg, in so vielen Sekunden. */
-  auslauf?: { tiefe: number; dauer: number };
+  /** D1367, D1813: So läuft der See nach dem Sieg durch die Felder des Wehrs aus. */
+  auslauf?: Auslauf;
   verhau?: { hoch: number; tief: number; lagen: number; treiber: number; saum: number; /** D1780: So weit bleibt das Holz vor der Achse des Riegels, wo die Mauer steht. */ vor?: number };
   /** D1780: Betonwehr am Riegel; `damm` und `verhau` darin ersetzen die Werte ohne Wehr. */
   wehr?: Wehrplan & { damm?: Partial<Beckenplan['damm']>; verhau?: Partial<NonNullable<Beckenplan['verhau']>> };
   /** D1366: Woher das Wasser kommt, wenn kein Arm mehr sichtbar einläuft; dorthin zeigt der Kopf. */
   einlass?: Ort;
   /** Riegel: Kronenlinie von Süden nach Norden, Höhe über dem Spiegel, Scharten je Arm. */
-  damm: { linie: readonly Ort[]; krone: number; halb: number; vorn: number; hinten: number; /** So viele Meter unter die Krone reicht der Riegel, sonst 3. */ fuss?: number; scharten: readonly { ort: Ort; nord: boolean; halb: number; tiefe: number }[] };
+  damm: { linie: readonly Ort[]; krone: number; halb: number; vorn: number; hinten: number; /** So viele Meter unter die Krone reicht der Riegel, sonst 3. */ fuss?: number; /** Ohne `nord` gehört die Scharte zu keinem Arm (D1813: der Durchlass, in dem der Flussvater steckt). */ scharten: readonly { ort: Ort; nord?: boolean; halb: number; tiefe: number }[] };
   /** Achse der Rinne; `bank` nennt die Seite der Kiesbank (+1: rechts, von `von` nach `bis` gesehen, −1: links). */
   rinne: { von: Ort; bis: Ort; tiefe: number; sohle: number; hang: number; kante: number; /** Ausschlag in Metern, um den Rinne und Bank quer mäandern. */ welle?: number };
   bank: { seite: 1 | -1; breit: number; tief: number; flach: number; vor: number; hinter: number; /** D1368: Die Bank ist eine Anlandung: rundum fällt sie um 1 m auf so viele Meter, statt mit einer Wand zu enden. */ boesch?: number };
@@ -40,6 +40,8 @@ export interface Beckenplan {
   wende: { ort: Ort; radius: number; tiefe: number; saum: number };
   /** D1315: Hier am trockenen Ufer steht das Fundstück, das sonst mitten auf der Kiesbank stünde. */
   fund: Ort;
+  /** D1787: Bretterweg am Ufer, `world/stegbruch.ts`. */
+  steg?: import('./stegbruch.js').Stegplan;
 }
 
 /** Mit Wehr liegt der Erdriegel schmal in der Mauer und der Verhau davor; ohne fällt der Eintrag weg. */
@@ -89,7 +91,7 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
     if (fall > (D.fuss ?? 3)) return;
     // Die Scharte folgt dem Bett ihres Arms den Hang hinab, sonst liefe das Wasser am Fuss gegen Holz.
     let scharte = 0, sohle = 0; const p = D.scharten.length ? arm(x, z) : undefined;
-    for (const s of D.scharten) { const g = 1 - weich(s.halb, s.halb + .9, p && p.nord === s.nord ? Math.abs(p.u - p.mitte) : Math.hypot(z - s.ort[1], Math.min(0, x - s.ort[0]))); if (g > scharte) { scharte = g; sohle = s.tiefe; } }
+    for (const s of D.scharten) { const g = 1 - weich(s.halb, s.halb + .9, p && s.nord !== undefined && p.nord === s.nord ? Math.abs(p.u - p.mitte) : Math.hypot(z - s.ort[1], Math.min(0, x - s.ort[0]))); if (g > scharte) { scharte = g; sohle = s.tiefe; } }
     // Gestapeltes Holz liegt nie gleich hoch.
     const krone = D.krone + .10 * Math.sin(laengs * 1.7 + .6) + .06 * Math.sin(laengs * 4.1), rau = .05 * Math.sin(3.3 * x + 1.2 * z) * Math.sin(2.1 * z - .8 * x);
     return { ab: Math.sign(ab) * best, hoch: S + mix(krone, -sohle, scharte) - fall + rau * (1 - scharte * .7), scharte };
@@ -241,7 +243,7 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   function drift(x: number, z: number): Ort {
     if (PHYSIK_AKTIV && plan.verhau) return [PHYSIK.flutOst, -PHYSIK.flutNord];
     let vx = .045, vz = -.02;
-    for (const s of D.scharten) { const dx = s.ort[0] - x, dz = s.ort[1] - z, w = Math.hypot(dx, dz) + .4, k = .42 * Math.exp(-w / 2.2) / w; vx += dx * k; vz += dz * k; }
+    for (const s of D.scharten) { if (s.nord === undefined) continue; const dx = s.ort[0] - x, dz = s.ort[1] - z, w = Math.hypot(dx, dz) + .4, k = .42 * Math.exp(-w / 2.2) / w; vx += dx * k; vz += dz * k; }
     const [e] = R.von; if (x < e) vx += .16 * Math.exp((PHYSIK_AKTIV ? Math.min(0,plan.zulauf.sued - x) : plan.zulauf.sued - x) / 2.5);
     return [vx, vz];
   }

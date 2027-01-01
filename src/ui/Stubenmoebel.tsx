@@ -4,8 +4,9 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ANSICHT, type InnenArt } from '../world/stube.js';
 import { einrichtungsschritte, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
-import { naechstesBild, type Stubenbau } from '../world/stubenbau.js';
-import { ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
+import { inHaeppchen, type Stubenbau } from '../world/stubenbau.js';
+import { programmschritte } from './stubenstart.js';
+import { blaueStunde, daemmere, ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
 
 /** Himmelslicht: Die Fensterfläche strahlt in den ganzen Halbraum, am stärksten geradeaus. cd je Einheit von `helligkeit`, Setzung. */
 const HIMMEL = 7;
@@ -23,16 +24,6 @@ function blickInsTal(g: THREE.BufferGeometry, lage: THREE.Matrix4, auge: THREE.V
   for (let i = 0; i < p.count; i++) { auf(v.fromBufferAttribute(p, i).applyMatrix4(lage)); uv.setXY(i, TAFEL.u + (v.x - m.x) / TAFEL.breit, TAFEL.v + (v.y - m.y) / TAFEL.hoch); }
 }
 
-/** Blaue Stunde: Der graue Tageshimmel der Aufnahme wird oben violett und über dem Grat rötlich, das Land dunkel. Größte Wirkung kurz nach Sonnenuntergang und vor Sonnenaufgang. */
-const blaueStunde = (nacht: number) => Math.exp(-(((nacht - .46) / .13) ** 2));
-const TAL = [[0, '#5d5b86'], [.26, '#8b7396'], [.4, '#d99c8c'], [.5, '#a0808c'], [.6, '#3c3f4c'], [1, '#2b2d33']] as const;
-function daemmere(karte: THREE.CanvasTexture, nacht: number) {
-  const d = blaueStunde(nacht); if (d < .02) return;
-  const { width: w, height: h } = karte.image as HTMLCanvasElement, ctx = (karte.image as HTMLCanvasElement).getContext('2d')!, g = ctx.createLinearGradient(0, 0, 0, h);
-  for (const [o, f] of TAL) g.addColorStop(o, f);
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = d; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore(); karte.needsUpdate = true;
-}
-
 export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalendertag, geheilt, spindOffen, fertig }: {
   id: string; art: InnenArt; fenster: { mitte: [number, number, number]; breite: number; hoehe: number }; auge: [number, number, number];
   tageszeit: number; kalendertag: number; geheilt: boolean; spindOffen?: boolean; fertig?: () => void;
@@ -42,7 +33,7 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
   const zeit = Math.round(tageszeit * 96) / 96;
   const aussen = useMemo(() => {
     const l = stubenlicht(zeit, kalendertag, geheilt), helligkeit = 4.5 * l.licht * (1 - .7 * l.nacht);
-    return { nacht: l.nacht, helligkeit, farbe: l.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .45), karte: talbild(l, false) };
+    return { nacht: l.nacht, helligkeit, farbe: l.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .45), karte: talbild(l, false, undefined, true) };
   }, [zeit, kalendertag, geheilt]);
   const ausblick = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), []);
   useLayoutEffect(() => {
@@ -56,9 +47,8 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
   useLayoutEffect(() => {
     const laden = new AbortController(), blick = new THREE.Vector3(...auge), mitte = new THREE.Vector3(...fenster.mitte); let bau: Stubenbau | undefined;
     void (async () => {
-    const schritte = einrichtungsschritte(art, id, fenster, spindOffen); let r = schritte.next();
-    for (; !r.done; r = schritte.next()) { bau = r.value; await naechstesBild(); if (laden.signal.aborted) return; }
-    const e = r.value; bau = e.bau; scene.add(e.bau.gruppe);
+    const e = await inHaeppchen(einrichtungsschritte(art, id, fenster, spindOffen), laden.signal, b => { bau = b; }); if (!e || laden.signal.aborted) return;
+    bau = e.bau; scene.add(e.bau.gruppe);
     // Erst mit allen Karten übersetzen und dann zeigen, sonst entstünde jedes Grafikprogramm zweimal. Lichter bleiben an, ihre Zahl steckt in den Programmen.
     const verborgen = (ja: boolean) => { e.bau.gruppe.userData.verborgen = ja; for (const o of e.bau.gruppe.children) if (!(o instanceof THREE.Light)) o.visible = !ja; };
     const geladen = ladeEinrichtung(e, laden.signal);
@@ -72,6 +62,7 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
     void Promise.race([geladen.catch(grund => console.warn('Stube unvollständig', grund)), new Promise(ok => setTimeout(ok, LADEN_MS))]).then(async () => {
       if (laden.signal.aborted) return;
       verborgen(true);
+      await inHaeppchen(programmschritte(gl, scene, camera), laden.signal); if (laden.signal.aborted) return;
       await Promise.race([gl.compileAsync(scene, camera), new Promise(ok => setTimeout(ok, UEBERSETZEN_MS))]).catch(() => {});
       if (laden.signal.aborted) return;
       verborgen(false); invalidate(); fertig?.();

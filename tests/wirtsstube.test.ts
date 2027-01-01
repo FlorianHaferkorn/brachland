@@ -8,10 +8,11 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { hatEinblick, WIRTSSTUBE } from '../src/ui/oberflaeche.js';
 import { TRESEN } from '../src/world/stube.js';
 import { stelleStubenkamera } from '../src/world/stubenbild.js';
+import { amStueck, bautNebenher, inHaeppchen } from '../src/world/stubenbau.js';
 
 const stift: unknown = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : stift, set: () => true, apply: () => stift });
 (globalThis as { document?: unknown }).document ??= { createElement: () => ({ getContext: () => stift }) };
-const { baueWirtsstube, WIRTSDATEIEN, WIRTSRAUM } = await import('../src/world/wirtsstube.js');
+const { bauschritte, baueWirtsstube, WIRTSDATEIEN, WIRTSRAUM } = await import('../src/world/wirtsstube.js');
 const e = baueWirtsstube(.5, 0, false, true); e.bau.gruppe.updateMatrixWorld(true);
 const netze: THREE.Mesh[] = []; e.bau.gruppe.traverse(o => { if (o instanceof THREE.Mesh) { const m = o.material as THREE.Material; m.side = THREE.DoubleSide; netze.push(o); } });
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -21,6 +22,14 @@ const dazwischen = (a: THREE.Vector3, b: THREE.Vector3) => new THREE.Raycaster(a
 test('Vorgabe aus: ohne Schalter bleibt der bisherige Raum', () => {
   assert.equal(WIRTSSTUBE, false); assert.equal(hatEinblick('dorf-wirt'), false);
   assert.doesNotMatch(readFileSync('src/ui/Stubenbild.tsx', 'utf8'), /import \{[^}]*\} from '\.\.\/world\/wirtsstube/, 'der Raum darf erst mit dem Schalter laden');
+});
+
+test('D1762: Der Bau lässt sich in kleinen Häppchen anhalten und abbrechen', async () => {
+  let schritte = 0; for (const _ of bauschritte(.5, 0, false)) schritte++;
+  assert.ok(schritte > 2000, `${schritte} Schritte: Eine ganze Wand am Stück hält das Spiel draußen an`);
+  const ab = new AbortController(); let weit = 0; const zaehle = function* () { for (; weit < 1e6; weit++) { if (weit === 5) { ab.abort(); const t = performance.now(); while (performance.now() - t < 20); } yield; } return 1; };
+  const zurueck = bautNebenher(true); assert.equal(await inHaeppchen(zaehle(), ab.signal), undefined); zurueck();
+  assert.ok(weit < 100, `nach dem Abbruch noch ${weit} Schritte`); assert.equal(amStueck((function* () { yield; return 7; })()), 7);
 });
 
 test('unter 80.000 Dreiecken, alles mitgezählt', async () => {

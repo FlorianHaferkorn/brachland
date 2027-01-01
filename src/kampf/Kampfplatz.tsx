@@ -37,7 +37,7 @@ import * as THREE from 'three';
 import { KIMODO } from '../spieler/aufnahmen.js';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
-  SPIELERIN, KIMODO_SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
+  SPIELERIN, KIMODO_SPIELERIN, neuerKaempfer, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   aktiviereKampffluss, merkeWechsel, puffere, kannSchreiten, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, drehe, blickAuf, frei,
   WAFFEN, gefuehrteWaffe, ruesteAus, type Waffe, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, schlingeAnlegen, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
@@ -112,7 +112,7 @@ import { baueKlingenprobe } from '../figur/klingenprobe.js';
 import { figurfeinAn } from '../figur/schalter.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { hangLage, RIG_VIERBEINER, tierGang } from '../figur/vierbeiner.js';
-import { findeLiegende, legeAufBoden, type Liegende } from '../figur/niederlage.js';
+import { findeLiegende, legeAufBoden, legeTierAnHang, type Liegende } from '../figur/niederlage.js';
 import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, seitenZeichen, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../figur/gegnerwerte.js';
 import { hiebClipzeit, satzZeit, spannZeiten, type Hiebmarken } from '../figur/kette.js';
@@ -315,6 +315,8 @@ function baueFein(obj: THREE.Object3D, rig: Rig, clips: readonly THREE.Animation
 /** Ein Körper aus der Welt: Geometrie plus ein Material je Tier (der Gang ist ein Uniform). */
 interface Leib {
   geometrie: THREE.BufferGeometry;
+  /** Derselbe Körper ohne Anbau. Nur an ihm stimmen die Ankerpunkte. */
+  koerper: THREE.BufferGeometry;
   baue(): { material: THREE.MeshStandardMaterial; setzeZeit(t: number): void; setzeGang(g: number): void };
 }
 
@@ -540,11 +542,11 @@ export function Kampfplatz(props: PlatzProps) {
     : <KampfplatzKern {...props} aufstellung={auf} leiber={{}} rigs={{}} />;
 }
 
-function leibAus(scene: THREE.Object3D, kreatur: string): Leib | null {
-  const geometrie = kreaturGeometrie(scene, kreatur, 1);
-  if (!geometrie) return null;
+export function leibAus(scene: THREE.Object3D, kreatur: string): Leib | null {
+  const geometrie = kreaturGeometrie(scene, kreatur, 1), koerper = kreaturGeometrie(scene, kreatur, 1, false);
+  if (!geometrie || !koerper) return null;
   return {
-    geometrie,
+    geometrie, koerper,
     baue: () => {
       const w = baueWindMaterial({
         fell: kreatur === 'k7-wolf', amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6, atmen: true,
@@ -707,7 +709,28 @@ function bindeGegnermass(obj: THREE.Object3D): void {
   });
 }
 
-/** Ein Tier mit Rig bauen: Skelett geklont, Material je Tier, Anbau am nächsten Knochen. */
+/**
+ * Der Knochen, dem die Haut unter dem Anbau folgt: Jede Ecke des Anbaus fragt die nächste Hautecke nach ihrer Bindung.
+ * Der Abstand zur Mitte des Anbaus taugt dafür nicht. Das Gehörn wächst aus dem Widerrist, seine Mitte liegt aber näher am Kopf.
+ */
+function tragenderKnochen(haut: THREE.SkinnedMesh, anbau: THREE.BufferGeometry, lage: THREE.Matrix4): THREE.Bone | null {
+  const { position, skinIndex, skinWeight } = haut.geometry.attributes, ecken = anbau.getAttribute('position');
+  const punkte = Array.from({ length: position.count }, (_, i) => haut.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(haut.matrixWorld));
+  const last = new Float64Array(haut.skeleton.bones.length), p = new THREE.Vector3();
+  let naechste = Infinity;
+  const treffer: [number, number][] = [];
+  for (let i = 0; i < ecken.count; i++) {
+    p.fromBufferAttribute(ecken, i).applyMatrix4(lage);
+    let beste = 0, d = Infinity;
+    for (let k = 0; k < punkte.length; k++) { const e = punkte[k].distanceToSquared(p); if (e < d) { d = e; beste = k; } }
+    treffer.push([Math.sqrt(d), beste]); naechste = Math.min(naechste, Math.sqrt(d));
+  }
+  // Nur der Ansatz zählt, nicht die Spitze.
+  for (const [d, k] of treffer) if (d < naechste + 0.05) for (let j = 0; j < 4; j++) last[skinIndex.getComponent(k, j)] += skinWeight.getComponent(k, j);
+  return haut.skeleton.bones[last.indexOf(Math.max(...last))] ?? null;
+}
+
+/** Ein Tier mit Rig bauen: Skelett geklont, Material je Tier, Anbau am Knochen, der seinen Ansatz trägt. `statisch` ist der Körper ohne Anbau. */
 function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeometry | undefined, mitMass: boolean) {
   const obj = klonSkelett(v.scene);
   if (v.waffe) {
@@ -797,29 +820,43 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
       koerper ??= m;
     }
   });
-  // Anbau (Rückenmodul, Gehörn …): dieselbe Geometrie wie in der Welt, an den Knochen gehängt,
-  // dessen Kopf ihm am nächsten liegt — in der Ruhelage, bevor der Mixer läuft.
+  // Anbau (Rückenmodul, Gehörn …): dieselbe Geometrie wie in der Welt, in der Ruhelage angehängt, bevor der Mixer läuft.
   const anbau = statisch ? baueAnbau(kreatur, statisch, 1, saatAusId(kreatur)) : null;
   if (anbau && koerper) {
     if (!material.flatShading) anbau.computeVertexNormals();
     obj.updateMatrixWorld(true);
-    anbau.computeBoundingBox();
-    const mitte = anbau.boundingBox!.getCenter(new THREE.Vector3());
-    let beste: THREE.Bone | null = null, besteD = Infinity;
-    const p = new THREE.Vector3();
-    for (const b of (koerper as THREE.SkinnedMesh).skeleton.bones) {
-      const d = b.getWorldPosition(p).distanceTo(mitte);
-      if (d < besteD) { besteD = d; beste = b; }
-    }
-    if (beste) {
+    const knochen = tragenderKnochen(koerper, anbau, obj.matrixWorld);
+    if (knochen) {
       const m = new THREE.Mesh(anbau, material);
-      m.castShadow = true;
-      m.applyMatrix4(beste.matrixWorld.clone().invert().multiply(obj.matrixWorld));
-      beste.add(m);
+      m.name = 'Anbau'; m.castShadow = true;
+      m.applyMatrix4(knochen.matrixWorld.clone().invert().multiply(obj.matrixWorld));
+      knochen.add(m);
     }
   }
   const rig = rigFuer(obj, v.clips);
   return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit };
+}
+
+/** Kampfart zu einer Kreatur der Welt. Kleintiere haben keine. */
+export const kampfartVon = (kreatur: string): GegnerArt | undefined => (Object.keys(MODELL) as GegnerArt[]).find(a => MODELL[a] === kreatur);
+/** Datei mit dem Skelett, das der Kampf für diese Art zeigt. */
+export const kampfdatei = (art: GegnerArt): string | null => (RIG_AUS || !RIG[art] ? null
+  : art === 'wolf' ? WOLF_IM_SPIEL.datei : art === 'keiler' ? (TIERFEIN ? KEILER_FEIN.datei : null) : `/creatures/kampf/${RIG[art]!.datei}.glb`);
+
+/** Ein erlöstes Tier im letzten Bild seines Kampfs, für `Liegende.tsx`. Ohne Kampfart liegt das Weltmodell auf der Seite. */
+export function baueLiegenden(t: { id: string; kreatur: string; x: number; z: number; blick: number }, statisch: THREE.Object3D, rig: RigVorlage | null, feld: HoehenFeld) {
+  const art = kampfartVon(t.kreatur) ?? 'keiler', leib = leibAus(statisch, t.kreatur);
+  if (!leib) return null;
+  const pu = baueKampfzeichnung([art], { [art]: leib }, rig ? { [art]: rig } : {}, false).puppen[0];
+  const g = neuerKaempfer(t.id, GEGNER_WERTE[art], t.x, t.z, t.blick), hoehe = trittflaeche(feld).hoehe;
+  g.phase = 'gefallen'; g.ausgang = 'erloest'; g.leben = 0;
+  const kamera = new THREE.Vector3(t.x, hoehe(t.x, t.z), t.z), wer = neuerKaempfer('niemand', SPIELERIN, t.x, t.z - 5);
+  for (let i = 1; i <= 40; i++) { g.zeit = i / 10; zeichnePuppe(pu, g, feld, hoehe, i * 100, 0.1, wer, kamera); }
+  return {
+    gruppe: pu.gruppe, kaempfer: g,
+    abstand: (k: THREE.Vector3) => pu.rig?.stufe?.(k.distanceTo(pu.gruppe.position), false, false),
+    loese: () => pu.gruppe.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) m.skeleton.dispose(); if (m === pu.koerper as THREE.Object3D) pu.koerper.material.dispose(); }),
+  };
 }
 
 const REGENTENTAKT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('regententakt') === '1';
@@ -857,7 +894,7 @@ export function baueKampfzeichnung(aufstellung: readonly GegnerArt[], leiber: Pa
     let gang: ((g: number) => void) | undefined, zeit: ((t: number) => void) | undefined;
     let rig: Rig | undefined, fein: PuppeFein | undefined;
     const mass = mitMass && KOERPER_AN && !!GEGNERWAFFE[art];
-    const rl = vorlage && RIG[art] ? baueRigLeib(vorlage, RIG[art]!.datei, leib?.geometrie, mass) : null;
+    const rl = vorlage && RIG[art] ? baueRigLeib(vorlage, RIG[art]!.datei, leib?.koerper, mass) : null;
     if (rl && rl.koerper) {
       koerper = rl.koerper as unknown as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
       leibGruppe.add(rl.obj);
@@ -2184,8 +2221,16 @@ export function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: 
     pu.rig.stoff?.schritt(dt, pu.gruppe.position, pu.gruppe.rotation.y + pu.leib.rotation.y);
     if (GELENKE_AN && pu.rig.waffe) stelleGelenke(pu.rig.mixer.getRoot() as THREE.Object3D, kamera);
   }
+  // D1802: Nur Erlöste neigen sich mit dem Hang, denn nur sie bleiben liegen. Alle anderen fallen wie bisher.
+  // Im tiefen Wasser treiben sie, statt am Grund zu verschwinden.
+  if (MODELL[pu.art] && hoeheAn && g.phase === 'gefallen' && g.ausgang === 'erloest') {
+    const tod = pu.rig?.aktion('Death'), knochen = (pu.koerper as unknown as THREE.SkinnedMesh).skeleton?.bones;
+    legeTierAnHang(knochen ?? pu.koerper, l, (x, z) => Math.max(hoeheAn(x, z), feld.hoehe(x, z) + feld.wasserTiefe(x, z) - TREIBT_TIEF), tod ? tod.time / tod.getClip().duration : Math.min(1, Math.abs(l.rotation.z) / (Math.PI / 2)));
+  }
 }
 const HANG = { hub: 0, nick: 0, roll: 0 };
+/** So tief unter dem Wasserspiegel liegt die Auflage eines treibenden Tiers (m). Echte Kadaver ragen weniger heraus; hier ist es gut ein Drittel, damit man findet, was es trägt. */
+const TREIBT_TIEF = 0.1;
 
 /** D795: Der eigene Clip der Wachlinie — ausser sie zuckt im Stehen oder Gehen unter einem Treffer. */
 const wachJetzt = (pu: Puppe, g: Kaempfer, jetzt: number): Wachbild | null => (g.phase === 'bereit' && jetzt - pu.blitz < 450 ? null : pu.wach ?? null);

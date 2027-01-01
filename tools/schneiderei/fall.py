@@ -129,12 +129,14 @@ def gleiten(weg, normal, luft):
     return weg+stoss[:,None]*normal-reibung[:,None]*quer
 
 
-def fall(p, radius, system, auflage, frist, schritte):
+def fall(p, radius, system, auflage, frist, schritte, halt=None):
     """Gedämpftes Verlet-Verfahren. Kontakt lokal als Tangentialebene.
 
     Die Aufstellung liegt außerhalb beider Hüllen. Gerade an offenen
     Hemdkanten ist der kürzeste Weg zum Stoff verlässlicher als das
     Vorzeichen einer einzelnen, mitunter zurückgefalteten Dreiecksnormalen.
+
+    `halt`: Punkte, die ihre Höhe behalten, etwa der Bund unter dem geschlossenen Gürtel (D1767).
     """
     import numpy as np
     massen,kanten,biegung,dt = system
@@ -172,13 +174,24 @@ def fall(p, radius, system, auflage, frist, schritte):
             if schritt <= 240:
                 # Beim Anlegen zunächst ohne Trägheit entspannen.
                 frei = .32*dt**2*beschleunigung(p,massen,kanten,biegung)
+                # Eine einzelne geknickte Kante der Aufstellung darf nicht springen, höchstens 0,6 mm je Schritt (D1767).
+                lang = np.sqrt(skalar(frei,frei))
+                if lang.max() > .0006:
+                    frei *= np.minimum(1.,.0006/np.maximum(lang,1e-12))[:,None]
             else:
                 # Zusätzliche numerische Dämpfung beim Loslassen abbauen.
                 bremsen = .22*max(0.,1-(schritt-240)/1000)**2
                 frei = (1-DÄMPFUNG*dt-bremsen)*weg + dt**2*beschleunigung(p,massen,kanten,biegung)
             weg = gleiten(frei,normal,luft)
-            if not np.all(np.isfinite(weg)) or skalar(weg,weg).max() > .001**2:
-                raise ValueError(f'Instabiler Teilschritt {schritt}')
+            lang = np.sqrt(skalar(weg,weg))
+            weit = lang > .001
+            # Einzelne Punkte klemmen in Hemdfalten oder in der Achsel. Sie rücken in kleinen Schritten heraus, beim Anlegen auch mehrere.
+            if not np.all(np.isfinite(weg)) or (schritt > 240 and weit.sum() > len(p)//100):
+                raise ValueError(f'Instabiler Teilschritt {schritt}, {int(weit.sum())} Punkte')
+            if weit.any():
+                weg[weit] *= (.001/lang[weit])[:,None]
+            if halt is not None:
+                weg[halt,2] = 0.
             p = p+weg
         if schritt%400 == 0 or schritt == schritte:
             yield schritt,p,np.sqrt(skalar(weg,weg).max())/dt

@@ -50,10 +50,14 @@ export const SKELETT: ReadonlyMap<string, { kb: number; bilder: boolean; haar?: 
   ['myzelmolch-fein.glb', { kb: 930, bilder: true }],        // 920 KB, D842, D1308, wie oben
   ['wurzelkeiler-fein.glb', { kb: 1180, bilder: true }],     // 1.147 KB, D1369, wie oben
   ['flussvater-fein.glb', { kb: 1280, bilder: true }],       // 1.279 KB, D843, D1313, wie oben
-  ['flussvater-lang.glb', { kb: 1280, bilder: true }],       // 1.220 KB, D1781, lädt nur hinter `?flut=1&welslang=1`
+  ['flussvater-lang.glb', { kb: 1250, bilder: true }],       // 1.176 KB, D1812, lädt nur hinter `?flut=1&welslang=1`
   ['flussvater-wehr.glb', { kb: 1430, bilder: true }],       // 1.356 KB
   ['myzelmolch-gelenk.glb', { kb: 600, bilder: false }],     //   562 KB
   ['k7-wolf-gelenk.glb', { kb: 1110, bilder: false }],       // 1.051 KB
+]);
+/** D1789: Einzelne, unbewegte Tiere mit eigenem Lader und Karten, nie mit einem Anbau gefasst. Deckel gemessen, je Datei ein Eintrag. */
+export const LIEGEND: ReadonlyMap<string, { kb: number; dreiecke: number }> = new Map([
+  ['altwels.glb', { kb: 180, dreiecke: 11_500 }], // 171 KB, 11.271 Dreiecke, lädt nur hinter `?flut=1&welslang=1` nach dem Tod des Flussvaters
 ]);
 export interface GlbKopf {
   skins?: unknown[]; animations?: unknown[]; images?: unknown[];
@@ -65,6 +69,13 @@ const BASIS = ['POSITION', 'NORMAL', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'];
 export function kreaturVerstoesse(f: string, g: GlbKopf, kb: number): string[] {
   const teile = (g.meshes ?? []).flatMap(m => m.primitives ?? []).map(p => Object.keys(p.attributes ?? {}).sort());
   const regel = SKELETT.get(f), aus: string[] = [];
+  const liegt = LIEGEND.get(f);
+  if (liegt) {
+    if (g.skins?.length || g.animations?.length) aus.push(`${f} trägt Skin oder Animation — dann gehört es in die Liste der Skelette`);
+    if (kb > liegt.kb) aus.push(`${f}: ${kb.toFixed(0)} KB über Budget ${liegt.kb} KB`);
+    for (const t of teile) if (t.some(k => !['POSITION', 'NORMAL', 'COLOR_0', 'TEXCOORD_0'].includes(k))) aus.push(`${f}: Teil mit ${t.join('+')} — erlaubt ist COLOR_0+NORMAL+POSITION+TEXCOORD_0`);
+    return aus;
+  }
   if (!regel) {
     for (const t of teile) if (t.join('+') !== 'COLOR_0+POSITION')
       aus.push(`${f} traegt ${t.join('+')} — erlaubt ist COLOR_0+POSITION, sonst verliert die Szene den Anbau (G-131)`);

@@ -184,7 +184,8 @@ class Tragbar(unittest.TestCase):
                   'hose':['guertelschlaufen','lederguertel','saumbruch','schlitzleiste','umschlagkante']
                           +2*['eingriff','gesaesstasche','knieflicken'],
                   'klein':[*KLEIN,'knopf-manschette']}
-        self.assertEqual(set(sum(besatz.values(),[])),set(BESATZ))
+        # Die Brusttasche trägt nur der Wirt (D1767), sie gehört nicht ins Budget des Försters.
+        self.assertEqual(set(sum(besatz.values(),[]))|{'leiste-brust'},set(BESATZ))
         for teil in GRENZE:
             budget = sum(BAHNEN.get(teil,{}).values())
             budget += sum(BAHNEN[teil][k] for k in mehrfach.get(teil,()))

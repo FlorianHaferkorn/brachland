@@ -9,7 +9,7 @@ import { pruefeSatzliste } from './satzliste.js';
 import { Reihengarten } from '../src/data/reihengarten.js';
 import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
 import { Anatomie, Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
-import { Bewohner, Gespraech, LebendigDaten } from '../src/data/schema.js';
+import { Bewohner, Gespraech, Koerpergroessen, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
@@ -336,6 +336,15 @@ console.log('\nLaufzeit der Bewegung (D457, nur Darstellung):');
   } else {
     const u = r.data.uebergang;
     console.log(`  ✓ figurlaufzeit.json: ${Object.keys(u).length} Übergangsarten, ${Math.min(...Object.values(u)) * 1000}–${Math.max(...Object.values(u)) * 1000} ms`);
+  }
+}
+
+{
+  const r = Koerpergroessen.safeParse(JSON.parse(readFileSync('content/koerpergroessen.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ koerpergroessen.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else {
+    console.log(`  ✓ koerpergroessen.json: ${Object.entries(r.data.groessen).map(([n, g]) => `${n} ${g.groesse} m`).join(', ')}`); ok++;
   }
 }
 
@@ -828,6 +837,13 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
       console.log(`  ✗ ${o.id}: Aufwachpunkt ${drin ? 'im Grundriss' : `nur ${abstand.toFixed(1)} m von der Wand`}`);
       auftragsfehler++;
     } else console.log(`  ✓ ${o.id}: Aufwachpunkt draussen, ${abstand.toFixed(1)} m von der Wand`);
+  }
+  // Das Haus zum Raum steht am Ort (D1801): Wer eintritt, steht davor oder darin, höchstens 6 m von der Wand.
+  for (const o of orte.filter((x: any) => x.gebaeude !== undefined)) {
+    const g = welt.gebaeude[o.gebaeude], P = g?.punkte.map(([la, lo]: number[]) => [(lo - o.ort[1]) * MO, -(la - o.ort[0]) * M]);
+    const weit = !P ? Infinity : innen([0, 0], P) ? 0 : Math.min(...P.slice(1).map((q: number[], i: number) => kante([0, 0], P[i], q)));
+    if (!o.innen || weit > 6) { console.log(`  ✗ ${o.id}: ${!o.innen ? 'Haus ohne Raum' : `Haus ${o.gebaeude} ${P ? `steht ${weit.toFixed(1)} m weg` : 'gibt es nicht'}`}`); auftragsfehler++; }
+    else console.log(`  ✓ ${o.id}: Haus ${o.gebaeude}, ${weit.toFixed(1)} m vom Ort`);
   }
   // Ein Bewohner steht vor dem Haus, nicht darin (D145) — geprüft, seit das Hilfsskript dafür in
   // `.cache/` verloren ging und der erste Fahlmoos-Bewohner auf dem Hüttenmittelpunkt stand (D248).

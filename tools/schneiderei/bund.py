@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from collections import Counter
-from math import atan2, hypot, tau
+from math import atan2, hypot, pi, tau
 
 
 def weich(x: float) -> float:
@@ -23,8 +23,17 @@ class Bund:
         # Naht an der UV-Trennung wieder zusammenlegen.
         kanten = Counter(tuple(sorted((p[i], p[j]))) for a,b,c in f
                          for i,j in ((a,b),(b,c),(c,a)))
-        mitte = (max(z for _,_,z in p)+min(z for _,_,z in p))*.5
-        rand = sorted({v for k,n in kanten.items() if n==1 for v in k if v[2]>mitte})
+        saum = {v for k,n in kanten.items() if n==1 for v in k}
+        # Unter einem Bauch sitzt der Bund vorn tiefer als hinten: oben und
+        # unten je Richtung trennen, nicht mit einer Höhe rundum (D1767).
+        mx,my = (sum(v[i] for v in p)/len(p) for i in (0,1))
+        richtung = [(atan2(y-my,x-mx),z) for x,y,z in p]
+
+        def mitte(v):
+            w = atan2(v[1]-my,v[0]-mx)
+            hoehen = [z for a,z in richtung if abs((a-w+pi)%tau-pi) < .2]
+            return (max(hoehen)+min(hoehen))*.5
+        rand = sorted(v for v in saum if v[2]>mitte(v))
         if not rand:
             raise ValueError('Formbund ohne freie Oberkante')
         self.x, self.y = (sum(v[i] for v in rand)/len(rand) for i in (0,1))
@@ -32,6 +41,7 @@ class Bund:
                       for x,y,z in rand)
         self.werte = [(ring[-1][0]-tau,*ring[-1][1:]),*ring,(ring[0][0]+tau,*ring[0][1:])]
         self.winkel = [w for w,_,_ in self.werte]
+        self.vor = {}
         if max(b-a for a,b in zip(self.winkel,self.winkel[1:])) > .3:
             raise ValueError('Formbund ohne durchgehende Oberkante')
 
@@ -43,6 +53,40 @@ class Bund:
         t = (w-a)/(b-a)
         return r+t*(s-r), z+t*(h-z)
 
+    def bauch(self, punkte):
+        """Wie weit die Knopfleiste je Höhe weiter vorsteht, als 13 mm Einzug wegnehmen (D1767).
+
+        Ein Wert je 5 mm Höhe, damit Knöpfe und Leiste ihre Dicke behalten. Beim Förster überall 0.
+        """
+        stufen = {}
+        for x,y,z in punkte:
+            if y < self.y and abs(x-self.x) < .017:
+                radius,oben = self.profil(x,y)
+                h = z-oben
+                if -.045 < h < .100:
+                    r = hypot(x-self.x,y-self.y)
+                    stufen.setdefault(round(h/.005),[]).append(r-self.ziel(r,radius,h))
+        # 14 mm Zugabe: Neben der Leiste steht der Stoff noch etwas weiter vor (gemessen am Wirt, frei ab 12 mm).
+        weit = {k:max(0.,sorted(w)[len(w)*9//10]-.011) for k,w in stufen.items()}
+        self.vor = {k:.014+sum(weit.get(k+d,weit[k]) for d in (-2,-1,0,1,2))/5 for k in weit} if max(weit.values(),default=0.) > .010 else {}  # darunter reicht der feste Einzug
+
+    def vorstand(self, h: float) -> float:
+        if not self.vor:
+            return 0.
+        k = max(min(self.vor),min(max(self.vor),h/.005))
+        i = int(k//1)
+        a = self.vor.get(i,0.)
+        return a+(self.vor.get(i+1,a)-a)*(k-i)
+
+    @staticmethod
+    def ziel(r, radius, h):
+        # Nach dem Einziehen bleibt etwas von den Falten stehen. Die
+        # kleine Zugabe über dem Riemen läuft nach 100 mm in den Fall aus.
+        # Streng monoton, damit bei starker Raffung die Außenlage auch
+        # am Rücken vor der inneren liegt.
+        falte = r-radius-.012
+        return radius-.009+.015*weich(h/.040)+.003*falte/hypot(.027,falte)
+
     def einstecken(self, punkt: tuple):
         x,y,z = punkt
         radius, oben = self.profil(x,y)
@@ -52,17 +96,13 @@ class Bund:
         # Reihe stetig in die oberen 32 mm des 40-mm-Bunds einziehen.
         if h < -.018:
             z = oben-.018-.014*(-.018-h)/(-.004-h)
-        # Nach dem Einziehen bleibt etwas von den Falten stehen. Die
-        # kleine Zugabe über dem Riemen läuft nach 100 mm in den Fall aus.
-        # Streng monoton, damit bei starker Raffung die Außenlage auch
-        # am Rücken vor der inneren liegt.
-        falte = r-radius-.012
-        ziel = radius-.009+.015*weich(h/.040)+.003*falte/hypot(.027,falte)
-        hub = (ziel-r)*(1-weich((h-.040)/.060))
+        hub = (self.ziel(r,radius,h)-r)*(1-weich((h-.040)/.060))
         # Die Leiste und der unterste sichtbare Knopf behalten ihre Dicke.
         # 13 mm Einzug an der Leiste (Setzung für den Abstand zur Innenlage).
         anteil = 1-weich((abs(x-self.x)-.017)/.025) if y < self.y else 0.
         einzug = anteil*.013*(1-weich((h-.020)/.027))
+        if self.vor:
+            einzug += anteil*self.vorstand(h)*(1-weich((h-.040)/.060))
         f = (1-anteil)*hub/r
         return x+(x-self.x)*f, y+(y-self.y)*f+einzug, z
 
@@ -184,6 +224,8 @@ def anpassen(leicht, hoch, log):
     fehler = 0
     for teile in (leicht,hoch):
         zahl = 0
+        bund.bauch([p for o in teile if o['gruppe']=='hemd' and ('vorderteil' in o.name.lower() or o.name.lower()=='hemd') for p in netzdaten(o)[0]])
+        log(f"{teile[0]['stand']}: Knopfleiste zusätzlich bis {1000*max(bund.vor.values(),default=0.):.1f} mm eingezogen")
         for o in list(teile):
             if o['gruppe']!='hemd':
                 continue
