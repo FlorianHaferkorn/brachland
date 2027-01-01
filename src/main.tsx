@@ -2801,7 +2801,7 @@ function App() {
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
             }}>
               {AKTIONSBLICK_AN && ortAngebot.art === 'bewohner' && ortAngebot.name + ' · '}
-              {ortAngebot === SCHIEBERORT ? (huetteOffen(stand) ? SCHIEBERHAUS.huette : SCHIEBERHAUS.zu).knopf : eintreten ? 'Eintreten' : ortAngebot.art === 'fund' ? 'Lesen' : ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
+              {ortAngebot === SCHIEBERORT ? (huetteOffen(stand) ? SCHIEBERHAUS.huette : SCHIEBERHAUS.zu).knopf : eintreten || (saalgangAn(location.search) && wirksameRaumart(ortAngebot) === 'saal-lang') ? 'Eintreten' : ortAngebot.art === 'fund' ? 'Lesen' : ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
               <span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
             </button>
           )}

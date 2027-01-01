@@ -87,8 +87,8 @@ function mauerflaeche([x0, y0, x1, y1]: readonly [number, number, number, number
 // Der blaue Kanal des Türtäfers war abgeschnitten, Anhebung dort begrenzt.
 export const SAALTON = {
   decke: [2.3, 2.7, 1.4], links: [3, 2.9, 3.2], rechts: [.84, 1, 1.9],
-  taefer: [.63, .88, 1.8], gang: [2.1, 2.7, 3.5], tuer: [.50, .51, .47],
-  tuerLinks: [.52, .55, .78], tuerRechts: [1.2, 1.10, 1.35], taeferTuer: [1.5, 3.2, 9],
+  taefer: [.63, .88, 1.8], gang: [1.6, 1.68, 1.85], tuer: [.50, .51, .47],
+  tuerLinks: [.52, .55, .78], tuerRechts: [1.2, 1.10, 1.35], taeferTuer: [1.68, 2.66, 6.8],
   nuss: [.8, 1.1, 1.6],
 } as const;
 
@@ -225,8 +225,8 @@ function betten(begehbar: boolean): Platz[] {
     const [farbe, karo] = DECKEN[seite][i]!, art = karo ? KARO : GLATT, kissen = KISSEN[Math.floor(w() * KISSEN.length)]!;
     if (seite === 'links' && i === 0) {
       // Graubraune Wolle, roter aufgesetzter Flicken und ausgefranster Saum aus dem Fallmodell.
-      const tuchwahl: Tuchwahl = begehbar ? { grob: 2, flicken: 0x692c25 } : { muster: 2, streif: 0x463f33, flicken: 0x561c1a };
-      p.push(lege('tuch/decke-hang', 0, .032, -.004, -.012, begehbar ? 0x494447 : farbe, { mass: [1, 1, .985], ...tuchwahl }),
+      const tuchwahl: Tuchwahl = begehbar ? { grob: 2, flicken: 0x4a2622 } : { muster: 2, streif: 0x463f33, flicken: 0x561c1a };
+      p.push(lege('tuch/decke-hang', 0, .032, -.004, -.012, begehbar ? 0x63503e : farbe, { mass: [1, 1, .985], ...tuchwahl }),
         lege('tuch/jacke', -.24, begehbar ? .538 : .58, .13, -.75, 0x2f2f1a, { grob: 2 }));
     }
     else p.push(lege(vorn ? 'tuch/decke-wirr' : mittel ? 'tuch/decke-mittel' : w() < .5 ? 'tuch/decke-fern' : 'tuch/decke-fern-b', 0, .03, 0, 0, farbe, { ...art }));
@@ -321,7 +321,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehb
   const mantelfarben = begehbar
     ? [[0x464734, 0x3a3233], [0x434140, 0x4a3828], [0x594f3b, 0x3d2c24], [0x4b3c2b, 0x3d2e22]] as const
     : [[0x36342a, 0x3e4046], [0x24262e, 0x302f30], [0x3e3022, 0x3e3022], [0x423022, 0x423022]] as const;
-  const vorhang: Tuchwahl = { gewebe: 'leinen', grob: 1.4, flicken: begehbar ? 0x993c32 : 0x5e2420 };
+  const vorhang: Tuchwahl = { gewebe: 'leinen', grob: 1.4, flicken: begehbar ? 0x4e2420 : 0x5e2420 };
   const plaetze: Platz[] = [
     ...betten(begehbar),
     ...mantelfarben.map(([farbe, flicken], i): Platz => {
@@ -331,9 +331,9 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehb
       return [i ? 'tuch/mantel-leicht' : 'tuch/mantel', -X + (begehbar ? .082 : .135), hoehe, z, Math.PI / 2, farbe,
         { grob: 2.4, flicken, mass: [breite, [1.0, .98, .95, .97][i]!, begehbar ? .62 : .5] }];
     }),
-    ['tuch/vorhang', -X + .1, begehbar ? 2.33 : 2.325, 3.6, Math.PI / 2, begehbar ? 0xaa977b : 0x665b47, { ...vorhang, mass: [begehbar ? .94 : .72, .93, 1] }],
+    ['tuch/vorhang', -X + .1, begehbar ? 2.33 : 2.325, 3.6, Math.PI / 2, begehbar ? 0x806f59 : 0x665b47, { ...vorhang, mass: [begehbar ? .94 : .72, .93, 1] }],
     // Hinten je Fenster zwei schmale Bahnen, zur Seite geschoben.
-    ...FENSTER.orte.slice(1).flatMap((z, i): Platz[] => (i < 2 ? [-1, 1] : [1]).map((s): Platz => ['tuch/vorhang-leicht', -X + .1, begehbar ? 2.33 : 2.325, z + s * (begehbar ? .44 : .53), Math.PI / 2, begehbar ? 0x988771 : [0x5a503f, 0x544a3a, 0x4e4537][i]!, { ...vorhang, mass: [(begehbar ? .65 : .36) + .04 * (i % 2), .9, begehbar ? 1 : .7] }])),
+    ...FENSTER.orte.slice(1).flatMap((z, i): Platz[] => (i < 2 ? [-1, 1] : [1]).map((s): Platz => ['tuch/vorhang-leicht', -X + .1, begehbar ? 2.33 : 2.325, z + s * (begehbar ? .44 : .53), Math.PI / 2, begehbar ? 0x726351 : [0x5a503f, 0x544a3a, 0x4e4537][i]!, { ...vorhang, mass: [(begehbar ? .65 : .36) + .04 * (i % 2), .9, begehbar ? 1 : .7] }])),
     ['raum/schnuerschuhe', -.93, .002, 4.24, -.72, undefined, { mass: [.92, .92, .92] }],
     ['raum/stuhl-fern', .42, 0, -5.58, -.22], ['raum/hocker-fern', -.10, .003, -5.63, .1], ['raum/leiterstuhl-fern', -.09, .498, -5.61, .12],
   ];
@@ -378,8 +378,8 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehb
   // Zwanzig Schläfer laufen den Gang glatt und wachsen ihn mit ihren Sohlen: Der Schein der Laternen liegt im Gang und nicht an der Decke.
   const [dielen, deckenbrett] = ([['Dielen', DIELEN], ['Deckenbretter', DECKENBRETT]] as const).map(([name, wie]) => { const m = new THREE.MeshStandardMaterial({ color: b.holz.color, ...wie }); m.name = name; m.userData.art = 'holz' satisfies Alterart; return m; }) as [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
   if (begehbar) {
-    // Die Dielen bleiben die gleichen 13,5-cm-Bretter. Der Glanz kommt vom glatt gelaufenen Holz.
-    dielen.roughness = .39; dielen.metalness = 0;
+    // Die Dielen bleiben die gleichen 13,5-cm-Bretter. Der Glanz kommt vom glatt gelaufenen Holz, ein Fünftel davon in Holzfarbe (siehe DIELEN).
+    dielen.roughness = .39; dielen.metalness = .2;
     // Wie in hausrat.weich streuen Glas und Haube nach oben. Keine zweite Abschwächung.
     deckenbrett.color.multiply(new THREE.Color(0xad856d));
     for (const [m, f] of [[deckenbrett, SAALTON.decke], [dielen, SAALTON.gang]] as const) {
