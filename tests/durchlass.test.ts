@@ -7,6 +7,7 @@ Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost
 const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { baueWehrziel } = await import('../src/world/wehrziel.js'), { baueWehrhuette, raeumeHuette } = await import('../src/world/wehrhuette.js');
 const { treibholz, treibholzSperren } = await import('../src/world/treibholz.js'), { BRUCH, welslager, WELSFELD, leibsperren } = await import('../src/world/welslang.js'), { baueKollision } = await import('../src/spieler/kollision.js'), { driftSchritt } = await import('../src/spieler/wegphysik.js');
 const { anfangsstand, FELDOFFEN, FELDSTROM, FLUTPEGEL, zieheFlutpegel } = await import('../src/world/flutpegel.js'), { durchlassBegehbar, durchlasslast, durchlassstrom, HALT } = await import('../src/world/durchlass.js'), { SCHWIMMEN_AB, SCHWIMMEN_TEMPO, WATEN_TEMPO } = await import('../src/spieler/tempo.js');
+const { hangfest, sturzschub, zieheWasser } = await import('../src/world/wehrsturz.js'), { STEIGUNG_MAX, TAST_WEITE } = await import('../src/spieler/klettern.js'), { trittflaeche } = await import('../src/world/trittflaeche.js');
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8')), region = lies('content/regions/oental.json'), welt = entpackeWelt(lies('public/world/oental.json').welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), plan = feld.staubecken!.plan, W = plan.wehr!, H = W.ziel!.huette!, ort = welslager(feld)!, [X, Y, Z] = ort, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
 const kollision = baueKollision([], welt, feld.breiteMeter, feld.tiefeMeter, undefined, false, [], new Map([[H.gebaeude, baueWehrhuette(feld)!.koerper]]));
@@ -54,4 +55,58 @@ test('Wer sich treiben lässt, kommt frei: durch das Feld ins Tal oder ans Ufer,
 test('Hütte, Fund und Ufer bleiben die ganze Zeit ausserhalb des Sogs', t => {
   t.after(leer); const aus: [number, number] = [0, 0], orte: [string, number, number][] = [['Tür', X + H.vorn - 1.4, H.tuer.z], ['Treppe', X + H.vorn - H.podest.tief - .8, H.tuer.z - 2.6], ['Fund', ...(plan.fund as [number, number])]];
   for (const ab of [28, 40, 60, 90, 130]) { stand(ab); for (const [name, x, z] of orte) { const tief = feld.wasserTiefe(x, z), y = boden(x, z) + Math.max(0, tief - 1.2), zieht = durchlassstrom(x - X, y - Y, z - Z, tief, aus); if (zieht) t.diagnostic(`${name} nach ${ab} s: ${Math.hypot(...aus).toFixed(2)} m/s bei ${tief.toFixed(1)} m`); assert(!zieht || Math.hypot(...aus) < SCHWIMMEN_TEMPO * .6, `${name} nach ${ab} s`); } }
+});
+
+test('D1788: Der Schub schiebt durch keine Sperre, nicht in die Mauer und keinen steilen Hang hinauf', () => {
+  const hoehe = trittflaeche(feld).hoehe, dt = .1, TEMPO = 6.5, [wx] = plan.damm.linie[0]!, richtungen = Array.from({ length: 16 }, (_, i) => [Math.cos(i * Math.PI / 8), Math.sin(i * Math.PI / 8)] as const);
+  /** Wie im Spiel: Wasser ziehen, am Hang halten, Sperren. Liefert die Bahn. */
+  const treibe = (x: number, z: number, [rx, rz]: readonly [number, number], hangschutz = true) => {
+    const zug = { x: rx * TEMPO, z: rz * TEMPO }, bahn: [number, number][] = [[x, z]];
+    for (let i = 0; i < 40; i++) {
+      zieheWasser(zug, 0, [0, 0], [rx * TEMPO, rz * TEMPO], dt);
+      if (hangschutz) hangfest(zug, hoehe, x, z, TAST_WEITE, STEIGUNG_MAX);
+      [x, z] = kollision.schiebeRaus(x + zug.x * dt, z + zug.z * dt, hoehe(x, z), false); bahn.push([x, z]);
+    }
+    return bahn;
+  };
+  // Gezählt wird jeder Schritt bergauf in eine Richtung, in die man nicht gehen könnte (dieselbe Probe wie beim Gehen).
+  const zuHoch = (bahn: [number, number][]) => bahn.slice(1).filter(([c, d], k) => { const [a, b] = bahn[k]!, s = Math.hypot(c - a, d - b); return s > .01 && hoehe(c, d) > hoehe(a, b) + .02 && (hoehe(a + (c - a) / s * TAST_WEITE, b + (d - b) / s * TAST_WEITE) - hoehe(a, b)) / TAST_WEITE > STEIGUNG_MAX; }).length;
+  let haenge = 0, hoechstens = 0, ohne = 0;
+  for (let x = wx! + 1; x <= wx! + 30; x += 1) for (let z = 845; z <= 875; z += 1) for (const r of richtungen) {
+    if ((hoehe(x + r[0] * TAST_WEITE, z + r[1] * TAST_WEITE) - hoehe(x, z)) / TAST_WEITE <= STEIGUNG_MAX) continue;
+    const [fx, fz] = kollision.schiebeRaus(x, z, hoehe(x, z), false); if (Math.hypot(fx - x, fz - z) > 1e-6) continue;
+    haenge++; hoechstens += zuHoch(treibe(x, z, r)); ohne += zuHoch(treibe(x, z, r, false));
+  }
+  console.log(`Schub am steilen Hang: ${haenge} Starts, zu steile Schritte ${hoechstens}, ohne Schutz ${ohne}`);
+  assert(haenge > 20); assert(ohne > 20, 'die Gegenprobe muss steigen'); assert.equal(hoechstens, 0);
+  // Mauer und Pfeiler: von unten dagegen gedrückt, neben den Öffnungen.
+  // Ein Durchbruch ist ein Schritt über die Achse, wo Mauer steht; um das Mauerende herum ist kein Durchbruch.
+  let wand = 0, quer = 0;
+  for (let z = W.nord + .5; z < W.sued; z += .25) {
+    if (W.felder.some(m => Math.abs(z - m) < W.weite / 2 + .5)) continue;
+    const start = kollision.schiebeRaus(wx! + 3, z, hoehe(wx! + 3, z), false), bahn = treibe(start[0], start[1], [-1, 0]); wand++;
+    for (let k = 1; k < bahn.length; k++) { const [a, b] = bahn[k - 1]!, [c, d] = bahn[k]!; if (a < wx! || c >= wx!) continue; const zq = b + (d - b) * (a - wx!) / (a - c); if (zq > W.nord && zq < W.sued && !W.felder.some(m => Math.abs(zq - m) < W.weite / 2)) quer++; }
+  }
+  console.log(`Schub gegen die Mauer: ${wand} Starts, ${quer} Durchbrüche`); assert(wand > 10); assert.equal(quer, 0);
+  // Jede Sperre des Wehrs: aus acht Richtungen mitten darauf, kein Schritt springt über ihren Kern.
+  let durch = 0, starts = 0;
+  for (const [sx, sz, sr] of baueWehrziel(feld)!.sperren) for (let i = 0; i < 16; i += 2) {
+    const r = richtungen[i]!, x0 = sx - r[0] * (sr + 1.2), z0 = sz - r[1] * (sr + 1.2), start = kollision.schiebeRaus(x0, z0, hoehe(x0, z0), false);
+    // Nur wo man stehen kann: Manche Anläufe lägen mitten in der Mauer.
+    if (Math.hypot(start[0] - x0, start[1] - z0) > .01) continue;
+    starts++; const bahn = treibe(x0, z0, r);
+    for (let k = 1; k < bahn.length; k++) { const [a, b] = bahn[k - 1]!, [c, d] = bahn[k]!, lx = c - a, lz = d - b, t = Math.max(0, Math.min(1, ((sx - a) * lx + (sz - b) * lz) / (lx * lx + lz * lz || 1))); if (Math.hypot(a + lx * t - sx, b + lz * t - sz) < sr * .6) durch++; }
+  }
+  console.log(`Schub auf Sperren: ${starts} Anläufe, ${durch} Schritte durch den Kern`); assert(starts > 40); assert.equal(durch, 0);
+});
+
+test('D1788: Wer ohne Strömung steht, rutscht nicht', () => {
+  const hoehe = trittflaeche(feld).hoehe, [wx] = plan.damm.linie[0]!, zug = { x: 0, z: 0 };
+  leer(); assert(durchlassBegehbar());
+  for (let x = wx! + 1; x <= wx! + 30; x += 3) for (let z = 850; z <= 870; z += 2) { const aus: [number, number] = [0, 0]; assert.equal(durchlassstrom(x - X, hoehe(x, z) - Y, z - Z, 1, aus), false); assert.equal(sturzschub(x, z, hoehe(x, z)), null); }
+  for (let i = 0; i < 600; i++) { zieheWasser(zug, 0, [6.21, 0], null, 1 / 60); hangfest(zug, hoehe, wx! + 5, 855, TAST_WEITE, STEIGUNG_MAX); }
+  assert.deepEqual(zug, { x: 0, z: 0 });
+  // Was noch Schwung hat, kommt ganz zum Stehen.
+  zug.x = 3; zug.z = -1; let t = 0; while ((zug.x || zug.z) && t < 30) { zieheWasser(zug, 0, [0, 0], null, 1 / 60); t += 1 / 60; }
+  console.log(`Aus ${Math.hypot(3, -1).toFixed(1)} m/s steht man nach ${t.toFixed(1)} s`); assert(t < 12); assert.deepEqual(zug, { x: 0, z: 0 });
 });

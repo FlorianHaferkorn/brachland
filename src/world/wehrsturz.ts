@@ -70,5 +70,11 @@ export function zieheWasser(zug: { x: number; z: number }, g: number, sog: reado
   // Der quadratische Widerstand läuft nur langsam auf null zu: den Rest nimmt der Stand der Füsse.
   if (!x && !z && Math.hypot(zug.x, zug.z) < .05) zug.x = zug.z = 0;
 }
+/** Wasser drückt niemanden eine Böschung hinauf: Stiege der Boden `weite` Meter voraus in Richtung des Zugs steiler als `grenze`, fällt der Anteil hangauf weg. */
+export function hangfest(zug: { x: number; z: number }, hoehe: (x: number, z: number) => number, x: number, z: number, weite: number, grenze: number): void {
+  const boden = hoehe(x, z), steil = (sx: number, sz: number) => { const s = Math.hypot(sx, sz); return s > 0 && (hoehe(x + sx / s * weite, z + sz / s * weite) - boden) / weite > grenze; };
+  if (!steil(zug.x, zug.z)) return;
+  if (!steil(zug.x, 0)) zug.z = 0; else if (!steil(0, zug.z)) zug.x = 0; else zug.x = zug.z = 0;
+}
 /** Maße für das Wehr im Œntal. `bett` ist das Gelände 1 bis 4 m hinter der Achse, `lang` und `seite` die Fläche des Bilds, `wolken` die Gischt. */
 export const STURZ = { sohle: 3.35, bett: 42.45, gefaelle: .012, breit: 21, rauh: 28, /* Regel der Leitung, 01.01.2027: Der Durchlass wird begehbar, wenn Tiefe mal Tempo unter 1 m²/s fällt, bei 5,4 m Weite also unter 5,4 m³/s. Bis dahin bleibt das Wasser reissend, danach klingt es ab. */ von: 4, voll: 5.9, lang: 66, seite: 14, wolken: 84, /** So viele Meter zieht das Tal je Meter nach Norden. */ zug: .3, /** Nach so vielen Sekunden ist jeder Stamm fort. */ fort: 24 } as const;
