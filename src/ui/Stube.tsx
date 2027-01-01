@@ -33,6 +33,7 @@ import type { Ort, Standhaltung } from '../data/schema.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
 import { ANSICHT, TRESEN, WANDTRESEN, WERKBANK, baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett, legeGestaltAn } from '../spieler/held.js';
 
 const S = PALETTE.stube;
@@ -308,7 +309,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
                 // die kürzere Belichtung fängt die nahen Reflexe am Brenner ab.
                 if (ort.id === 'torfstadel') gl.toneMappingExposure = .16;
               }}
-              dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ antialias: true }}>
+              dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ ...glPruefung(), antialias: true }}>
         <Suspense fallback={null}>
           <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} einblick={einblick} nah={nah} />
           {bewohner && <Personenplatz bewohner={bewohner} personDa={meldung?.personDa}><Bewohner {...bewohner} ort={[0, 0, 0]} drehung={0} fertig={meldung?.personDa} /></Personenplatz>}
@@ -320,7 +321,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
   // D1801: Eigener Nebel, sonst verschwände die Rückwand in 13 m. Alles steht still, ein Bild je Änderung genügt.
   if (wirksameRaumart(ort) === 'saal-lang') return (
     <div style={huelle} data-stubenstufe={stufe}>
-      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : 'demand'} camera={{ fov: 60, near: .05, far: 60 }} gl={{ antialias: true }}
+      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : 'demand'} camera={{ fov: 60, near: .05, far: 60 }} gl={{ ...glPruefung(), antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 8, 40); scene.background = new THREE.Color('#0b0d0c'); }}>
         <Suspense fallback={null}><Saalbild tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} /></Suspense>
         {tor}
@@ -333,7 +334,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
     <div style={huelle} data-stubenstufe={stufe}>
       {/* Die Schattenart ausdrücklich: Bei bloßem `shadows` setzt three.js sie erst im ersten Bild um, und der ganze Vorlauf übersetzt für die falsche (31.12.2026). */}
       <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : ruht ? 'demand' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
-              gl={{ antialias: true }}
+              gl={{ ...glPruefung(), antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); if (!hatEinrichtung(ort.id)) meldung?.raumDa(); }}>
         <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} bewohner={bewohner} personDa={meldung?.personDa} raumDa={meldung?.raumDa} />
         {tor}

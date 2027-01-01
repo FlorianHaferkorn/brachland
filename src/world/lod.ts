@@ -534,6 +534,8 @@ function aufNetz(
   const ux = -feld.breiteMeter / 2, uz = -feld.tiefeMeter / 2;
   const x0 = Math.floor((x - ux) / s) * s + ux, z0 = Math.floor((z - uz) / s) * s + uz;
   const fx = (x - x0) / s, fz = (z - z0) / s;
+  // Genau auf einer Netzecke zählen die beiden anderen mit Gewicht 0 (D1806, die Klippensuche liegt ganz darauf).
+  if (fx === 0 && fz === 0) return f(x0, z0);
   if (fx + fz <= 1) {
     const h = f(x0, z0);
     return h + (f(x0 + s, z0) - h) * fx + (f(x0, z0 + s) - h) * fz;

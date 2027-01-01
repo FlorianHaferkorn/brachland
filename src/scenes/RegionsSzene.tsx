@@ -269,6 +269,7 @@ import { Regenschutz } from '../world/regenschutz.js';
 import { Regenfall } from './Regenfall.js';
 import { tierwasser, type Spiegel } from '../world/tierwasser.js';
 import { ProgrammwacheAmBild } from './Programmwache.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import { PROGRAMMWACHE_AN, programmwache } from '../world/programmwache.js';
 import { GELENKARTEN, Gelenktier, Tiervorlauf, tiervorlauf } from './Gelenktier.js';
 import { baueTragehaltung } from '../spieler/tragehaltung.js';
@@ -8512,7 +8513,7 @@ export function RegionsSzene({
       camera={{ fov: 55, near: 0.2, far: KAMERA_FERN, position: [0, GROESSE.kameraHoehe, GROESSE.kameraAbstand] }}
       // Das Vorschaubild der Spielstände entsteht seit D1806 im selben Bild, gleich nach dem Zeichnen. Den Zeichenpuffer danach
       // aufzuheben kostet womöglich je Bild eine Kopie; `?zeichenpuffer=0` lässt es weg, bis der M1 die Bildzeit gemessen hat.
-      gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance',
+      gl={{ ...glPruefung(), antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance',
         ...(OBERFLAECHE && ORTSPARAMETER.get('zeichenpuffer') !== '0' && { preserveDrawingBuffer: true }) }}
     >
       <Pausenuhr />

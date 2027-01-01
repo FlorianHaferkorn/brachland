@@ -23,6 +23,7 @@ import {
   haarname, bartMoeglich, frisuren, gezeigteFrisur, HAARFARBEN, KLEIDNAMEN, STANDARD_HELD, gestaltPfad, HELD_CLIPS, legeGestaltAn, bereiteSkelett,
   type HeldWahl, type Geschlecht, type Kleid, type Haar,
 } from '../spieler/held.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import { haltungFuer } from '../spieler/koerpermass.js';
 
 function VorschauKamera({ ansicht }: { ansicht: HeldAnsicht }) {
@@ -163,7 +164,7 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
         onPointerUp={() => { ziehen.current = null; }}
         onPointerLeave={() => { ziehen.current = null; }}
       >
-        <Canvas dpr={[1, 2]} shadows gl={{ toneMappingExposure: BELICHTUNG }}>
+        <Canvas dpr={[1, 2]} shadows gl={{ ...glPruefung(), toneMappingExposure: BELICHTUNG }}>
           <VorschauKamera ansicht={ansicht} />
           <color attach="background" args={[OBERFLAECHE ? '#1e2023' : '#202622']} />
           <hemisphereLight args={['#e3e5e3', '#77716a', 1.05]} />
