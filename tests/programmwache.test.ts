@@ -1,5 +1,6 @@
 /** D1067: Neue Netze warten auf ihr Programm und ihre Texturen, Gezeichnetes verschwindet nie wieder. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { ANMELDUNGEN_JE_BILD, FREIGABEN_JE_BILD, Programmwache, WACHE_FRIST_MS, WIEDERHOLT_HOECHSTENS } from '../src/world/programmwache.js';
 
@@ -55,6 +56,14 @@ const zu = netz(new THREE.MeshStandardMaterial()); zu.visible = false; const vor
   for (const o of n) gl.properties.get(o.material).programs.get('a').bereit = true;
   assert.equal(eins(70000), FREIGABEN_JE_BILD); assert.equal(eins(70016), 2 * FREIGABEN_JE_BILD);
   w.bedienbar = false; assert.equal(eins(70032), 5, 'Fenster zu, Ladebild noch da: alles auf einmal'); assert.equal(w.offen, 0); }
+// D1806: Kommt der Nebel erst nach dem Anmelden, ist das Programm ein anderes und wird eigens vorbereitet.
+{ const w = new Programmwache(), sz = new THREE.Scene(), o = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()); sz.add(o);
+  w.blendeAus(gl, sz, kamera, 0); w.blendeEin(); w.blendeAus(gl, sz, kamera, 1); w.blendeEin(); assert.equal(w.angemeldet, 1);
+  sz.fog = new THREE.Fog('#888888', 1, 9); w.blendeAus(gl, sz, kamera, 2); w.blendeEin(); assert.equal(w.angemeldet, 2);
+  w.blendeAus(gl, sz, kamera, 3); w.blendeEin(); assert.equal(w.angemeldet, 2); }
+// D1806: Der Nebel steht vor dem ersten Bild. In `useEffect` käme er danach, und die Wache übersetzte alles doppelt.
+{ const quelle = readFileSync(new URL('../src/scenes/RegionsSzene.tsx', import.meta.url), 'utf8'), stellen = [...quelle.matchAll(/use(Layout)?Effect\(\(\) => \{\s*scene\.fog = new THREE\.Fog\(/g)];
+  assert.equal(stellen.length, 1, 'eine Stelle setzt den Nebel der Welt'); assert.equal(stellen[0]![1], 'Layout', 'Nebel erst nach dem ersten Bild'); }
 // D1109: Liegt die Textur auf der Karte, fragt die Wache nicht nach dem Bild. Ein freigegebenes würde sich dabei neu entpacken.
 { const t = textur(); let gefragt = 0; const daten = t.source.data; gl.initTexture(t);
   Object.defineProperty(t.source, 'data', { configurable: true, get: () => { gefragt++; return daten; } });
