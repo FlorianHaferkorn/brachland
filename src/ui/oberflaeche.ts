@@ -23,9 +23,9 @@ export const WIRTSSTUBE = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('wirtsstube') === '1';
 export const hatEinblick = (id: string | undefined): boolean => WIRTSSTUBE && id === 'dorf-wirt';
 
-/** D1801: Langer Schlafsaal an der Terrasse nach `raum-saal-lang.jpg`. Vorgabe aus, Freigabe durch Flo. */
+/** D1801: Langer Schlafsaal an der Terrasse nach `raum-saal-lang.jpg`. Seit 01.01.2027 Vorgabe (Freigabe Flo, D1849); `?saal=0` zeigt die alte Stube. */
 export const SAAL = typeof location !== 'undefined'
-  && new URLSearchParams(location.search).get('saal') === '1';
+  && new URLSearchParams(location.search).get('saal') !== '0';
 /** Welcher Raum wirklich aufgeht. `innen` am Ort bleibt, wie es ist; den langen Saal gibt es nur mit seinem Schalter. */
 export const wirksameRaumart = <A extends string>(ort: { id: string; innen?: A }, saal = SAAL): A | 'saal-lang' | undefined => saal && ort.id === 'terrasse-saal' && ort.innen ? 'saal-lang' : ort.innen;
 export const hatSaal = (id: string | undefined): boolean => SAAL && id === 'terrasse-saal';

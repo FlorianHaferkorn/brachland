@@ -436,7 +436,7 @@ owns: *.test.ts
 | `auftraege.test.ts` | 28 Tests. Der Fortschritt wird abgeleitet, nicht gezählt — geprüft wird unter anderem, dass `schneehuhn` nicht `schneehuhn-alt` mitzählt |
 | `heilung.test.ts` | 15 Tests (D240, D241 `wildZustand`): unbesiegt oder unvollständig heilt nicht, je eine Komponente verbraucht, Eingabe unverändert, zweimal heilen geht nicht |
 | `stube.test.ts` | 40 Tests (D242): jede Raumart ohne NaN, in ihren Wänden, Anker (Fenster, Glut, Figur, Kamera) am richtigen Ort, fest je Id |
-| `talwandel-reise-einbau.test.ts` | D630 · Kalte Zielwelt, blockierte Sitzung, Talwandel und Heilung auf beiden Seiten der Grenze. |
+| `talwandel-reise-einbau.test.ts` | D1849 · Bett-Rast mit Blende und Schreibabbruch. D630 · Kalte Zielwelt, blockierte Sitzung, Talwandel und Heilung auf beiden Seiten der Grenze. |
 | `fahlmoos-zuwanderung.test.ts` | D639 · Quellbestand, Auftragswert, Rasten, Schreibabbruch und Wiederanlauf. |
 | `zuwandernde-vorkommen.test.ts` | D639 · Zielplätze, verbrauchte und doppelte Tiere, Gelände und Quellen. |
 | `fahlmoos-probenstand.test.ts` | D631 · Belegte Belohnungen, Altsieg, Wiederaufnahme und verbrauchte Kulturen. |
@@ -456,11 +456,11 @@ owns: *.test.ts
 | `stubenbild.test.ts` | D1655, D1620 · Lichtwege, Mondspalt, Torfschichten, Auflagen und Kamera, Modellgröße, örtliches Laden samt Talaufnahme, Abbruch, Freigabe und Ruhe der Außenwelt; alle acht Modelle so gepackt wie im Bau (D1746); Decke über der Unterlage des Feldbetts (D1747). |
 | `einblick.test.ts` | D1782 · Weiter Blick, Heranfahren und Gesprächsfeld: Dauer, Abbruch, einmal je Spieltag, reduzierte Bewegung, Schalter aus. |
 | `wirtsstube.test.ts` | D1782 · Vorgabe aus, unter 80.000 Dreiecken, Tresen auf Griffhöhe, Fensterlicht und Blick frei, Kameras im Raum bei 4:3 bis 21:9, Platz für den Gegenstand des Wirts. |
-| `saalgang.test.ts` | D1832 · Vorgabe aus, Hindernisse decken die gebauten Möbel, kein Durchdringen, Gleiten, Tempo 1,6 m/s, Kamera, Messweg, nur Gehtasten gehen durch die Ortstasten, nichts bleibt gedrückt, ohne three.js. |
+| `saalgang.test.ts` | D1832, D1849 · Kopffreiheit, Direktlicht, Rückwurf, zehn Flächen der M1-Tafel und Jackengrenzfälle, Vorlauf, Bettweg und Rasttaste, Vorgabe aus, Hindernisse decken die gebauten Möbel, kein Durchdringen, Gleiten, Tempo 1,6 m/s, Kamera, Messweg, nur Gehtasten gehen durch die Ortstasten, nichts bleibt gedrückt, ohne three.js. |
 | `saal.test.ts` | D1801 · Vorgabe aus, unter 80.000 Dreiecken mit allen Instanzen, zwanzig Betten und genau ein freies, Gang und Abstände, eine Flamme mit Schatten, Fenster und Rückwand im Bild bei 16:10 bis 21:9, Dateiliste, `public/stuben` höchstens 8 MB. |
 | `portraet.test.ts` | D1801 · Spielerporträt im Ortsfenster: rechtzeitig, nach mehr als 4 s, Notfall nach 15 s, nach dem Schließen nichts, Fläche in Endgröße. |
 | `stubenstart.test.ts` | D1729 · Vorgabe aus, Reihenfolge Raum, Person, Programme, Frist, Abbruch, Schattenwerfer je Sorte, Dateivorrat und gleiche Dateiliste wie der Raum. |
-| `hausrat.test.ts` | D1762 · Stammstücke und Merkmale: gleicher Startwert gleiches Stück, Decken sinken nie unter die Auflage, der Zufall des Raums bleibt, Rucksack und Tasse mit Teilen an oder ab, kein Raum baut Hausrat selbst nach. |
+| `hausrat.test.ts` | D1762, D1849 · Buch, Brot, Suppe und Falten der geladenen Bettdecken. Stammstücke und Merkmale: gleicher Startwert gleiches Stück, Decken sinken nie unter die Auflage, der Zufall des Raums bleibt, Rucksack und Tasse mit Teilen an oder ab, kein Raum baut Hausrat selbst nach. |
 | `stubeneinrichtung.test.ts` | D1745, D1762 · Vorgabe aus, alles innerhalb des Raums, Person von der Tür aus frei zu sehen und ihr Platz leer, Eingang frei, Schuppen am Nordufer mit Spind zu und offen, Dreiecke begrenzt, nur vorhandene Modelle, Freigabe. |
 | `wanderkarte.test.ts` | D1609–D1620 · Ausschnitt, Maßstab, Wald- und Lichtungsgrenzen, Bachanschlüsse, Standort, Schummerung, Farbkontrast, Verlauf des Schleiers, Wegspur, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
 | `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. D1806: Speichern wartet nie auf das Vorschaubild, auch nicht beim Schließen; kein Bild aus einer anderen Region oder einem anderen Stand. |

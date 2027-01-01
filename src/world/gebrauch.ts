@@ -248,8 +248,10 @@ const ARTEN: Record<Alterart, string> = {
   aNeig = .04 * (zug.rg - .5) + .07 * (fein.rg - .5);
   #else
   vec2 fa = vFaser * vec2(1.3, 1.6); vec4 zug = texture2D(uRausch, vec2(fa.x * 2.7, fa.y * .16));
+  #ifndef GEPFLEGT
   float grau = dot(diffuseColor.rgb, vec3(.3, .55, .15));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grau) * vec3(1.02, 1., .92), .38 + .34 * smoothstep(.3, .8, aG.a));
+  #endif
   diffuseColor.rgb *= .62 + .5 * aWolke + .2 * zug.b;
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + .02, .6 * aKante);
   // Oben geschützt und warm, darunter ausgegraut; die Grenze läuft je Brett in einer eigenen Zunge aus. Innen schwächer als draußen.

@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { liege, mantel, mitSaat, rucksack, scheitholz, tasse, wolldecke } from '../src/world/hausrat.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { streicheGlatt } from '../src/world/saal.js';
+import { brotlaib, buecher, emailschale, liege, mantel, mitSaat, rucksack, scheitholz, tasse, wolldecke } from '../src/world/hausrat.js';
 import { Stubenbau } from '../src/world/stubenbau.js';
 
 const baue = (tu: (b: Stubenbau) => void) => { const b = new Stubenbau(7); tu(b); b.gruppe.updateMatrixWorld(true); return b; };
@@ -54,4 +57,40 @@ test('Kein Raum baut Hausrat selbst nach, weder als Funktion noch aus rohen Kör
   const raeume = quelle.slice(quelle.indexOf('export const RAEUME'), quelle.indexOf('const ZUSTAND'));
   const roh = raeume.split(/;|\{ (?=b\.)|\) (?=b\.)/).filter(x => /(?<!\w)b\.(walze|kasten|teil)\(|(?<!\w)(bogen|bahn|huelle)\(b/.test(x) && !HAUS.some(h => x.includes(h)));
   assert.deepEqual(roh, []);
+});
+
+test('D1849: Schnitt zwischen Deckeln, Kruste außen, Suppe waagerecht unter dem Löffelstiel', () => {
+  const b = baue(b => buecher(b, 0, 0, 0, [0x49352c], 0, true));
+  const grenzen = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o, true);
+  const deckel = b.gruppe.children.filter(o => o.name === 'Buchdeckel').map(grenzen);
+  const papier = grenzen(b.gruppe.getObjectByName('Papierschnitt')!);
+  assert.equal(deckel.length, 2);
+  assert.ok(Math.abs(deckel[0]!.max.y - papier.min.y) < 1e-6 && Math.abs(deckel[1]!.min.y - papier.max.y) < 1e-6);
+  const brot = baue(b => brotlaib(b, 0, 0, 0, 0, true, true));
+  const laib = brot.gruppe.getObjectByName('Brotlaib') as THREE.Mesh;
+  assert.ok(Math.abs(grenzen(laib).min.y - .018) < 1e-6);
+  const { position, normal } = laib.geometry.attributes;
+  for (let i = 0; i < position!.count; i++) if (position!.getY(i) > .085) assert.ok(normal!.getY(i) > 0);
+  const schale = baue(b => emailschale(b, 0, 0, 0, -.7, 1, true));
+  const suppe = grenzen(schale.gruppe.getObjectByName('Suppe')!), stiel = grenzen(schale.gruppe.getObjectByName('Löffelstiel')!);
+  assert.ok(suppe.max.y - suppe.min.y < 1e-6 && stiel.min.y < suppe.min.y && stiel.max.y > .054);
+});
+
+test('D1849: Fransen über den Dielen, flache Falten am Fußende aller vorhandenen Fallmodelle', async () => {
+  const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  for (const art of ['hang', 'wirr', 'mittel', 'fern', 'fern-b']) {
+    const daten = readFileSync(`public/stuben/tuch/decke-${art}.glb`);
+    const { scene } = await lader.parseAsync(Uint8Array.from(daten).buffer, '');
+    streicheGlatt(scene);
+    const v = new THREE.Vector3();
+    scene.traverse(o => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+        assert.ok(v.y > 0, art);
+        if (v.x > -.32) assert.ok(v.y < .54, art);
+      }
+    });
+  }
 });
