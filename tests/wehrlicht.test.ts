@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { baueWehrlicht, daempfeGischt, wehrwerte, WEHRLICHT } from '../src/world/wehrlicht.js';
 import { SPIEGELHIMMEL } from '../src/world/regenlicht.js';
-import { setzeWehrsonne, WEHRSONNE } from '../src/world/wehrstimmung.js';
+import { setzeWehrsonne, setzeWehrstimmung, STIMMUNGSORT, WEHRSONNE, WEHRSTIMMUNG } from '../src/world/wehrstimmung.js';
+import { sonnenbahn } from '../src/world/sonnenlauf.js';
+import { TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
 
 const stand = (halb: THREE.HemisphereLight, nebel: THREE.Fog, fern: THREE.ShaderMaterial['uniforms']) =>
   [halb.intensity, ...halb.color.toArray(), ...halb.groundColor.toArray(), ...nebel.color.toArray(), ...fern.uFernDunst!.value.toArray(), ...fern.uFernUmfeld!.value.toArray(), ...SPIEGELHIMMEL.zenit.toArray(), ...SPIEGELHIMMEL.horizont.toArray()];
@@ -33,6 +35,29 @@ test('Tiefe Sonne: Halbkugel und Himmel steigen zwischen 20° und 6° weich auf 
   assert.deepEqual(wehrwerte(-3), wehrwerte(6));
   const mitte = wehrwerte(13);
   assert.ok(Math.abs(mitte.halb - (WEHRLICHT.halb + 5) / 2) < 1e-9 && Math.abs(mitte.himmel - (.65 + .95) / 2) < 1e-9, JSON.stringify(mitte));
+});
+
+test('Von 06:00 bis 14:24 springt kein Faktor: je Spielsekunde halb und himmel höchstens 1,5 %, der Spalt höchstens 7 Punkte', () => {
+  let vorher: number[] | undefined; const groesste = [0, 0, 0];
+  for (let s = .25 * TAG_SEKUNDEN; s <= .60 * TAG_SEKUNDEN; s++) {
+    const bahn = sonnenbahn(s / TAG_SEKUNDEN), { halb, himmel } = wehrwerte(bahn.hoehe); setzeWehrsonne(bahn, himmel);
+    const jetzt = [halb, himmel, WEHRSONNE[2]!];
+    if (vorher) jetzt.forEach((v, i) => { groesste[i] = Math.max(groesste[i]!, i === 2 ? Math.abs(v - vorher![i]!) : Math.abs(v / vorher![i]! - 1)); });
+    vorher = jetzt;
+  }
+  assert.ok(groesste[0]! > 0 && groesste[0]! <= .015 && groesste[1]! <= .015 && groesste[2]! <= .07, groesste.join(' '));
+});
+
+test('Beim Hineinrennen bei tiefer Sonne wächst das Halbkugellicht je Bild um höchstens 2 %', () => {
+  const { halb } = wehrwerte(sonnenbahn(.305).hoehe), { x, z, ende } = STIMMUNGSORT;
+  let vorher: number | undefined, groesste = 0;
+  for (let d = ende + 30; d >= STIMMUNGSORT.voll - 15; d -= 6.2 / 60) {
+    setzeWehrstimmung(x + d, z, 1);
+    const staerke = 1 + (halb - 1) * WEHRSTIMMUNG[0]!;
+    if (vorher !== undefined) groesste = Math.max(groesste, Math.abs(staerke / vorher - 1));
+    vorher = staerke;
+  }
+  assert.ok(groesste > 0 && groesste <= .02, String(groesste));
 });
 
 test('Der warme Spalt: zur Sonne hin, voll bis 6° Höhe, weg ab 14° und nach der Dämmerung', () => {
