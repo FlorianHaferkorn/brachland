@@ -3,8 +3,11 @@
   "region": "oental",
   "geber": "dorf-schmied",
   "titel": "Der Kern im Stau",
-  "text": "Mein Vater hat einen gekannt, der hat auch so was am Arm gehabt. Der hat sich immer ein Glas mit Draht drin hingehalten. Das Vieh im Stauwehr soll auch eins haben, in der Brust. Wenn es liegt, bringen Sie mir das, aber in einem Stück. Dann gieße ich es in Harz, und Sie können es hinhalten.",
+  "text": "Mein Vater hat einen gekannt, der hatte auch so eine Klammer. Der hat sich immer ein Glas mit Draht drin an den Arm gehalten, dann ist es ihm besser gegangen. Der Flussvater soll auch so ein Glas haben, in der Brust. Bringen Sie es mir in einem Stück, dann gieße ich es in Harz.",
   "ziel": { "art": "regent", "regent": "flussvater" },
   "belohnung": { "harzverband": 2 },
-  "vorher": "harz-fuer-die-esse"
+  "vorher": "harz-fuer-die-esse",
+  "questsprache": {
+    "text": "Mein Vater hat einen gekannt, der hat sich ein Glas mit Draht drin an den Arm gehalten. Der Flussvater am Wehr soll so eins in der Brust haben. Wenn Sie ihn direkt reinigen, lassen Sie’s drin. Sonst bringen Sie’s mir ganz, dann gieß ich’s in Harz."
+  }
 }

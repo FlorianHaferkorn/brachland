@@ -63,5 +63,12 @@
       "blick": -139,
       "text": "Die elf Steine liegen alle mit der nassen Seite nach oben. „Sie waren überall“, sagt sie, „das hätte nicht sein müssen.“ Danach zählt sie weiter, und Sie stehen halt daneben."
     }
-  ]
+  ],
+  "questsprache": {
+    "stationen": {
+      "2": {
+        "text": "Sie hält sich ein Ei ans Ohr und legt es wieder hin. Von innen klopft es. „Da hilft man jetzt nicht“, sagt sie. Dann schaut sie auf Ihren Arm."
+      }
+    }
+  }
 }

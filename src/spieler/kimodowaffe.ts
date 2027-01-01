@@ -311,6 +311,8 @@ const neueGriffpose = ():Griffpose=>({ lage:new Float64Array(36), ort:new Float6
  * Die Clipträgheit arbeitet davor. Bei zu großem Restschritt nur so
  * weit auf den Drehbögen gehen, wie die Kette in dt schafft. Die Längen
  * der Glieder bleiben gleich. Die Gruppe darf sich dabei weiterdrehen. */
+/** Dauer der Blende in den Axthieb. Am Ende des Vorlaufs müssen Körper und Axt auf der Bahn der Aufnahme sein. */
+export const axtblende = (vorlauf:number) => Math.min(vorlauf,w.wechselAxt);
 export class Kimodowechsel {
   private readonly glieder;
   private readonly schuhe;
@@ -397,13 +399,13 @@ export class Kimodowechsel {
     arm.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(achse.applyQuaternion(eltern),winkel));
   }
 
-  schritt(dt:number, art:Bewegungsart, waffe:WaffenArt|undefined, aktiv:boolean, bremst=false, laufsprung=false, holz=false,
-    objekt?:T.Object3D) {
+  schritt(dt:number, art:Bewegungsart, waffe:WaffenArt|undefined, aktiv:boolean, bremst=false, laufsprung=false, holz:number|false=false,
+    objekt?:T.Object3D, anschluss=false, halte?:()=>void) {
     const von = this.art;
     // Auch aus Schritt und Rolle. Dort übernimmt der Ausweichanschluss
     // Becken und Beine, die Arme führt nur diese Blende.
-    const grenzfall = !!objekt && this.vorher===waffe && holz!==this.holz && art!=='rolle';
-    this.holz = holz;
+    const grenzfall = !!objekt && this.vorher===waffe && !!holz!==this.holz && art!=='rolle';
+    this.holz = !!holz;
     const wechsel = grenzfall || this.vorher!==waffe || von!==art && (von==='block' || art==='block'
       || art==='hieb' || von==='hieb' || von==='hut' || art==='hut');
     if (art==='luft') this.gelandet = true;
@@ -434,7 +436,7 @@ export class Kimodowechsel {
       if (uebergabe) {
         this.versatz.laeuft = false;
         this.lies(this.griffziel,objekt);
-        starteUebergang(this.griffweg,this.gezeigt.lage,this.gezeigtVor.lage,this.griffziel.lage,this.dt,holz ? w.wechsel : w.auslauf,
+        starteUebergang(this.griffweg,this.gezeigt.lage,this.gezeigtVor.lage,this.griffziel.lage,this.dt,holz || w.auslauf,
           this.gezeigt.ort,this.gezeigtVor.ort,this.griffziel.ort);
         // Auch die Weggrenze zählt ab der gezeigten Hand.
         for (const a of this.griffarme) { a.g.alt.copy(a.lage); a.g.punkt.copy(a.ort); }
@@ -450,12 +452,12 @@ export class Kimodowechsel {
           objekt.position.fromArray(this.griffziel.ort,24);
           // Die linke Hand greift am rechten Unterarm vorbei zum Stiel.
           // Bis zur Mitte der Blende etwas ausweichen, am Ende null.
-          if (holz) this.weiche(w.weichGrad*GRAD*Math.sin(Math.PI*Math.min(1,this.griffweg.zeit/w.wechsel))**2);
+          if (holz) this.weiche(w.weichGrad*GRAD*Math.sin(Math.PI*Math.min(1,this.griffweg.zeit/holz))**2);
         }
       } else if (wechsel || this.versatz.laeuft) {
         this.arme.forEach((g,i)=>g.soll.toArray(this.ziel,4*i));
         if (wechsel) starteUebergang(this.versatz,this.zuletzt,this.davor,this.ziel,this.dt,
-          holz ? w.wechsel : art==='hieb' ? FIGUR.uebergang.hutHieb : von==='hieb' ? w.auslauf : w.wechsel);
+          holz ? holz : art==='hieb' ? FIGUR.uebergang.hutHieb : von==='hieb' ? w.auslauf : w.wechsel);
         if (wendeAn(this.versatz,this.ziel,dt)) {
           this.korrigiert = true;
           this.arme.forEach((g,i)=>g.b.quaternion.fromArray(this.ziel,4*i));
@@ -495,7 +497,10 @@ export class Kimodowechsel {
         }
         return Math.sqrt(max);
       };
-      let weg = sprung();
+      // Am Holzschlag aus dem Ausweichen ersetzt der Anschluss Becken,
+      // Rumpf und Beine erst danach und begrenzt dort selbst die Wege.
+      // Der Sprung der Rohpose würde hier nur die Arme anhalten.
+      let weg = anschluss && holz ? 0 : sprung();
       if (weg>grenze) {
         this.korrigiert = true;
         // Auch am Ende der Blende erst lösen, wenn die nächste Pose
@@ -529,6 +534,8 @@ export class Kimodowechsel {
           }
           if(a<1) for(const g of bein) g.b.quaternion.slerpQuaternions(g.alt,g.zwischen,a);
         }
+        // Ein Fuß, der im Axthieb steht, bleibt auch unter dem gebremsten Becken stehen.
+        if (holz) halte?.();
       }
       // Eine Kugelinterpolation zwischen zwei zulässigen Fußlagen
       // kann die Grenze der Auswärtsdrehung kurz unterschreiten.

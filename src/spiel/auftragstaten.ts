@@ -16,8 +16,9 @@ import { mitAufnahmen } from './aufnahmebruecke.js';
 import { fahlmoosAuftragstaten } from './fahlmoos-heilweg.js';
 import { wildZustand } from './heilung.js';
 import { oentalAuftragstaten } from './oental-wegtext.js';
+import { satzfassung } from './saetze.js';
 
-const REGENT_DER_REGION = new Map([brutmutter, flussvater, werksleib].map(r => [r.region, r]));
+const REGENT_DER_REGION = new Map([satzfassung('content/regenten/brutmutter.json', brutmutter), satzfassung('content/regenten/flussvater.json', flussvater), satzfassung('content/regenten/werksleib.json', werksleib)].map(r => [r.region, r]));
 
 /** Die Taten selbst, um Altstände ergänzt. Hieran hängen Fähigkeiten wie der Gleiter, nicht an der Auftragssicht darunter. */
 export function tatenAus(region: string, stand: Partial<Taten>): Taten {
@@ -25,6 +26,7 @@ export function tatenAus(region: string, stand: Partial<Taten>): Taten {
   return fahlmoosAuftragstaten(region, {
     besiegt: stand.besiegt ?? [], gefangen: stand.gefangen ?? [], gereinigt: stand.gereinigt ?? [],
     ...(stand.vertrieben?.length ? { vertrieben: stand.vertrieben } : {}),
+    ...(stand.erloest?.length ? { erloest: stand.erloest } : {}),
     fragmente: stand.fragmente ?? [], regenten: stand.regenten ?? [], geheilt: stand.geheilt ?? [],
     ...(regent && stand.geheilt?.includes(regent.id) ? { alleRein: true as const } : {}),
   });

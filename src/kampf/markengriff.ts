@@ -19,6 +19,7 @@ import {
   KOMBO_AB, istBefallen, kannReinigen, loeseReinigen, puffere, randAbstand, reinigungsLadung, setzeReinigenAn,
   type Kampfwelt, type Kaempfer,
 } from './echtzeit.js';
+import { textfassung } from '../spiel/saetze.js';
 
 /** Was ein Druck auf „Reinigen“ bewirkt hat. `begonnen` ist der einzige Erfolg. */
 export type GriffAntwort =
@@ -44,17 +45,17 @@ export type GriffAntwort =
 
 /** Kurze Meldung für die Kampfanzeige — dieselbe Sprache wie „ausgewichen“, „Haltung gebrochen“. */
 export const GRIFF_MELDUNG: Record<GriffAntwort, string> = {
-  begonnen: 'Griff',
+  begonnen: textfassung('Griff'),
   'keine-marke': '',
-  'nichts-befallen': 'nichts zu reinigen',
-  mensch: 'die Marke greift nicht bei Menschen',
-  wirtTot: 'Der Wirt ist tot. Die Marke findet nur noch das Geflecht.',
-  verhaertet: 'verhärtet — ohne Reinkultur greift sie nicht',
-  leer: 'Marke leer — rasten',
-  'nicht-wund': 'erst niederringen',
-  'zu-weit': 'zu weit — heran',
-  beschaeftigt: 'erst ausschwingen',
-  'kein-fenster': 'auf die Lücke warten',
+  'nichts-befallen': textfassung('nichts zu reinigen'),
+  mensch: textfassung('die Marke greift nicht bei Menschen'),
+  wirtTot: textfassung('Der Wirt ist tot. Die Marke findet nur noch das Geflecht.'),
+  verhaertet: textfassung('verhärtet — ohne Reinkultur greift sie nicht'),
+  leer: textfassung('Marke leer — rasten'),
+  'nicht-wund': textfassung('erst niederringen'),
+  'zu-weit': textfassung('zu weit — heran'),
+  beschaeftigt: textfassung('erst ausschwingen'),
+  'kein-fenster': textfassung('auf die Lücke warten'),
 };
 
 /**

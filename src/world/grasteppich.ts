@@ -34,15 +34,19 @@ import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenber
 import { gesperrt, wiesenanteil } from './bauwerke.js';
 import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
-import { naechsteKrone, type BaumRaster } from './streukarten.js';
+import { kronenlicht, naechsteKrone, type BaumRaster } from './streukarten.js';
 import { hofwuchs } from './wirtshof.js';
 import { torfboden, torfwuchs } from './torfstadel.js';
 import { WIESE_UNVERAENDERT, WINDRICHTUNG, wuchszug } from './bergwiese.js';
 import { DORFWIESE_AN, DORFWIESEN_RAND_GLSL, HOFNARBE_GLSL, RASENWECHSEL, blockanteil, dorfhalm, dorfsaum, dorfwiesenAnteil, dorfwiesenzug, hofflaeche, lagergras } from './dorfwiese.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
+import wildplan from '../../content/wildwuchs.json';
+import { altgras } from './ortsgehoelz.js';
+import { graslicht } from './wildwuchs.js';
 import { grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
-import { ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { ORTSWIESE } from './milbingerlicht.js';
+import { FOERSTERVORLAGE_AN, ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { dorfatlas, wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -896,6 +900,11 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
     reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[ 0 ].color * 0.55 * pow(gegen, 3.0) * vHalmY;
   }
 #endif` : '#include <lights_fragment_end>');
+    if (FOERSTERVORLAGE_AN) {
+      shader.uniforms.uOrtswiese = ORTSWIESE;
+      shader.fragmentShader = 'uniform vec3 uOrtswiese;\n' + shader.fragmentShader
+        .replace('#include <lights_physical_fragment>', 'diffuseColor.rgb *= uOrtswiese;\n#include <lights_physical_fragment>');
+    }
   };
   material.customProgramCacheKey = () => `brachland-grasteppich-v5-${WEHRUFER_AN ? 'wehrufer-' : ''}${uferProbe ? 'uferhalme' + uferModus + '-' : ''}${wiesenbild ? 'wiesenbild' + wiesenmodus + '-' : ''}${randProbe ? 'randprobe-' : ''}${feld.trittweg ? 'tritt' + feld.trittweg.anzahl : ''}-${halb}-${innen}-${texel}-${strukturAn ? 'struktur' : 'standard'}${echt ? '-echt' : ''}${viel ? '-viel' : ''}${foto ? '-fein' : ''}${PINSEL_AN ? '-pinsel' : ''}${HOF_GRAS_AN ? '-hofgras-raster' : ''}${sparsam ? '-teppichspar' : ''}${halmfenster ? '-fenster' : ''}${grasfensterweit ? '-wuchsgrenze' : ''}${strassenmaske ? '-strassenmaske' : ''}${wiesenbereich ? (nurWiesenbereich ? '-wiesenbereich' : '-wiesenumfeld') : ''}`;
   if (talsaum || moorsaum || moorhalme || wegsohle) {
@@ -1422,6 +1431,19 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
         // Negative Werte enthalten Sperren oder die 24 Bits der Ufermaske.
         if (hf > 0) hf *= rand <= kiessaum ? 0 : .42 + .58 * wiese;
       }
+      if (d > 0 && kronen?.wechsel) {
+        const licht=graslicht(kronenlicht(kronen,x,z));
+        d *= licht;
+        if (kronen.wechsel(x,z)) { d *= wildplan.bewuchs.wechselDichte; wuchshoehe *= wildplan.bewuchs.wechselHoehe; }
+        else if (licht>0 && hf>0 && !torf && !imHof && !rain && !uferprofil && (!saum || saum.rand>0)
+          && (biom==='siedlung'||biom==='ruine'||biom==='wiese') && kronen.hauswiese?.(x,z)) {
+          const hoehe=altgras(x,z,licht);
+          wuchshoehe=Math.max(wuchshoehe,hoehe);
+          // Vorjährige Halme bleiben örtlich stehen. Bodenfeuchte und
+          // Niedertreten haben Vorrang. Kein zusätzliches Halmgitter.
+          trocken=Math.max(trocken,hoehe*(1-nass));
+        }
+      }
       // D1721. Im Kies und am Tritt bleibt nur der gezielt gesetzte Hausbewuchs.
       if (feld.haussaum?.(x,z)) { d = 0; wuchshoehe = 0; if (hf > 0) hf = 0; }
       datenNeu[k] = uferprofil && (uferprofil.gewicht || uferprofil.abtrag) ? hoeheAufFlaeche(feld,x,z) : h;
@@ -1435,7 +1457,16 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
     }
   }
 
+  let warteAufSaat=kronen?.saatBereit===false;
   function ziehNach(mx: number, mz: number, frist = Infinity): boolean {
+    // Nach der ersten Saat unter den neuen Kronen auch bei stillstehender
+    // Figur nachziehen. Das alte Feld bleibt bis zum Tausch sichtbar.
+    if(warteAufSaat && kronen?.saatBereit) {
+      warteAufSaat=false;
+      letzte.set(NaN,NaN);
+      lauf.zeile=-1;
+      hatVorderfeld=false;
+    }
     uniforms.uMitte.value.set(mx, mz);
     if (ringtest) pruefeRing(mx, mz);
     // Vor Verbrauch des Puffers den Rest im selben Bild abschließen.

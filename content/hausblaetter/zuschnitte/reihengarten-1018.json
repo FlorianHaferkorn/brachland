@@ -1,0 +1,27 @@
+{
+  "quelle": "D1721. reihe-gross1-paar.jpg unten, Haus x 394–800, EG-Bänke um y 1202, Sockel um y 1255. Schwankende Oberkante und seitliche Ausläufer der Sträucher in Bildpixeln, Tiefenstaffel aus Überlappungen wie Hauswald392. siedlung-1.png rechts vor den Fenstern, vorn am Boden. Verteilung an der freien Flanke und Baumgruppen aus siedlungsrand.py, ohne Nachbarhäuser oder Straße zu überbauen. Runde 2, siedlung-1.png links seitlicher Birkenstamm, nach siedlungsrand.py rechts in der Lücke. Brusthöhendurchmesser aus Vorgabe 12–25 cm, 22 cm als Modellmaß für die Wuchshöhe zwischen Jungbuche und Moorbirke. Vorgabe 25 m bis Fernkarte. D747 Nesseln an den vorderen Stöcken, D366 Brombeere in der Streu, Höhenvorgabe Flo für brombeere-jung (content/massstab.json), Farnorte aus siedlungsrand.saum. Höhere Spitzen nach siedlung-1.png rechts vor dem EG links. Spreite und Gliedlänge aus tools/efeukarten.py (D358, BRACHLAND, CC0). Keine örtliche Vermessung.",
+  "bezug": "Front und Flanke je Bild-x, Tiefenstufe in halben Fensterbreiten und Pflanzenhöhe über dem Sockel in px. Flanke ab der freien Ecke rückwärts. Bäume und Grenzen der dichten Bodenlagen in Hausmetern aus siedlungsrand.py (x,−y). Deckflächen an den Rändern der dortigen Strauch- und Farngruppen. 3 cm Wurzeleinbindung wie D747.",
+  "frontPx": [394,602,800],
+  "bankPx": 53,
+  "einbindungM": 0.03,
+  "birkeBhdM": 0.22, "fernM": 25, "nesselM": [0.6,0.9], "brombeereM": [0.3,0.6],
+  "farn": [[1.6,7.35],[5.45,7.1],[7.7,5.9],[7.8,1.7],[8.5,-3],[10,7],[6.1,12],[1,12.8]],
+  "birke": [[8,9],[10,-7],[9,-14],[5,-13],[0,-14]],
+  "buche": [[11,-4],[13,-1],[12,-6],[10,7],[12,4],[12,9],[11,6]],
+  "front": [
+    [405,1,64],[430,1.7,40],[480,1.3,59],[515,1,44],[548,1.8,36],[463,2.4,39],
+    [414,3.8,31],[493,3.4,32],[432,5.8,39],
+    [665,1,42],[695,1.5,56],[735,1,46],[773,1.8,61],[808,1,54],[857,2.1,63],
+    [720,2.6,35],[777,3.4,45],[828,3,39],[879,4.2,51],[934,2.5,62],[990,1.4,47],
+    [1030,4.5,51],[779,5,36],[943,6.6,52],[869,7.6,43],[986,8.5,57],[1110,5,55]
+  ],
+  "flanke": [[850,0,66],[865,2,57],[901,3,76],[948,2,53],[885,6,47],[844,7,48],[920,8,66],[965,10,57],[899,12,79],[875,15,51],[1030,14,63],[1008,17,70]],
+  "gliedM": 0.03,
+  "spreite": [[0,-0.44],[-0.32,-0.38],[-0.45,-0.15],[-0.56,0.13],[-0.24,0.16],[0,0.68],[0.23,0.18],[0.55,0.20],[0.43,-0.15],[0.29,-0.40]],
+  "decke": [
+    [[0.08,6.18],[1.95,6.18],[2,6.7],[1.6,7.35],[0.67,7.55],[0.15,7.2]],
+    [[4.36,6.18],[6.51,6.18],[7.2,6.8],[6.51,7.65],[5.45,7.1],[4.36,7.17]],
+    [[6.51,5.9],[6.8,2],[7.2,2],[7.8,4],[7.63,4.75],[7.7,5.9]]
+  ],
+  "streu": [[0.7,10.65],[2,12],[4.36,7.17],[5.25,8.25],[7,9],[8,11.5],[8.35,-1.4],[7.2,-2]]
+}

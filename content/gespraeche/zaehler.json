@@ -206,27 +206,27 @@
         {
           "zeilen": [
             {
-              "tut": "Er sitzt über dem Stau und legt Kiesel in eine Reihe, einen für jedes Tier, das heute sauber war. Es sind nicht viele."
+              "tut": "Er sitzt über dem Stau und legt Kiesel in eine Reihe, einen für jedes gesunde Tier, das heute zum Trinken da war. Es sind nicht viele."
             },
             {
-              "sagt": "Der da unten reinigt nur."
+              "sagt": "Der da unten war einmal ein ganz normaler Fisch."
             },
             {
               "tut": "Er schaut nicht auf."
             },
             {
-              "sagt": "Zählen Sie lieber nach, bevor Sie was machen."
+              "sagt": "Lesen Sie die Liste neben der Tür am Wehr, bevor Sie zu ihm gehen."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Was soll ich zählen?“",
+          "text": "„Was steht auf der Liste?“",
           "nach": "s1-was"
         },
         {
-          "text": "„Der da unten setzt das ganze Tal unter Wasser.“",
+          "text": "„Der da unten setzt alles hinter dem Wehr unter Wasser.“",
           "nach": "s1-tal"
         },
         {
@@ -240,7 +240,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Für die sauberen. Für die anderen hätte ich gar nicht so viele herauftragen können."
+              "sagt": "Für die gesunden Tiere. Von den kranken gibt es viel mehr, für die reichen mir die Steine nicht."
             },
             {
               "sagt": "Jetzt weiß ich nicht mehr, ob ich die Ente schon hab."
@@ -254,7 +254,7 @@
           "nach": "s1-helfen"
         },
         {
-          "text": "„Und was soll ich zählen?“",
+          "text": "„Und was steht auf der Liste?“",
           "nach": "s1-was"
         }
       ]
@@ -275,18 +275,18 @@
         {
           "zeilen": [
             {
-              "sagt": "Was zum Trinken herkommt. Eine Stunde langt. Dann sehen Sie schon, wie viele krank herkommen und wie viele danach gesund sind."
+              "sagt": "Alle Fische aus dem Stausee. Früher waren es Tausende, jetzt ist es noch einer. Und der wiegt so viel wie vorher alle zusammen."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Der macht die Tiere gesund?“",
+          "text": "„Wie kann ein Fisch so schwer werden?“",
           "nach": "s1-gesund"
         },
         {
-          "text": "„Eine Stunde habe ich nicht.“",
+          "text": "„Kommen hier noch Tiere her?“",
           "nach": "s1-stunde"
         }
       ]
@@ -296,7 +296,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann eine halbe. Der Fuchs müsste gleich da sein."
+              "sagt": "Ein paar, zum Trinken. Der Fuchs müsste gleich da sein."
             }
           ]
         }
@@ -307,17 +307,17 @@
         {
           "zeilen": [
             {
-              "sagt": "Das Wasser. Der hält es so lange fest, bis es wieder zum Trinken ist."
+              "sagt": "Das macht der Pilz von VERIDIA. Er sollte das Gift aus dem Wasser holen, und sauber ist es ja wirklich geworden."
             },
             {
-              "sagt": "Dass da drunter ein Dorf ist, hat ihm halt keiner gesagt."
+              "sagt": "Dass er danach in den Fischen weiterwächst, hat uns keiner gesagt."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Den Leuten oben hilft das nichts.“",
+          "text": "„Und das Dorf steht deswegen unter Wasser.“",
           "nach": "s1-tal"
         },
         {
@@ -342,7 +342,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Das weiß ich. Ich bin ja von da oben."
+              "sagt": "Ja, das stimmt. Ich komme ja selber von der Terrasse."
             }
           ]
         }
@@ -574,10 +574,10 @@
               "tut": "Er steht bis zu den Knien im Becken und zählt, was sich bewegt."
             },
             {
-              "sagt": "Hier unten ist es schon weiter als oben."
+              "sagt": "Hier verwandelt der Pilz die Tiere schneller als oben."
             },
             {
-              "sagt": "Was Sie auf dem Grund finden, das ist nicht für die Terrasse. Das gehört zu dem, was noch fertig werden muss."
+              "sagt": "Fassen Sie da unten nichts an, was noch wächst."
             }
           ]
         }
@@ -588,7 +588,7 @@
           "nach": "s2-kalt"
         },
         {
-          "text": "„Was muss noch fertig werden?“",
+          "text": "„Was wächst hier denn?“",
           "nach": "s2-fertig"
         },
         {
@@ -630,7 +630,7 @@
       ],
       "antworten": [
         {
-          "text": "„Was muss denn noch fertig werden?“",
+          "text": "„Was wächst hier denn noch?“",
           "nach": "s2-fertig"
         },
         {
@@ -749,24 +749,24 @@
               "tut": "Die Kieselreihe ist länger geworden, und daneben liegt eine zweite."
             },
             {
-              "sagt": "Die ist für das, was Sie gemacht haben."
+              "sagt": "Wenn ein Fisch stirbt, frisst der Pilz ihn auf und wächst im nächsten weiter."
             },
             {
-              "tut": "Welcher Stein wofür liegt, verrät er nicht."
+              "tut": "Er zeigt hinunter auf den Stau."
             },
             {
-              "sagt": "Entweder Sie bringen die drei Sachen, oder Sie nehmen die Klinge. Ich seh es dann schon."
+              "sagt": "Jetzt ist nur noch einer übrig, und der ganze Pilz sitzt in ihm. Darum ist er so groß."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Welche drei Sachen?“",
+          "text": "„Wie wird man den Pilz im Tal los?“",
           "nach": "s3-sachen"
         },
         {
-          "text": "„Was wäre Ihnen lieber?“",
+          "text": "„Muss ich ihn töten?“",
           "nach": "s3-lieber"
         },
         {
@@ -810,10 +810,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Reines Saatgut, reines Wasser und den Katalysator. Die Frau am Werkstor hat ein Handbuch, da steht es drin."
+              "sagt": "Mit reinem Saatgut, reinem Wasser und dem Katalysator. Die Frau am Werkstor hat ein Handbuch, da steht es drin."
             },
             {
-              "sagt": "Fragen Sie sie aber nicht nach dem Zulauf, wenn Sie heute noch weiterwollen."
+              "sagt": "Fragen Sie sie aber nicht nach ihren Pumpen, sonst kommen Sie heute nicht mehr weiter."
             }
           ]
         }
@@ -824,7 +824,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Wenn Sie vorbeigehen. Aber jetzt sind Sie halt schon da."
+              "sagt": "Mir wäre lieber, Sie gehen vorbei. Aber jetzt sind Sie halt schon da."
             }
           ]
         }
@@ -923,7 +923,7 @@
               "tut": "Er steht auf der Wehrkrone, unter ihm ist der Stau leer. Die Kiesel hat er alle hinuntergeworfen."
             },
             {
-              "sagt": "Jetzt muss es bloß noch einer aushalten."
+              "sagt": "Aus dem Tal ist der Pilz fort. Jetzt sitzt er bloß noch in Ihrer Klammer."
             },
             {
               "tut": "Dabei schaut er auf Ihren Arm."
@@ -933,7 +933,7 @@
       ],
       "antworten": [
         {
-          "text": "„Was muss einer aushalten?“",
+          "text": "„Was heißt das für mich?“",
           "nach": "s4-was"
         },
         {
@@ -951,10 +951,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Wenn es fertig wird. Das hört ja nicht bei den Tieren auf."
+              "sagt": "Dass er auch in Sie hineinwächst. Der hört ja nicht bei den Tieren auf."
             },
             {
-              "sagt": "Mein Vater hat auch so eins am Arm gehabt. Am Anfang juckt es, hat er gesagt."
+              "sagt": "Mein Vater hat auch so eine Klammer am Arm gehabt. Am Anfang juckt es, hat er gesagt."
             }
           ]
         }
@@ -1057,10 +1057,10 @@
               "tut": "Er sitzt auf der Kirchenstufe und hat das Heft zugeklappt."
             },
             {
-              "sagt": "Für Sie reichen die Schrauben nicht mehr."
+              "sagt": "Für jedes Tier, das Sie getötet oder geheilt haben, lege ich eine Schraube in den Opferstock. Jetzt geht der Deckel nicht mehr zu."
             },
             {
-              "sagt": "Ich weiß schon, dass Sie es gut meinen. Aber ob Sie ein Vieh umbringen oder sauber machen, das ist dem Land gleich."
+              "sagt": "Ich weiß schon, dass Sie es gut meinen. Aber lassen Sie einmal eins in Ruhe."
             },
             {
               "tut": "Dann schaut er hinunter aufs Moos."
@@ -1070,7 +1070,7 @@
       ],
       "antworten": [
         {
-          "text": "„Was für Schrauben?“",
+          "text": "„Warum heben Sie die Schrauben auf?“",
           "nach": "s5-schrauben"
         },
         {
@@ -1088,7 +1088,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Die tu ich in den Opferstock, eine für jedes Tier, wo Sie hingelangt haben. Jetzt geht der Deckel nicht mehr zu."
+              "sagt": "Damit einer weiß, wie viele es waren. Sonst schreibt es ja keiner auf."
             }
           ]
         }
@@ -1145,6 +1145,28 @@
           ]
         }
       ]
+    }
+  },
+  "questsprache": {
+    "knoten": {
+      "s1-leer": {
+        "fassungen": {"0": {"zeilen": {"0": {"tut": "Er sitzt über dem Stau und hat keinen Kiesel in der Hand."}}}},
+        "antworten": {"0": {"text": "„Unten im Bach ist bloß noch faules Wasser angekommen.“"}}
+      },
+      "s3-sachen": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Die Magd hat Saatgut. Der Wirt hat noch ein Glas Quellwasser von vor dem Stau. Und beim Wart im Steinbruch kriegen Sie den Katalysator V3."
+              },
+              "1": {
+                "sagt": "Die Frau am Werkstor hat ein Handbuch. Fragen Sie bloß nicht nach ihren Pumpen, sonst kommen Sie heute nicht mehr weiter."
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -2205,14 +2205,10 @@ def zielbild():
         for kname, ort, ziel, brenn in einst:
             k = sb.kamera((ort[0], ort[1], zt + ort[2]), (ziel[0], ziel[1], zt + ziel[2]), brenn); k.name = 'Kamera_' + kname; kams[kname] = k
             if R3: k.data.clip_end = 20000.0   # der fernste Rücken steht bei 8 km
-        sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'
-        if os.environ.get('BRACHLAND_CPU') != '1':   # D436: am M1 Metal-GPU (Übergabe D377), in der Cloud `BRACHLAND_CPU=1`
-            try:
-                prefs = bpy.context.preferences.addons['cycles'].preferences
-                prefs.compute_device_type = 'METAL'; prefs.get_devices()
-                for d in prefs.devices: d.use = True
-                if any(d.type == 'METAL' for d in prefs.devices): sc.cycles.device = 'GPU'
-            except Exception as e: print('GPU', e)
+        sc.render.engine = 'CYCLES'
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from geraetewahl import waehle_geraet
+        waehle_geraet(sc)   # D436: in der Cloud `BRACHLAND_CPU=1`
         print('GERAET', sc.cycles.device)
         sc.cycles.samples = samples; sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.025
         sc.cycles.use_denoising = True; sc.cycles.denoiser = 'OPENIMAGEDENOISE'
@@ -2473,12 +2469,9 @@ def ortframe():
     hk = next(k for k in reversed(daten['kameras']) if k['name'] == 'hausverfall-strasse')
     kams['haus'] = sb.kamera(hk['ort'], hk['ziel'], 24); kams['haus'].name = 'KameraHaus'
     sc.render.engine = 'CYCLES'
-    try:
-        prefs = bpy.context.preferences.addons['cycles'].preferences
-        prefs.compute_device_type = 'METAL'; prefs.get_devices()
-        for d in prefs.devices: d.use = True
-        sc.cycles.device = 'GPU'
-    except Exception as e: print('GPU', e); sc.cycles.device = 'CPU'
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from geraetewahl import waehle_geraet
+    waehle_geraet(sc)
     sc.cycles.samples = samples; sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.025
     sc.cycles.use_denoising = True; sc.cycles.denoiser = 'OPENIMAGEDENOISE'
     sc.cycles.max_bounces = 5; sc.cycles.diffuse_bounces = 2; sc.cycles.glossy_bounces = 1

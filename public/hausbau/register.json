@@ -1,0 +1,114 @@
+{
+ "bauwerke": [
+  {
+   "name": "reihe",
+   "ursprung": {
+    "x": 1340.999363,
+    "z": -238.849464
+   },
+   "h0": 35.552201,
+   "frei": {
+    "x": 1340.999363,
+    "z": -238.849464,
+    "props": 0.0,
+    "streu": 0.0,
+    "haeuser": 0.0
+   },
+   "dateien": [
+    "bauten",
+    "efeu",
+    "schatten"
+   ],
+   "objekte": {
+    "bauten": [
+     "Mauer",
+     "Fenster",
+     "Fensterrest",
+     "Haustuer",
+     "Tuerblatt",
+     "Fenster.001",
+     "Fensterrest.001",
+     "Fenster.002",
+     "Fensterrest.002",
+     "Putzbruch",
+     "Putzstück",
+     "Putzstück.001",
+     "Putzstück.002",
+     "Mauer.001",
+     "Fenster.003",
+     "Fensterrest.003",
+     "Fenster.004",
+     "Fenster.005",
+     "Fensterrest.004",
+     "Fenster.006",
+     "Fenster.007",
+     "Fensterrest.005",
+     "Fenster.008",
+     "Fensterrest.006",
+     "Giebelbruch",
+     "Mauer.002",
+     "Fenster.009",
+     "Fenster.010",
+     "Fenster.011",
+     "Fenster.012",
+     "Mauer.003",
+     "Satteldach",
+     "Vordach",
+     "Geschossdecken",
+     "Raumgruppe",
+     "Efeu",
+     "Rohrefeu",
+     "Seitentriebe",
+     "SatteldachMoos",
+     "SatteldachHolz"
+    ],
+    "gruen": [],
+    "wasser": []
+   },
+   "region": "oental",
+   "ortlicht": "cb2a75d772bad707"
+  },
+  {
+   "name": "foersterhaus",
+   "ursprung": {
+    "x": 390.027447,
+    "z": -810.115853
+   },
+   "h0": 122.722816,
+   "frei": {
+    "x": 390.027447,
+    "z": -810.115853,
+    "props": 0.0,
+    "streu": 0.0,
+    "haeuser": 0.0
+   },
+   "dateien": [
+    "bauten",
+    "schatten"
+   ],
+   "objekte": {
+    "bauten": [
+     "MauerVorn",
+     "Fenster",
+     "Klappladen",
+     "Haustuer",
+     "Sockel",
+     "MauerWest",
+     "MauerHinten",
+     "MauerOst",
+     "Blockwand",
+     "Anbauten",
+     "Efeu",
+     "Laube",
+     "SatteldachHolz",
+     "Satteldach",
+     "Vordach"
+    ],
+    "gruen": [],
+    "wasser": []
+   },
+   "region": "oental",
+   "ortlicht": "13949a091fc6bbe1"
+  }
+ ]
+}

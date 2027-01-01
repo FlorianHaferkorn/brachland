@@ -1,5 +1,6 @@
 /** D1647–D1649. Tragende Teile und Ausstattung, alle Maße in m als Setzung.
  * Ursprung unter den Füßen der Figur bzw. neben der Mitte des Feldbetts. */
+import { FEILE, TRESEN, WERKBANK, feilenteile } from './stube.js';
 import * as THREE from 'three';
 import { stoff, type Stubenbau } from './stubenbau.js';
 
@@ -120,8 +121,8 @@ function tisch(b: Stubenbau, y: number, z: number, breite: number, tiefe: number
 }
 
 export function schenke(b: Stubenbau) {
-  const y = 1.07;
-  tisch(b, y, .555, 2.12, .49, true);
+  const y = TRESEN.hoehe;
+  tisch(b, y, TRESEN.mitte, 2.12, TRESEN.tiefe, true);
   const chrom = stoff(0xb8b8b2, .26, .69), bakelit = stoff(0x1d1b19, .29);
   rohr(b, chrom, .032, [[.438, y, .428], [.438, 1.335, .428], [.429, 1.382, .428],
     [.394, 1.399, .428], [.27, 1.399, .428]]).name = 'Zapfsäule';
@@ -160,7 +161,27 @@ export function schenke(b: Stubenbau) {
   }
 }
 
-export function schmiede(b: Stubenbau) {
+/** D1709 · Mit der Werkbank nach Werkstoff zusammengefasst. Den schrägen
+ * Hieb durch 32 gröbere Kerben im Blatt annähern (0,25 mm tief, Setzung). */
+export function flachfeile(b: Stubenbau, stahl: THREE.Material) {
+  const y = WERKBANK.hoehe;
+  const [h, f] = feilenteile;
+  b.kasten(b.holz, h.x, y + h.hoehe / 2, FEILE.z, h.laenge, h.hoehe, h.breite,
+    FEILE.rundung, 0x9b6640).name = h.name;
+  const n = 64;
+  const blatt = new THREE.BoxGeometry(f.laenge, f.hoehe, f.breite, n).toNonIndexed();
+  const p = blatt.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = Math.round((p.getX(i) / f.laenge + .5) * n);
+    if (!k || k === n || p.getY(i) < 0) continue;
+    p.setX(i, p.getX(i) + .18 * p.getZ(i));
+    if (k % 2) p.setY(i, p.getY(i) - .00025);
+  }
+  blatt.computeVertexNormals();
+  b.teil(stahl, blatt, f.x, y + f.hoehe / 2, FEILE.z).name = f.name;
+}
+
+export function schmiede(b: Stubenbau, mitFeile = false) {
   // Kalte gemauerte Feldesse. Haube und Rohr sitzen an der Wand.
   const ziegel = stoff(0x493a33), russ = stoff(0x232323, .96), stahl = stoff(0xa6a198, .32, .62);
   for (let j = 0; j < 11; j++) for (let i = 0; i < 5; i++) {
@@ -204,8 +225,8 @@ export function schmiede(b: Stubenbau) {
   b.kasten(stahl, x, 1.046, z, .342, .012, .133, .003);
   b.walze(stahl, x - .24, .998, z, .005, .051, .159).rotation.z = Math.PI / 2;
 
-  // Die 98 cm hohe Bank lässt unter den verschränkten Armen Platz. Schraubstock am vorderen Rand.
-  tisch(b, .98, .62, 1.96, .606, false);
+  // Schraubstock am vorderen Rand.
+  tisch(b, WERKBANK.hoehe, WERKBANK.mitte, WERKBANK.breite, WERKBANK.tiefe, false);
   const lack = stoff(0x46514f, .52, .28);
   b.walze(lack, .345, .996, .806, .083, .091, .032);
   b.kasten(lack, .345, 1.055, .806, .095, .09, .244, .011).name = 'Schraubstock';
@@ -217,7 +238,8 @@ export function schmiede(b: Stubenbau) {
   b.walze(stahl, .345, 1.048, .948, .006, .006, .151);
   for (const y of [.972, 1.124]) b.teil(b.eisen, new THREE.SphereGeometry(.012, 12, 8), .345, y, .948);
   for (let i = 0; i < 7; i++) {
-    b.walze(i % 2 ? stahl : b.eisen, -.462 + .033 * i, .98 + .009 * Math.cos(Math.PI / 6), .781 + b.zufall() * .028, .009, .009, .128, 6)
+    b.walze(i % 2 ? stahl : b.eisen, -.462 + .033 * i, WERKBANK.hoehe + .009 * Math.cos(Math.PI / 6), .781 + b.zufall() * .028, .009, .009, .128, 6)
       .rotation.set(Math.PI / 2, Math.PI / 6, 0);
   }
+  if (mitFeile) flachfeile(b, stahl);
 }

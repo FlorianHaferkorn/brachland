@@ -1,25 +1,23 @@
 /**
  * BRACHLAND — Was gefundene Blätter auf der Karte zeigen (D916)
  *
- * Die Flurkarte zeigt den alten Almweg, das Pegelbuch, was bei welchem Wasserstand herausschaut
+ * Die Flurkarte zeigt den alten Almweg, das Pegelbuch, wie weit das Wasser hinter dem Wehr steht (D1772)
  * (`docs/design/BRACHLAND_Gegenstaende-und-Aufwertung_v1.md` §Wissen). Beides ist eine Zeichnung im Feldbuch, keine
  * Marke in der Welt, und erscheint nur, wer das Blatt im Beutel hat.
  *
- * Der Almweg kommt aus `content/kartenzeichnungen.json` (erzeugt von `tools/kartenzeichnungen.ts`), die Wasserstände aus
- * dem Höhenraster und der `flutlinie` der Region. Ohne three.js und React.
+ * Beide Linien kommen aus `content/kartenzeichnungen.json` (erzeugt von `tools/kartenzeichnungen.ts`). Ohne three.js und
+ * React.
  */
 import ZEICHNUNGEN_ROH from '../../content/kartenzeichnungen.json';
 import { Kartenzeichnung } from '../data/schema.js';
 import type { Weltdaten } from '../world/osm.js';
+import { satzfassung } from '../spiel/saetze.js';
 
-export const ZEICHNUNGEN: readonly Kartenzeichnung[] = Kartenzeichnung.array().parse(ZEICHNUNGEN_ROH);
-export const PEGELBUCH = 'pegelbuch';
-/** Abstand der Wasserstände unter der Flutlinie in Metern. */
-export const PEGELSTUFE = 5;
-const FARBEN = { blatt: '#d9c48f', pegel: '#7fb4cc' };
+export const ZEICHNUNGEN: readonly Kartenzeichnung[] = Kartenzeichnung.array().parse(satzfassung('content/kartenzeichnungen.json', ZEICHNUNGEN_ROH));
+const FARBEN = { blatt: '#d9c48f' };
 
 export type Strecke = readonly [number, number, number, number];
-export interface Kartenwissen { zeichnungen: readonly Kartenzeichnung[]; /** Wasserstände in m ü. NN, der höchste zuerst. */ pegel: readonly number[] }
+export interface Kartenwissen { zeichnungen: readonly Kartenzeichnung[] }
 
 /** Höhenlinie als Strecken in Rasterkoordinaten: Spalte und Zeile, Zellmitten auf ganzen Zahlen. */
 export function hoehenlinie(hoehen: readonly (readonly number[])[], stand: number): Strecke[] {
@@ -37,34 +35,14 @@ export function hoehenlinie(hoehen: readonly (readonly number[])[], stand: numbe
   return strecken;
 }
 
-export function kartenwissen(beutel: Readonly<Record<string, number>>, region: { id: string; flutlinie?: number } | undefined, tiefster: number): Kartenwissen {
-  const zeichnungen = ZEICHNUNGEN.filter(z => z.region === region?.id && (beutel[z.gegenstand] ?? 0) > 0), pegel: number[] = [];
-  if (region?.flutlinie !== undefined && (beutel[PEGELBUCH] ?? 0) > 0) for (let h = region.flutlinie; h > tiefster; h -= PEGELSTUFE) pegel.push(h);
-  return { zeichnungen, pegel };
+export function kartenwissen(beutel: Readonly<Record<string, number>>, region: { id: string } | undefined): Kartenwissen {
+  return { zeichnungen: ZEICHNUNGEN.filter(z => z.region === region?.id && (beutel[z.gegenstand] ?? 0) > 0) };
 }
 
 /** Über die Karte, unter die Marken. `kante` in Gerätepixeln wie bei `zeichneKarte`. */
-export function zeichneKartenwissen(ctx: CanvasRenderingContext2D, welt: Pick<Weltdaten, 'bbox' | 'hoehen'>, kante: number, wissen: Kartenwissen, farben = FARBEN, strichmass = 1): void {
-  const zelle = kante / welt.hoehen.length, fein = kante / 460 * strichmass;
+export function zeichneKartenwissen(ctx: CanvasRenderingContext2D, welt: Pick<Weltdaten, 'bbox'>, kante: number, wissen: Kartenwissen, farben = FARBEN, strichmass = 1): void {
+  const fein = kante / 460 * strichmass;
   ctx.save();
-  ctx.strokeStyle = ctx.fillStyle = farben.pegel;
-  if (wissen.pegel.length) {
-    // Ein einziger Pfad, sonst scheint an den Zellkanten ein Gitter durch.
-    ctx.globalAlpha = .16;
-    ctx.beginPath();
-    welt.hoehen.forEach((reihe, j) => reihe.forEach((h, i) => { if (h < wissen.pegel[0]) ctx.rect(i * zelle, j * zelle, zelle, zelle); }));
-    ctx.fill();
-  }
-  wissen.pegel.forEach((stand, stufe) => {
-    ctx.globalAlpha = stufe ? .45 : 1;
-    ctx.lineWidth = (stufe ? .7 : 1.4) * fein;
-    ctx.beginPath();
-    for (const [x0, y0, x1, y1] of hoehenlinie(welt.hoehen, stand)) {
-      ctx.moveTo((x0 + .5) * zelle, (y0 + .5) * zelle);
-      ctx.lineTo((x1 + .5) * zelle, (y1 + .5) * zelle);
-    }
-    ctx.stroke();
-  });
   const [sued, west, nord, ost] = welt.bbox;
   const zuPixel = ([lat, lon]: readonly number[]) => [(lon - west) / (ost - west) * kante, (nord - lat) / (nord - sued) * kante] as const;
   ctx.globalAlpha = 1;
@@ -85,7 +63,5 @@ export function zeichneKartenwissen(ctx: CanvasRenderingContext2D, welt: Pick<We
   ctx.restore();
 }
 
-export const wissenslegende = (w: Kartenwissen, farben = FARBEN): { farbe: string; text: string }[] => [
-  ...w.zeichnungen.map(z => ({ farbe: farben.blatt, text: z.legende })),
-  ...(w.pegel.length ? [{ farbe: farben.pegel, text: `Wasserstand ${w.pegel[0]} m, darunter alle ${PEGELSTUFE} m` }] : []),
-];
+export const wissenslegende = (w: Kartenwissen, farben = FARBEN): { farbe: string; text: string }[] =>
+  w.zeichnungen.map(z => ({ farbe: farben.blatt, text: z.legende }));

@@ -86,6 +86,12 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
   hang.userData = trab.userData;
   const stand = bestand.find(c=>c.name===STANDCLIP)!;
   const wechsel = [...kim.filter(c=>c!==trab),hang].map(c=>laufarme(c,lauf,stand));
+  // Die Axtspuren liegen in 16 Bit, ihre Drehungen sind dadurch bis
+  // 1e-5 zu lang oder zu kurz. Der Mixer mischt so weiter und das
+  // Becken verzerrt Kopf und Hand. Einmal beim Laden normieren.
+  const dreh=new Quaternion();
+  for(const c of spruenge) if(c.name.startsWith('Auf_Axt_')) for(const s of c.tracks)
+    if(s.getValueSize()===4) for(let i=0;i<s.values.length;i+=4) dreh.fromArray(s.values,i).normalize().toArray(s.values,i);
   const quelle=spruenge.find(c=>c.name==='Auf_Sprint')!;
   const sprint=kimodosprint(lauf,quelle,datei.scene);
   lauf.userData.sprintdauer=quelle.duration;

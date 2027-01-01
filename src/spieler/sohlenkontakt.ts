@@ -1,9 +1,10 @@
 /** Kontaktpunkte des echten Stiefelnetzes. Ferse, Ballen und Seitenkanten folgen dem Original-Skinning. */
 import * as THREE from 'three';
 import { zweiKnochen } from './fussik.js';
-import { beinebene } from './kimodogelenke.js';
+import { beinebene, schuh as schuhgrenze } from './kimodogelenke.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import { federSchritt, neueFeder } from '../figur/feder.js';
+import type { Fussorte } from '../figur/kette.js';
 
 import type { Auftritt, schuhwechsel } from '../spiel/fussspuren.js';
 
@@ -83,8 +84,10 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
   for (const k of knochen) einordnen(k);
   const beteiligte = [...kette], clip = [0,0], spalt = [0,0], hub = [0,0], last = [0,0];
   const ziel = new THREE.Vector3(), vorne = new THREE.Vector3(), drehung = new THREE.Quaternion();
-  const oben = new THREE.Quaternion(), schuh = new THREE.Quaternion();
+  const oben = new THREE.Quaternion(), schuh = new THREE.Quaternion(), fusslage = new THREE.Quaternion(), zehen = new THREE.Quaternion();
   const ballen = kimodo ? ['ball_l','ball_r'].map(n=>figur.getObjectByName(n)!) : undefined;
+  // Bindepose von Fuß und Ballen, vor dem ersten Mixerbild gelesen.
+  const ruhe = ballen?.map((b, i) => [beine[i][2]!.quaternion.clone(), b.quaternion.clone()]);
   const standorte = beine.map(() => new THREE.Vector3());
   const versatz = beine.map(() => new THREE.Vector2());
   const tiefsteProbe = [0, 0];
@@ -103,29 +106,57 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
   const zuvor = proben.map(p => new Float64Array(3 * p.length));
   const aktuell = proben.map(p => new Float64Array(3 * p.length));
   const trug = [false, false];
-  let imStand = false;
+  // D1463: Zeit seit Beginn des Schlags, solange dessen gehaltener Fuß noch nachsetzen muss, sonst -1.
+  const festAlt: (Fussorte[0] | undefined)[] = [undefined, undefined];
+  const nachsatz = [-1, -1], festort = [new THREE.Vector3(), new THREE.Vector3()], setzt = [0, 0];
+  // Ort und Lage der festgehaltenen Zehen am Ende von `setze`, für `halte`.
+  const haelt = [false, false], haltort = [new THREE.Vector3(), new THREE.Vector3()], haltlage = [new THREE.Quaternion(), new THREE.Quaternion()];
+  const imStand = [false, false];
   const beckenFeder = neueFeder();
   function loeseStand() {
-    imStand = false; beckenFeder.x = beckenFeder.v = 0;
+    haelt[0] = haelt[1] = false;
+    imStand.fill(false); beckenFeder.x = beckenFeder.v = 0;
     letzterPunkt.fill(-1);
     trug.fill(false);
+    festAlt.fill(undefined); nachsatz.fill(-1); setzt.fill(0);
     for (const v of versatz) v.set(0, 0);
   }
   // Im Standwechsel kippt die Sohle von der Ferse auf den Ballen. Das Bein darf
   // sich setzen, doch der Knöchel sollte nicht mit voller Clipgeschwindigkeit
   // quer über den Boden schnellen. Der Schwungfuss bleibt frei.
-  function beruhigeStand(dt: number, steht: boolean, kurve: boolean) {
-    const nachgeben = -Math.expm1(-dt / .25);
+  // Der Knöchel lässt den Schuh nicht beliebig weit gegen das Schienbein. Wo die flache Sohle dafür nicht reicht,
+  // hebt sich die Ferse: Schuh in seine Grenze, dann der Ballen zurück an seinen Ort. Die Zehen behalten ihre Lage.
+  function hebeFerse(i: number, { x, y, z }: { x: number; y: number; z: number }, lage?: THREE.Quaternion) {
+    const [ober, unter, fuss] = beine[i], b = ballen![i];
+    if (lage) oben.copy(lage); else b.getWorldQuaternion(oben);
+    for (let n = 0; n < 6; n++) {
+      schuhgrenze(fuss!.quaternion, zehen.copy(b.quaternion), i ? -1 : 1, ruhe![i][0], ruhe![i][1]);
+      fuss!.updateWorldMatrix(false, true);
+      b.quaternion.copy(fuss!.getWorldQuaternion(fusslage).invert().multiply(oben));
+      b.getWorldPosition(aufstand);
+      if (Math.hypot(x - aufstand.x, y - aufstand.y, z - aufstand.z) < .001) break;
+      fuss!.getWorldPosition(ziel);
+      ziel.x += x - aufstand.x; ziel.y += y - aufstand.y; ziel.z += z - aufstand.z;
+      zweiKnochen(ober!, unter!, fuss!, ziel, vorne);
+    }
+    b.updateWorldMatrix(true, false);
+    b.getWorldPosition(aufstand);
+  }
+  function beruhigeStand(dt: number, alle: boolean, kurve: boolean, nachlass: number, fest?: Fussorte) {
+    setzt.fill(0);
+    const nachgeben = -Math.expm1(-dt / nachlass);
     for (let i = 0; i < 2; i++) {
       const [ober, unter, fuss] = beine[i], v = versatz[i], ort = standorte[i];
+      const am = typeof fest?.[i] === 'number' ? null : fest?.[i] as Exclude<Fussorte[0], number> | undefined, steht = alle || !!am, neu = am !== festAlt[i];
+      festAlt[i] = am;
       const traegt = kurve && clip[i] <= (trug[i] ? .075 : .038) && clip[i] <= clip[1-i] + .012;
       const gebunden = steht || traegt;
-      const warGebunden = imStand || trug[i];
-      trug[i] = traegt;
+      const stand = imStand[i], warGebunden = stand || trug[i];
+      trug[i] = traegt; imStand[i] = steht;
       if (!ober || !unter || !fuss || (!gebunden && v.lengthSq() === 0)) continue;
       fuss.getWorldPosition(ziel);
       if(steht && ballen) ballen[i].getWorldPosition(aufstand); else liesPunkt(i);
-      if (traegt && warGebunden && !imStand) {
+      if (traegt && warGebunden && !stand) {
         let dx = 0, dz = 0, gewicht = 0;
         const alt = zuvor[i], neu = aktuell[i];
         for (let j = 0; j < neu.length; j += 3) {
@@ -139,6 +170,28 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
         }
         if (gewicht > 0) v.set(dx / gewicht, dz / gewicht).multiplyScalar(1 - nachgeben).clampLength(0,.18);
         else v.multiplyScalar(1 - nachgeben);
+      } else if (am) {
+        // Der Ballen bleibt ab dem ersten Bild liegen. Steht er zu weit vom Platz des Schlags, setzt er einmal nach.
+        if (neu) {
+          const halt = festort[i].copy(aufstand);
+          if (warGebunden) halt.set(ort.x, 0, ort.z);
+          if (am !== true) {
+            figur.getWorldPosition(ort).add(vorne.set(am[0], 0, am[1]).applyQuaternion(drehung));
+            vorne.set(0,0,1).applyQuaternion(drehung);
+          }
+          nachsatz[i] = am !== true && Math.hypot(halt.x - ort.x, halt.z - ort.z) > FIGUR.kimodo.bereit.nachsatz.weite ? 0 : -1;
+        }
+        const N = FIGUR.kimodo.bereit.nachsatz;
+        let frei = 0;
+        if (nachsatz[i] >= 0) {
+          nachsatz[i] += dt;
+          frei = THREE.MathUtils.clamp((nachsatz[i] - N.ab) / N.dauer, 0, 1);
+        }
+        const h = festort[i], weg = 1 - THREE.MathUtils.smoothstep(frei, 0, 1);
+        v.set(h.x - aufstand.x, h.z - aufstand.z).multiplyScalar(weg);
+        setzt[i] = Math.sin(Math.PI * frei);
+        ziel.y += N.hub * setzt[i];
+        if (frei === 1) { nachsatz[i] = -1; h.copy(aufstand); }
       } else if (steht && warGebunden) {
         if (!ballen && tiefsteProbe[i] !== letzterPunkt[i]) ort.set(aufstand.x + v.x, 0, aufstand.z + v.y);
         const kontakt = 1 - THREE.MathUtils.smoothstep(clip[i] - Math.min(clip[0], clip[1]), .012, .05);
@@ -151,10 +204,10 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
       } else {
         v.set(0, 0);
       }
+      if (am && ballen && !setzt[i]) hebeFerse(i, { x: festort[i].x, y: aufstand.y, z: festort[i].z });
       ort.copy(aufstand);
       letzterPunkt[i] = tiefsteProbe[i];
     }
-    imStand = steht;
   }
   const messen = (werte: number[], hoehe?: (x: number, z: number) => number, orte?: Float64Array[]) => {
     figur.updateWorldMatrix(true, false);
@@ -210,6 +263,11 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
   }
   return {
     knoechelhoehe,
+    /** D1241 · Nur messen, ohne Schrittsteuerung oder Änderung der Beinketten. */
+    bodenabstand(hoehe: (x: number, z: number) => number) {
+      messen(spalt, hoehe);
+      return Math.min(spalt[0], spalt[1]);
+    },
     /** Vor der Gelände-IK lesen. So kann eine hohe Bordkante den Schwungfuß nicht zum Standbein erklären. */
     liesSchritt() { messen(clip); },
     loeseStand,
@@ -243,15 +301,15 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
         tritt(c*q - s*l, -s*q - c*l, winkel, i ? 1 : -1, 1, { lang: l1-l0, breit: q1-q0 });
       }
     },
-    setze(hoehe: (x: number, z: number) => number, dt = 0, steht = false, kurve = false, weich = 0) {
+    setze(hoehe: (x: number, z: number) => number, dt = 0, steht = false, kurve = false, weich = 0, nachlass = .25, fest?: Fussorte) {
       vorne.set(0,0,1).applyQuaternion(figur.getWorldQuaternion(drehung));
       if (kurve) messen(spalt, hoehe, aktuell);
-      if (dt > 0) beruhigeStand(dt, steht, kurve);
+      if (dt > 0) beruhigeStand(dt, steht, kurve, nachlass, fest);
       messen(spalt, hoehe);
       const tiefer = Math.min(clip[0], clip[1]);
       const kontakt = 1 - THREE.MathUtils.smoothstep(tiefer, .038, .075);
       for (let i = 0; i < 2; i++) {
-        last[i] = kontakt * (1 - THREE.MathUtils.smoothstep(clip[i] - tiefer, .006, .027));
+        last[i] = fest?.[i] && typeof fest[i] !== 'number' ? 1 - Math.sqrt(setzt[i]) : kontakt * (1 - THREE.MathUtils.smoothstep(clip[i] - tiefer, .006, .027));
         hub[i] = THREE.MathUtils.clamp(-spalt[i], -.25, .25) * (spalt[i] < 0 ? 1 : last[i]);
       }
       // Bei doppeltem Bodenkontakt zunächst zum tieferen Aufstand senken. Das andere Bein kann
@@ -287,6 +345,21 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
         }
       }
       if (kurve) messen(spalt, hoehe, zuvor);
+      for (let i = 0; i < 2; i++) {
+        const phase = fest?.[i], [ober, unter, fuss] = beine[i];
+        if (typeof phase === 'number' && ober && unter && fuss) {
+          // Der Schrittfuß streift in der Eingangsblende nicht über den Boden.
+          messen(spalt, hoehe);
+          const fehlt = FIGUR.kimodo.bereit.nachsatz.hub * Math.sin(Math.PI * phase) - spalt[i];
+          if (fehlt > 0) { fuss.getWorldPosition(ziel); ziel.y += fehlt; zweiKnochen(ober, unter, fuss, ziel, vorne); }
+        }
+        haelt[i] = !!ballen && !!fest?.[i];
+        if (haelt[i]) { ballen![i].getWorldPosition(haltort[i]); ballen![i].getWorldQuaternion(haltlage[i]); }
+      }
+    },
+    /** D1463 · Festgehaltene Füße nach einer späteren Blende der Beine wieder an ihren Ort. */
+    halte() {
+      for (let i = 0; i < 2; i++) if (haelt[i]) { ballen![i].getWorldPosition(aufstand); hebeFerse(i, haltort[i], haltlage[i]); }
     },
   };
 }

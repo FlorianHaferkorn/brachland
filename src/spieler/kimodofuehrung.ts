@@ -5,12 +5,13 @@ import A from '../../content/anatomie.json';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import { GREIFT, type Griff } from '../kampf/griff.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
-import type { Kimodowaffe } from './kimodowaffe.js';
+import { axtblende, type Kimodowaffe } from './kimodowaffe.js';
 import { Kimodokontakt } from './kimodokontakt.js';
 import { koerper } from '../kampf/baukasten.js';
 import teile from '../../content/waffenteile.json';
 import type { Waffenbaukasten } from '../data/schema.js';
 import { Kimodoarm } from './kimodoarm.js';
+import { zweiKnochen } from './fussik.js';
 
 const x=new V(1,0,0), y=new V(0,1,0), z=new V(0,0,1);
 const q=new Q(), lage=new Q(), achse=new V(), quer=new V(), normal=new V(), rahmen=new Matrix4();
@@ -102,6 +103,9 @@ export class Kimodofuehrung {
   // Zeit im Holzschlag und das anschließende Lösen der linken Hand.
   private schlagzeit=0;
   private nachschlag=false;
+  private amStiel=false;
+  // Nach dem Ziehen, bis die Waffe ohne Ausweichen neben dem Bein hängt.
+  private zieht=false;
   private zuletzt?:WaffenArt;
   private gesetzt?:Object3D;
   private readonly clipLage=new Q();
@@ -275,6 +279,7 @@ export class Kimodofuehrung {
     const dauer=hieb && vorlauf>0?Math.min(w.wechsel,vorlauf):w.wechsel;
     const ziehen=art!==this.zuletzt;
     if(ziehen) {
+      this.zieht=true;
       this.drall=this.hiebzeit=this.startdrall=0;
       this.seitenwinkel=this.oeffnen=this.griffzeit=this.nachlauf=0;
       this.anteil=willTragen?1:0;
@@ -298,28 +303,88 @@ export class Kimodofuehrung {
       const angekommen=this.schlagzeit>=w.wechsel-1e-6;
       R.zweiterGriff=0;
       R.aufnahme(dt,false,true);
+      const radius=A.waffenarm.radius.axt;
+      // Hieb auf Hieb blenden Arme und Axt getrennt. Die linke Hand bleibt
+      // gefasst, Handgelenk und Arm führen den Abstand zum Stiel nach.
+      const links=lagen.l!;
+      const nachfuehren=(weite:number,ausrichten:boolean)=>{
+        const p=waffe.worldToLocal(L.hand.b.localToWorld(zuHand(ort,links,linksSchraeg)));
+        const nah=Math.hypot(p.x,p.z)*waffe.scale.y;
+        if(nah<=1e-5 || nah>=weite) return;
+        normal.set(0,p.y,0);
+        waffe.localToWorld(normal);
+        if(ausrichten) {
+          achse.fromArray(links[0].vorn).lerp(quer.fromArray(links[1].vorn),linksSchraeg).normalize()
+            .applyQuaternion(L.hand.b.getWorldQuaternion(lage));
+          schaft.copy(y).applyQuaternion(waffe.getWorldQuaternion(q));
+          if(achse.dot(schaft)<0)schaft.negate();
+          L.hand.b.quaternion.copy(L.elle.b.getWorldQuaternion(kurs).invert())
+            .multiply(q.setFromUnitVectors(achse,schaft)).multiply(lage);
+          L.hand.b.updateWorldMatrix(false,true);
+        }
+        normal.sub(L.hand.b.localToWorld(zuHand(ort,links,linksSchraeg)));
+        zweiKnochen(L.arm.b,L.elle.b,L.hand.b,L.hand.b.getWorldPosition(ort).add(normal),y);
+        L.arm.b.updateWorldMatrix(false,true);
+      };
+      // Der Arm folgt dem Stiel bis zum Ende, auch wenn die Finger kurz keinen Platz finden. Sonst springt die Hand.
+      const haelt=this.amStiel=angekommen && (this.gefasst || this.amStiel);
+      if(haelt) nachfuehren(2*A.tragen.faust,true);
+      const schief=()=>{
+        achse.fromArray(links[0].vorn).lerp(quer.fromArray(links[1].vorn),linksSchraeg).normalize()
+          .applyQuaternion(L.hand.b.getWorldQuaternion(lage));
+        return Math.acos(Math.min(1,Math.abs(achse.dot(schaft.copy(y).applyQuaternion(waffe.getWorldQuaternion(q))))));
+      };
+      const kette=[L.blatt.b,L.arm.b,L.elle.b,L.hand.b];
+      const vor=haelt ? kette.map(b=>b.quaternion.clone()) : [];
       L.aufnahme(dt,false,true);
+      const rest=haelt ? schief() : 0;
+      if(rest>1e-3) {
+        // Das Handgelenk steht an seiner Grenze. Den Ellbogen um die Linie
+        // Schulter-Hand schwenken, so weit wie die Hand noch schief steht.
+        let best=rest, beste=kette.map(b=>b.quaternion.clone());
+        for(const seite of [-1,1]) {
+          kette.forEach((b,i)=>b.quaternion.copy(vor[i]));
+          L.blatt.b.updateWorldMatrix(false,true);
+          const hand=L.hand.b.getWorldQuaternion(new Q());
+          L.arm.b.parent!.getWorldQuaternion(q);
+          achse.copy(L.hand.b.getWorldPosition(ort)).sub(L.arm.b.getWorldPosition(punkt)).normalize().applyQuaternion(q.invert());
+          L.arm.b.quaternion.premultiply(q.setFromAxisAngle(achse,seite*rest));
+          L.arm.b.updateWorldMatrix(false,true);
+          L.hand.b.quaternion.copy(L.elle.b.getWorldQuaternion(q).invert()).multiply(hand);
+          L.hand.b.updateWorldMatrix(false,true);
+          L.aufnahme(dt,false,true);
+          const neu=schief();
+          if(neu<best) {best=neu; beste=kette.map(b=>b.quaternion.clone());}
+        }
+        kette.forEach((b,i)=>b.quaternion.copy(beste[i]));
+        L.blatt.b.updateWorldMatrix(false,true);
+      }
+      // Die Gelenkgrenzen verschieben die Faust um ein bis zwei Zentimeter.
+      if(haelt) nachfuehren(2*radius,false);
       // Die Blende führt Arme und Axt getrennt, die Faust passt dazu
       // nur in der Schar ihrer Griffschrägen.
-      const f=angekommen?kampf:this.fasse(waffe,lagen.r);
+      // Im letzten Bild vor dem Treffer sitzt die rechte Faust bereits im Kampfgriff.
+      const f=this.schlagzeit+dt>=axtblende(vorlauf)-1e-6?kampf:this.fasse(waffe,lagen.r);
       const p=waffe.worldToLocal(L.hand.b.localToWorld(zuHand(ort,lagen.l,linksSchraeg)));
-      const radius=A.waffenarm.radius.axt;
       const weg=A.finger.tempo*GRAD*dt*Math.cos(A.finger.spreizen*GRAD);
       this.oeffnen=1;
       const nah=Math.hypot(p.x,p.z)*waffe.scale.y;
       // Zwischen Querhieb und Aufnahme verdrehen sich Hand und Stiel um
       // bis zu 36 Grad. Die linke Hand löst sich deshalb am Anfang und
       // fasst nach der Blende einmal neu.
-      this.gefasst=angekommen && nah<=radius;
+      // Eine geschlossene Faust öffnet nicht wegen einzelner Millimeter und schließt gleich wieder.
+      const weite=(haelt ? 1.5 : 1)*radius;
+      this.gefasst=angekommen && nah<=weite;
       if(this.gefasst) {
         griff.finger(f,linksSchraeg,1,1,weg,true);
-        this.gefasst=this.kontakt.frei(L,waffe,radius,p);
+        this.gefasst=this.kontakt.frei(L,waffe,radius,p,weite) || haelt;
       }
       griff.finger(f,linksSchraeg,Number(this.gefasst),1,weg);
       if(!this.gefasst && nah<2*A.tragen.faust)this.kontakt.frei(L,waffe,radius);
       return Number(this.gefasst);
     }
     this.schlagzeit=0;
+    this.amStiel=false;
     if(this.ausweichspur) {
       // Die Aufnahme trägt die Arme, nur die Finger an den Griff legen.
       const ort=zuHand(punkt,lagen.r,griff.schraegRechts).sub(waffe.position).dot(kante.copy(y).applyQuaternion(waffe.quaternion));
@@ -532,10 +597,10 @@ export class Kimodofuehrung {
     if(einzeln || !linksLage) {
       R.stelle(dt,arbeit && !lauf,hieb,an<1 && !lauf,0,art==='speer' && !lauf);
       this.seitenwinkel=an===1 || lauf ? R.trageEbene(quer.copy(x).applyQuaternion(kurs),this.seitenwinkel,dt) : 0;
-      if(ziehen && willTragen && an===1 && !lauf) {
+      if(this.zieht && willTragen && an===1 && !lauf) {
         this.figur.updateWorldMatrix(true,true);
-        this.kontakt.ziehen(R,waffe,seite.copy(x).applyQuaternion(kurs));
-      }
+        this.zieht=this.kontakt.ziehen(R,waffe,seite.copy(x).applyQuaternion(kurs));
+      } else this.zieht=false;
       if(linksLage && links>0) R.lies();
     }
     if(lauf && art!=='speer') {

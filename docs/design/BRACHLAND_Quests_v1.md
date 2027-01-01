@@ -4,6 +4,10 @@ shelf-life-days: 90
 ---
 # BRACHLAND — Quests und Figurenlinien Œntal v1
 
+> **D1772 (Flo, 31.12.2026): Die Stadt ist trocken.** Überschwemmt ist nur das Tal oberhalb des Wehrs. Stellen zur
+> versunkenen Stadt, zur Insel und zum Trockenfallen des alten Dorfs sind überholt. Es gilt
+> `BRACHLAND_Story-Bibel_v2.md` §4.
+
 > **D392, Entwurf mit Daten.** Auftrag Flo, 22.11.2026: „mach weiter mit der Story, Quests, Items und Belohnung,
 > Upgrade Materialien etc. orientiere dich auch hier einfach daran wie es andere Spiele in dem Genre machen die in den
 > Disziplinen dafür gelobt wurden und versuche es noch besser zu machen und passend zu unserer Welt.“ Hier: Story und

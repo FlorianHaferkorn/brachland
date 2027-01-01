@@ -15,9 +15,29 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { FIGUR } from '../figur/werte.js';
 import { PALETTE } from './palette.js';
 import { norduferboot } from './norduferboot.js';
 import { mulberry } from './props.js';
+
+// D1647 · Platte der Schenke in Metern, Ursprung unter dem Wirt.
+export const TRESEN = { hoehe: 1.07, mitte: .555, tiefe: .49 } as const;
+
+// D242 · Ältere Wirtsstube mit der Platte an der rechten Wand.
+export const WANDTRESEN = { sockel: 1.05, platte: .06, tiefe: .75 } as const;
+
+// D1648 / D1709 · Maße in m. Die Heftmitte liegt im Raum bei (−x, z),
+// nach der halben Drehung der Schmiedin im Skelett bei (+x, −z).
+export const WERKBANK = FIGUR.standbewegung.platte;
+export const FEILE = FIGUR.standbewegung.feile;
+
+/** Setzung: Flachfeile mit tief angesetzter Angel. Heft und Blatt liegen
+ * beide auf der Platte, sodass der Druck der Hand die Spitze nicht hebt. */
+export const feilenteile = [
+  { name: 'Feilenheft', x: -FEILE.x, laenge: FEILE.heft, hoehe: FEILE.hoehe, breite: FEILE.breite },
+  { name: 'Feilenblatt', x: -FEILE.x + (FEILE.heft + FEILE.blatt) / 2,
+    laenge: FEILE.blatt, hoehe: FEILE.dicke, breite: FEILE.blattbreite },
+] as const;
 
 export type InnenArt = 'stube' | 'wirtsstube' | 'stadel' | 'schuppen' | 'werkstatt';
 
@@ -28,6 +48,15 @@ export const RAUM: Record<InnenArt, { b: number; t: number; h: number }> = {
   stadel: { b: 7, t: 5.5, h: 3.6 },
   schuppen: { b: 4.2, t: 3.4, h: 2.4 },
   werkstatt: { b: 6, t: 4.6, h: 3 },
+};
+
+/** Blick und Fenster eines eingerichteten Raums, wo das Zielbild es vorgibt (D1762, nur mit `?einrichtung=1`). `versatz` schiebt das Bild wie ein Shift-Objektiv neben die Ortskarte, in mm auf 35 mm Bildbreite. */
+export interface Ansicht { kamera: { ort: [number, number, number]; ziel: [number, number, number]; fov: number; versatz: number }; fenster: { mitte: [number, number, number]; breite: number; hoehe: number }; /** So weit steht die linke Wand außerhalb des Grundmaßes `RAUM`. */ anbau?: number; /** Eigene Raumhöhe statt der aus `RAUM`. */ hoch?: number; /** Anteil des Tageslichts, das durch Tür und Fenster kommt, 1 = Tür offen, Scheibe frei. */ tageslicht?: number }
+export const ANSICHT: Record<string, Ansicht> = {
+  // Aus dem Zielbild zurückgerechnet: Rastplatz im Sitzen, Augen 1,07 m über dem Boden.
+  'remise-am-steig': { kamera: { ort: [-.6, 1.07, 2.05], ziel: [-.6, .787, -1.65], fov: 58.6, versatz: 10.4 }, fenster: { mitte: [.41, 1.57, -1.7], breite: .7, hoehe: .8 }, anbau: .38, tageslicht: .35 },
+  // `tools/mess/raumabgleich.ts terrasse-saal messen`. Früher ein Speisesaal: 2,80 m hoch, mit Täfer und Windfang.
+  'terrasse-saal': { kamera: { ort: [-.428, 1.4, 4.504], ziel: [-.428, .804, -2.14], fov: 44.692, versatz: 10.078 }, fenster: { mitte: [.594, 1.69, -2.2], breite: .79, hoehe: .92 }, hoch: 2.8, tageslicht: .2 },
 };
 
 export interface Stubenbau {
@@ -51,7 +80,7 @@ function saat(id: string): number {
   return h >>> 0;
 }
 
-export function baueStube(art: InnenArt, id: string, spindOffen?: boolean): Stubenbau {
+export function baueStube(art: InnenArt, id: string, spindOffen?: boolean, aufgestuetzt = false, mitFeile = true): Stubenbau {
   const rnd = mulberry(saat(id));
   const { b, t, h } = RAUM[art];
   const teile: THREE.BufferGeometry[] = [];
@@ -192,8 +221,9 @@ export function baueStube(art: InnenArt, id: string, spindOffen?: boolean): Stub
     case 'wirtsstube': {
       glut = ofen(-b / 2 + 0.6, -t / 2 + 0.6);
       // Tresen an der rechten Wand, Fässer dahinter.
-      kiste(0.6, 1.05, t * 0.55, b / 2 - 1.3, 0, -t * 0.12, S.holzDunkel);
-      kiste(0.75, 0.06, t * 0.55 + 0.1, b / 2 - 1.3, 1.05, -t * 0.12, S.holzHell);
+      const { sockel, platte, tiefe } = WANDTRESEN, achse = b / 2 - 1.3;
+      kiste(0.6, sockel, t * 0.55, achse, 0, -t * 0.12, S.holzDunkel);
+      kiste(tiefe, platte, t * 0.55 + 0.1, achse, sockel, -t * 0.12, S.holzHell);
       for (let i = 0; i < 3; i++) fass(b / 2 - 0.4, -t / 2 + 0.7 + i * 0.75, true);
       regal(b / 2 - 0.15, t * 0.22, -Math.PI / 2, 5);
       for (const [x, z] of [[-b * 0.18, -t * 0.12], [-b * 0.18, t * 0.2], [b * 0.08, t * 0.05]]) {
@@ -201,7 +231,9 @@ export function baueStube(art: InnenArt, id: string, spindOffen?: boolean): Stub
         bank(x, z - 0.65, 1.4);
         bank(x, z + 0.65, 1.4);
       }
-      figur = { ort: [b / 2 - 2.9, 0, -t * 0.3], drehung: -0.3 };
+      figur = aufgestuetzt
+        ? { ort: [achse + tiefe / 2 + TRESEN.mitte - TRESEN.tiefe / 2, 0, 0], drehung: -Math.PI / 2 }
+        : { ort: [b / 2 - 2.9, 0, -t * 0.3], drehung: -0.3 };
       break;
     }
     case 'stadel': {
@@ -249,6 +281,22 @@ export function baueStube(art: InnenArt, id: string, spindOffen?: boolean): Stub
       kiste(0.14, 0.2, 0.14, b / 2 - 0.45, 0.85, -t * 0.3, S.glut, 0, 0);
       glut = [b / 2 - 0.65, 1.15, -t * 0.3];
       figur = { ort: [-b / 2 + 1.75, 0, -t / 2 + 2.15], drehung: 0.3 };
+      if (aufgestuetzt && id === 'dorf-schmied') {
+        // D242: Die Wandbank mit Laterne liegt außer Reichweite. Vor die
+        // Schmiedin kommt dieselbe Arbeitsfläche wie im neuen Stubenbild.
+        const { ort, drehung } = figur, c = Math.cos(drehung), s = Math.sin(drehung);
+        const teil = (x: number, y: number, z: number, l: number, h: number, t: number, farbe: string) =>
+          kiste(l, h, t, ort[0] + x * c + z * s, y, ort[2] + z * c - x * s, farbe, drehung);
+        const { hoehe, mitte, breite, tiefe } = WERKBANK;
+        const bein = hoehe - .068;
+        teil(0, bein, mitte, breite, hoehe - bein, tiefe, S.holzHell);
+        for (const i of [-1, 1]) for (const j of [-1, 1]) {
+          teil(i * (breite / 2 - .13), 0, mitte + j * (tiefe / 2 - .09), .09, bein, .09, S.holzDunkel);
+        }
+        if (mitFeile) for (const f of feilenteile) {
+          teil(f.x, hoehe, FEILE.z, f.laenge, f.hoehe, f.breite, f.name === 'Feilenheft' ? S.holzDunkel : S.eisen);
+        }
+      }
       break;
     }
   }

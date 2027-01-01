@@ -2,8 +2,9 @@ import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Kleidernaesse } from '../spiel/kleidung.js';
 import { STOFF_AN } from '../spiel/kleidung.js';
 import { GERAETEPROBE, AUSRUESTUNG_AN, WAFFENBAU_AN } from '../spiel/region.js';
+import { LOHN_AN } from '../spiel/regentenlohn.js';
 import type { Gegenstand } from '../data/schema.js';
-import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
+import { ZEICHNUNGEN } from './kartenwissen.js';
 import { OBERFLAECHE } from './oberflaeche.js';
 import { Beutelbild } from './Beutelbild.js';
 
@@ -63,7 +64,7 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       ? { wirkung: 'Tauschgut für Waffenaufwertungen.', kontext: 'Bei der Schmiedin.' } : { wirkung: `Materialstufe ${w.stufe}.` };
     case 'werkzeug':
       if (g.id === 'tauchzeug') return { wirkung: WERKZEUG[w.faehigkeit], kontext: 'In der Welt durch Besitz verfügbar' };
-      if (g.id === 'gleiter') return { wirkung: WERKZEUG[w.faehigkeit], kontext: 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.' };
+      if (g.id === 'gleiter') return { wirkung: WERKZEUG[w.faehigkeit], kontext: LOHN_AN ? 'Öffnet sich von selbst, wenn Sie tief fallen. Springen klappt ihn wieder zusammen.' : 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.' };
       return { wirkung: `Werkzeug · ${WERKZEUG[w.faehigkeit]}` };
     case 'marke': return { wirkung: AUSRUESTUNG_AN ? `Im Beutel +${w.laeuterung} Läuterung je Siegel.` : 'Fund zur Marke.' };
     case 'zutat': return { wirkung: `Rohstoff · ${ZUTAT[w.fuer]}` };
@@ -95,7 +96,7 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       return { wirkung: werte.join(' · ') || 'Kleidungsstück', kontext: 'Entwurfswerte · Auswahl zur Ansicht' };
     }
     case 'waffe': return { wirkung: `Waffenfund · ${WAFFE[w.waffe]}.` };
-    case 'wissen': return { wirkung: WISSEN[w.form], kontext: g.id === PEGELBUCH || ZEICHNUNGEN.some(z => z.gegenstand === g.id)
+    case 'wissen': return { wirkung: WISSEN[w.form], kontext: ZEICHNUNGEN.some(z => z.gegenstand === g.id)
       ? 'Eingezeichnet auf der Karte.' : 'Wissen · Inhalt in der Beschreibung' };
     case 'zugang': return { wirkung: VERSCHLUSS[w.oeffnet] ? `Zugehöriger Ort: ${VERSCHLUSS[w.oeffnet]}.` : 'Fund zu einem Verschluss.' };
   }

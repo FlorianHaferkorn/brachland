@@ -143,10 +143,10 @@
               "tut": "Er ist über das erste trockene Gleis gekommen und hat saubere Stiefel an. Wie das Zeichen an Ihrem Arm heißt, weiß er."
             },
             {
-              "sagt": "Lassen Sie die drei Sachen, wo sie sind."
+              "sagt": "Setzen Sie die drei Proben nicht ein."
             },
             {
-              "sagt": "Dafür hört hier wieder etwas auf Sie. Das wäre der Handel."
+              "sagt": "Dann bleiben die Tiere krank, aber sie gehorchen Ihnen. Das wäre der Handel."
             }
           ]
         }
@@ -159,7 +159,7 @@
       ],
       "antworten": [
         {
-          "text": "„Was soll denn auf mich hören?“",
+          "text": "„Wieso sollen mir die Tiere gehorchen?“",
           "nach": "s1-hoeren"
         },
         {
@@ -187,7 +187,7 @@
       ],
       "antworten": [
         {
-          "text": "„Und was soll auf mich hören?“",
+          "text": "„Und wieso sollen mir die Tiere gehorchen?“",
           "nach": "s1-hoeren"
         },
         {
@@ -201,7 +201,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Typ B. So steht es bei uns in der Liste. Einen Typ A hat es auch gegeben, aber da hat das Scharnier geklemmt."
+              "sagt": "Das ist kein Zeichen, das ist die Bauart. Typ B, so steht es bei uns in der Liste. Einen Typ A hat es auch gegeben, aber da hat das Scharnier geklemmt."
             }
           ]
         }
@@ -222,7 +222,7 @@
           "nach": "s1-elf"
         },
         {
-          "text": "„Und was soll auf mich hören?“",
+          "text": "„Und wieso sollen mir die Tiere gehorchen?“",
           "nach": "s1-hoeren"
         }
       ]
@@ -232,7 +232,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Das Haus. Mehr steht bei mir auch nicht."
+              "sagt": "Die Nachfolger von VERIDIA. Mehr steht bei mir auch nicht."
             }
           ]
         }
@@ -243,10 +243,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Ach, hängt der immer noch da?"
+              "sagt": "Ach, hängt die Liste immer noch am Werkstor?"
             },
             {
-              "sagt": "Dann wissen Sie Ihre Nummer ja schon. Ich hatte mir extra einen Satz dafür überlegt."
+              "sagt": "Dann wissen Sie ja schon, dass Sie die elfte tragen. Ich hatte mir extra einen Satz dafür überlegt."
             }
           ]
         }
@@ -257,17 +257,17 @@
         {
           "zeilen": [
             {
-              "sagt": "Das Wehr zum Beispiel. Auf, zu, halb auf. Dafür hat es früher einen eigenen Mann gegeben, mit Dienstwohnung."
+              "sagt": "Der Pilz hört auf Ihre Klammer, und die Tiere hören auf den Pilz. Sie sagen komm, und sie kommen. Dafür hat es früher einen eigenen Mann gegeben, mit Dienstwohnung."
             },
             {
-              "sagt": "Und mit der Zeit auch alles, was da am Ufer herumsteht."
+              "sagt": "Mit der Zeit gehorcht Ihnen auch alles, was da am Ufer wächst."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Und wenn ich die drei Sachen doch einsetze?“",
+          "text": "„Und wenn ich die drei Proben doch einsetze?“",
           "nach": "s1-einsetzen"
         },
         {
@@ -285,7 +285,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann wird es gesund und macht, was es will."
+              "sagt": "Dann werden die Tiere gesund und machen, was sie wollen."
             },
             {
               "sagt": "Haben Sie einmal einen Garten gehabt, der macht, was er will?"
@@ -409,7 +409,7 @@
               "tut": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist."
             },
             {
-              "sagt": "Sie haben es also zu Ende geschrieben."
+              "sagt": "Sie haben die drei Proben also eingesetzt."
             },
             {
               "sagt": "So war der Handel nicht."
@@ -462,7 +462,7 @@
               "sagt": "Ach so. Dann habe ich Sie am Bahnhof verpasst."
             },
             {
-              "sagt": "Ich hätte Ihnen sagen sollen, dass Sie die drei Sachen liegen lassen. Das ist jetzt natürlich ungünstig."
+              "sagt": "Ich hätte Ihnen sagen sollen, dass Sie die drei Proben nicht einsetzen. Das ist jetzt natürlich ungünstig."
             }
           ]
         }
@@ -588,13 +588,13 @@
               "tut": "Er wartet am Weg ins Moos, die Stiefel sind immer noch sauber."
             },
             {
-              "sagt": "Im Fahlmoos liegt eine, die brütet."
+              "sagt": "Im Fahlmoos liegt eine riesige Schlange, die brütet."
             },
             {
               "sagt": "Der Handel gilt dort weiter."
             },
             {
-              "tut": "Dann nennt er eine Zahl und schaut, ob Ihnen die etwas sagt."
+              "tut": "Dann nennt er eine Zahl, die Elf, und schaut, ob Ihnen die etwas sagt."
             }
           ]
         }
@@ -641,7 +641,7 @@
               "sagt": "Sie steht auch innen auf der Klammer, neben der Niete. Mit einem Spiegel kommt man hin."
             },
             {
-              "sagt": "Ich sage es nur, falls Sie einmal warten müssen."
+              "sagt": "Ich sage es nur, falls Ihnen einmal langweilig ist."
             }
           ]
         }
@@ -691,10 +691,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Das im Fahlmoos hat sich erledigt, höre ich. Der Kollege schreibt es gerade zusammen."
+              "sagt": "Die Schlange im Fahlmoos ist tot, höre ich. Der Kollege schreibt es gerade zusammen."
             },
             {
-              "sagt": "Die drei Sachen von dort bleiben jetzt aber liegen, ja?"
+              "sagt": "Die drei Proben von dort setzen Sie jetzt aber nicht ein, ja?"
             }
           ]
         }
@@ -763,7 +763,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er steht am Hof, die Stiefel sind immer noch sauber. Er nennt eine Zahl und wartet."
+              "tut": "Er steht am Hof, die Stiefel sind immer noch sauber. Er nennt eine Zahl, die Elf, und wartet."
             }
           ]
         }
@@ -851,6 +851,67 @@
           ]
         }
       ]
+    }
+  },
+  "questsprache": {
+    "knoten": {
+      "s2": {
+        "fassungen": [
+          {
+            "wenn": [
+              {"art": "nicht", "b": {"art": "merker", "merker": "handel"}},
+              {"art": "nicht", "b": {"art": "merker", "merker": "zugesagt"}}
+            ],
+            "zeilen": [
+              {"tut": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist."},
+              {"sagt": "Sie haben die drei Proben also eingesetzt."},
+              {"sagt": "Dabei wollte ich Ihnen am Bahnhof einen Handel anbieten."},
+              {"tut": "Er misst weiter."}
+            ]
+          },
+          {
+            "wenn": [{"art": "merker", "merker": "handel"}, {"art": "nicht", "b": {"art": "merker", "merker": "zugesagt"}}],
+            "zeilen": [
+              {"tut": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist."},
+              {"sagt": "Sie haben die drei Proben also eingesetzt."},
+              {"sagt": "Dann hat sich mein Angebot vom Bahnhof erledigt."},
+              {"tut": "Er misst weiter."}
+            ]
+          },
+          {
+            "wenn": [{"art": "merker", "merker": "zugesagt"}],
+            "zeilen": [
+              {"tut": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist."},
+              {"sagt": "Sie haben die drei Proben also eingesetzt."},
+              {"sagt": "So war der Handel nicht."},
+              {"tut": "Er misst weiter."}
+            ]
+          }
+        ]
+      },
+      "s2-welcher": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Sie setzen die drei Proben nicht ein."},
+              "1": {"sagt": "Dafür hört hier wieder etwas auf Sie, nämlich die Tiere. So war das gedacht."}
+            }
+          }
+        },
+        "folgen": []
+      },
+      "s3": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "2": {
+                "sagt": "Unser Angebot ist einfach. Sie setzen die drei Proben nicht ein, dafür gehorchen Ihnen die Tiere. Der Handel gilt dort weiter."
+              }
+            }
+          }
+        },
+        "antworten": {"2": {"text": "„Und wenn ich dort nicht mitmache?“"}}
+      }
     }
   }
 }

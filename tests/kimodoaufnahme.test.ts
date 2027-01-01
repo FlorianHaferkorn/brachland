@@ -7,7 +7,9 @@ import { GLTFLoader } from 'three-stdlib';
 import { MeshoptDecoder } from 'meshoptimizer';
 import A from '../content/anatomie.json';
 import axt from '../content/waffen/axt.json';
-import { FIGUR, GRAD } from '../src/figur/werte.js';
+import griffe from '../src/kampf/griffe.json';
+import { GRAD } from '../src/figur/werte.js';
+import { axtblende } from '../src/spieler/kimodowaffe.js';
 import { kopfGegenBrust } from '../src/spieler/kimodoblick.js';
 import { Drallknochen, handdrall } from '../src/spieler/unterarm.js';
 import { menschlicheMasse } from '../src/spieler/koerpermass.js';
@@ -17,8 +19,17 @@ import { anatomielauf } from './anatomielauf.js';
 
 // Je Seite zwei Einheitsvektoren und der Ort des Handgelenks in mm
 // vor der Kontaktkorrektur. Dieselbe T-Pose und dieselbe Uhr wie mess.py.
-const holz=new Map<string,{referenz:number[][];vorlauf:number;tempo:number;ist:number;grad:number;
-  fuss:number;kontakt?:number;vorher:V[];anker:V[]}>();
+// Feste Zeit eines Spielbilds, nicht die laufende Bildrate.
+const SPIELBILD=1/60;
+const handtempo=(bahn:V[],schritt:number)=>Math.max(...bahn.map((v,j)=>j&&j%schritt===0?v.distanceTo(bahn[j-schritt])/(schritt/120):0));
+const kontakt=(zeiten:[string,number][])=>zeiten.find(([p])=>p==='aktiv')?.[1];
+const imTreffer=(k:number|undefined,h:{vorlauf:number;bildweg:number})=>k!==undefined && k>=h.vorlauf-1e-3 && k<=h.vorlauf+h.bildweg+1e-3;
+const handInTakt=(ist:number,tempo:number)=>ist<=1.2*tempo;
+const holz=new Map<string,{ausholen:number;handbahn:V[][];zeiten:[string,number][];referenz:number[][];auf:number[][];vorlauf:number;tempo:number;ist:number;grad:number;
+  fuss:number;wo?:string;quer:number;ende:number;bildweg:number;bilder:number;letzte:number;kontakt?:number;vorher:V[];anker:(V|undefined)[]}>();
+// Mitte der linken Faust im Schräggriff 0,6, wie die Übertragung im Bau.
+const linksAxt=griffe.kimodo['w-waldlaeufer-fein+mass'].axt.l;
+const faustLinks=new V().fromArray(linksAxt.quer.ort).lerp(new V().fromArray(linksAxt.ort),.6);
 const aufnahmen=new Map<string,AnimationClip>();
 // CMU am übertragenen Aufnahmerig, vor Kimodo, unabhängig vom Spieltempo.
 // Segmentmassen und Schwerpunkte nach Winter wie in .cache/bewegung/axt/schwer.py.
@@ -31,10 +42,10 @@ const aufnahmen=new Map<string,AnimationClip>();
     const bank=await lader.parseAsync(Uint8Array.from(daten).buffer,'');
     const clip=bank.animations.find(c=>c.name===name)!;
     if(name==='Auf_Sprint') {
-      for(const daten of Object.values(axt.kimodo)) {
+      for(const [nr,daten] of [...axt.kimodo.leicht,axt.kimodo.schwer].entries()) {
         const i=bank.animations.findIndex(c=>c.name===daten.clip);
         const quelleHolz=bank.parser.json.animations[i];
-        const {hz,referenz,...schnitt}=quelleHolz.extras;
+        const {hz,referenz,boden:auf,...schnitt}=quelleHolz.extras;
         assert.deepEqual(schnitt,daten);
         assert.equal(hz,120);
         assert.equal(referenz.length,daten.vorlauf+daten.aktiv+daten.erholung+1);
@@ -42,10 +53,16 @@ const aufnahmen=new Map<string,AnimationClip>();
         const index=quelleHolz.channels.find((c:{target:{path:string}})=>c.target.path==='rotation').sampler;
         const spur=bank.parser.json.accessors[quelleHolz.samplers[index].output];
         assert.ok(spur.normalized && spur.componentType===5122);
-        let tempo=0;
-        for(let j=2;j<referenz.length;j+=2)for(const k of [6,15])tempo=Math.max(tempo,
-          new V().fromArray(referenz[j],k).distanceTo(new V().fromArray(referenz[j-2],k))*.06);
-        holz.set(daten.clip,{referenz,tempo,vorlauf:daten.vorlauf,grad:0,ist:0,fuss:0,vorher:[],anker:[]});
+        // Handweg der Aufnahme in der Welt. Der Clip steht um den Vorschritt der Regel zurück,
+        // mit ihm liegt das Becken wieder auf dem gemessenen Weg der Aufnahme.
+        const ab=('schrittAb' in daten?daten.schrittAb:undefined)??2/3;
+        const regelweg=(j:number)=>daten.schritt*Math.max(0,Math.min(1,(j-daten.vorlauf*ab)/(daten.vorlauf*(1-ab)+daten.aktiv)));
+        const handbahn=[6,15].map(k=>referenz.map((r:number[],j:number)=>new V().fromArray(r,k).divideScalar(1000).sub(new V(0,0,regelweg(j)))));
+        const tempo=Math.max(...handbahn.map(b=>handtempo(b,2)));
+        assert.equal(auf.length,referenz.length);
+        holz.set(daten.clip,{handbahn,zeiten:[],referenz,auf,tempo,vorlauf:daten.vorlauf,grad:0,ist:0,fuss:0,quer:0,ende:0,
+          // Clipschlüssel je Spielbild in der Aktivzeit
+          ausholen:(axt.leicht[nr]??axt.schwer).vorlauf,bildweg:daten.aktiv*SPIELBILD/(axt.leicht[nr]??axt.schwer).aktiv,bilder:0,letzte:Infinity,vorher:[],anker:[]});
       }
       const {cmu,von,bis,hz}=bank.parser.json.animations[bank.animations.indexOf(clip)].extras;
       assert.deepEqual([cmu,von,bis,hz],['104_53',209,286,120]);
@@ -136,23 +153,47 @@ await anatomielauf((name,w,nr,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,
   assert.ok(quelle,'Kein gleichzeitiges Mixerbild');
   const h=holz.get(clip);
   if(h && art==='hieb') {
-    const zeit=roh.clipzeit!,j=Math.round(zeit*120);
-    if(phase==='aktiv')h.kontakt??=j;
+    const zeit=roh.clipzeit!,j=Math.round(zeit*120),j0=Math.floor(zeit*120+1e-6);
+    // Die Marke liegt genau auf dem Beginn der Aktivzeit, gezeigt wird das erste Bild danach.
+    if(h.kontakt===undefined){h.zeiten.push([phase,zeit*120]);h.kontakt=kontakt(h.zeiten);}
     const ort=(n:string)=>figur.getObjectByName(n)!.getWorldPosition(new V());
     const invers=figur.getWorldQuaternion(new Q()).invert();
+    // Nach der Blende hält die linke Faust das Stielende, 58 cm hinter dem Griffpunkt.
+    // Die Blende läuft in Spielzeit, der Clip eilt ihr durch den Bremsanteil voraus.
+    // Jeder neue Hieb beginnt an anderer Stelle der Probefolge.
+    if(zeit<h.letzte)h.vorher=[];
+    h.bilder=zeit<h.letzte?1:h.bilder+1;
+    h.letzte=zeit;
+    // Die Blende endet spätestens mit dem Vorlauf der Regel.
+    const frei=h.bilder>axtblende(h.ausholen)*60+1;
+    if(frei){
+      const stiel=roh.griff!.waffe;
+      const p=stiel.worldToLocal(figur.getObjectByName('hand_l')!.localToWorld(faustLinks.clone()));
+      h.quer=Math.max(h.quer,Math.hypot(p.x,p.z)*stiel.scale.x);
+      h.ende=Math.max(h.ende,Math.abs(p.y-roh.griff!.endeLinks)*stiel.scale.y);
+    }
     for(const [i,s] of ['l','r'].entries()){
       const hand=ort('hand_'+s),elle=ort('lowerarm_'+s),oben=ort('upperarm_'+s);
-      if(h.vorher[i])h.ist=Math.max(h.ist,hand.distanceTo(h.vorher[i])*60);
+      if(h.vorher[i])h.ist=Math.max(h.ist,hand.distanceTo(h.vorher[i])/SPIELBILD);
       h.vorher[i]=hand;
       // Erst nach der Eingangsblende ist die gesamte Pose aus der BVH.
-      if(zeit<FIGUR.kimodo.bereit.wechsel)continue;
+      if(!frei){h.anker[i]=undefined;continue;}
       for(const [k,v] of [elle.clone().sub(oben),hand.clone().sub(elle)].entries()) {
-        const soll=new V().fromArray(h.referenz[j],9*i+3*k);
-        h.grad=Math.max(h.grad,v.applyQuaternion(invers).angleTo(soll)/GRAD);
+        const soll=new V().fromArray(h.referenz[j0],9*i+3*k);
+        // Zwischen den Quellbildern steht das Spielbild auch dazwischen.
+        soll.lerp(new V().fromArray(h.referenz[Math.min(j0+1,h.referenz.length-1)],9*i+3*k),zeit*120-j0);
+        const grad=v.applyQuaternion(invers).angleTo(soll)/GRAD;
+        if(process.env.DETAIL && grad>8)console.log(clip,name,nr,s,k,j,phase,grad.toFixed(1),'rutsch');
+        h.grad=Math.max(h.grad,grad);
       }
-      const fuss=ort('foot_'+s).setY(0);
+      // Ein tragender Ballen bleibt in der Welt stehen, auch während der
+      // Vorschritt der Regel die Figur trägt. Beim Abheben neuer Anker.
+      if(!h.auf[j0][i] || !h.auf[Math.min(j0+1,h.auf.length-1)][i]){h.anker[i]=undefined;continue;}
+      const fuss=ort('ball_'+s).setY(0);
       h.anker[i]??=fuss;
-      h.fuss=Math.max(h.fuss,fuss.distanceTo(h.anker[i]));
+      const rutsch=fuss.distanceTo(h.anker[i]!);
+      if(process.env.DETAIL && rutsch>.02)console.log(clip,name,nr,s,j,phase,'Fuß',rutsch.toFixed(3));
+      if(rutsch>h.fuss){h.fuss=rutsch;h.wo=s+' '+j+' '+phase;}
     }
   }
   let soll=quelle;
@@ -223,9 +264,17 @@ assert.equal(klemme(Array(10).fill(90),Array.from({length:10},(_,i)=>i)),-1);
 assert.equal(klemme(Array(11).fill(90),Array.from({length:11},(_,i)=>i)),0);
 const befunde:string[]=[];
 for(const [id,h] of holz){
-  const wert={kontakt:h.kontakt,grad:h.grad,hand:h.ist,quelle:h.tempo,fuss:h.fuss};
+  // Gegenproben. Dieselbe Folge zwei Spielbilder später und die Handbahn der
+  // Aufnahme mit 1,3-fachem Tempo müssen durchfallen, die Aufnahme selbst nicht.
+  const spaet=h.zeiten.map(([p,z])=>[p,z+2*h.bildweg] as [string,number]);
+  assert.ok(!imTreffer(kontakt(spaet),h),id+' später Kontakt übersehen');
+  const eilig=(u:number)=>Math.max(...h.handbahn.map(b=>handtempo(Array.from({length:Math.floor((b.length-1)/u)+1},(_,j)=>{
+    const t=j*u,i=Math.min(Math.floor(t),b.length-2);return b[i].clone().lerp(b[i+1],t-i);
+  }),2)));
+  assert.ok(handInTakt(eilig(1),h.tempo) && !handInTakt(eilig(1.3),h.tempo),id+' zu schnelle Hand übersehen '+eilig(1.3)/h.tempo);
+  const wert={kontakt:h.kontakt,grad:h.grad,hand:h.ist,quelle:h.tempo,fuss:h.fuss,wo:h.wo,quer:h.quer,ende:h.ende};
   console.log(id,wert);
-  if(h.kontakt===undefined || Math.abs(h.kontakt-h.vorlauf)>1 || h.grad>8 || h.ist>1.2*h.tempo || h.fuss>.02)
+  if(!imTreffer(h.kontakt,h) || h.grad>8 || !handInTakt(h.ist,h.tempo) || h.fuss>.02 || h.quer>.01 || h.ende>.01)
     befunde.push(id+' '+JSON.stringify(wert));
 }
 for(const [id,bilder] of folgen) {

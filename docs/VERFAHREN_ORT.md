@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-11-28
+last-reviewed: 2026-12-31
 shelf-life-days: 60
 ---
 # Verfahren „Ort für Ort“ — vom freigegebenen Zielbild ins Spiel (D459)
@@ -22,9 +22,48 @@ Nach dem Produktionsbuild fährt `node tools/mess/ortsrunde.mjs <neuer-name> <po
 **Lies nur dieses Dokument und die Akte deines Ortes** (`../tools/ort/<ort>.json`). Du brauchst weder `CLAUDE.md`
 auszulegen noch den Projektverlauf zu kennen; was davon gilt, steht in Abschnitt 2.
 
+## Innenräume (D1763)
+
+Für Räume gilt derselbe Gedanke wie für Orte: **erst messen, dann bauen, selbst prüfen, dann zeigen.** Flo sieht einen Raum
+erst, wenn die Messung nichts Offenes mehr meldet. Werkzeug: `../tools/mess/raumabgleich.ts`, Eingabe: Raumakte
+`../tools/raum/<ort>.json`. Beispiele zum Abschauen: `terrasse-saal.json` (34 Dinge) und `remise-am-steig.json`.
+
+| Nr. | Zweck | So geht es | Fertig, wenn |
+|---|---|---|---|
+| 1 | **Zielbild und Text lesen** | Gültiges Bild aus `bilder/zielbild/_INDEX.md`, dazu den Ortstext. Karte, Daten und Text gehen vor dem Bild; der Blick aus dem Fenster kommt aus dem Spiel. | Widersprüche sind notiert, unklare gehen an die Leitung |
+| 2 | **Raumakte schreiben** | Fluchtpunkt aus Dielen und Balken, Augenhöhe, Brennweite, Unterkante und eine Ecke der Rückwand. Danach **jedes** Ding im Bild: Umriss in Bildpunkten, woran es steht, aus welchem Stammstück (`../content/stammstuecke.json`) es kommt. Dazu unter `flaechen` je ein bis zwei Kästen auf Wand, Decke, Balken und Boden, ohne Dinge davor. Was nicht gebaut wird, bekommt einen `grund`. | Kein Ding im Bild fehlt in der Akte |
+| 3 | **Maße rechnen** | `node --import tsx tools/mess/raumabgleich.ts <ort> messen` | Kamera steht in `ANSICHT`; Maße sind glaubhaft (Bett rund 1,9 m, Sitz rund 45 cm). Sonst Schritt 2 prüfen |
+| 4 | **Bauen** | Vorhandenes zuerst, sonst abwandeln, erst dann neu. Stoffe in Blender fallen lassen (`../tools/stubenstoffe.py`), feste Stücke backen (`../tools/stubenmodelle.py`) | Jedes Ding der Akte ist da |
+| 5 | **Lage prüfen**, ohne Browser | `… <ort> lage` und `node --import tsx tools/mess/stubendurchdringung.ts <ort>` | „nichts offen“, nichts steckt oder schwebt |
+| 6 | **Licht, dann Farbe** | Server starten: `node node_modules/vite/bin/vite.js --port 5199 --strictPort --host 127.0.0.1` (andere Adresse über `ADRESSE=`). Zuerst die Flächen in die Grenzen bringen, dann die Dinge: `… <ort> aufnahme <name>`, `… <ort> ton <name>` | „nichts offen“ |
+| 7 | **Selbst hinsehen** | `paar.jpg` in voller Größe neben dem Zielbild und `raum.png` in ganzer Breite, auch die Teile außerhalb des Zielbilds: Falten, Kanten, Schärfe, Schmutz, Schatten | Jeder Unterschied ist behoben oder steht als Abweichung mit Grund in der Akte |
+| 8 | **Zeigen** | Bildpaar an Flo, dazu die offenen Abweichungen in Worten | Höchstens zwei Runden mit Flo, dann entscheidet die Leitung |
+
+**Boden und Wand je Haus begründen (D1782, D1783):** Nicht jeder Raum ist aus Holz. Vor dem Zielbild steht fest, welcher Boden und welche Wand zu
+Haus und Nutzung passen (Fliesen, Platten, gestrichener Putz, Ölsockel, Tapete), und ob die Kamera sie überhaupt zeigt. Beläge kommen aus
+`../src/world/wandbelag.ts`. Zeigt das Spiel mehr als das Zielbild, steht der linke Überstand als `rand` in der Akte. Vor dem ersten Zeigen Rot, Grün und Blau je Fläche
+gegen das Zielbild messen, auch in den dunklen Ecken: Fehlt dort Blau, fehlt Raumlicht, nicht Farbe im Anstrich.
+
+**Grenzen:** Lage 2 % der Bildbreite, Helligkeit 8 von 100, Farbabstand 10. Eine weitere Grenze gibt es nur je Ding mit
+`grenze` und `grund` in der Akte; weicht nur der Ton ab, steht der Grund in `tonGrund` und das Werkzeug meldet „BEGRÜNDET“. Die
+Grenzen selbst werden nicht gelockert.
+
+**Was die Messung nicht sieht:** Form und Gestalt. Sie vergleicht Umriss, mittlere Helligkeit und mittlere Farbe. Eine glatte
+Bahn und ein Mantel mit Kragen bestehen beide. Gemessen wird außerdem nur der Ausschnitt des Zielbilds; das Spielbild ist breiter. Deshalb ist Schritt 7 Pflicht. Der Eindruck in Bewegung und die Bildrate zählen
+nur auf dem M1 (ADR-0005).
+
+**Erprobt am Saal, 31.12.2026, Abnahme durch Flo offen:** Vor der ersten Aufnahme lagen 15 von 32 messbaren Dingen richtig, nach zwei weiteren
+Rechengängen alle, fünf davon nur mit eigener, begründeter Grenze. Danach brauchte es sieben Aufnahmen, bis auch der Ton stimmte (offen: 22, 7, 7, 4, 4, 2, 0). Erst dann kam die Messung
+von Wand, Decke und Boden dazu und fand sieben falsche Flächen; das kostete fünf weitere Aufnahmen (8, 7, 5, 6, 0). Zwei Töne
+bleiben begründet daneben. Das meiste davon waren Licht
+und fallende Stoffe. Lehre daraus: zuerst das Licht an den Flächen einstellen, auch das Tageslicht
+(`tageslicht` in `ANSICHT`), dann erst Farben ändern, und Stoffe einzeln in Blender ansehen,
+bevor sie in den Raum kommen. An der Remise fand das Werkzeug drei Abweichungen, die nach drei Runden von Hand noch da waren:
+Laterne 4 cm zu weit links, Tuch zu lang, Strichliste zu schmal.
+
 ## Qualitätsziel für alle Häuser (D487)
 
-Flo setzt den Blender-Hof 708 als Maßstab für die Häuser der gesamten Karte. Die freigegebene Gesamtansicht ist [D373](bilder/zielbild/d373-zielbild-haus.jpg), die [Nahansicht](bilder/zielbild/d373-nah-fassade.jpg) zeigt die Fassade. Die weiter ausgearbeitete Fassung D440 liegt am M1 unter `.cache/bilder/D440/nachher-haus.png` und `nachher-nah.png`.
+Flo setzt den Blender-Hof 708 als Maßstab für die Häuser der gesamten Karte. Die freigegebene Gesamtansicht ist [D373](bilder/messvorlage/d373-zielbild-haus.jpg), die Nahansicht (`d373-nah-fassade.jpg`, Archiv) zeigt die Fassade. Die weiter ausgearbeitete Fassung D440 liegt am M1 unter `.cache/bilder/D440/nachher-haus.png` und `nachher-nah.png`.
 
 Beim Einfirsthof werden Giebel und Traufseite desselben Gebäudes mit dem Blender-Modell verglichen. Für andere Haustypen gelten dessen Materialmaßstab und konstruktive Tiefe. Grundriss, Dachkörper, Fassadenangaben und Nutzungszustand stammen jeweils vom örtlichen Haus. Sichtbar zu prüfen sind Dachstärke und Überstand, Schatten in Laibungen und unter Balkonen, Holzfaser und Brettbreite, Putzabtrag und Bodenanschluss. Schäden folgen einer konstruktiv plausiblen Stelle. Ein bewohntes Haus darf intakt und gepflegt sein. Pro Haustyp dienen eine Gesamtansicht aus Spielhöhe, eine schräge Nahansicht und ein Gang entlang der Fassade zur Abnahme. Das Ziel gilt auch für separat geladene Modelle.
 

@@ -1,5 +1,6 @@
 {
   "id": "dorf-wirt",
+  "standhaltung": "tresen",
   "ort": "dorf-wirt",
   "gespraech": "wirt",
   "fenster": true,

@@ -118,7 +118,7 @@ export type BotEreignis = { t: number } & (
   | { art: 'einschlag'; von: string; schlag: string; schaden: number; phase: string; kette: boolean }
   | { art: 'fenster'; ziel: string; phase: string; dauer: number; hiebe: number; frei: number; spiel: number; reserve: boolean }
   | { art: 'griff'; ziel: string; aus: string; haelt: number; reinigung: number }
-  | { art: 'kanal'; ziel: string; ende: 'gereinigt' | 'getroffen' | 'geloest'; reinigung: number }
+  | { art: 'kanal'; ziel: string; ende: 'gereinigt' | 'erloest' | 'getroffen' | 'geloest'; reinigung: number }
 );
 
 /**

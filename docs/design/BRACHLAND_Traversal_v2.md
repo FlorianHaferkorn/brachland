@@ -4,6 +4,10 @@ shelf-life-days: 180
 ---
 # BRACHLAND — Traversal v2: Werkzeugweg statt Verbot
 
+> **D1772 (Flo, 31.12.2026): Die Stadt ist trocken.** Überschwemmt ist nur das Tal oberhalb des Wehrs. Der Tauchweg
+> zum Flussvater, die Insel mit der Kapelle und alle Wasserwege durch die Stadt entfallen hier. Es gilt
+> `BRACHLAND_Story-Bibel_v2.md` §4.
+
 > **Ersetzt v1** (Versionsregel `_INDEX.md`) in Fortschrittslogik und Freischaltung. Grund: Flo hat am 22.11.2026
 > entschieden (Ledger D374, Story-Bibel v2 §3): offene Welt, zu jedem Ziel zwei Wege — die Abkürzung mit einem neuen
 > Werkzeug **oder** ein längerer, schwierigerer, beschwerlicher Weg ohne. Nichts ist gesperrt. v1 arbeitete mit
@@ -344,7 +348,7 @@ Spielmechanik und ist deshalb hier Liste, nicht Änderung:
 |---|---|---|---|
 | 1 | Flut als Wasserfläche: `wasserTiefe` kennt die Fläche unter `flutlinie` | `src/world/wasserfeld.ts`, Darstellung | ADR-0017, D375 |
 | 2 | Werkzeuge als Inhalt: Gegenstand mit Wirkung „Werkzeug“, Besitz im Spielstand | `src/data/schema.ts` `GegenstandWirkung`, `content/gegenstaende/` | D391; danach die Platzhalter-Belohnungen der zwei Aufträge ersetzen |
-| 3 | Gleiten am Werkzeug statt am Regenten | `src/spieler/gleiten.ts` `gleiterFrei` | D391 |
+| 3 | Gleiten am Werkzeug statt am Regenten — **gebaut hinter `?regentenlohn=1`, D1803** | `src/spiel/regentenlohn.ts` | D391 |
 | 4 | Reiten ohne Team: Bindung ~~eines gereinigten Vierbeiners~~ **des Tragtiers vom Försterhof** (D411) mit dem Halfter (Abschnitt 5); dazu das Tier selbst (Modell, Zielbild, Ort, Reinigen ohne Kampf) | `src/spiel/reiten.ts`, `src/main.tsx`, `content/bewegung.json` `tragtier` | Kampfhandlung Reinigen im Spiel (D379) |
 | 5 | Tauchen: Bewegung unter Wasser, ~~Tempo und Grenze als Daten~~ Mechanik; **Werte als Daten stehen seit D412** (`content/bewegung.json` `tauchen`: 2,25 m/s, Luftvorrat) | neu | D380, D411 |
 | 6 | Klettern: Grundwert und Werkzeugwert als Daten statt als Konstante — **Tempo und Reichweite seit D412 in `content/bewegung.json`**, der Werkzeugwert fehlt | `src/spieler/ausdauer.ts` → `content/` | D391: **erst** Wandhöhen der 4.031 Klippen messen, dann ~~32/s und 16/s~~ Reichweite 6,9 / 13,75 m setzen (bei 1,0 m/s 14,5/s und 7,3/s) |

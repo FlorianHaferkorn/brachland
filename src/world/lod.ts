@@ -29,12 +29,12 @@ import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
 import { baueBachbett, type Bachstueck } from './bachbett.js';
 import { baueWehrbett } from './wehrbett.js';
 import { BAUWERKE } from './bauwerke.js';
-import { baueStaubecken, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
+import { baueStaubecken, mitWehr, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
 import beckenplan from '../../content/staubecken.json';
 import oental from '../../content/regions/oental.json';
 import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { grasflaeche, halmmittel, grundduerre, talduerre, reliefduerre } from './grasfluss.js';
-import { HOFKRAUT_AN, HOFNARBE_AN, WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, FLUT_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+import { HOFKRAUT_AN, HOFNARBE_AN, WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, FLUT_AN, WEHRBAU_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
 export const KACHEL = 64;
@@ -88,7 +88,7 @@ export interface Feinrelief {
 const RELIEF_TEILE = 8;
 export const FELDWEG_TEILE = 4;
 export interface HoehenFeld {
-  /** D1721. Nur bei vollständigem Haus unter ?musterhaus=2. */
+  /** D1721. Nur bei vollständigem Vorlagenhaus (`musterhausRunde`). */
   hausboden?: (material: THREE.MeshStandardMaterial) => void;
   haussaum?: (x: number, z: number) => boolean;
   hausweg?: (x: number, z: number) => boolean;
@@ -371,7 +371,7 @@ export function baueHoehenfeld(
   }
   if (STAUBECKEN_AN && feld.wehrbett) {
     const bett = feld.wehrbett, tiefe = feld.wasserTiefe, nass = feld.nass, flut = (oental.flutlinie - welt.hoeheMin) * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
-    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(flutAn && beckenplan.flut) } as unknown as Beckenplan, flutAn ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil, tiefe), ohne: { ...feld } };
+    const becken = feld.staubecken = { ...baueStaubecken(mitWehr({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(flutAn && beckenplan.flut) } as unknown as Beckenplan, WEHRBAU_AN), flutAn ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil, tiefe), ohne: { ...feld } };
     feld.hoehe = becken.hoehe;
     feld.wehrbett = { ...bett, profil: becken.profil, umfasst: (x, z, r) => becken.umfasst(x, z, r) || bett.umfasst(x, z, r) };
     feld.wasserTiefe = (x, z) => {

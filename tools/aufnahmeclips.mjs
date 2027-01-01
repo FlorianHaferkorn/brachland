@@ -2,6 +2,7 @@
  * liste.json enthält Ziel→Quelle unter karte und nullbasierte Bereiche [von,bis).
  * 100style mit 30 Hz, CMU mit 60 Hz (143_03 nativ, sonst aus 120 Hz), Auf_Sprint mit 120 Hz.
  */
+import {pathToFileURL} from 'node:url';
 import {tsImport} from 'tsx/esm/api';
 import {NodeIO, PropertyType} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
@@ -32,7 +33,7 @@ for(const s of seiten) for(const [k,q] of Object.entries({clavicle:'Collar',uppe
 const namen=Object.keys(standard);
 
 // Nur Hierarchie, Kanalreihenfolge und endliche Zahlen aus BVH lesen.
-function einlesen(datei,karte,aufnahmeHz,hals=false){
+function einlesen(datei,karte,aufnahmeHz,hals=false,mitOrten=false){
   const [kopf,daten]=readFileSync(datei,'utf8').split(/\bMOTION\s+/);
   const stapel=[], gelenke=new Map();
   let aktuell,anzahl=0;
@@ -41,6 +42,7 @@ function einlesen(datei,karte,aufnahmeHz,hals=false){
     if(['ROOT','JOINT','End'].includes(typ)){
       aktuell={name,vater:stapel.at(-1),start:anzahl};
       if(typ!=='End') gelenke.set(name,aktuell);
+      else if(mitOrten) aktuell.vater.ende=aktuell;
     }else if(typ==='{') stapel.push(aktuell);
     else if(typ==='}') stapel.pop();
     else if(typ==='OFFSET') aktuell.ort=new V(...[name,...rest].map(Number));
@@ -68,8 +70,24 @@ function einlesen(datei,karte,aufnahmeHz,hals=false){
     }
     const p=ziel('pelvis').p;
     if(hals) ziel('neck_01').p=gelenke.get('Neck').p;
-
-    return {p,orte:karte===cmu?Object.fromEntries(namen.map(k=>[k,ziel(k).p])):undefined,q:Object.fromEntries(namen.map(k=>[k,ziel(k).q])),f:seiten.map(s=>minus(ziel('foot_'+s).p,p)),
+    const orte=karte===cmu||mitOrten?Object.fromEntries(namen.map(k=>[k,ziel(k).p])):undefined;
+    const q=Object.fromEntries(namen.map(k=>[k,ziel(k).q]));
+    if(mitOrten)for(const s of seiten){
+      const hand=ziel('hand_'+s);
+      // CMU 40_10, Rohbild 2000 (ab 0, 120 Hz), rechts, ZYX in Grad:
+      // Hand = 0/0/24,4285. Erst FingerBase am selben Ort liefert
+      // −66,6983/41,1656/−56,8022 bis HandIndex1. Weltrotation
+      // einschließlich beider Gelenke, vor der eigentlichen Fingerbeuge.
+      if(!hand.ende){
+        const basis=gelenke.get((s==='l'?'Left':'Right')+'FingerBase');
+        if(basis?.vater!==hand||basis.ort.lengthSq()!==0) throw Error('CMU-Handbindung '+datei);
+        q['hand_'+s]=basis.q;
+      }
+      orte['middle_01_'+s]=hand.ende
+        ? hand.ende.ort.clone().multiplyScalar(faktor).applyQuaternion(hand.q).add(hand.p)
+        : gelenke.get((s==='l'?'Left':'Right')+'HandIndex1').p;
+    }
+    return {p,orte,q,f:seiten.map(s=>minus(ziel('foot_'+s).p,p)),
       links:minus(ziel('upperarm_l').p,ziel('upperarm_r').p)};
   });
   return {bilder,hz,deklaration,faktor};
@@ -328,14 +346,25 @@ const laeufe=[
   ['Auf_Abstoppen',[['127_05',1,387]],true]
 ];
 const referenzen=new Map();
-function abschnitt([id,von,bis],offen,datei=pfad(id),stand=false,raster=60){
+// Ganze Aufnahme an der Mittelebene, links und rechts vertauscht.
+function spiegle(bilder){
+  const um=v=>new V(-v.x,v.y,v.z),quat=q=>new Q(q.x,-q.y,-q.z,q.w);
+  const gegen=k=>k.replace(/_([lr])$/,(_,s)=>s==='l'?'_r':'_l');
+  for(const b of bilder){
+    b.p=um(b.p);b.links=um(b.links).negate();b.f=b.f.map(um).reverse();
+    b.orte=Object.fromEntries(namen.map(k=>[k,um(b.orte[gegen(k)])]));
+    b.q=Object.fromEntries(namen.map(k=>[k,quat(b.q[gegen(k)])]));
+  }
+}
+function abschnitt([id,von,bis],offen,datei=pfad(id),stand=false,raster=60,blick=[von,bis],gespiegelt=false){
   // Falsche Taktangabe. Fallprobe in .cache/referenz/cmu-lauf/QUELLEN.md.
   const hz=['143_01','143_02','143_03','141_01','141_02'].includes(id)?60:120, schritt=hz/raster;
   const {bilder:B,faktor,deklaration}=einlesen(datei,cmu,hz);
+  if(gespiegelt)spiegle(B);
   const t=B[0], ende=B[Math.min(bis,B.length-1)];
   const delta=flach(minus(ende.p,B[von].p));
   // Bei einem Sprung auf der Stelle liefert die mittlere Schulterachse den Kurs.
-  const linke=stand&&summiere(B.slice(von,bis).map(r=>r.links));
+  const linke=stand&&summiere(B.slice(...blick).map(r=>r.links));
   const kurs=um(stand?Math.PI+Math.atan2(linke.z,linke.x):Math.PI-Math.atan2(delta.x,delta.z));
   const links=flach(t.links).normalize();
   if(deklaration!==120||links.x<.95||seiten.some(s=>Math.abs(richtung(t.orte,'upperarm',s).normalize().x)<.85||
@@ -469,7 +498,8 @@ function laufBeine(B,job){
       while(i<start+n&&F[index(i)].steht){
         const f=F[index(i++)],alt=gruppe.at(-1);
         if(alt){
-          const k=[alt,f].every(x=>x.u.ballen.y-tiefe(x.u)<=mass.toleranz)?'ballen':'ferse';
+          // Im Axthieb trägt der Ballen, die Ferse darf sich darum drehen.
+          const k=job.ballen||[alt,f].every(x=>x.u.ballen.y-tiefe(x.u)<=mass.toleranz)?'ballen':'ferse';
           weg.add(minus(alt.u[k],f.u[k]));
           weg.z+=offen?job.weg[f.i]:job.solltempo/60;
         }
@@ -478,6 +508,12 @@ function laufBeine(B,job){
       }
       gruppen.push(gruppe);
       const anker=flach(summiere(gruppe.map(f=>minus(f.p,f.ziel))).divideScalar(gruppe.length));
+      // Der Fuß steht beim Beginn schon in der Welt, den Ballen genau dorthin.
+      if(job.fest?.[h]){
+        const [x,z]=job.fest[h],f=gruppe[0],vor=job.weg.slice(0,f.i+1).reduce((s,w)=>s+w,0);
+        anker.set(x,0,z+vor).sub(flach(versatz('ball_'+s).applyQuaternion(B[f.i].w[fu])));
+        gruppe.fest=true;
+      }
       for(const f of gruppe)f.ziel.add(anker).setY(boden-tiefe(f.u));
     }
     return F;
@@ -500,7 +536,7 @@ function laufBeine(B,job){
         summe+=g;
         dy+=fehler*v.y/l;gewicht+=g;
       }
-      for(const f of gruppe)f.ziel.addScaledVector(flach(schub),-.9/summe);
+      if(!gruppe.fest)for(const f of gruppe)f.ziel.addScaledVector(flach(schub),-.9/summe);
     }
     hoehe-=.45*dy/gewicht;
   }
@@ -519,7 +555,7 @@ function laufBeine(B,job){
   }
   for(const [h,F] of beine.entries())for(const f of F){
     const s=seiten[h],r=B[f.i],ziel=f.p.clone();
-    if(f.steht)ziel.copy(f.ziel);
+    if(f.steht){ziel.copy(f.ziel);if(job.nach)ziel.add(job.nach[h][f.i]);}
     else{
       // Ausschließlich die IK-Differenz auslaufen lassen, kein Anker im Flug.
       for(let j=1;j<=6;j++){
@@ -868,8 +904,103 @@ const sprungdatei='public/figuren/held/held-clips-sprung.glb';
 // Kontaktpunkten der Faust erhält man die Richtung des Stiels. Am
 // Spielmaß das Scharnier aus den zwei gemessenen Segmentrichtungen
 // aufbauen und beide Griffachsen auf die Verbindung der Fäuste legen.
+// Axthieb aus Kimodo (30 Bilder/s). `zeit` ordnet Schlüsseln Quellbilder zu,
+// Abschnitte mit gemeinsamen Schlüsseln blenden dort über. `wurzel` ist
+// der Ort der Figur im Boden der Aufnahme bei Schlüssel null.
+// `unten` gibt Becken und Beinen eine eigene Zeitkurve: Die Aufnahme setzt den
+// Ausfallschritt, ehe die Hände fallen, im Spiel bleiben für beides 0,30 s.
+async function kimodohieb({quelle,zeit,unten,oben,wurzel,fest}){
+  const {probe}=await import('./kimododaten.mjs');
+  const roh=probe(quelle),dreh=um(Math.PI);
+  const mass=(a+b)/(roh.ruhe('thigh_l','calf_l').length()+roh.ruhe('calf_l','foot_l').length());
+  const letztes=179,korrektur={};
+  for(const s of seiten){
+    for(const [k,e] of [['upperarm','lowerarm'],['lowerarm','hand'],['thigh','calf'],['calf','foot']])
+      korrektur[k+'_'+s]=differenz(minus(pos(e+'_'+s),pos(k+'_'+s)),roh.ruhe(k+'_'+s,e+'_'+s));
+    korrektur['hand_'+s]=korrektur['lowerarm_'+s];
+  }
+  const Bilder=folge(letztes+1,i=>({
+    ort:Object.fromEntries(namen.map(k=>[k,roh.ort(i,k).multiplyScalar(mass).applyQuaternion(dreh)])),
+    w:Object.fromEntries(namen.map(k=>[k,dreh.clone().multiply(roh.drehung(i,k)).multiply(dreh)
+      .multiply(korrektur[k]??new Q()).multiply(ruhe(k)).normalize()])),
+    boden:roh.boden(i)
+  }));
+  const hermite=(p0,p1,p2,p3,u)=>.5*(2*p1+(p2-p0)*u+(2*p0-5*p1+4*p2-p3)*u*u+(3*p1-p0-3*p2+p3)*u*u*u);
+  const nachbarn=f=>{const i=Math.min(letztes-1,Math.floor(f));return [folge(4,j=>Math.max(0,Math.min(letztes,i-1+j))),f-i]};
+  const lies=f=>{
+    const [I,u]=nachbarn(f);
+    const ort=Object.fromEntries(namen.map(k=>{
+      const v=I.map(i=>Bilder[i].ort[k].toArray());
+      return [k,new V(...folge(3,l=>hermite(v[0][l],v[1][l],v[2][l],v[3][l],u)))];
+    }));
+    const w=Object.fromEntries(namen.map(k=>{
+      const q=I.map(i=>Bilder[i].w[k]).map((x,_,A)=>(x.dot(A[1])<0?-1:1)).map((g,j)=>Bilder[I[j]].w[k].toArray().map(x=>x*g));
+      return [k,new Q(...folge(4,l=>hermite(q[0][l],q[1][l],q[2][l],q[3][l],u))).normalize()];
+    }));
+    const n=Bilder[Math.round(f)].boden;
+    return {ort,w,kontakt:[n[0]||n[1],n[2]||n[3]]};
+  };
+  // Monotone kubische Zeitkurve (Fritsch–Carlson), damit das Tempo nicht springt.
+  const kurve=P=>{
+    const n=P.length,h=folge(n-1,i=>P[i+1][0]-P[i][0]),s=folge(n-1,i=>(P[i+1][1]-P[i][1])/h[i]);
+    const m=P.map((_,i)=>!i?s[0]:i===n-1?s[n-2]:s[i-1]*s[i]<=0?0:3*(h[i-1]+h[i])/((2*h[i]+h[i-1])/s[i-1]+(h[i]+2*h[i-1])/s[i]));
+    return x=>{
+      const i=Math.max(0,Math.min(n-2,P.findLastIndex(p=>p[0]<=x))),u=(x-P[i][0])/h[i];
+      return P[i][1]*(1+2*u)*(1-u)**2+m[i]*h[i]*u*(1-u)**2+P[i+1][1]*u*u*(3-2*u)+m[i+1]*h[i]*u*u*(u-1);
+    };
+  };
+  const teile=zeit.map(P=>({von:P[0][0],bis:P.at(-1)[0],f:kurve(P)}));
+  // Zweite Aufnahme für Becken, Rumpf, Kopf und Arme. Beine, Fußstand und Weg des
+  // Beckens bleiben aus `quelle`. Vorn ist quer zur mittleren Schulterachse in `blick`.
+  const rumpfzeit=oben&&kurve(oben.zeit);
+  const rumpf=oben&&abschnitt([oben.quelle,oben.zeit[0][1],oben.zeit.at(-1)[1]],true,
+    `.cache/referenz/${oben.ordner}/${oben.quelle}.bvh`,true,120,oben.blick,oben.spiegeln);
+  const rumpfbild=j=>{
+    const f=rumpfzeit(j)-oben.zeit[0][1],i=Math.min(rumpf.n-1,Math.floor(f)),u=rumpf.bild(i),v=rumpf.bild(i+1),g=f-i;
+    return {w:Object.fromEntries(namen.map(k=>[k,u.w[k].slerp(v.w[k],g)])),
+      quelle:Object.fromEntries(namen.map(k=>[k,u.quelle[k].lerp(v.quelle[k],g)]))};
+  };
+  const beine=unten&&kurve(unten),beinnamen=namen.filter(k=>/^(pelvis|thigh|calf|foot|ball)/.test(k));
+  const null_=new V(wurzel[0],0,wurzel[1]).multiplyScalar(mass).applyQuaternion(dreh);
+  return {n:teile.at(-1).bis,bild:j=>{
+    const [t,neu]=teile.filter(t=>j>=t.von&&j<=t.bis),r=lies(t.f(j));
+    if(neu){
+      const v=lies(neu.f(j)),g=sanft((j-neu.von)/(t.bis-neu.von));
+      for(const k of namen){r.ort[k].lerp(v.ort[k],g);r.w[k].slerp(v.w[k],g)}
+      r.kontakt=r.kontakt.map((x,h)=>x&&v.kontakt[h]);
+    }
+    const quelle=Object.fromEntries(namen.map(k=>[k,minus(r.ort[k],r.ort.pelvis)]));
+    if(beine){
+      const u=lies(beine(j));
+      for(const k of beinnamen){quelle[k]=minus(u.ort[k],u.ort.pelvis);r.w[k]=u.w[k]}
+      r.ort.pelvis=u.ort.pelvis;r.kontakt=u.kontakt;
+    }
+    // Ein festgehaltener Fuß steht in der Quelle durchgehend.
+    if(fest)for(const [h,s] of seiten.entries())if(fest[h]){
+      // In der Quelle dreht er um die Ferse, hier um den Ballen.
+      const f=beine??teile[0].f,l=lies(f(j)).ort['foot_'+s],erst=lies(f(0)).ort['foot_'+s];
+      if(flach(minus(l,erst)).length()>.03)throw Error('Fuß steht nicht: '+s+' '+j);
+      r.kontakt[h]=true;
+    }
+    if(oben){
+      const u=rumpfbild(j);
+      for(const k of namen)if(!/^(thigh|calf|foot|ball)/.test(k)){quelle[k]=u.quelle[k];r.w[k]=u.w[k]}
+      // Die Hüfte dreht jetzt anders über den Füßen. Beide Ballen stehen in dieser
+      // Spanne durchgehend, der Kontaktschalter der Quelle flackert nur.
+      const erst=lies(teile[0].f(0)).ort;
+      for(const s of seiten)if(flach(minus(r.ort['ball_'+s],erst['ball_'+s])).length()>.03)throw Error('Ballen steht nicht: '+s+' '+j);
+      r.kontakt=[true,true];
+    }
+    const p=minus(r.ort.pelvis,null_);p.z+=pos('pelvis').z;
+    return {p,w:r.w,quelle,rumpf:quelle.neck_01.clone(),weg:0,kontakt:r.kontakt};
+  }};
+}
+// Priorität des Durchschlags im Löser, zwischen Armrichtung (10) und Gelenkruhe (1).
+const STIEL=10;
+const HANDTEMPO=1.08;
 async function holzhacken(bank){
   const {Nachlauf}=await tsImport('../src/spieler/kimodonachlauf.ts',import.meta.url);
+  const {schlagebene}=await tsImport('../src/figur/kette.ts',import.meta.url);
   const A=json('content/anatomie.json'),m=MASSE.w;
   const griffe=json('src/kampf/griffe.json').kimodo['w-waldlaeufer-fein+mass'].axt;
   const arme=seiten.map((s,i)=>{
@@ -880,41 +1011,108 @@ async function holzhacken(bank){
     const griff=f=>new V(...griffe[s].quer[f]).lerp(new V(...griffe[s][f]),.6);
     return {s,i:i*10,vz,k,o,u,h,schulter,scharnier,ruhe:lokal(h),ort:griff('ort'),achse:griff('vorn').normalize()};
   });
-  for(const daten of Object.values(json('content/waffen/axt.json').kimodo)){
-    const {clip,quelle,start,vorlauf,aktiv,erholung}=daten,hz=120;
+  const {leicht,schwer}=json('content/waffen/axt.json').kimodo;
+    for(const daten of [...leicht,schwer]){
+    const {clip,ordner,quelle,spiegeln,tempo,start,vorlauf,aktiv,erholung}=daten,hz=120;
     // Bild null wie in mess.py, also ohne die T-Kalibrierung.
-    const von=start+1,bis=von+vorlauf+aktiv+erholung;
-    const teil=abschnitt([quelle,von,bis],true,'.cache/referenz/cmu-axt/'+quelle+'.bvh',true,hz);
+    const von=start+1,bis=von+tempo*(vorlauf+aktiv+erholung);
+    const teil=daten.zeit?await kimodohieb(daten):
+      abschnitt([quelle,von,bis],true,`.cache/referenz/${ordner}/${quelle}.bvh`,true,hz/tempo,[start+111,start+121],spiegeln);
+    if(teil.n!==vorlauf+aktiv+erholung)throw Error('Länge '+clip);
+    // Der Vorschritt der Regel beginnt nach `schrittAb` des Vorlaufs und
+    // endet mit der Aktivzeit (echtzeit.ts). Um genau diesen Weg steht die
+    // Aufnahme im Clip zurück, der Fuß bleibt dadurch in der Welt stehen.
+    const ab=daten.schrittAb??2/3;
+    const regelweg=j=>daten.schritt*Math.max(0,Math.min(1,(j-vorlauf*ab)/(vorlauf*(1-ab)+aktiv)));
     const B=folge(teil.n+1,i=>{
       const r=teil.bild(i);
-      r.p.z-=r.weg;
-      r.kontakt=[true,true];
+      r.p.z+=regelweg(i)-r.weg;
       return r;
     });
-    const z=mittel(B.map(r=>r.p.z));
-    for(const r of B)r.p.z+=pos('pelvis').z-z;
-    // Doppelstütze ohne Abrollen. Die mittlere Richtung Knöchel–Ballen
-    // aus dem jeweiligen Ausschnitt beibehalten, Ferse und Ballen nach
-    // den Sohlenmaßen gemeinsam aufsetzen. Sonst wechselt der Anker
-    // mit jeder kleinen Änderung der Fußneigung in der BVH.
-    for(const s of seiten){
-      const fuss='foot_'+s,ball='ball_'+s,l=versatz(ball).length();
-      const winkel=Math.atan2(mass.ferseHoch-mass.ballenHoch,l+mass.ballenVor-mass.ferseVor);
-      const v=B.map(r=>versatz(ball).applyQuaternion(r.w[fuss]));
-      const ziel=flach(summiere(v)).setLength(l*Math.cos(winkel)).setY(l*Math.sin(winkel));
-      for(const [j,r] of B.entries()){
-        const d=differenz(v[j],ziel);
-        r.w[fuss].premultiply(d);
-        r.w[ball].premultiply(d);
+    if(!daten.zeit){const z=B[0].p.z;for(const r of B)r.p.z+=pos('pelvis').z-z;}
+    // Die BVH beugt die Knie nach hinten, Hüfte und Fuß stimmen. Das Knie
+    // an der Linie Hüfte–Knöchel auf die Seite der Zehen spiegeln.
+    for(const {w} of B)for(const s of seiten){
+      const [ob,un,fu]=['thigh_'+s,'calf_'+s,'foot_'+s];
+      const oben=versatz(un).applyQuaternion(w[ob]),unten=versatz(fu).applyQuaternion(w[un]);
+      const linie=oben.clone().add(unten),vorn=flach(versatz('ball_'+s).applyQuaternion(w[fu])).projectOnPlane(linie.clone().normalize()).normalize();
+      const tief=oben.dot(vorn);
+      if(tief>=0)continue;
+      const knie=oben.clone().addScaledVector(vorn,-2*tief);
+      w[ob].premultiply(differenz(oben,knie));
+      w[un].premultiply(differenz(unten,linie.sub(knie)));
+    }
+    // Die Gelenkgrenzen drehen nach dem Lösen noch an Hüfte und Knöchel, der
+    // stehende Ballen rutscht dadurch. Jede Runde löst die Beine neu ab der
+    // Aufnahme und hält diesen Rest am Ziel des Fußes gegen.
+    const roh=B.map(r=>({p:r.p.clone(),w:Object.fromEntries(Object.entries(r.w).map(([k,q])=>[k,q.clone()]))}));
+    const nach=seiten.map(()=>B.map(()=>new V())),orte=seiten.map(()=>({}));
+    // Reicht der Knöchel für die flache Sohle nicht, hebt sich am stehenden Fuß
+    // die Ferse. Der Ballen bleibt am Boden, die Zehen liegen flach auf
+    // (ab Ruhelage, die Zehenspur der Aufnahmen rauscht). Über
+    // zehn Schlüssel vor und nach dem Stand läuft diese Drehung aus.
+    const ferse=seiten.map(()=>[]);
+    for(let runde=0;runde<12;runde++){
+      if(runde)for(const [i,r] of B.entries()){
+        r.p.copy(roh[i].p);
+        for(const [k,q] of Object.entries(roh[i].w))r.w[k].copy(q);
+        for(const [h,s] of seiten.entries()){
+          const k='foot_'+s;
+          let l=0;while(l<10&&!ferse[h][i-l]&&!ferse[h][i+l])l++;
+          const j=ferse[h][i-l]?i-l:i+l,q=ferse[h][j];
+          if(!q)continue;
+          const an=1-sanft(l/10),z='ball_'+s;
+          r.w[k].premultiply(new Q().slerp(q.clone().multiply(roh[j].w[k].clone().invert()),an));
+          const zehen=r.w[k].clone().multiply(lokal(z)),vorn=new V(0,1,0).applyQuaternion(zehen);
+          r.w[z].slerp(zehen.premultiply(differenz(vorn,flach(vorn))),an);
+        }
+      }
+      laufBeine(B,{offen:true,fest:daten.fest,ballen:true,nach,weg:B.map((_,j)=>j?regelweg(j)-regelweg(j-1):0),hueften:m.hueften});
+      if(runde===11)break;
+      const frei=B.map(({q})=>Object.fromEntries(Object.entries(q).map(([k,x])=>[k,x.clone()])));
+      gelenkfolge(frei,lokal,k=>versatz(k).length(),clip);
+      for(const [h,s] of seiten.entries()){
+        // Ort des Ballens nach den Grenzen, in der Welt.
+        const ballen=B.map(({p,w},i)=>{
+          const x=p.clone(),d=basis.clone().multiply(frei[i].pelvis);
+          for(const [k,e] of [['thigh_'+s,'calf_'+s],['calf_'+s,'foot_'+s],['foot_'+s,'ball_'+s]]){
+            if(k===('thigh_'+s)){const u=versatz(k);u.x=Math.sign(u.x)*m.hueften/2;x.add(u.applyQuaternion(d).applyQuaternion(basis.clone().invert()));}
+            d.multiply(frei[i][k]);
+            if(B[i].kontakt[h]&&k==='foot_'+s)(ferse[h][i]??=w[k].clone()).slerp(d,.5);
+            x.add(versatz(e).applyQuaternion(d).applyQuaternion(basis.clone().invert()));
+          }
+          return flach(x.applyQuaternion(basis)).sub(new V(0,0,regelweg(i)));
+        });
+        for(let i=0;i<B.length;i++){
+          if(!B[i].kontakt[h])continue;
+          let bis=i;while(bis<B.length&&B[bis].kontakt[h])bis++;
+          // Der Bezug bleibt der Ort der ersten Runde, sonst wandert der Fuß.
+          const mitte=orte[h][i]??=daten.fest?.[h]?new V(daten.fest[h][0],0,daten.fest[h][1]):summiere(ballen.slice(i,bis)).divideScalar(bis-i);
+          for(;i<bis;i++)nach[h][i].addScaledVector(minus(mitte,ballen[i]),.5);
+        }
       }
     }
-    laufBeine(B,{offen:true,weg:B.map(()=>0),hueften:m.hueften});
+    for(const [h,s] of seiten.entries())if(daten.steht?.[h])
+      for(let j=daten.steht[h][0];j<=daten.steht[h][1];j++)if(!B[j].kontakt[h])throw Error('Fuß trägt nicht: '+clip+' '+s+' '+j);
     gelenkeKim(B,clip);
     const suche=new Nachlauf(),{t,min,max}=suche;
-    const referenz=[];
+    const referenz=[],kopf=[];
+    let fassung;
+    // Die Griffkorrektur darf die Hand in der Welt höchstens HANDTEMPO-fach so schnell führen wie die Aufnahme.
+    const welt=(v,j,p)=>v.add(p.clone().applyQuaternion(basis)).sub(new V(0,0,regelweg(j)));
+    const handweg=seiten.map(s=>B.map(({quelle:p,p:becken},j)=>welt(p['hand_'+s].clone(),j,becken)));
+    const handmax=Math.max(...handweg.flatMap(H=>H.slice(1).map((v,j)=>v.distanceTo(H[j]))))*HANDTEMPO;
+    let haende;
     const dreh=(i)=>new Q().setFromEuler(new Euler(t[i],t[i+1],t[i+2]));
     for(const [j,{w,q,quelle:p,p:becken}] of B.entries()){
       const alt=t.slice();
+      // Grenze fällt ab `ab` von hinten bis kurz nach dem Treffer auf `grad`,
+      // gilt bis zum Ende der Aktivzeit und läuft in der Erholung aus.
+      const durch=daten.stiel&&(()=>{
+        const g=j<daten.stiel.ab?0:1-sanft((j-vorlauf-aktiv)/(.6*erholung));
+        const weit=1-sanft((j-daten.stiel.ab)/(vorlauf+5-daten.stiel.ab));
+        return g>0&&[STIEL*g,(daten.stiel.grad+((daten.oben?60:230)-daten.stiel.grad)*weit)*grad];
+      })();
       const abstand=p.hand_l.distanceTo(p.hand_r);
       const winkel=arme.map(({s,i,vz,scharnier,h})=>{
         const oben=richtung(p,'upperarm',s).normalize(),unten=richtung(p,'lowerarm',s).normalize();
@@ -939,8 +1137,9 @@ async function holzhacken(bank){
       referenz.push(winkel.flatMap(a=>[a.oben,a.unten,a.hand].flatMap(v=>v.toArray().map(x=>Math.round(x*1000)))));
       // Gewichte sind numerische Prioritäten der Übertragung. Die
       // Grenzen für Kontakt und Abweichung gelten auch am gepackten Rig.
+      const zuvor=haende;
       const pruefe=f=>{
-        let n=0;
+        let n=0;haende=[];
         const fehler=(v,g)=>{for(const x of v.toArray())f[n++]=x*g;};
         const paar=arme.map(({i,k,o,u,h,vz,schulter,scharnier,ruhe,ort,achse},l)=>{
           const a=winkel[l],c=dreh(i).multiply(w[k]),arm=dreh(i+3).multiply(a.arm);
@@ -954,15 +1153,22 @@ async function holzhacken(bank){
           // Bei der Griffkorrektur den Ellbogen auf seiner Seite
           // der Brustmitte halten, mit Rundungsreserve für die Bank.
           const seite=elleOrt.dot(new V(vz,0,0).applyQuaternion(w.spine_03));
-          f[n++]=Math.min(0,seite-A.waffenarm.eindringen/2)*500;
+          // Im schweren Schlag kreuzt der rechte Ellbogen nach dem Vorlauf wie in der
+          // Aufnahme, dort 3,0 cm (124_07, Quellbilder 366 bis 406).
+          // Danach geht er bis zum Ende wieder auf seine Seite. Links etwas Luft für die Eingangsblende.
+          let rand=A.waffenarm.eindringen/2;
+          if(clip==='Auf_Axt_Schwer')rand=i?j<vorlauf?rand:-.028+(rand+.028)*sanft((j-(406-start))/((vorlauf+aktiv+erholung)-(406-start))):.006;
+          f[n++]=Math.min(0,seite-rand)*500;
           const faust=elleOrt.addScaledVector(unten,m.unterarm);
+          haende[l]=welt(faust.clone().add(p.spine_03),j,becken);
+          f[n++]=zuvor?Math.max(0,haende[l].distanceTo(zuvor[l])-handmax)*5000:0;
           const lage=unter.multiply(hand);
           faust.add(ort.clone().applyQuaternion(lage));
           q[k]=w.spine_03.clone().invert().multiply(c);
           q[o]=c.invert().multiply(arm);q[u]=elle;q[h]=hand;
           for(const [ist,soll] of [[oben,a.oben],[unten,a.unten]]){
             fehler(minus(ist,soll),10);
-            f[n++]=Math.max(0,ist.angleTo(soll)-7.8*grad)*500;
+            f[n++]=Math.max(0,ist.angleTo(soll)-7.6*grad)*500;
           }
           for(let l=0;l<10;l++){
             f[n++]=(t[i+l]-(l===6?a.beugung:0))*(l<3?2:1);
@@ -975,11 +1181,31 @@ async function holzhacken(bank){
         f[n++]=Math.max(0,A.tragen.faust-weite)*1000;
         stiel.normalize();
         for(const a of paar)fehler(minus(a.vor,stiel),100);
+        // Durchschlag: Die Aufnahme kennt keinen Stiel. Im Abschlag knicken beide
+        // Handgelenke zur Kleinfingerseite, soweit ihre Grenzen es zulassen, damit
+        // der Kopf vorn ankommt. Winkel über der Waagrechten nach vorn, 180° hinten.
+        if(durch){
+          // Im queren Hieb läuft der Kopf zur Seite, dort zählt nur die Neigung.
+          const steil=daten.oben?Math.asin(stiel.y):Math.atan2(stiel.y,-stiel.z);
+          f[n++]=durch[0]*Math.max(0,(steil<-Math.PI/2?steil+2*Math.PI:steil)-durch[1]);
+        }
+        fassung={stiel,ort:paar[1].faust};
         return n;
       };
       suche.loese(pruefe,0,24);
+      kopf.push({stiel:fassung.stiel.clone(),ort:fassung.ort.clone().addScaledVector(fassung.stiel,.5).add(p.spine_03).add(becken.clone().applyQuaternion(basis))});
     }
-    schreibe(clip,B,hz,true,spuren,bank).setExtras({...daten,hz,referenz});
+    // Schlagebene am Axtkopf, 0,5 m vor der vorderen Faust.
+    const ebene=new V(),weg=j=>minus(kopf[j+1].ort,kopf[j-1].ort);
+    for(let j=vorlauf-6;j<=vorlauf+6;j++)ebene.add(weg(j).cross(kopf[j].stiel));
+    const tempi=kopf.slice(1,-1).map((_,j)=>weg(j+1).length()*hz/2),schnell=Math.max(...tempi);
+    console.log(clip,'Schlagebene',ebene.normalize().toArray().map(v=>v.toFixed(3)).join(', '),'Kopf',schnell.toFixed(1)+' m/s im Schlüssel',tempi.indexOf(schnell)+1,'Kontakt',vorlauf);
+    // Die Normale darf in der Erholung nie mit dem Stiel zusammenfallen.
+    const kante=kopf.map((k,j)=>Math.asin(Math.min(1,k.stiel.clone().cross(new V(...schlagebene(clip,j/hz))).length()))/grad);
+    if(process.argv.includes('--kante'))console.log(kante.map(v=>v.toFixed(0)).join(' '));
+    if(process.argv.includes('--stiel'))console.log('  Stiel über Waagrechte',kopf.map((k,j)=>j%6?'':j+':'+(Math.asin(k.stiel.y)/grad).toFixed(0)+'°/'+(100*(k.ort.y-boden)).toFixed(0)).filter(Boolean).join(' '));
+    console.log('  Schneide zum Stiel mindestens',Math.min(...kante).toFixed(0)+'° im Schlüssel',kante.indexOf(Math.min(...kante)));
+    schreibe(clip,B,hz,true,spuren,bank).setExtras({...daten,hz,referenz,boden:B.map(r=>r.kontakt.map(Number))});
   }
 }
 if(process.argv.includes('--axt')){
@@ -1212,6 +1438,15 @@ if(process.argv.includes('--antritt')){
   await io.write('public/figuren/held/held-clips-antritt.glb',d);
   process.exit(0);
 }
+// D1711 · Derselbe Parser und dieselbe Beinlängenskalierung. Im Import
+// weder den alten Lauf starten noch Dateien in .cache anlegen.
+export function bewohnerQuelle(datei, istCmu) {
+  return einlesen(datei, istCmu ? cmu : standard, undefined, false, true);
+}
+export const bein = a + b;
+export {namen, differenz, um, richtung, seiten, minus};
+
+if(process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href){
 // Ohne Liste erzeugt der erste Lauf die bearbeitbare Standardauswahl.
 mkdirSync(ordner,{recursive:true});
 if(!existsSync(ordner+'liste.json')){
@@ -1495,3 +1730,4 @@ const bericht=[
 ].join('\n\n');
 writeFileSync(ordner+'BERICHT.md',bericht+'\n');
 console.log(neue.length,'Clips geprüft, maximales Gleiten in mm:',Math.max(...neue.map(r=>r.gleitenMm)));
+}

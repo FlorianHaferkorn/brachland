@@ -1,29 +1,41 @@
-import kerbeRoh from '../../content/auftraege/die-letzte-kerbe.json';
-import nordprobeRoh from '../../content/auftraege/was-der-tresen-weiss.json';
+import kerbeDatei from '../../content/auftraege/die-letzte-kerbe.json';
+import nordprobeDatei from '../../content/auftraege/was-der-tresen-weiss.json';
 import saatRoh from '../../content/auftraege/nach-vorher-schmecken.json';
 import stollenRoh from '../../content/auftraege/was-am-stollen-steht.json';
-import saatgut from '../../content/gegenstaende/saatgut-rein.json';
-import katalysator from '../../content/gegenstaende/katalysator-v3.json';
-import wasserprobe from '../../content/gegenstaende/wasserprobe-quell.json';
-import wehrRoh from '../../content/auftraege/das-stehende-wasser.json';
+import saatgutDatei from '../../content/gegenstaende/saatgut-rein.json';
+import katalysatorDatei from '../../content/gegenstaende/katalysator-v3.json';
+import wasserprobeDatei from '../../content/gegenstaende/wasserprobe-quell.json';
+import wehrDatei from '../../content/auftraege/das-stehende-wasser.json';
 import imStauRoh from '../../content/auftraege/was-im-stau-liegt.json';
 import danachRoh from '../../content/auftraege/was-danach-waechst.json';
-import flussvater from '../../content/regenten/flussvater.json';
+import flussvaterDatei from '../../content/regenten/flussvater.json';
 import saalRoh from '../../content/orte/terrasse-saal.json';
 import streckeRoh from '../../content/strecken/weg-nach-brannburg.json';
-import texte from '../../content/strecken/weg-nach-brannburg/heimkehr.json';
-import { Auftrag, Ort, Strecke } from '../data/schema.js';
+import texteDatei from '../../content/strecken/weg-nach-brannburg/heimkehr.json';
+import { schalterAn } from './region.js';
+import { Auftrag, Ort, Strecke, questfassung } from '../data/schema.js';
 import { lage, type Auftragsstand, type Taten } from './auftraege.js';
 import { fehlende, regentAbgeschlossen } from './heilung.js';
 import { protokollAmRegenten } from './regentenprotokoll.js';
+import { satzfassung } from './saetze.js';
 
-const STRECKE = Strecke.parse(streckeRoh);
-const SAAL = Ort.parse(saalRoh);
-const KERBE = Auftrag.parse(kerbeRoh);
-const NORDPROBE = Auftrag.parse(nordprobeRoh);
-const WEHR = Auftrag.parse(wehrRoh);
-const IM_STAU = Auftrag.parse(imStauRoh);
-const DANACH = Auftrag.parse(danachRoh);
+const kerbeRoh = satzfassung('content/auftraege/die-letzte-kerbe.json', kerbeDatei);
+const nordprobeRoh = satzfassung('content/auftraege/was-der-tresen-weiss.json', nordprobeDatei);
+const saatgut = satzfassung('content/gegenstaende/saatgut-rein.json', saatgutDatei);
+const katalysator = satzfassung('content/gegenstaende/katalysator-v3.json', katalysatorDatei);
+const wasserprobe = satzfassung('content/gegenstaende/wasserprobe-quell.json', wasserprobeDatei);
+const wehrRoh = satzfassung('content/auftraege/das-stehende-wasser.json', wehrDatei);
+const flussvater = satzfassung('content/regenten/flussvater.json', flussvaterDatei);
+const texte = satzfassung('content/strecken/weg-nach-brannburg/heimkehr.json', texteDatei);
+
+const leseAuftrag = (roh: unknown) => Auftrag.parse(questfassung(roh, schalterAn('questsprache')));
+const STRECKE = Strecke.parse(satzfassung('content/strecken/weg-nach-brannburg.json', streckeRoh));
+const SAAL = Ort.parse(satzfassung('content/orte/terrasse-saal.json', saalRoh));
+const KERBE = leseAuftrag(kerbeRoh);
+const NORDPROBE = leseAuftrag(nordprobeRoh);
+const WEHR = leseAuftrag(wehrRoh);
+const IM_STAU = leseAuftrag(satzfassung('content/auftraege/was-im-stau-liegt.json', imStauRoh));
+const DANACH = leseAuftrag(satzfassung('content/auftraege/was-danach-waechst.json', danachRoh));
 
 type Wegstand = Taten & {
   beutel: Readonly<Record<string, number>>;
@@ -36,8 +48,8 @@ interface Probenzeile { name: string; hinweis: string; vorhanden: boolean }
 export type Wegtext = { titel: string; text: string; proben?: Probenzeile[] };
 
 const QUELLEN = [
-  { stoff: saatgut, weg: texte.probenwege['saatgut-rein'], auftrag: Auftrag.parse(saatRoh) },
-  { stoff: katalysator, weg: texte.probenwege['katalysator-v3'], auftrag: Auftrag.parse(stollenRoh) },
+  { stoff: saatgut, weg: texte.probenwege['saatgut-rein'], auftrag: leseAuftrag(satzfassung('content/auftraege/nach-vorher-schmecken.json', saatRoh)) },
+  { stoff: katalysator, weg: texte.probenwege['katalysator-v3'], auftrag: leseAuftrag(satzfassung('content/auftraege/was-am-stollen-steht.json', stollenRoh)) },
   { stoff: wasserprobe, weg: texte.probenwege['wasserprobe-quell'], auftrag: NORDPROBE },
 ];
 

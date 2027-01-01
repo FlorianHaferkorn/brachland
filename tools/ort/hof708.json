@@ -8,7 +8,7 @@
     "freigabe": "D378",
     "werkzeug": "tools/hausframe.py",
     "modus": "bau und stil",
-    "bild": "docs/bilder/zielbild/d373-zielbild-haus.jpg",
+    "bild": "docs/bilder/messvorlage/d373-zielbild-haus.jpg",
     "terrain": ".cache/blender/hof708",
     "hinweis": "D373 ist der durch D378 freigegebene Hausmaßstab. Die Studie entsteht aus dem Blender-Skript; eine gespeicherte .blend ist für dieses Haus nicht hinterlegt. Die Spielkamera ist gemäß D487/D490 auf das eingepasste Haus ausgerichtet. Ein Originalfoto der Fassade liegt nicht vor."
   },

@@ -22,7 +22,7 @@ export interface Buendel {
   /** Der Befall hat es: seit wann (ms) und bei welcher Rast. Fehlt es, liegt das Bündel am Boden. */
   getragen?: { seit: number; rast: number };
 }
-type Todstand = Pick<Spielstand, 'beutel' | 'reviere' | 'buendel' | 'begegnungen'>;
+type Todstand = Pick<Spielstand, 'beutel' | 'reviere' | 'buendel' | 'begegnungen' | 'erloest'>;
 type Bestand = Iterable<Pick<Gegenstand, 'id' | 'liegtBeiTod' | 'traglast'>>;
 const anzahl = (inhalt: Record<string, number>): number => Object.values(inhalt).reduce((a, n) => a + n, 0);
 
@@ -71,12 +71,12 @@ export function hebeAuf(s: Todstand, ort: { region: string; x: number; z: number
   return { genommen, stand: { beutel, buendel: s.buendel!.flatMap((b, i) => i !== n.nummer ? [b] : anzahl(rest) ? [{ ...b, inhalt: rest }] : []) } };
 }
 
-/** Hat jemand den Träger getötet oder gereinigt? Je Tier kommt höchstens ein Bündel zurück. Was nicht passt, liegt dort. */
+/** Hat jemand den Träger getötet, gereinigt oder erlöst (D1802)? Je Tier kommt höchstens ein Bündel zurück. Was nicht passt, liegt dort. */
 export function vomTraeger(s: Todstand, gegenstaende: Bestand): Fund | null {
   const alte = s.buendel ?? [], benutzt = new Set<unknown>(), genommen: Record<string, number> = {}, bleibt: Buendel[] = [];
   let beutel = s.beutel, gefunden = false;
   for (const b of alte) {
-    const e = liegt(b, s) ? undefined : (s.begegnungen ?? []).find(x => !benutzt.has(x) && !x.mensch && (x.art === 'getoetet' || x.art === 'gereinigt')
+    const e = liegt(b, s) ? undefined : (s.begegnungen ?? []).find(x => !benutzt.has(x) && !x.mensch && (x.art === 'getoetet' || x.art === 'gereinigt' || !!s.erloest?.includes(x.gegnerId))
       && x.region === b.region && x.zeit > b.getragen!.seit && Math.hypot(x.x - b.x, x.z - b.z) <= TOD.traegerM);
     if (!e) { bleibt.push(b); continue; }
     benutzt.add(e); gefunden = true;

@@ -457,5 +457,40 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "anfang": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Wenn das Band läuft, versteht man hier kein Wort."}}}},
+        "antworten": {"0": {"text": "„Haben Sie es mal abgeschaltet?“"}, "1": {"text": "„Wo ist der ganze Kies hin?“"}}
+      },
+      "stecker": {"antworten": {"0": {"text": "„Und wo ist der Kies hin?“"}}},
+      "haufen": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Wenn ich das wüsste. Am Abend hab ich einen Haufen gehabt und in der Früh einen kleineren. Und den Damm soll ich trotzdem fertig machen."
+              }
+            }
+          }
+        }
+      },
+      "damm": {"antworten": {"0": {"text": "„Wer könnte wissen, wo der Kies hingekommen ist?“"}}},
+      "block": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Am anderen Ende vom Band hängt ein Block mit Wiegezetteln. Da muss draufstehen, wer das bestellt hat. Ohne Empfänger geht bei uns keine Schaufel hinaus."
+              },
+              "1": {
+                "sagt": "Seit das von allein gelaufen ist, trau ich dem Ding nicht mehr. Passen Sie mit den Ärmeln auf. Wenn das Band läuft, zieht es einen hinein."
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

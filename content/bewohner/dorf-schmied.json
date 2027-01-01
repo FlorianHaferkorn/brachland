@@ -1,5 +1,6 @@
 {
   "id": "dorf-schmied",
+  "standhaltung": "werkbank",
   "ort": "dorf-schmied",
   "gespraech": "schmiedin",
   "fenster": true,

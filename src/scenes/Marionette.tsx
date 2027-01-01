@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSpielbild } from './spielbild.js';
+import { GANGPROBE } from '../world/gangprobe.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mitFreigabe } from '../world/bildspeicher.js';
@@ -53,6 +54,7 @@ export function Marionette({ lauf, hoeheAn, children }: {
   lauf: Readonly<SpuerfuchsLauf>; hoeheAn: Boden; children: ReactNode;
 }) {
   const pose = useMarionette(true, hoeheAn);
+  useEffect(() => { if (GANGPROBE) pose?.pruefeGang(GANGPROBE); }, [pose]);
   useSpielbild(({ camera }, dt) => {
     if (!pose) return;
     pose.setzeAbstand(camera.position.distanceTo(pose.objekt.position));

@@ -7,5 +7,8 @@
   "ziel": {"art": "finde", "fragment": "werkstor-aushang"},
   "belohnung": {"harzverband": 2},
   "vorher": "harz-fuer-die-esse",
-  "lohn": ["aufwertung-2", "wissen"]
+  "lohn": ["aufwertung-2", "wissen"],
+  "questsprache": {
+    "text": "Mein Vater hat für das Werk Klammern geschmiedet, elf Stück, für den Arm. Die Nieten da an Ihrem Arm hat einer von innen gesetzt, wie mein Vater beim Rossgeschirr. Schauen Sie im Kasten am Werkstor nach, wie viele zurückgekommen sind. Wenn es zehn sind, könnte das an Ihrem Arm die elfte sein."
+  }
 }

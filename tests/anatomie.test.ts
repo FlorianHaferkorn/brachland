@@ -8,7 +8,7 @@ import { Anatomie } from '../src/data/schema.js';
 import A from '../content/anatomie.json';
 import { GRAD } from '../src/figur/werte.js';
 import { blickImRaum, kopfGegenBrust } from '../src/spieler/kimodoblick.js';
-import { anatomielauf } from './anatomielauf.js';
+import { anatomielauf, pruefeArme, UEBER_MITTE } from './anatomielauf.js';
 
 assert.ok(Anatomie.safeParse(A).success);
 assert.equal(Anatomie.safeParse({...A,tragen:{...A.tragen,schraeg:26}}).success,false);
@@ -20,6 +20,19 @@ assert.doesNotMatch(JSON.stringify(A),/\bFlo\b/);
 for(const k of ['schlag','sonst'] as const) {
   const handwechsel={...A.handwechsel,[k]:A.handwechsel[k]+1};
   assert.equal(Anatomie.safeParse({...A,handwechsel}).success,false);
+}
+// Gegenprobe Brustmitte. Nur der schwere Axthieb darf nach dem Vorlauf so weit hinüber wie CMU 124_07.
+{
+  const verstoss=(cm:number,seite:'l'|'r',clip:string,phase:string)=>{
+    let n=0;
+    const arm=(s:string)=>({seite:s===seite?-cm/100:.1,hub:0});
+    pruefeArme({l:arm('l'),r:arm('r'),luft:1,ausholen:null as never},(_,wert,grenze)=>{if(wert>grenze)n++;},clip,phase);
+    return n>0;
+  };
+  const S=UEBER_MITTE.clip;
+  assert.ok(!verstoss(1.9,'r',S,'aktiv'));
+  assert.ok(verstoss(4,'r',S,'aktiv') && verstoss(4,'r',S,'erholung'),'Ellbogen 4 cm über der Mitte übersehen');
+  assert.ok(verstoss(1.9,'r',S,'vorlauf') && verstoss(1.9,'l',S,'aktiv') && verstoss(1.9,'r','Auf_Axt_Hieb','aktiv') && verstoss(1.9,'r','Auf_Axt_Rueck','erholung'));
 }
 const y=new V(0,1,0);
 const euler=(q:Q,o:Euler['order']='YXZ')=>new Euler().setFromQuaternion(q,o);

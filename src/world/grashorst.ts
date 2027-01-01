@@ -31,6 +31,7 @@ export const HORST_ZAHL = HORST_GRUEN + HORST_STROH + HORST_KRAUT + HORST_BLUME 
 const MIP_STUFEN = 6;
 
 export interface HorstKachel {
+  quelle?: string;
   art: 'gruen' | 'stroh' | 'kraut' | 'blume' | 'halm';
   /** Rechteck im Atlas in UV (x, y, Breite, Höhe), unten links. */
   rect: [number, number, number, number];

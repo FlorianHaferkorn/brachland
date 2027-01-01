@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import A from '../content/anatomie.json';
 import { Ausweichaufnahme, schrittwahl, schrittgier, schrittclip } from '../src/spieler/kimodoausweichen.js';
 import { kimodorolle, rollwechsel, rollantritt, rollhang, rollauslauf } from '../src/spieler/kimodorolle.js';
-import { Kimodowechsel, kimodoDauer, tascheAmGurt } from '../src/spieler/kimodowaffe.js';
+import { Kimodowechsel, axtblende, kimodoDauer, tascheAmGurt } from '../src/spieler/kimodowaffe.js';
 import { ausweichhalt, ausweichtaste, type Ausweichdruck } from '../src/kampf/rollenvorrang.js';
 import { rollrichtung } from '../src/kampf/freieaktionen.js';
 import { setzeBlockAn, schrittBahn, schrittweg, KOMBO_AB, KIMODO_SPIELERIN, neuerKaempfer, puffere, ruesteAus, schrittSektor, simuliere, gefuehrteWaffe, WAFFEN, type WaffenArt } from '../src/kampf/echtzeit.js';
@@ -22,7 +22,7 @@ import { menschlicheMasse, haltungFuer } from '../src/spieler/koerpermass.js';
 import { baueGriff, GREIFT } from '../src/kampf/griff.js';
 import { legeAnHeldHand, gleiteAmStiel } from '../src/kampf/waffenhand.js';
 import { feinePfad } from '../src/kampf/waffenfein.js';
-import { hiebClipzeit, uebergangsDauer, type Bewegungsart } from '../src/figur/kette.js';
+import { hiebClipzeit, schlagebene, uebergangsDauer, type Bewegungsart } from '../src/figur/kette.js';
 import marken from '../content/clipmarken.json';
 import { leseClipmarken } from '../src/figur/clipmarken.js';
 import { gelenkbild, schrittwinkel, schrittbereiche, winkelprobe, erweitere, pruefeGelenke, netzwerte } from '../tools/kimodowinkel.js';
@@ -223,7 +223,7 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
         tritt.ausGang();
       }
       if(rollt) { tr.rollbeginn(gruppe,boden); blende.beginn(gruppe,0,boden); }
-      const dauer=holz?FIGUR.kimodo.bereit.wechsel:uebergangsDauer(art,neu,FIGUR.uebergang);
+      const dauer=holz?axtblende(s.schlag.vorlauf):uebergangsDauer(art,neu,FIGUR.uebergang);
       tr.wechsel(rollt?FIGUR.kimodo.rolle.einstieg:aktiv?w.anschluss:tritt.aktiv && (neu==='stand'||neu==='hut')?w.aus:kimodoDauer(art,neu,dauer,false));
       mixer.stopAllAction(); a=ziel.reset().play();
     }
@@ -247,13 +247,13 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
     else tritt.aus(dt,rollt,hieb,art==='stand'||art==='hut',gruppe,boden,block?0:hieb?s.schlag.vorlauf:undefined);
     tr.ende();
     if(!holz && !einhaendig && waffe==='axt') gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
-    const gewicht:number|undefined=griff?.schritt(einhaendig,holz);
+    const gewicht:number|undefined=griff?.schritt(einhaendig,holz,holz ? schlagebene(a.getClip().name,a.time):undefined);
     if(griff && einhaendig) assert.equal(gewicht,0,'Die zweite Hand bleibt frei');
     if(probe && !sektor) {
       if(rollt) rollhang(ansicht,boden,kn('pelvis'),dt);
       else rollauslauf(ansicht,dt,sohle,boden,tritt.rollanschluss);
     }
-    wechsel.schritt(dt,art,waffe,!!(folge||probe) && s.phase==='aktiv',false,false,holz,waffe && halter);
+    wechsel.schritt(dt,art,waffe,!!(folge||probe) && s.phase==='aktiv',false,false,holz && axtblende(s.schlag.vorlauf),waffe && halter,tritt.fuehrt);
     if(s.phase==='vorlauf'||s.phase==='aktiv')
       tritt.vorgriff(a.getClip(),s.phase==='vorlauf'?s.zeit:s.schlag.vorlauf+s.zeit,s.schlag,
         {...s.schlag.hieb!,...(probe && anschluss.get(s.schlag.clip!)),dauer:a.getClip().duration});
@@ -261,7 +261,7 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
     // werden an ihren eigenen Weltorten vor der Schrittkorrektur geprüft.
     const frei=folge && (!sektor || i<=0)?['pelvis','Head','hand_l','hand_r','foot_l','foot_r'].map(ort):null;
     const drehung=frei && kn('pelvis').getWorldQuaternion(new T.Quaternion());
-    tritt.gelenke(dt,halter,waffe,holz);
+    tritt.gelenke(dt,halter,waffe,holz && axtblende(s.schlag.vorlauf));
     wechsel.merke(waffe && halter);
     if(probe) {
       if(i<probe.ab-2) continue;
@@ -448,7 +448,7 @@ for(const art of ['klinge','axt','speer'] as const) for(const aktion of ['leicht
     console.log(art,'Stand ab 0, Bild/Grad je Bild²',spitzen.join(', '));
   }
   let spitze=0, schlechtester='', verfehlt=0;
-  // Räumlich an den Axtschlägen aus 79_01 und 80_71. Die übrigen Hiebe
+  // Räumlich an den Axtschlägen aus 124_07 und Kimodo. Die übrigen Hiebe
   // und Blöcke haben keine Aufnahme, dort bleibt die Seitenebene Tor.
   const raum=art==='axt' && aktion!=='block', offen={wert:0,text:''};
   for(const d of [2,-1,4,0]) for(const ab of d?[30,48]:[48,54]) {

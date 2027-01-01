@@ -541,7 +541,7 @@
       ],
       "antworten": [
         {
-          "text": "„Die Brutmutter ist doch wieder gesund.“",
+          "text": "„Die Jungen sind doch jetzt gesund.“",
           "nach": "s4-gesund"
         },
         {
@@ -614,5 +614,6 @@
         }
       ]
     }
-  }
+  },
+  "questsprache": {"knoten": {"s3": {"fassungen": {"0": {"zeilen": {"2": {"tut": "Dann schaut sie auf Ihren Arm."}}}}}}}
 }

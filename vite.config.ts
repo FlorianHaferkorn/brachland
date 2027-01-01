@@ -89,15 +89,20 @@ export default defineConfig({
         // vorher einmal an den Bauwerken vorbei; ein eigener Vorlader ist Stufe-3-Arbeit.
         // Nur die Gestalten nach Bedarf laden. Die gemeinsamen Bewegungen in held-clips.glb
         // brauchen auch die Bewohner vor dem ersten Regionswechsel ohne Netz.
-        globIgnores: ['**/stuben/**', // D1655: ausschließlich beim Öffnen des jeweiligen Ortsfensters
+        globIgnores: ['**/wildboden-*.js', '**/wildwuchs.glb', '**/wildwuchs-blatt.glb', // D1724: erst mit ?wildwuchs=1
+          '**/stuben/**', // D1655: ausschließlich beim Öffnen des jeweiligen Ortsfensters
           '**/material/haus6/**', '**/material/dorf11/**', '**/props/muster/**', '**/hausbau/**', '**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-kimodo.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
           '**/figuren/kampf/fein/{hirschfaenger,messer}-*.glb', // D1324: auf Vorrat, führt noch niemand
-          '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein}.glb', // D840: nur ?tierfein=1
+          '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein,wurzelkeiler-fein,flussvater-lang}.glb', // D840, D1369: nur ?tierfein=1; D1781: nur ?welslang=1
             // D448: Zielbild-Felsmulde (104 MB, nur ?lookfels=1)
           // D298, D883: Was nur eine Probe-Adresse zeigt, lädt niemand vorab. `hof-*` braucht `?scanhof=1` oder
           // `?hofgruen=1`, `vergleich/` den Felsvergleich, `wiese-*` einen abgeschalteten Weltstandard. Online geht alles weiter.
           '**/material/hof-*.webp', '**/vergleich/*', '**/material/wiese-*.webp', '**/material/dorf-*.webp'], // D1410: dorf-* nur mit ?wirtshof=1
         runtimeCaching: [{
+          urlPattern: ({ url }) => url.pathname === '/wildwuchs-blatt.glb' || /\/wildboden-[^/]+\.js$/.test(url.pathname),
+          handler: 'StaleWhileRevalidate',
+          options: { cacheName: 'brachland-wildwuchs' },
+        }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/hausbau/') || url.pathname.startsWith('/material/haus6/') || url.pathname.startsWith('/material/hof-scans')
             || url.pathname === '/material/hof-boden-farbe.webp'
             || (url.searchParams.get('musterhaus') === '2' && /^\/material\/hof-kies-(farbe|normal)\.webp$/.test(url.pathname))
@@ -111,7 +116,7 @@ export default defineConfig({
         }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/stuben/'),
           handler: 'StaleWhileRevalidate',
-          options: { cacheName: 'brachland-stuben', expiration: { maxEntries: 11 } },
+          options: { cacheName: 'brachland-stuben', expiration: { maxEntries: 24 } },
         }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/ortlicht/'),
           handler: 'CacheFirst',

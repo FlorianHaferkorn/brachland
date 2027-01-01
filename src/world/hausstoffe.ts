@@ -2,14 +2,34 @@
  * Nur Albedo in sRGB. Die OpenGL-Normale und Höhen bzw. Rauheit sind lineare Daten. Optische Setzungen nach hausbau/stoffe.py.
  */
 import * as THREE from 'three';
-import type { Hausblatt } from '../data/schema.js';
+import type { Hausblatt, Hausrand } from '../data/schema.js';
 import { streulichtAmHaus } from './hauslicht.js';
 import { ladeOberflaeche, type Stoffprobe } from './hausoberflaeche.js';
+
+const stoffrolle = (art: number) => art===29 || art===30 ? 3 : art <= 2 || art>=27 ? 0 : art <= 4 ? 3 : art <= 7 ? 2 : art <= 15 ? 1 :
+  art <= 19 ? 3.72 : art <= 21 ? 5 : 1;
+
+/** D1784: Fernstufe ohne Texturen. Jede Ecke bekommt die mittlere Farbe ihres Stoffs. */
+export function faerbeFernstufe(gruppe: THREE.Object3D, ton: NonNullable<Hausrand['ferne']>) {
+  const stoff = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.9 });
+  gruppe.traverse(o=>{
+    if (!(o instanceof THREE.Mesh)) return;
+    const art = o.geometry.getAttribute('color'), farbe = new Float32Array(art.count*3);
+    for (let i=0; i<art.count; i++) {
+      const rolle = stoffrolle(Math.round(art.getX(i)*255));
+      farbe.set(rolle===0 ? ton.wand : rolle===2 ? ton.dach : rolle===3 ? ton.stein : rolle===5 ? ton.glas : ton.holz, 3*i);
+    }
+    o.geometry.setAttribute('color', new THREE.BufferAttribute(farbe,3));
+    o.material.dispose();
+    o.material = stoff;
+  });
+  return stoff;
+}
 
 /** D1666 liest Stoffnummer und Höhe über Sockel in m. Die Trocknungszeiten,
  * Wind, Spritzwasser und die Spiegelung laufen über dasselbe mitRegenfilm
  * wie bei den übrigen Häusern. Nummern nach regenmaterial.ts, stoffwahl. */
-function hausattribute(g: THREE.BufferGeometry, lage: THREE.Matrix4, b:Hausblatt) {
+function hausattribute(g: THREE.BufferGeometry, lage: THREE.Matrix4, b:Hausblatt, reihenbau:boolean) {
   const ort = new THREE.Vector3();
   const farbe = g.getAttribute('color'), p = g.getAttribute('position');
   const rollen = new Float32Array(p.count), zustand = new Float32Array(p.count*2);
@@ -17,20 +37,17 @@ function hausattribute(g: THREE.BufferGeometry, lage: THREE.Matrix4, b:Hausblatt
   const traufe=b.traufe+b.dach.pfette-b.ueberstand*Math.tan(b.neigung*Math.PI/180);
   for (let i=0; i<p.count; i++) {
     const art = Math.round(farbe.getX(i)*255);
-    rollen[i] = art===29 || art===30 ? 3 : art <= 2 || art>=27 ? 0 : art <= 4 ? 3 : art <= 7 ? 2 : art <= 15 ? 1 :
-      art <= 19 ? 3.72 : art <= 21 ? 5 : 1;
+    rollen[i] = stoffrolle(art);
     zustand[2*i+1] = ort.fromBufferAttribute(p,i).applyMatrix4(lage).y;
     const {x,y,z}=ort;
-    const wand=y<b.geschoss ? b.mauer : b.holz.block;
+    const wand=y<b.geschoss || reihenbau ? b.mauer : b.holz.block;
     const tiefe=Math.min(x,b.laenge-x,b.breite/2-Math.abs(z));
     licht[3*i]=Math.round(255*streulichtAmHaus(b,ort,traufe));
     // Die Hinterwand der dunklen Stube erhält nur durch die Öffnungen
     // Streulicht. Setzung 8 % innen. Leinen und Fensterstock stehen im Licht.
-    const innen=art===0 || art===1 || art===2 || art===8
-      ? THREE.MathUtils.smoothstep(tiefe,wand*.6,wand-.001) : 0;
-    // Die offene Diele hat keine geschlossene Rückwand vor der Tür.
-    // Ihre Sicht zum Himmel ist bereits im gepackten Netz enthalten.
-    licht[3*i+2]=b.spiel.name==='reihe-1018' ? 255 : Math.round(255*(1-.92*innen));
+    const raum = reihenbau ? y<b.traufe : b.spiel.name!=='reihe-1018' && (art<=2 || art===8);
+    const innen=raum ? THREE.MathUtils.smoothstep(tiefe,wand*.6,wand-.001) : 0;
+    licht[3*i+2]=Math.round(255*(1-.92*innen));
     // teile.py: Stock und Sprossen sind Bretter in der Laibung. 1 mm
     // Spiel für Meshopt. Türflicken und außen aufgenagelte Bretter auslassen.
     if (art===9) {
@@ -49,10 +66,20 @@ function hausattribute(g: THREE.BufferGeometry, lage: THREE.Matrix4, b:Hausblatt
 /** Eine Maske je Haus für alle drei Stufen. Die Scans bleiben im Werkstoffvorrat. */
 export async function ladeHausstoffe(basis: string, probe: Stoffprobe) {
   const herstellen = await ladeOberflaeche(basis,probe);
+  let frontsicht: THREE.DataTexture | undefined;
   return (gruppe: THREE.Object3D): THREE.MeshStandardMaterial[] => {
     const b: Hausblatt = gruppe.userData.blatt;
     let abdruck: THREE.DataTexture | undefined;
-    if (gruppe.userData.stufe==='mittel' && probe.stoff) {
+    if (probe.reihenlicht && probe.stoff) {
+      // Nah zuerst, dann dieselbe Bestrahlungsmaske bis in die Ferne.
+      if (!frontsicht) {
+        const werte = Uint8Array.from(atob(gruppe.userData.frontsicht),c=>c.charCodeAt(0));
+        if (werte.length!==256*256) throw Error('Verdeckung der Eingangswand fehlt');
+        frontsicht = new THREE.DataTexture(werte,256,256,THREE.RedFormat);
+        frontsicht.magFilter=frontsicht.minFilter=THREE.LinearFilter;
+        frontsicht.needsUpdate=true;
+      }
+    } else if (gruppe.userData.stufe==='mittel' && probe.stoff) {
       const {breite,hoehe,rgba}=gruppe.userData.abdruck;
       const daten = Uint8Array.from(atob(rgba),c=>c.charCodeAt(0));
       if (daten.length!==4*breite*hoehe) throw Error('Unvollständige Wandabwicklung');
@@ -72,12 +99,12 @@ export async function ladeHausstoffe(basis: string, probe: Stoffprobe) {
       }
       g.computeVertexNormals();
       const lage = zurueck.clone().multiply(teil.matrixWorld);
-      hausattribute(g,lage,b);
+      hausattribute(g,lage,b,!!probe.reihenlicht);
       const glas = g.userData.scheibe === true;
       const art = g.userData.gruppe;
       if (!g.getAttribute('_himmel') || glas !== (art==='glas')) throw Error('Haus ohne passende Verdeckung');
       const key = art + ':' + lage.elements.join(',');
-      if (!materialien.has(key)) materialien.set(key,herstellen(art,b,lage,gruppe.userData.stufe,art==='kalk' ? abdruck : undefined));
+      if (!materialien.has(key)) materialien.set(key,herstellen(art,b,lage,gruppe.userData.stufe,art==='kalk' ? abdruck : undefined,frontsicht));
       alt.add(teil.material);
       teil.material = materialien.get(key)!;
       teil.castShadow = !glas;

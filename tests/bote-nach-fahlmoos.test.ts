@@ -94,7 +94,7 @@ test('Ein späteres Gespräch behält die frühere Fahlmoos-Ansprache getrennt i
 
 test('Eine frühe Fahlmoos-Heilung überspringt keine offene Station des Boten im Œntal', () => {
   const offen = heiltBrutmutter({ ...nachOental, auftraege: {} });
-  equal(aktuelleStation(offen).wo, 'Silo drei, trockengefallen');
+  equal(aktuelleStation(offen).wo, 'Silo drei');
   const abgabe = laden({ ...offen, auftraege: { [danach.id]: 'abgeholt' } });
   match(aktuelleStation(abgabe).text, /nennt eine Zahl/);
   ok(!aktuelleStation(abgabe).text.includes('brütet'));

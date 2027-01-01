@@ -13,8 +13,8 @@ import { ablaufVon, aufenthalt, baueFahrplan, gehtHeim, type Aufenthalt, type Fa
 import { TAG_SEKUNDEN, type Spieluhr } from './uhr.js';
 
 const suche = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
-/** Vorgabe aus. Das Stück (`?stueck=1`, D809) hat für seine Leute keine zweite Quelle und schaltet immer mit ein. */
-export const BEWOHNER_AN = suche.get('bewohner') === '1' || suche.get('stueck') === '1';
+/** Vorgabe aus. Das Stück und die Questsprache brauchen die Gespräche und schalten die Bewohner mit ein. */
+export const BEWOHNER_AN = suche.get('bewohner') === '1' || suche.get('questsprache') === '1' || suche.get('stueck') === '1';
 
 export const LAGE = {
   /** Bestätigte Wartezeit in Spieltagen für Fahrplan und Abendweg. */
@@ -22,6 +22,8 @@ export const LAGE = {
   waffe: false,
   /** Im Gespräch läuft das Bild weiter, aber die Spielfigur bleibt stehen. */
   gespraech: null as string | null,
+  /** D1748: offenes Ortsfenster bei einer Person im Freien. `wo` schreibt die Szene, auch ohne Tagesablauf. */
+  ortsfenster: null as { id: string; wo: { x: number; z: number } | null } | null,
   /** Was das Gegenüber gerade sagt (D934), ohne Erzählzeile. Das Fenster setzt es je Replik neu, das Gesicht spricht dazu. */
   satz: null as { text: string } | null,
   figuren: new Map<string, { x: number; z: number; tut: Taetigkeit; platz?: string; zu?: boolean }>(),

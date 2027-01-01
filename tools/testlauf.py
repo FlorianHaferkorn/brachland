@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -59,11 +60,69 @@ def breite(befehl: str, plaetze: int) -> int:
     return min(plaetze, next((n for name, n in BREIT.items() if name in befehl), 1))
 
 
+def git_bash() -> str:
+    """Die Kette ist sh-Syntax (`DAZU= tsx …`), cmd.exe versteht sie nicht. Ein bloßes `bash` träfe unter Windows WSL."""
+    for ordner in Path(shutil.which('git') or '').resolve().parents:
+        if (bash := ordner / 'bin' / 'bash.exe').is_file():
+            return str(bash)
+    raise FileNotFoundError('Git Bash nicht gefunden: Git for Windows installieren')
+
+
+class Auftragsgruppe:
+    """Windows-Gegenstück zu `killpg` und `wait4`: hält den Prozess samt allen Kindern, beendet und misst sie gemeinsam."""
+
+    def __init__(self, prozess: subprocess.Popen[bytes]) -> None:
+        import ctypes
+        self.k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        self.k32.CreateJobObjectW.restype = ctypes.c_void_p
+        self.griff = ctypes.c_void_p(self.k32.CreateJobObjectW(None, None))
+        if not self.griff or not self.k32.AssignProcessToJobObject(self.griff, ctypes.c_void_p(int(prozess._handle))):
+            fehler = ctypes.WinError(ctypes.get_last_error())
+            prozess.kill()
+            raise fehler
+
+    def beende(self) -> None:
+        self.k32.TerminateJobObject(self.griff, 1)
+
+    def schliesse(self) -> tuple[float, int]:
+        """CPU-Sekunden und Spitze des größten Prozesses in MB, wie `ru_utime + ru_stime` und `ru_maxrss`."""
+        import ctypes
+        zeiten, grenzen = (ctypes.c_int64 * 6)(), (ctypes.c_size_t * 18)()   # Basic (48 Byte) und Extended (144 Byte), 64 Bit
+        self.k32.QueryInformationJobObject(self.griff, 1, zeiten, ctypes.sizeof(zeiten), None)
+        self.k32.QueryInformationJobObject(self.griff, 9, grenzen, ctypes.sizeof(grenzen), None)
+        self.k32.CloseHandle(self.griff)
+        return (zeiten[0] + zeiten[1]) / 1e7, grenzen[16] // (1024 * 1024)
+
+
+def lauf_windows(befehl: str, direkt: str, umgebung: dict[str, str]) -> Ergebnis:
+    start, abgelaufen = time.time(), threading.Event()
+    with tempfile.TemporaryFile() as ziel:
+        p = subprocess.Popen([git_bash(), '-c', direkt], cwd=WURZEL, env=umgebung, stdout=ziel, stderr=subprocess.STDOUT)
+        gruppe = Auftragsgruppe(p)
+
+        def beende() -> None:
+            abgelaufen.set()
+            gruppe.beende()
+
+        uhr = threading.Timer(GRENZE_S, beende)
+        uhr.start()
+        p.wait()
+        uhr.cancel()
+        uhr.join()
+        cpu, speicher = gruppe.schliesse()
+        ziel.seek(0)
+        ausgabe = ziel.read().decode('utf-8', 'replace')
+    return Ergebnis(befehl, f'Zeitgrenze {GRENZE_S} s' if abgelaufen.is_set() else p.returncode, time.time() - start,
+                    cpu, speicher, ausgabe)
+
+
 def lauf(befehl: str, plaetze: int) -> Ergebnis:
     # `tsx datei` startet erst sich selbst und dann Node; direkt spart das je Befehl einen Prozess.
     direkt = re.sub(r'^tsx (?=tests/)', 'node --import tsx ', befehl)
     umgebung = dict(os.environ, TEST_PLAETZE=str(plaetze),
                     PATH=str(WURZEL / 'node_modules' / '.bin') + os.pathsep + os.environ['PATH'])
+    if sys.platform == 'win32':
+        return lauf_windows(befehl, direkt, dict(umgebung, PYTHONUTF8='1'))
     start = time.time()
     abgelaufen = threading.Event()
     with tempfile.TemporaryFile() as ziel:
@@ -131,6 +190,11 @@ def vergessene(tests: list[str]) -> list[str]:
     return sorted(dateien - genannt)
 
 
+def uebergangene(tests: list[str]) -> list[str]:
+    """Befehle mit mehreren Testdateien ohne `--test`: Node startet nur die erste, der Rest ist bloß ein Argument."""
+    return [b for b in tests if '--test' not in b.split() and len(re.findall(r'tests/\S+\.test\.\w+', b)) > 1]
+
+
 def main() -> int:
     skripte = json.loads((WURZEL / 'package.json').read_text(encoding='utf-8'))['scripts']
     zusatz = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -146,6 +210,9 @@ def main() -> int:
         return 1
     if fehlend := vergessene(tests):
         print('Testdateien ohne Platz in der Kette (package.json, scripts.test):', *fehlend, sep='\n  ')
+        return 1
+    if halb := uebergangene(tests):
+        print('Mehrere Testdateien ohne --test, nur die erste liefe (package.json, scripts.test):', *halb, sep='\n  ')
         return 1
     try:
         zeiten = json.loads(ZEITEN.read_text(encoding='utf-8'))
@@ -181,4 +248,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    if sys.platform == 'win32':  # cp1252 kennt weder ✗ noch ──
+        sys.stdout.reconfigure(encoding='utf-8')
     sys.exit(main())

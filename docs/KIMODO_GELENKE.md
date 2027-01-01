@@ -701,52 +701,143 @@ Die letzten beiden Werte stammen aus der Einzelabfrage der knappsten Bilder 135 
 
 Die Trageprüfung verlangt mehr als 0,8 Korrelation und 80–90 % Ausschlag. Für den Oberarm mit Axt gelten die eigenen 60–80 %. Die [Aufnahmeprüfung](../tests/kimodoaufnahme.test.ts) verwendet als zweiten, unabhängigen Bezug den übertragenen Quellclip vor der Laufmischung und den Griffkorrekturen. Gemessen in der Beckenebene betragen die Ausschläge von Oberarm und Ellbogen zur Quelle bei der Machete 84,7 und 82,2 %, bei der Axt 65,9 und 80,9 %. Die Ellbogenkorrelation mit 104_53 liegt bei 0,867 und 0,875.
 
-## D1463 · Holzhacken aus zwei Aufnahmen, 31.12.2026
+## D1463 · Axthiebe für den Kampf, 31.12.2026
 
-Nur `?kimodo=1`. Leichter und schwerer Axtschlag stammen aus CMU 80_71 und
-79_01. Dieser Stand gilt mit dem bisherigen Lauf und Sprint. Der Lauf aus
-CMU 09 folgt getrennt, seine Spur `Auf_Lauf09` liegt schon in der Bank und
-wird noch nicht abgespielt.
+Nur `?kimodo=1`. Flo, 31.12.2026: „Der Bewegungsablauf der Axt muss auch zum
+Kampf passen. Wir hacken kein Holz“. Die beiden Holzschläge aus CMU 79_01 sind
+damit abgelöst. Der Lauf aus CMU 09 folgt getrennt, seine Spur `Auf_Lauf09`
+liegt schon in der Bank und wird noch nicht abgespielt.
 
-| Beleg | Merkmal und Maßstab | Übertragung | Abweichung |
-|---|---|---|---|
-| `.cache/referenz/cmu-axt/80_71.bvh`, `.cache/bewegung/axt/80_71.png` und `mess.py` | Leichter Hieb von oben, Bilder 432–546, Handabbremsung nach dem Geschwindigkeitsmaximum, Kontaktansatz 516 | 120 Hz, Bild 0 nach der T-Pose. Vorlauf 84, aktiv 12, Erholung 18 Intervalle, Tiefpunkt um 527 | Kontaktansatz aus der Handbahn. Kein Kontaktgeber am Werkzeug. Die Seite wechselt beim Ausholen. Die abwärts gerichteten Treffer belegen keinen rechten Querhieb mit 95° Halbwinkel. Dafür bleibt Axt_Quer. |
-| `.cache/referenz/cmu-axt/79_01.bvh`, `.cache/bewegung/axt/79_01.png` | Erster voller Hieb, Bilder 22–229, Aufschlag um 126 laut Auftrag | Vorlauf 104, aktiv 25, Erholung 78 Intervalle. Beide Stiefel in Doppelstütze wie im Quellabschnitt | Ende der Aktivzeit beim schweren Schlag nahe dem alten Fenster auf dem 120-Hz-Raster. Schnitt und Zeitfenster sind Zuordnungen für das Spiel. Der Vorschritt entfällt bei beiden Hieben. Reichweite und Trefferbogen bleiben Spielwerte. |
-| CMU T-Pose, beide Handgelenke, `src/kampf/griffe.json`, Maße D1400 und Faustbreite D1329 | Beinlänge 0,876 m, Griff im Handteller der Waldläuferin, mindestens 0,105 m zwischen Faustmitten | `tools/aufnahmeclips.mjs --axt` nutzt die vorhandene Beinbindung und den Gelenklöser. Kontaktflächen für die Axt mit dem vorhandenen Schräggriff 0,6. Obere Faust gleitet, linke am Ende. Schneide in der senkrechten Schlagebene. | Die BVH liefert weder Schaft noch Schneide. Die Kontaktrechnung überträgt Handgelenke auf die unterschiedlich langen Arme und die modellierten Hände. Gewichte und 7,8° Arbeitsgrenze im Bau sind numerische Setzungen für die 8°-Prüfung. Keine gemessenen Kräfte oder Drehmomente. |
+**Muster.** Nur angesehen, nichts geladen: Kampf mit schwerer Axt in einem
+Soulslike und Training mit der langen dänischen Axt. Gemeinsam ist beiden das
+Laden hoch an der Schulter mit Gewicht hinten, ein langer Schritt, dessen Fuß
+mit dem Treffer aufsetzt, tief gebeugte Knie, kurzes Halten unten und der
+nächste Hieb aus der Endstellung. Übernommen ist der Ablauf, keine Bewegungsfolge
+(ADR-0007). Im Bestand der CMU hat nur 124_07 beide Hände am Gerät und einen
+weiten Stand.
 
-Zeiten in Sekunden (Vorlauf / aktiv / Erholung) aus
-[axt.json](../content/waffen/axt.json). Schaden, Reichweite, Trefferbogen und
-Kosten sind unverändert.
-
-| Schlag | Bisher | Mit `?kimodo=1` |
+| Schlag | Quelle | Übertragung |
 |---|---|---|
-| Leicht | 0,30 / 0,23 / 0,55 | 0,70 / 0,10 / 0,15 |
-| Quer | 0,26 / 0,24 / 0,42 | unverändert, keine Aufnahme |
-| Schwer | 0,87 / 0,21 / 0,70 | 0,867 / 0,208 / 0,65 |
+| Leicht, `Auf_Axt_Hieb` | Kimodo `axt5` bei 30 Hz, Arme und Rumpf Bilder 43–85, Becken und Beine 41–85 | Zwei Zeitkurven in [axt.json](../content/waffen/axt.json), `zeit` für Rumpf und Arme, `unten` für Becken und Beine. Ausholen auf die 0,30 s der Regel gerafft |
+| Zweiter, `Auf_Axt_Rueck` | Rumpf, Kopf und Arme CMU 02_07, Bilder 1684–1800 bei 120 Hz, gespiegelt. Beine Kimodo `axt5`, Bilder 81–126 | Waagrechter Schnitt von rechts nach links aus der Hüftdrehung, rechter Fuß vorn. Zeitkurve `oben` |
+| Schwer, `Auf_Axt_Schwer` | CMU 124_07, Bilder 237–417 bei 120 Hz, beidhändiger Schwung mit Schritt | Einfaches Tempo, Stand 72 cm im Treffer |
+
+**Zeiten, Schaden, Reichweite, Bogen und Kosten sind die der Waffe.** Geändert
+ist nur der Vorschritt der Regel: leicht 0,25 m wie bisher, zweiter Hieb 0 statt
+0,30 m, schwer 0,38 statt 0,50 m. So weit trägt die jeweilige Aufnahme. Der Clip
+steht um den Weg der Regel zurück, der tragende Fuß bleibt dadurch in der Welt
+stehen. Der zweite Hieb kommt quer (Flo, 31.12.2026) und passt damit zu `linie`
+„rechts“ und dem Bogen von 95° je Seite, die schon vorher in den Daten standen.
+Die Trefferprüfung ist unverändert.
+
+**Benannte Abweichung.** Der Vorschritt des ersten leichten Hiebs beginnt mit dem
+Ausholen statt nach zwei Dritteln (`schrittAb` 0). Erst geht das Gewicht nach
+vorn, dann folgt die Waffe. Weg und Zeiten bleiben, beim Treffer steht die Figur
+aber 6 bis 7 cm weiter vorn. Nur Axt und nur `?kimodo=1`, ohne Schalter ist jede
+Zahl gleich (`tests/echtzeit.test.ts`). Wand und gebrochener Schlag halten den
+Vorschritt an. Ausweichen bricht das Ausholen nach der Regel nie ab.
+
+**Griff.** Beide BVH und Kimodo kennen weder Schaft noch Schneide. Der Bau löst
+die Arme so, dass beide Fäuste am Stiel liegen (Schräggriff 0,6, Maße D1400,
+Faustbreite D1329). Die Schneide folgt der Schlagebene `quer`, gemessen an der
+Bahn des Axtkopfs. Der Kopf erreicht 16,5, 7,9 und 16,7 m/s, höchstens zehn
+Schlüssel (0,08 s) vor dem Treffer. Der quere Hieb ist langsamer, weil die
+Aufnahme aus der Hüfte dreht und die Hände kaum vorauseilen. 7,6° Arbeitsgrenze im Bau für die 8°-Prüfung
+und das 1,08-fache Handtempo der Aufnahme sind numerische Setzungen. Keine
+gemessenen Kräfte.
+
+**Durchschlag.** Keine Aufnahme kennt den Stiel. Ohne Vorgabe blieb die Axt auf
+Kopfhöhe stehen. In den leichten Hieben knicken deshalb beide Handgelenke im
+Abschlag nach vorn (`stiel`), im queren Hieb liegt der Stiel beim Treffer 9° über
+der Waagrechten. Beides nur innerhalb der Gelenkgrenzen. Das ist eine
+Setzung, keine Messung.
+
+**Schritt.** Die Aufnahme setzt den Ausfallschritt, ehe die Hände fallen. Das
+passt nicht in 0,30 s. Becken und Beine beginnen deshalb früher in der Aufnahme
+als die Arme und treffen im Durchschlag wieder zusammen. Die Zeitkurve lässt das
+Becken nicht schneller sinken, als ein Körper fällt. Vorn steht nach dem Schritt
+der rechte Fuß. Der linke bleibt, wo er in der Bereitschaft steht (`fest`), und
+dreht auf dem Ballen. Reicht der Knöchel für die flache Sohle nicht, hebt sich
+die Ferse, die Zehen liegen flach auf. Am Spielrig wandert der Ballen aus der
+ruhigen Bereitschaft und im zweiten Hieb unter 2 cm. Steht er mehr als 12 cm
+neben seinem Platz, etwa im dritten Hieb nach 25 cm Vorschritt, setzt er einmal
+nach: 0,11 s nach Beginn, 0,14 s lang, 3,5 cm hoch (`nachsatz`). Das ist eine
+Setzung, keine Aufnahme. Dieselbe Höhe hält der rechte Fuß im Vorschritt mindestens
+ein (`hebt`), sonst schleift er in den ersten Bildern über den Boden.
 
 **Übergang.** [Kimodowechsel](../src/spieler/kimodowaffe.ts) blendet beide Arme
-und die Axt ab der zuletzt gezeigten Pose. `fasse` in
-[kimodofuehrung.ts](../src/spieler/kimodofuehrung.ts) legt den Stiel danach in
-die rechte Faust und schließt die Finger dazu (12,3 mm im Stiel, jetzt höchstens
-1 mm). Nach dem Querhieb liegen linke Hand und Stiel bis zu 36° auseinander.
-Festhalten ließ die Finger bis 18,3 mm in den Stiel ragen. Die linke Hand löst
-sich deshalb am Anfang der Aufnahme und fasst nach der Blende von 0,20 s
-einmal neu.
+und die Axt ab der zuletzt gezeigten Pose, über die Ausholzeit des Hiebs und
+höchstens 0,4 s (`wechselAxt`). Körper und Arme nutzen dieselbe Dauer. Mit 0,25 s
+ruckte die Schulter nach dem Ausweichen über die Grenze. Der erste Hieb beginnt
+sieben Bilder früher in der Aufnahme als im ersten Stand. Die Axt lädt dadurch
+hinter der Schulter. Beim Heben erreicht die Hand 8,2 statt 8,7 m/s, viel langsamer geht es
+in 0,30 s Ausholen nicht. Die linke Hand löst sich beim Eintritt aus der
+Bereitschaft und fasst nach der Blende neu. Von Hieb zu Hieb bleibt sie am Stiel,
+Handgelenk und Arm gleichen den Abstand der getrennten Blenden aus. Fehlt den
+Fingern dabei kurz ein Millimeter, bleibt die Faust trotzdem geschlossen. Im eingecheckten Stand
+davor war das Vorzeichen dieses Wegs in [griff.ts](../src/kampf/griff.ts)
+falsch, die linke Hand griff neben das Stielende.
 
-**Prüfung am gepackten Rig, 60 Hz.** Abweichung beider Arme von der Aufnahme
-höchstens 6,2° (leicht) und 6,8° (schwer) bei erlaubten 8°. Aufschlag im
-Quellbild 84 und 104. Stiefel wandern höchstens 6,6 und 15,0 mm.
+**Stand.** Die Standbindung der Sohlen hält Füße bis 18 cm fest. Bei Hieben mit
+Schritt ist sie für den Schrittfuß aus (`schreitet` und `standfuesse` in
+[kette.ts](../src/figur/kette.ts)), sonst
+stand die Figur im schweren Schlag 15 bis 20 cm zu eng. Die BVH beugt die Knie
+rechnerisch nach hinten, der Bau spiegelt sie auf die Seite der Zehen. Steht das
+Schienbein schräger, als der Knöchel zulässt, dreht sich der Fuß um den
+stehenden Ballen. Der Bau hält den Ballen nach allen Gelenkgrenzen am Ort. Der
+Versatz der Füße aus der Bereitschaft klingt in der Eingangsblende ab, vorher
+rutschten sie eine Sekunde lang 4 bis 7 cm nach. Ein stehender Fuß (`fest`,
+`steht`) bleibt auch dann am Ort, wenn die Eingangsblende das Becken bremst.
 
-**Geänderte Grenzen, von der Leitung am 31.12.2026 bestätigt.**
+**Hände am Stiel zwischen zwei Hieben.** Die rechte Faust wechselt im letzten
+Bild vor dem Treffer in den Kampfgriff. Vorher ragte der Stiel zu Beginn des
+Hiebs bis 9,9 mm in die Finger. In der Hiebfolge stand die linke Faust bis 28°
+schief zum Stiel, weil das Handgelenk an seiner Grenze lag, und der Stiel ragte
+ein Bild lang 17,6 mm in die Hand. Der linke Ellbogen schwenkt jetzt um die Linie
+Schulter-Hand mit, es bleiben höchstens 12°. Die Gelenkgrenzen sind unverändert.
 
-- Schulter nach dem Ausweichen, nur bei den beiden Axtaufnahmen: bisher in der
-  Seitenebene gemessen, jetzt im Raum. Die Grenze bleibt bei 5°/Bild².
-- Richtungswechsel des Oberarms, nur `Auf_Axt_Schwer`: rechts 3 statt 2, gezählt
-  mit demselben Zähler an der unveränderten Aufnahme 79_01. Links bleibt 2.
+**Ziehen nach dem Hieb.** Nach dem Ausfallschritt steht der rechte Fuß weiter
+vorn und außen. Beim erneuten Ziehen wich die Axt dem Bein nur im ersten Bild aus
+und ragte im zweiten bis 12 mm über die Trennebene. Sie weicht jetzt aus, bis sie
+frei hängt.
+
+**Aus dem Ausweichen.** Der Ausweichanschluss führt Becken, Rumpf und Beine in
+den Schlag, Kimodowechsel die Arme und die Axt. Das Becken folgt mit der
+Geschwindigkeit der Aufnahme als Vorgabe. Kimodowechsel begrenzt in dieser Zeit
+den Weg pro Bild nicht selbst, die Weggrenze des Anschlusses gilt weiter. Die
+Hüfthöhe erreicht die Aufnahme in 0,25 s. Vorher sprang die Axtspitze beim
+Treffer bis 51 cm neben ihre Bahn.
+
+**Messwerte am Spielrig, 01.01.2027.** Abstand zur eigenen Aufnahme, Grenzen in Klammern.
+
+| Schlag | Arm (8°) | Hand in der Welt (1,2 × Aufnahme) | Stehender Fuß nach der Eingangsblende (2 cm) |
+|---|---|---|---|
+| Leicht | 7,8° | 8,3 m/s (8,4) | 0,8 cm |
+| Zweiter, quer | 7,6° | 4,6 m/s (4,8) | 0,6 cm |
+| Schwer | 7,9° | 6,4 m/s (6,7) | 0,3 cm |
+
+Die Messung beginnt nach der Eingangsblende, also bis 0,15 s später als vorher mit
+0,25 s. Die 16-Bit-Drehungen der Axtspuren werden beim Laden normiert, sonst
+verzerrt das Becken Kopf und Hand um bis zu 6e-6 rad.
+
+**Geänderte Prüfungen, von der Leitung am 31.12.2026 und 01.01.2027 bestätigt.**
+
+| Prüfung | bisher | jetzt | Grund |
+|---|---|---|---|
+| Schulter nach dem Ausweichen, nur Axtaufnahmen | 5°/Bild² in der Seitenebene | 5°/Bild² im Raum | Die Hiebe laufen quer zur Seitenebene |
+| Rechter Ellbogen über der Brustmitte, nur `Auf_Axt_Schwer`, nur nach dem Vorlauf | 0 cm | 3,0 cm | CMU 124_07 hat in den Quellbildern 366 bis 406 selbst 3,0 cm |
+| Kontakt in der Trefferzeit | Schlüssel gerundet, ±1 Schlüssel | ungerundet, vom Vorlauf bis höchstens ein Spielbild (1/60 s) danach | Strenger, ein zu früher Kontakt fällt jetzt durch |
+| Handtempo gegen die Aufnahme, Faktor 1,2 | Spiel in der Welt gegen die Aufnahme ohne Vorschritt | beide in der Welt | Gleiches mit Gleichem, der Faktor bleibt |
+| Zweite Hand am Stiel, nur leichter Axthieb aus dem Stand (01.01.2027) | Bild 72, geschlossen und unter 1 mm | letztes Bild vor dem Treffer und jedes Bild der Trefferzeit aus der Kampfregel, geschlossen und unter 1 mm. Ab Bild 66 kommt die Hand nur näher | Bild 72 war die alte Blende von 0,20 s. Speer bleibt bei Bild 74 |
+
+Nach Bild 406 führt der Bau den Ellbogen bis zum Clipende auf seine Seite zurück.
+Zu den letzten vier gehört eine Gegenprobe: Ellbogen 4 cm über der Mitte,
+Kontakt zwei Spielbilder später, Hand mit 1,3-fachem Tempo, zweite Hand zu spät, im Treffer offen oder
+beim Zugreifen 5 mm zurück. Alle fallen durch.
 
 **Offen.** Für Machete, Speer und den Block gibt es keine Aufnahme. Dort bleibt
 die Seitenebene das Tor. Im Raum gemessen ruckt die Schulter nach dem Ausweichen
 weiter: Machete 14,0 (leicht), 20,8 (schwer) und 11,3 (Block), Speer 21,5, 19,6
 und 12,7, Axtblock 8,9°/Bild². Die weiche Blende der Axt senkt den Ruck auch
 dort, führt die Spitze im Trefferfenster aber bis 150 cm an ihrer Bahn vorbei.
-Sie ist dafür verworfen. Im Spiel nicht angesehen.
+Sie ist dafür verworfen. Für den Laufhieb der Axt fehlt die Vorlage.

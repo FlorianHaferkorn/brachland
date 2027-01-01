@@ -17,6 +17,8 @@
  * Reines Modul ohne three.js und React (`tests/auftraege.test.ts`).
  */
 import type { Auftrag, Auftragsziel, Kreatur } from '../data/schema.js';
+import { ERLOESEN } from './erloesung.js';
+import { textfassung } from './saetze.js';
 
 /** Was der Spielstand über einen Auftrag weiß. */
 export type Auftragsstand = 'unbekannt' | 'angenommen' | 'abgeholt';
@@ -39,6 +41,8 @@ export interface Taten {
   gereinigt: readonly string[];
   /** Verscheuchte Kleintiere (D904). Zählt nur bei `besiege`. */
   vertrieben?: readonly string[];
+  /** Erlöste (D1802). Zählt nur bei `besiege`, und nur nach `content/erloesen.json`. */
+  erloest?: readonly string[];
   /** Gelesene Fragmente. */
   fragmente: readonly string[];
   /** Besiegte Regenten. */
@@ -76,13 +80,19 @@ function gegenTiere(soll: number, gezaehlt: number, t: Taten): Fortschritt {
   return { ist: Math.min(soll, gezaehlt), soll, erfuellt: gezaehlt >= soll };
 }
 
+/** Eine spätere Heilung der Region ändert die Tat am Regenten nicht. */
+export function direktGereinigt(id: string, t: Pick<Taten, 'regenten' | 'geheilt'> & Partial<Pick<Taten, 'besiegt'>>): boolean {
+  return t.regenten.includes(id) && t.geheilt.includes(id) && !t.besiegt?.includes('regent:' + id);
+}
+
 export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
   switch (ziel.art) {
     // Der Auftrag verlangt verschiedene Vorkommen. Ein wiederholter Bericht zählt einmal.
     case 'besiege':
-      // Wer das Tier gereinigt, aufgenommen (D881) oder verscheucht hat (D904), ist es ebenso los. Töten ist nie Bedingung.
+      // Wer das Tier gereinigt, aufgenommen (D881), verscheucht (D904) oder erlöst hat (D1802), ist es ebenso los. Töten ist nie Bedingung.
       return gegenTiere(ziel.anzahl,
-        zaehle([...new Set([...t.besiegt, ...t.gereinigt, ...t.gefangen, ...t.vertrieben ?? []])], ziel.kreatur), t);
+        zaehle([...new Set([...t.besiegt, ...t.gereinigt, ...t.gefangen, ...t.vertrieben ?? [],
+          ...ERLOESEN.zaehltFuerBesiege && t.erloest || []])], ziel.kreatur), t);
     case 'reinige':
       return gegenTiere(ziel.anzahl, zaehle([...new Set(t.gereinigt)], ziel.kreatur), t);
     case 'finde': {
@@ -91,7 +101,7 @@ export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
     }
     case 'regent': {
       const ist = t.regenten.includes(ziel.regent) ? 1 : 0;
-      if (ist && t.geheilt.includes(ziel.regent) && !t.besiegt.includes('regent:' + ziel.regent)) {
+      if (direktGereinigt(ziel.regent, t)) {
         return { ist, soll: 1, erfuellt: true, direktGereinigt: true };
       }
       return { ist, soll: 1, erfuellt: ist === 1 };
@@ -118,9 +128,9 @@ export function zielText(
     }
     case 'finde':   return f.erfuellt ? 'Fundstück gelesen' : 'ein Fundstück lesen';
     case 'regent':
-      if (f.direktGereinigt) return 'Regent gereinigt';
-      return f.erfuellt ? 'Regent besiegt' : 'den Regenten stellen oder reinigen';
-    case 'heile':   return f.erfuellt ? 'Region geheilt' : 'Reinkulturen am Regentenort einsetzen';
+      if (f.direktGereinigt) return textfassung('Regent gereinigt');
+      return f.erfuellt ? textfassung('Regent besiegt') : textfassung('den Regenten stellen oder reinigen');
+    case 'heile':   return f.erfuellt ? textfassung('Region geheilt') : textfassung('Reinkulturen am Regentenort einsetzen');
   }
 }
 

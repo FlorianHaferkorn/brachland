@@ -1,0 +1,120 @@
+{
+  "ferne": {
+    "quelle": "D1784. Ab dieser Entfernung in m (Setzung) die Fernstufe des Hausblatts. Lineare Mittelwerte der Texturen aus foersterhaus-bauten.glb.",
+    "abM": 500,
+    "wand": [0.342, 0.273, 0.172],
+    "holz": [0.074, 0.052, 0.035],
+    "dach": [0.073, 0.06, 0.027],
+    "stein": [0.294, 0.258, 0.199],
+    "glas": [0.03, 0.035, 0.04]
+  },
+  "grenzen": {
+    "wald": [
+      -26,
+      54,
+      -40,
+      -2
+    ],
+    "lichtung": [
+      -16,
+      30,
+      -2,
+      27
+    ],
+    "gruen": [
+      -15,
+      26,
+      -8,
+      24.5
+    ]
+  },
+  "rand": {
+    "moder": [
+      0.16,
+      0.135,
+      0.087
+    ],
+    "wurzel": [
+      0.34,
+      0.32,
+      0.24
+    ],
+    "stein": [
+      0.46,
+      0.425,
+      0.37
+    ],
+    "wiese": [
+      1.5,
+      1.4,
+      0.86
+    ],
+    "gruen": [
+      0.05,
+      0.09,
+      0.02
+    ],
+    "weiss": [
+      0.94,
+      0.94,
+      0.9
+    ],
+    "rauheitHolzStein": 0.93,
+    "rauheitFarn": 0.86,
+    "steinM": 0.74
+  },
+  "wiese": {
+    "feldM": [
+      -15,
+      26,
+      -8,
+      24.8
+    ],
+    "saat": 1683,
+    "halme": 46000,
+    "ton": [
+      1.7,
+      1.62,
+      1.05
+    ],
+    "kiesM": 1.25,
+    "pfadEndeM": 9.9,
+    "spur": {
+      "v": 14,
+      "neigung": 0.42,
+      "breiteM": 1.25
+    },
+    "boden": {
+      "gras": [
+        0.131,
+        0.135,
+        0.015
+      ],
+      "laub": [
+        0.115,
+        0.104,
+        0.029
+      ],
+      "kies": [
+        0.254,
+        0.218,
+        0.157
+      ],
+      "erde": [
+        0.052,
+        0.04,
+        0.025
+      ],
+      "muldeM": 0.05,
+      "unterGras": [
+        0.18,
+        0.28
+      ]
+    },
+    "randM": 5,
+    "wuchs": [
+      1.15,
+      2.5
+    ]
+  }
+}

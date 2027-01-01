@@ -13,7 +13,7 @@ for (const [i, s] of seiten.entries()) {
   for (const [j, k] of ['clavicle', 'upperarm', 'lowerarm', 'hand'].entries()) gelenk[k + '_' + s] = arm + j;
   for (const [j, k] of ['thigh', 'calf', 'foot', 'ball'].entries()) gelenk[k + '_' + s] = bein + j;
 }
-const namen = Object.keys(gelenk);
+export const namen = Object.keys(gelenk);
 const halbkreis = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
 const zwischen = (a, b) => new Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
 
@@ -33,8 +33,8 @@ function feld(archiv, name, form, typ) {
   return werte;
 }
 
-function probe(name) {
-  const archiv = unzipSync(readFileSync('.cache/referenz/kimodo/daten/kimodo_' + name + '.npz'));
+export function probe(name) {
+  const archiv = unzipSync(readFileSync('.cache/referenz/kimodo/daten/' + (name.startsWith('axt') ? 'axt/' : '') + 'kimodo_' + name + '.npz'));
   const p = feld(archiv, 'posed_joints', [bilderzahl, gelenkzahl, 3], Float32Array);
   const r = feld(archiv, 'global_rot_mats', [bilderzahl, gelenkzahl, 3, 3], Float32Array);
   const f = feld(archiv, 'foot_contacts', [bilderzahl, 6], Uint8Array);

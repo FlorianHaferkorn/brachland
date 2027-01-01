@@ -262,7 +262,7 @@ export interface Griff {
   /** Gibt dem Mixer die Bewegung des Clips zurück. */
   loese(): void;
   /** Liefert nach Mixer und Gleiten das Gewicht der linken Hand von 0 bis 1. */
-  schritt(einhaendig?:boolean, holz?:boolean): number;
+  schritt(einhaendig?:boolean, holz?:boolean, ebene?:readonly [number,number,number]): number;
   weg(): void;
 }
 
@@ -371,25 +371,26 @@ export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: str
       }
     },
     loese() { for (const t of alle) if (t.q.equals(t.gesetzt)) t.q.copy(t.frei); zurueck(); },
-    schritt(einhaendig=false, holz=false) {
+    schritt(einhaendig=false, holz=false, ebene=[1,0,0]) {
       if (!waffe.visible || waffe.parent !== handR) { R.neu = true; if (L) L.neu = true; return 0; }
       for (const t of alle) t.frei.copy(t.q);
       lage.p.copy(waffe.position); lage.q.copy(waffe.quaternion);
       if (holz && L && art==='axt') {
         // CMU hat beide Armspuren. Keine Arm-IK aus den alten Waffenclips.
-        // +Y zum Ende, −X schneidet in der Ebene des Schlags von oben.
+        // +Y zum Ende, −X schneidet in der Schlagebene. `ebene` ist deren Normale.
         L.schraeg=R.schraeg=HALTUNG.axt.schraeg;
         L.neu=R.neu=true;
         const {r,l}=zusatz().lagen;
         const punkt=(v:THREE.Vector3,h:Hand[])=>v.fromArray(h[0].ort).lerp(_v.fromArray(h[1].ort),R.schraeg);
         punkt(_r,r);
-        handR.worldToLocal(L.hand.localToWorld(punkt(_l,l!))).sub(_r);
+        // Von der linken zur rechten Faust, wie `vorn` zum Axtkopf hin.
+        handR.worldToLocal(L.hand.localToWorld(punkt(_l,l!))).sub(_r).negate();
         const vor=_u.fromArray(r[0].vorn).lerp(_v.fromArray(r[1].vorn),R.schraeg).normalize();
         const abstand=_l.dot(vor);
         // Beim Anlegen und bei abweichenden Körpermaßen führt vor dem
         // Schließen die rechte Faust. Nie die Klinge zur freien Hand reißen.
         if (_l.angleTo(vor)*FAUSTBREITE<.001) vor.copy(_l).normalize();
-        const quer=_v.set(1,0,0).applyQuaternion(figur.getWorldQuaternion(_q))
+        const quer=_v.fromArray(ebene).applyQuaternion(figur.getWorldQuaternion(_q))
           .applyQuaternion(handR.getWorldQuaternion(_qe).invert());
         const y=_w.copy(vor).negate(),x=_e.crossVectors(y,quer).normalize();
         waffe.quaternion.setFromRotationMatrix(_rahmen.makeBasis(x,y,quer.crossVectors(x,y)));

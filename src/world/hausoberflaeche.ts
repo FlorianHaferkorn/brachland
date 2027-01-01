@@ -1,12 +1,12 @@
 /** D1721 Runde 8. Zuordnung wie tools/hausbau/stoffe.py und D298/D365.
  * Farbe in sRGB, alle übrigen Kanäle linear, V nach oben (OpenGL). */
 import * as THREE from 'three';
-import type { Hausblatt } from '../data/schema.js';
+import type { Hausblatt, Reihenblatt, Reihenlicht } from '../data/schema.js';
 import { mitHauslicht } from './hauslicht.js';
 import { glasbaumkarte, mitHausglas } from './hausglas.js';
 import { ladeBild } from './bildspeicher.js';
 
-export interface Stoffprobe { reihe?:boolean; detail: boolean; relief: boolean; ao: boolean; stoff: boolean; karte: string|null }
+export interface Stoffprobe { reihenlicht?:Reihenlicht; reihe?:boolean; detail: boolean; relief: boolean; ao: boolean; stoff: boolean; karte: string|null }
 
 
 async function karten(basis: string, reihe=false) {
@@ -36,7 +36,7 @@ const vorrat = new Map<string,ReturnType<typeof karten>>();
 /** Süd, West, Nord, Ost. R Ablauf, G Schadensgewicht, B Moosanteil,
  * A Feuchte. Keine Form eines Ausbruchs in dieser Ortskarte.
  * Die Netzrollen folgen den Höhenlinien der Bruchaufnahme. */
-function wandkarte(b:Hausblatt) {
+function wandkarte(b:Hausblatt, reihe:boolean) {
   const daten = new Uint8Array(512*256*4);
   const eg = b.raster.filter(x=>x!==b.tuer.x), f=b.fenster;
   const v=b.oberflaechen.verteilung;
@@ -54,6 +54,15 @@ function wandkarte(b:Hausblatt) {
           const rand=Math.abs(mitte-x)-f.breite/2;
           lauf=Math.max(lauf,abfall(Math.abs(rand),.135)*abfall(fall,.83));
           bank=Math.max(bank,abfall(rand,v.bankM/2)*abfall(fall,v.bankM));
+        }
+        if (reihe && !seite) {
+          // Bankenden im OG und Trauflecks am Fallrohr und über dem
+          // Ausbruch. Senkrechter Ablauf wie an der EG-Bank (Dorfputz).
+          const oben=fall+b.geschoss, traufe=b.traufe-h;
+          if (oben>=0) lauf=Math.max(lauf,
+            abfall(Math.abs(Math.abs(b.tuer.x-x)-f.breite/2),.135)*abfall(oben,.83));
+          lauf=Math.max(lauf, abfall(traufe,v.bankM),
+            abfall(Math.abs(x-b.rinne.x),v.rohrM/2)*abfall(traufe,b.geschoss));
         }
         const ecke=abfall(Math.min(x,breite-x),v.eckeM);
         const rohr=seite===0 ? abfall(Math.abs(x-b.rinne.x),v.rohrM) :
@@ -194,8 +203,16 @@ if (schicht<1.) {
   #endif
   korn=textureGrad(uKalkrelief,ort/1.80,kx,ky);
   vec3 kalk=textureGrad(map,ort/1.80,kx,ky).rgb;
-  kalk=mix(vec3(dot(kalk,luma)),kalk,mix(uSatt.x,1.,wand.b))*uKalk;
-  ton=kalk*(1.-.12*wand.r);
+  #ifdef REIHENPUTZ
+    // Reine Verschiebung des linearen Scanmittels je Kanal. Der
+    // Unterschied zweier trockener Proben bleibt unverändert.
+    kalk+=uKalkVersatz;
+    ton=kalk*(1.-.27*wand.r);
+    if (art==0) ton*=mix(vec3(1.),vec3(.29,.41,.19),wand.b*(.36+.64*korn.a));
+  #else
+    kalk=mix(vec3(dot(kalk,luma)),kalk,mix(uSatt.x,1.,wand.b))*uKalk;
+    ton=kalk*(1.-.12*wand.r);
+  #endif
   if (art==27 || art==31) {
     // Querbruch und Brocken behalten den Kornton auch an der hellen Lippe.
     ton=mix(kalk,vec3(.60,.54,.45),art==27 ? .46 : .42)*(.71+.52*korn.a);
@@ -257,6 +274,29 @@ float hoeheM=(korn.a-.5)*uSchicht.z;
   relief.xy*=1.-.40*grund;
   relief=vec3(relief.xy+grobNormal,max(.1,relief.z));
 #endif
+`;
+
+// Vorderzimmer C6. Die Trennwände liegen jeweils mittig zwischen den
+// Achsen. Flächenersatz für die lichte Öffnung mit A/(π r²) im Fernfeld,
+// am Rand begrenzt. Jenseits des Zimmers bleibt nur der Stubenanteil.
+const RAUMLICHT = /* glsl */ `
+float raumlicht = vHausLicht.z;
+float tiefeInnen = uMasse.y*.5-vHaus.z;
+if (tiefeInnen>0. && raumlicht<1.) {
+  bool eg = vHaus.y<uGeschoss;
+  float achse = !eg ? uFenster.y : vHaus.x<(uFenster.x+uFenster.y)*.5 ? uFenster.x :
+    vHaus.x>(uFenster.y+uFenster.z)*.5 ? uFenster.z : uFenster.y;
+  bool tuer = eg && achse==uFenster.y;
+  vec2 lichte = tuer ? uLichte.zw : uLichte.xy;
+  vec2 mitteInnen = vec2(achse,(eg ? 0. : uGeschoss)+(tuer ? 0. : uFenster.w)+lichte.y*.5);
+  vec2 randInnen = max(abs(vHaus.xy-mitteInnen)-lichte*.5,vec2(0.));
+  float r2 = dot(randInnen,randInnen)+tiefeInnen*tiefeInnen;
+  float a = lichte.x*lichte.y*RECIPROCAL_PI;
+  float fensterblick = a/(r2+a)*tiefeInnen*inversesqrt(r2);
+  // An der Querwand endet der sichtbare Kegel.
+  float offen = 1.-smoothstep(uZimmer-uMauer,uZimmer,tiefeInnen);
+  raumlicht += (1.-raumlicht)*fensterblick*offen;
+}
 `;
 
 const BAUTEILE = /* glsl */ `
@@ -372,8 +412,9 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
   if (!vorrat.has(key)) vorrat.set(key,karten(basis,probe.reihe).catch(e=>{ vorrat.delete(key); throw e; }));
   const bilder = await vorrat.get(key)!;
   let maske: THREE.DataTexture | undefined;
-  return (art:Gruppe,b:Hausblatt,lage:THREE.Matrix4,stufe:string,abdruck?:THREE.DataTexture)=>{
+  return (art:Gruppe,b:Hausblatt,lage:THREE.Matrix4,stufe:string,abdruck?:THREE.DataTexture,frontsicht?:THREE.DataTexture)=>{
     if (!['fest','glas','kalk'].includes(art)) throw Error('Unbekannte Werkstoffgruppe');
+    const licht=probe.reihenlicht;
     const glas = art==='glas', putz = art==='kalk';
     const relief = probe.relief && !glas;
     // Mit hausdetail=0 kann die Mittelstufe auch direkt vor der Kamera stehen.
@@ -391,16 +432,16 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
       transparent:glas,depthWrite:!glas});
     m.forceSinglePass=true;
     if (!relief) m.normalMap=null;
-    const karte=maske ??= wandkarte(b);
+    const karte=maske ??= wandkarte(b,!!licht);
     // Datenansichten nach der Tonkurve, ohne Änderung an der Weltbeleuchtung.
     const ansicht = glas ? '' : probe.karte==='farbe' ? 'linearToOutputTexel(vec4(ton,1.)).rgb'
       : probe.karte==='normale' && relief ? 'normalize(relief)*.5+.5'
       : probe.karte==='hoehe' ? 'vec3(clamp(.5+hoeheM/0.008,0.,1.))'
       : probe.karte==='maske' ? 'wand.rga' : probe.karte==='ao' ? (putz ? 'vec3(himmelPutz)' : 'vec3(vHimmelHaus)') : '';
-    Object.assign(m.userData,{glut,hausmaske:karte,abdruck});
+    Object.assign(m.userData,{glut,hausmaske:karte,abdruck,frontsicht});
     const stellen=abdruck ? b.putz.schaeden.map(s=>new THREE.Vector2(...s.ortM)) : [];
     const rest=putz ? bilder.mauer : bilder.fest;
-    m.customProgramCacheKey=()=>['haus-r8',!!bilder.kern,stellen.length,art,nah,!!abdruck,probe.relief,probe.ao,ansicht].join('-');
+    m.customProgramCacheKey=()=>[licht ? 'reihenbau' : 'haus-r8',!!bilder.kern,stellen.length,art,nah,!!abdruck,probe.relief,probe.ao,ansicht].join('-');
     m.onBeforeCompile=sh=>{
       const o=b.oberflaechen, v=o.verteilung;
       Object.assign(sh.uniforms,{
@@ -427,25 +468,57 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
         vHaus = (uHausLage*vec4(position,1.)).xyz;
         vHausLicht = hausLicht;
         vHimmelHaus = _himmel;`);
+      const albedo = !licht ? '' : putz ? `
+        if (art==0 && vHaus.z>uMasse.y*.5-.025) {
+          himmelPutz=texture2D(uFrontsicht,vHaus.xy/uMasse.xz).r;
+        }` : `
+        if (brett) {
+          float mitteHolz = gruen ? .150 : braun ? .080 : .062;
+          float y = dot(ton,vec3(.2126,.7152,.0722));
+          ton *= mix(uHolzY.x,uHolzY.y,hell/(hell+mitteHolz))/max(.00001,y);
+        }`;
+      if (licht && !glas) {
+        const reihe=b as Reihenblatt;
+        sh.uniforms.uFrontsicht={value:frontsicht};
+        sh.uniforms.uKalkVersatz={value:new THREE.Vector3(...licht.kalkMittel)
+          .sub(new THREE.Vector3(...licht.scanMittel))};
+        sh.uniforms.uFenster={value:new THREE.Vector4(b.raster[0],b.tuer.x,b.raster[2],b.fenster.bruestung)};
+        sh.uniforms.uLichte={value:new THREE.Vector4(b.fenster.breite,b.fenster.hoehe,b.tuer.breite,reihe.tuer.hoehe)};
+        sh.uniforms.uMauer={value:b.mauer};
+        sh.uniforms.uZimmer={value:b.mauer+reihe.raum.tiefeM};
+        sh.uniforms.uHolzY={value:licht.holz};
+        sh.fragmentShader=`#define REIHENPUTZ
+          uniform sampler2D uFrontsicht;
+          uniform vec3 uKalkVersatz;
+          uniform vec2 uHolzY;
+          uniform vec4 uFenster,uLichte;
+          uniform float uMauer,uZimmer;
+        `+sh.fragmentShader;
+      }
       const farbe = glas ? `float rau=.12, metall=0., feucht=0., ao=1.;
         diffuseColor.rgb=vec3(0.);` : `
         vec2 uvM = vMapUv*(65535./1024.);
         ${MASKE}
         ${relief ? FLAECHE : ''}
         ${putz ? PUTZ : BAUTEILE}
+        ${albedo}
         if (art<=4 || art>=27) ton *= 1.-.24*feucht;
+        ${licht ? RAUMLICHT : ''}
         diffuseColor.rgb = ton;`;
       sh.fragmentShader = KOPF+'uniform float uDachstreckung;\n'+sh.fragmentShader
         .replace('#include <map_fragment>',`
           int art = int(floor(vColor.r*255.+.5));
           float los = floor(vColor.b*255.+.5)/255.;
           ${farbe}
-          ${probe.ao ? (putz ? `ao *= mix(.35,1.,himmelPutz);
+          ${probe.ao ? licht ? (putz ? 'ao = min(1.,himmelPutz/.95);' : 'ao = vHimmelHaus;') : (putz ? `ao *= mix(.35,1.,himmelPutz);
             // Enger Himmelsausschnitt an der Schnittkante und in der Fuge.
             if (schicht>0. || art==27) {
               float kontakt=(1.-himmelPutz)*(1.-.55*korn.a);
               ao*=1.-.68*kontakt*(art==27 ? 1. : min(1.,schicht));
-            }` : 'ao *= mix(.35,1.,vHimmelHaus);') : ''}`)
+            }` : 'ao *= mix(.35,1.,vHimmelHaus);') : ''}
+          ${licht && !glas ? `// Nur der diffuse Restanteil ist durch die Hülle verdeckt.
+          // Das separat berechnete Fensterlicht hat freie Sicht.
+          ao=mix(1.,ao,vHausLicht.z/raumlicht);` : ''}`)
         .replace('#include <color_fragment>','')
         .replace('#include <roughnessmap_fragment>','float roughnessFactor = mix(rau,min(.65,rau),feucht);')
         .replace('#include <metalnessmap_fragment>','float metalnessFactor = metall;')
@@ -459,8 +532,10 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
         .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
           vec3 hausUmgebung = reflectedLight.indirectDiffuse;`)
         .replace('#include <aomap_fragment>',`#include <aomap_fragment>
-          reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse * ao, .45 * hausUmgebung) * vHausLicht.z;
-          reflectedLight.indirectSpecular *= max(.35,ao);`)
+          ${licht && !glas ? `reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse * ao, .45 * hausUmgebung) * raumlicht;
+          reflectedLight.indirectSpecular *= max(.35,ao) * raumlicht;` :
+          `reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse * ao, .45 * hausUmgebung) * vHausLicht.z;
+          reflectedLight.indirectSpecular *= max(.35,ao);`}`)
         .replace('#include <emissivemap_fragment>','if (art==20 || art==21) totalEmissiveRadiance += vec3(.30,.21,.11)*los*uGlut;');
       if (bilder.kern && art==='fest') {
         sh.uniforms.uKern={value:bilder.kern};
@@ -477,8 +552,8 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
               directLight.color *= sonnensicht;
             #endif`));
       }
-      if (!glas) sh.fragmentShader = mitHauslicht(sh.fragmentShader,'1.','ao',true);
-      else mitHausglas(sh,m.userData.spiegelbaeume ?? [],probe.relief);
+      if (!glas) sh.fragmentShader = mitHauslicht(sh.fragmentShader,'1.','ao',true,!!licht);
+      if (glas) mitHausglas(sh,m.userData.spiegelbaeume ?? [],probe.relief);
       if (ansicht) sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>',
         `gl_FragColor.rgb = ${ansicht};`);
       if (relief) sh.fragmentShader='#define HAUS_RELIEF\n'+sh.fragmentShader;

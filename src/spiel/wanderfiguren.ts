@@ -13,10 +13,13 @@
  * Reines Modul ohne three.js und React (`tests/wanderfiguren.test.ts`).
  */
 import type { Stationsbedingung, Wanderfigur } from '../data/schema.js';
+import { ERLOESEN } from './erloesung.js';
+import { talIstTrockengefallen } from './talwandel.js';
 import type { Begegnung } from './reviere.js';
 
 /** Der Teil des Spielstands, den die Auswertung braucht. */
 export interface Weltstand {
+  talwandel?: boolean;
   /** Gelesene Fragmente. */
   fragmente: readonly string[];
   /** Besiegte Regenten. */
@@ -29,6 +32,8 @@ export interface Weltstand {
   besiegt?: readonly string[];
   /** IDs über die Marke gereinigter Vorkommen. Fehlt in alten Aufrufen: leer. */
   gereinigt?: readonly string[];
+  /** D1802: IDs der Erlösten. Fehlt: leer. */
+  erloest?: readonly string[];
   /** D416: was der Kampf je Begegnung gemeldet hat (`spiel/reviere.ts` `vermerkeBegegnung`). Fehlt: leer. */
   begegnungen?: readonly Begegnung[];
   /**
@@ -47,12 +52,14 @@ export const GLEICH_SCHWER: EingriffGewichte = { getoetet: 1, gereinigt: 1 };
  * beides nimmt dem Land etwas. Seit D404 wiegt Reinigen leichter als Töten; **wie viel**, steht als Daten an
  * der Station (`bis.gewichte` in `content/wanderfiguren/`), nicht hier. Ein Vorkommen zählt einmal, und zwar
  * mit dem schwereren Gewicht, falls es in beiden Listen steht. Der Regent zählt nicht mit; über ihn urteilt die
- * Station selbst (`regent`/`heile`). Abgeleitet, nicht mitgeschrieben, wie der Auftragsfortschritt.
+ * Station selbst (`regent`/`heile`). Erlöste zählen mit dem Gewicht aus `zaehltFuerMoenche` (D1802). Abgeleitet, nicht mitgeschrieben, wie der Auftragsfortschritt.
  */
-export function eingriffe(w: Pick<Weltstand, 'besiegt' | 'gereinigt' | 'begegnungen'>, gewichte: EingriffGewichte = GLEICH_SCHWER): number {
+export function eingriffe(w: Pick<Weltstand, 'besiegt' | 'gereinigt' | 'erloest' | 'begegnungen'>, gewichte: EingriffGewichte = GLEICH_SCHWER,
+  erloesteWie = ERLOESEN.zaehltFuerMoenche): number {
   const tiere = (ids: readonly string[] = []) => ids.filter(id => !id.startsWith('regent:'));
   const je = new Map<string, number>();
   for (const id of tiere(w.gereinigt)) je.set(id, gewichte.gereinigt);
+  if (erloesteWie !== 'nicht') for (const id of tiere(w.erloest)) je.set(id, Math.max(je.get(id) ?? 0, gewichte[erloesteWie]));
   for (const id of tiere(w.besiegt)) je.set(id, Math.max(je.get(id) ?? 0, gewichte.getoetet));
   // D416: Gemeldete Begegnungen zählen je Meldung — ein Lager ist nach seiner Ruhe wieder besetzt, dieselbe
   // Gegner-ID heisst dann ein anderes Tier. Steht die ID schon oben (Bestand), zählt sie dort, nicht doppelt.
@@ -107,6 +114,7 @@ export function stationVon(f: Wanderfigur, w: Weltstand): number | null {
     i++;
   }
   if (i >= f.stationen.length) return null;
+  if (f.stationen[i].nachTalwandel && !talIstTrockengefallen(w)) return null;
   const ab = f.stationen[i].ab;
   return ab && !gilt(ab, w) ? null : i;
 }

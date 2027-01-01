@@ -438,6 +438,7 @@ assert.match(shader(arm.material[1]).fragmentShader, /zeichnung/);
 assert.equal(lichtrechnung(relief), weltlicht);
 
 const { bewohnerWahl } = await import('../src/spieler/held.js');
+const { menschlicheMasse } = await import('../src/spieler/koerpermass.js');
 const { heldVorschauKamera } = await import('../src/ui/heldVorschauKamera.js');
 for (const ansicht of ['ganz', 'gesicht'] as const) {
   const breit = heldVorschauKamera(ansicht, 1.8);
@@ -460,6 +461,18 @@ for (const [art, ort, profil] of [['magd', 'dorf-magd', 'magd'], ['wirt', 'dorf-
   assert.equal(kopf.geometry, eigen);
   legeWahlAn(scene, { ...wahl, gesichtsprofil: undefined });
   assert.equal(kopf.geometry, basis);
+  // Im Spiel kommt zuerst das Körpermaß. Das eigene Gesicht muss es überstehen (D1728).
+  const { scene: figur } = await lader.parseAsync(Uint8Array.from(bytes).buffer, '');
+  menschlicheMasse(figur, wahl.koerper);
+  const k = figur.getObjectByName('Kopf') as THREE.SkinnedMesh, vor = k.geometry.getAttribute('position');
+  legeWahlAn(figur, wahl);
+  const nach = k.geometry.getAttribute('position'), gepackt = eigen.getAttribute('position'), roh = basis.getAttribute('position');
+  let groesste = 0, erwartet = 0;
+  for (let i = 0; i < nach.count; i++) {
+    groesste = Math.max(groesste, Math.abs(nach.getX(i) - vor.getX(i)));
+    erwartet = Math.max(erwartet, Math.abs(gepackt.getX(i) - roh.getX(i)) * (wahl.koerper === 'w' ? .14041948 : .13773489));
+  }
+  assert(erwartet > .0005 && Math.abs(groesste - erwartet) < .0004, `${ort}: ${groesste} statt ${erwartet} m`);
 }
 assert.equal(bewohnerWahl('arbeiter', 0, undefined, 'torfhuette-stecherin')?.gesichtsprofil, undefined);
 

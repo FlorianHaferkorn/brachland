@@ -745,7 +745,7 @@ Die fünf fiktiven Baustellen-Farbreste aus D348 entfallen in dieser Fassung. De
 wächst um 494 Dreiecke, die Bewuchsgruppen zusammen um 96 Dreiecke. Die Anzahl der Aufrufe für diese Gruppen bleibt gleich.
 
 [`?ziel=milbinger`](../tools/ort/milbinger.json) startet am Grundstück. Die Ortsakte enthält die Spielposition,
-die Wegpunkte und die feste Kamera `kies`. Das [Blender-Bild der Zufahrt](bilder/zielbild/d482-milbinger-zufahrt.jpg)
+die Wegpunkte und die feste Kamera `kies`. Das [Blender-Bild der Zufahrt](bilder/messvorlage/d482-milbinger-zufahrt.jpg)
 zeigt die unabhängige D348-Materialstudie aus dieser Kamera. Die Kamera und die realen Maße sind die Grundlage für den
 Vergleich. Der Zustand einzelner Schäden und Pflanzen ist gestaltet. Bildvergleich, Gang und getrennte Bildzeitmessung
 liegen lokal unter `.cache/bilder/D482/`.

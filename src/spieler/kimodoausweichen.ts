@@ -91,6 +91,8 @@ export class Ausweichaufnahme {
   private readonly basis=new T.Quaternion();
   private readonly regel=new T.Vector3();
   private readonly regelVor=new T.Vector3();
+  /** Hüftweg der Holzaufnahme gegen die Kapsel im vorigen Bild. */
+  private readonly holzweg=new T.Vector3();
   private readonly beckenVor=new T.Vector3();
   private readonly tempo=new T.Vector3();
   private readonly schritt=new T.Vector3();
@@ -176,6 +178,9 @@ export class Ausweichaufnahme {
   get rollanschluss() { return this.ausRolle && this.folge>=0; }
 
   get aktiv() { return this.zeit>=0; }
+
+  /** Führt der Anschluss gerade Becken, Rumpf und Beine in den Schlag? */
+  get fuehrt() { return this.folge>=0; }
 
   constructor(figur:T.Object3D, private sohle:Sohle) {
     const kn=(n:string)=>figur.getObjectByName(n)!;
@@ -459,7 +464,7 @@ export class Ausweichaufnahme {
 
   /** Nach dem Griff auch Mischbilder auf die Achsen von kimodo12
    * zurückführen. Vor dem nächsten Mixer wieder lösen. */
-  gelenke(dt:number, halter?:T.Object3D, waffe?:WaffenArt, holz=false) {
+  gelenke(dt:number, halter?:T.Object3D, waffe?:WaffenArt, holz:number|false=false) {
     if(this.zeit<0 && this.ausklang<=0 && this.folge<0) {
       this.merke(dt);
       return;
@@ -574,7 +579,7 @@ export class Ausweichaufnahme {
 
   /** Kimodo22. Die letzten beiden fertigen Bilder enthalten auch die
    * Stütz- und Griffkorrektur, die der Mixer beim Wechsel nicht kennt. */
-  private anschluss(dt:number,holz:boolean,halter?:T.Object3D,waffe?:WaffenArt) {
+  private anschluss(dt:number,holz:number|false,halter?:T.Object3D,waffe?:WaffenArt) {
     const {becken,ort,q,lage,regel,ziel,glieder}=this;
     const dauer=FIGUR.kimodo.bereit.auslauf;
     this.folge+=dt;
@@ -601,7 +606,10 @@ export class Ausweichaufnahme {
     const anteil=(d:number)=>t*(1-Math.min(1,t/d))**2/this.dtStart;
     becken.getWorldQuaternion(lage);
     q.identity().slerp(this.drehimpuls,anteil(dauer)).premultiply(this.startWelt).slerp(lage,u);
-    this.dreh.copy(this.welt).rotateTowards(q,FIGUR.kimodo.gelenke.schritt*GRAD*60*dt);
+    // Wie im Schritt zählt an der geneigten Beckenachse ihre Projektion
+    // im Grundriss, sonst dreht die Hüfte beim Ausholen zu schnell.
+    const projektion=holz?Math.sqrt(Math.max(0,1-ort.copy(quer).applyQuaternion(this.welt).y**2)):1;
+    this.dreh.copy(this.welt).rotateTowards(q,FIGUR.kimodo.gelenke.schritt*GRAD*60*dt*projektion);
     becken.quaternion.copy(becken.parent!.getWorldQuaternion(q).invert().multiply(this.dreh));
     for(const g of glieder) {
       const kurz=/^(clavicle|upperarm|lowerarm|hand)_/.test(g.b.name);
@@ -613,11 +621,13 @@ export class Ausweichaufnahme {
 
     // Die Kampfkapsel enthält den Restschwung bereits. Nur die
     // Differenz zur Regelbahn abbauen. Grenzen in m/s bzw. m/s².
-    const hoehe=T.MathUtils.lerp(regel.y+this.startHoehe,roh.y,u)+this.startHub*anteil(dauer)*this.dtStart;
+    // Im Axthieb sinkt die Hüfte in den Ausfallschritt und muss mit den Armen am Treffer sein.
+    const senken=holz||dauer;
+    const hoehe=T.MathUtils.lerp(regel.y+this.startHoehe,roh.y,T.MathUtils.smoothstep(t,0,senken))+this.startHub*anteil(senken)*this.dtStart;
     // Ein Mikrometer Reserve für die Welt-/Modelltransformation.
     const hub=Math.max(0,w.folgeHub*dt-1e-6);
     this.ausklang=w.ein;
-    this.beckenweg(dt,roh,false);
+    this.beckenweg(dt,roh,false,!!holz);
     const dy=T.MathUtils.clamp(hoehe-this.beckenVor.y,-hub,hub);
     ziel.y=this.beckenVor.y+(this.hubVor*dy<0?0:dy);
     this.hubVor=dy;
@@ -664,7 +674,8 @@ export class Ausweichaufnahme {
       // Beim Aufstehen aus der Rolle darf das Lösen der zweiten Hand
       // die Knie nicht über die gemeinsame Winkelgrenze beschleunigen.
       // Während der Übergabe den Boden weiter als Anschlag behalten.
-      if(this.ausRolle && t<=dauer) for(const [j,g] of this.beine.entries()) {
+      // Am schweren Axtschlag dreht die Hüfte wegen der Drehgrenze länger.
+      if(this.ausRolle && t<=(holz?2*dauer:dauer)) for(const [j,g] of this.beine.entries()) {
         const knie=glieder.find(v=>v.b===g.unten)!;
         const rand=w.folgeWinkel*GRAD*(60*dt)**2;
         q.copy(knie.davor).invert().multiply(knie.alt).premultiply(knie.alt);
@@ -1060,7 +1071,7 @@ export class Ausweichaufnahme {
     return p.y-this.sohle.knoechelhoehe(i,p.x,p.z,f.getWorldQuaternion(this.q),ball,this.boden);
   }
 
-  private beckenweg(dt:number,roh:T.Vector3,aktiv:boolean) {
+  private beckenweg(dt:number,roh:T.Vector3,aktiv:boolean,holz=false) {
     const {regel,regelVor,beckenVor,tempo,ziel,schritt,ort}=this;
     ziel.copy(aktiv?regel:roh);
     if(this.neu && !this.fortsetzung)
@@ -1071,9 +1082,17 @@ export class Ausweichaufnahme {
       const last=ort.copy(this.lastweg).add(regel);
       last.subVectors(this.anker,last).setY(0).clampLength(0,w.spiel-reserve);
       ziel.addScaledVector(last,(1-this.flug)*T.MathUtils.smoothstep(this.zeit,0,w.ein));
-    } else ziel.sub(regel).setY(0).clampLength(0,w.spiel).add(regel);
+      // Im Axthieb einen Zentimeter vor dem Rand zielen, sonst stoppt die Projektion unten die Hüfte hart.
+    } else ziel.sub(regel).setY(0).clampLength(0,w.spiel-(holz?.01:0)).add(regel);
     schritt.subVectors(regel,regelVor);
     regelVor.copy(regel);
+    if(holz) {
+      // Die Hüfte schiebt im Axthieb bis 14 cm in 0,2 s vor. Ihr Tempo
+      // gleich mitnehmen, sonst hängt das Becken um das Zeitfenster nach.
+      ort.subVectors(ziel,regel).setY(0);
+      if(this.folge>dt+1e-6) schritt.add(ort).sub(this.holzweg);
+      this.holzweg.copy(ort);
+    }
     this.korrektur.subVectors(ziel,beckenVor).sub(schritt);
     const zeitfenster=aktiv?w.ein:Math.min(w.ein,Math.max(dt,this.ausklang));
     schritt.addScaledVector(this.korrektur,dt/zeitfenster).setY(0);
@@ -1098,7 +1117,7 @@ export class Ausweichaufnahme {
       this.bremszeit-=dt;
     } else schritt.divideScalar(dt).sub(tempo).clampLength(0,grenzeWelt.beschleunigung*dt).add(tempo).clampLength(0,grenzeWelt.tempo);
     ziel.copy(beckenVor).addScaledVector(schritt,dt);
-    if(this.neu || this.resttempo>0) ziel.sub(regel).setY(0).clampLength(0,w.spiel).add(regel).setY(beckenVor.y);
+    if(this.neu || this.resttempo>0 || holz) ziel.sub(regel).setY(0).clampLength(0,w.spiel-(holz?reserve:0)).add(regel).setY(beckenVor.y);
   }
 
   private get reserve() {

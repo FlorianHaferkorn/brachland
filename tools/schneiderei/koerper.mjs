@@ -18,7 +18,7 @@ import { baueKoerper } from '../koerperbau.mjs';
 
 const plan = BEWOHNER.foerster;
 const bau = 'foersterSchnitt';
-const ausgabe = '.cache/schneiderei';
+const ausgabe = process.argv[2] ?? '.cache/schneiderei';
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 const gelenke = (await io.read(plan.skelett)).getRoot().listSkins()[0].listJoints();

@@ -31,6 +31,20 @@ const reihen=new Map<string,Reihe[]>();
 const griffe=new Map<string,{abstand:number;offen:boolean;zu:boolean}[]>();
 const handAlt=new Map<string,Q>();
 const haut=new Map<string,ReturnType<typeof fingerhaut>>();
+// Leichter Axthieb aus dem Stand. Beim Ausholen wandert die linke Hand
+// zum Stiel, im Treffer tragen beide. Vorlauf und Trefferzeit kommen
+// als Phase aus der Kampfregel, nicht als Bildnummer.
+type Griffbild={i:number;phase:string;abstand:number;zu:boolean};
+const anlegen:Griffbild[]=[];
+function axtgriffe(bilder:Griffbild[]) {
+  const sitzt=(b:Griffbild)=>b.zu && b.abstand<.001, ab=bilder.findIndex(b=>b.phase==='aktiv');
+  assert.ok(ab>0 && bilder[ab-1]!.phase==='vorlauf','axt nah Trefferzeit fehlt');
+  const meldung=bilder.filter((b,j)=>(b.phase==='aktiv' || j===ab-1) && !sitzt(b)).map(b=>'offen '+b.i);
+  // Ab Bild 66 kommt die offene Hand nur noch näher.
+  for(let j=bilder.findIndex(b=>b.i===66)+1;j<ab;j++)
+    if(bilder[j]!.abstand>bilder[j-1]!.abstand+1e-6) meldung.push('zurück '+bilder[j]!.i);
+  return meldung;
+}
 await anatomielauf((name,w,i,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,roh)=>{
   const g=roh.griff;
   if(!waffe || !g) return;
@@ -78,7 +92,8 @@ await anatomielauf((name,w,i,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,r
     if(geschlossen && abstand>A.waffenarm.radius[waffe]) fehler.push(id+' Faust neben Schaft '+i);
     if(name==='nah') {
       if(i===66) assert.ok(w==='speer'?geschlossen:Math.max(...winkel)<A.finger.mitte/4,id+' Bild 66');
-      if(i===(w==='speer'?74:72)) assert.ok(geschlossen && abstand<.001,id+' zweiter Griff');
+      if(w==='axt') anlegen.push({i,phase,abstand,zu:geschlossen});
+      else if(i===74) assert.ok(geschlossen && abstand<.001,id+' zweiter Griff');
       return;
     }
     if(!i) griffe.set(id,[]);
@@ -105,6 +120,18 @@ await anatomielauf((name,w,i,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,r
   reihen.get(id)!.push({ober:roh.ober,elle:roh.elle,rechts:vor(oben('r')),links:vor(oben('l')),
     beugung:oben('r').angleTo(unten)/GRAD,schaft});
 },false,true);
+const griffbefund=axtgriffe(anlegen);
+// Gegenproben: dieselbe Hand ein Bild zu spät, im Treffer einmal offen
+// und beim Zugreifen einmal 5 mm zurück.
+const treffer=anlegen.findIndex(b=>b.phase==='aktiv');
+const spaet=(um:number)=>anlegen.map((b,j)=>({...anlegen[Math.max(0,j-um)]!,i:b.i,phase:b.phase}));
+const schluss=anlegen.slice(0,treffer).filter(b=>b.zu).length;
+assert.ok(axtgriffe(spaet(schluss)).includes('offen '+anlegen[treffer-1]!.i),'Gegenprobe zu später Griff');
+assert.ok(axtgriffe(anlegen.map((b,j)=>j===treffer+3?{...b,zu:false}:b)).includes('offen '+anlegen[treffer+3]!.i),'Gegenprobe offene Hand');
+const mitte=anlegen.findIndex(b=>b.i===66)+3;
+assert.ok(axtgriffe(anlegen.map((b,j)=>j===mitte?{...b,abstand:anlegen[j-1]!.abstand+.005}:b))
+  .includes('zurück '+anlegen[mitte]!.i),'Gegenprobe Hand entfernt sich');
+if(process.argv.includes('--bericht')) console.log('Axtgriff',anlegen.slice(mitte-3,treffer+2).map(b=>b.i+' '+b.phase+' '+(1000*b.abstand).toFixed(1)+(b.zu?' zu':'')).join(', '),'Trefferbilder',anlegen.filter(b=>b.phase==='aktiv').length,'vorher zu',schluss);
 assert.equal(reihen.size,8);
 for(const [id,bilder] of reihen) {
   const stand=id.endsWith('stand'), gehen=id.endsWith('gehen');
@@ -144,5 +171,6 @@ for(const [id,bilder] of griffe) {
     if(!nah.some(b=>b.offen) || nah.some(b=>b.zu)) fehler.push(id+' '+richtung+' Hand neben Schaft');
   }
 }
+assert.deepEqual(griffbefund,[],'axt nah zweiter Griff');
 assert.deepEqual(fehler,[]);
 console.log('D1463 · acht Tragefolgen, Axt und Speer leicht, schwer und wie in nah.png sowie die Folgen aus kz2.png und la2.png geprüft.');

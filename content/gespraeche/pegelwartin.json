@@ -187,10 +187,10 @@
               "tut": "Sie schreibt eine Zahl an die Hauswand, wie jeden Morgen. Die Wand ist fast voll."
             },
             {
-              "sagt": "Solange das im Wehr liegt, schreibe ich weiter."
+              "sagt": "Wenn das Wehr bricht, reißt die Flut unsere Stadt weg."
             },
             {
-              "sagt": "Machen Sie, dass ich aufhören kann. Die Kreide geht mir auch aus."
+              "sagt": "Und solange der Flussvater lebt, werden immer neue Tiere krank. Bitte machen Sie, dass das aufhört."
             }
           ]
         }
@@ -201,7 +201,7 @@
           "nach": "s1-zahlen"
         },
         {
-          "text": "„Was liegt da im Wehr?“",
+          "text": "„Wer ist der Flussvater?“",
           "nach": "s1-wehr"
         },
         {
@@ -235,7 +235,7 @@
           "nach": "s1-steigt"
         },
         {
-          "text": "„Was liegt da im Wehr?“",
+          "text": "„Wer ist der Flussvater?“",
           "nach": "s1-wehr"
         }
       ]
@@ -255,7 +255,7 @@
       ],
       "antworten": [
         {
-          "text": "„Was liegt denn da im Wehr?“",
+          "text": "„Und wer ist der Flussvater?“",
           "nach": "s1-wehr"
         },
         {
@@ -269,10 +269,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Groß ist es. Wir waren einmal zu viert draußen und haben es uns angeschaut, und danach hat keiner mehr Brotzeit machen wollen."
+              "sagt": "Ein Wels, so lang wie unser Saal. Vier Männer sind mit dem Boot hinaus und wollten ihn töten. Zwei sind heimgekommen."
             },
             {
-              "sagt": "Das gehört da weg, und zwar ganz."
+              "sagt": "Der muss da weg, und zwar für immer."
             }
           ]
         }
@@ -293,7 +293,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Hinunter und dann am Wasser entlang, bis das alte Gleis kommt. Am Bahnhof sehen Sie das Wehr dann schon."
+              "sagt": "Hinunter und dann am Hang entlang, bis das alte Gleis kommt. Am Bahnhof sehen Sie das Wehr dann schon."
             }
           ]
         }
@@ -723,20 +723,20 @@
         {
           "zeilen": [
             {
-              "tut": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken, wenn er sich dreht."
+              "tut": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken vom Flussvater, wenn er sich dreht."
             },
             {
-              "sagt": "Fangen Sie mir bloß nicht mit Heilen an."
+              "sagt": "Der wird nicht mehr gesund."
             },
             {
-              "sagt": "Was man heilt, das kommt wieder."
+              "sagt": "Bei unserem Kalb haben wir es auch gemeint, und dann ist der Befall wiedergekommen."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Was ist denn schon wiedergekommen?“",
+          "text": "„Was war mit dem Kalb?“",
           "nach": "s2-kalb"
         },
         {
@@ -754,7 +754,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Wir haben ein Kalb gehabt, das war am Hals ganz grün. Mein Mann hat es jeden Tag abgewaschen, drei Wochen lang, und dann war es gesund."
+              "sagt": "Das war am Hals ganz grün. Mein Mann hat es jeden Tag abgewaschen, drei Wochen lang, und dann war es gesund."
             },
             {
               "sagt": "Im Herbst ist es wiedergekommen, und dann war es überall."
@@ -781,7 +781,7 @@
               "sagt": "Der war gut mit den Tieren."
             },
             {
-              "tut": "Sie schaut übers Wasser, dorthin, wo das alte Dorf liegt."
+              "tut": "Sie schaut am Wehr vorbei den Bach hinunter, dorthin, wo das alte Dorf liegt."
             },
             {
               "sagt": "Passen Sie auf die Schwellen auf, die sind rutschig."
@@ -798,7 +798,7 @@
               "sagt": "Nein."
             },
             {
-              "sagt": "Wenn es sich umdreht, schon. Da krieg ich eine Gänsehaut, schauen Sie, bis zum Ellbogen."
+              "sagt": "Wenn er sich umdreht, schon. Da krieg ich eine Gänsehaut, schauen Sie, bis zum Ellbogen."
             }
           ]
         }
@@ -819,7 +819,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Heim gehe ich, wenn es liegt."
+              "sagt": "Heim gehe ich, wenn er tot ist."
             }
           ]
         }
@@ -844,10 +844,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Mit dem Ding da am Arm, gell? Das hab ich schon gesehen."
+              "sagt": "Mit dem Ding da am Arm, gell? Bei den kleinen Tieren hilft das, das hab ich schon gesehen."
             },
             {
-              "sagt": "Sie machen ja doch, was Sie wollen. Aber mir brauchen Sie dann nichts erzählen."
+              "sagt": "Aber der Flussvater hat zu viel davon in sich. Dem können Sie nur noch helfen, dass er sterben darf."
             }
           ]
         }
@@ -909,7 +909,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ich bleibe da stehen, bis es liegt. Daheim fällt mir bloß die Decke auf den Kopf."
+              "sagt": "Ich bleibe da stehen, bis er tot ist. Daheim fällt mir bloß die Decke auf den Kopf."
             }
           ]
         }
@@ -932,7 +932,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter."
+              "tut": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis über ihre Knie."
             },
             {
               "sagt": "Da hat der Briefkasten gehangen."
@@ -941,7 +941,7 @@
               "tut": "Hinter dem Fenster ist alles grün zugewachsen."
             },
             {
-              "sagt": "Ich hab gemeint, wenn es einmal weg ist …"
+              "sagt": "Ich hab gemeint, wenn das Wasser weg ist, kann ich einfach wieder heim."
             },
             {
               "tut": "Sie putzt den Schlüssel am Ärmel ab."
@@ -1005,7 +1005,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der hat nicht mitgehen wollen, wie das Wasser gekommen ist. Ich bin hinauf und hab gemeint, er kommt schon nach."
+              "sagt": "Der hat nicht mitgehen wollen, wie im Frühjahr das Wasser durchgekommen ist. Ich bin hinauf und hab gemeint, er kommt schon nach."
             }
           ]
         }
@@ -1355,6 +1355,89 @@
           ]
         }
       ]
+    }
+  },
+  "questsprache": {
+    "knoten": {
+      "s1-leer": {
+        "fassungen": {
+          "0": {
+            "zeilen": {"1": {"sagt": "Die Latte hab ich schon zweimal abgelesen."}, "2": {"sagt": "Was schreib ich denn jetzt hin?"}}
+          }
+        },
+        "antworten": {"0": {"text": "„Der Flussvater ist tot. Das können Sie hinschreiben.“"}}
+      },
+      "s1-tot": {
+        "fassungen": {"0": {"zeilen": {"1": {"sagt": "Sobald der Weg frei ist, muss ich hinunter. Im alten Dorf ist noch was von mir."}}}}
+      },
+      "s4-klinge": {
+        "fassungen": [
+          {
+            "zeilen": [{"sagt": "Ja. Und jetzt lebt er noch. Wenn das wiederkommt wie bei unserem Kalb?"}],
+            "wenn": [{"art": "heile", "regent": "flussvater", "direkt": true}]
+          },
+          {
+            "zeilen": [{"sagt": "Haben Sie ja auch. Warum sind Sie nachher mit den Proben noch einmal hin?"}],
+            "wenn": [{"art": "nicht", "b": {"art": "heile", "regent": "flussvater", "direkt": true}}]
+          }
+        ],
+        "antworten": {"0": {"text": "„Ich wollte, dass das Wasser wieder sauber wird.“"}}
+      },
+      "s4-herbst": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Jetzt ist es sauber. Im Herbst schau ich noch mal nach."}}}}},
+      "s1-wieder": {
+        "antworten": [
+          {
+            "text": "„Er will’s den anderen sagen. Aber erst nach der Suppe.“",
+            "wenn": [
+              {"art": "merker", "merker": "wirt"},
+              {"art": "auftrag", "auftrag": "die-letzte-kerbe", "lage": "abgeholt"},
+              {"art": "merker", "bei": "dorf-wirt", "merker": "suppe"}
+            ],
+            "nach": "s1-gesagt"
+          },
+          {
+            "text": "„Er weiß jetzt, dass die Kerben gleich hoch sind.“",
+            "wenn": [
+              {"art": "merker", "merker": "wirt"},
+              {"art": "auftrag", "auftrag": "die-letzte-kerbe", "lage": "abgeholt"},
+              {"art": "nicht", "b": {"art": "merker", "bei": "dorf-wirt", "merker": "suppe"}}
+            ],
+            "nach": "s1-gesagt"
+          },
+          {
+            "text": "„Nur dem Wirt.“",
+            "wenn": [
+              {"art": "merker", "merker": "latte"},
+              {"art": "nicht", "b": {"art": "merker", "merker": "wirt"}},
+              {"art": "auftrag", "auftrag": "die-letzte-kerbe", "lage": "abgeholt"}
+            ],
+            "nach": "s1-dem-wirt"
+          },
+          {
+            "text": "„Nein.“",
+            "wenn": [
+              {"art": "merker", "merker": "latte"},
+              {"art": "nicht", "b": {"art": "auftrag", "auftrag": "die-letzte-kerbe", "lage": "abgeholt"}}
+            ],
+            "nach": "s1-nein"
+          }
+        ]
+      },
+      "s1-gesagt": {
+        "fassungen": [
+          {
+            "wenn": [{"art": "merker", "bei": "dorf-wirt", "merker": "suppe"}],
+            "zeilen": [{"sagt": "Die Suppe. Freilich. Erst sollen sie ihm noch die Schüsseln ausleeren."}]
+          },
+          {
+            "wenn": [{"art": "nicht", "b": {"art": "merker", "bei": "dorf-wirt", "merker": "suppe"}}],
+            "zeilen": [
+              {"tut": "Sie schaut hinauf zum Wirtshaus."},
+              {"sagt": "Und morgen steht er wieder am Fenster und schaut auf die Stufe."}
+            ]
+          }
+        ]
+      }
     }
   }
 }

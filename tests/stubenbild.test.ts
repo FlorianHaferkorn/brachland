@@ -6,15 +6,20 @@ import * as THREE from 'three';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { NodeIO } from '@gltf-transform/core';
 import { getBounds } from '@gltf-transform/functions';
-import { baueStubenbild, stelleStubenkamera, stellplaetze } from '../src/world/stubenbild.js';
+import { baueStubenbild, festeStellplaetze, stelleStubenkamera, stellplaetze } from '../src/world/stubenbild.js';
+import { baueStube, feilenteile } from '../src/world/stube.js';
+import { feldbett } from '../src/world/hausrat.js';
 import { MONDSPALT } from '../src/world/stadellager.js';
+import { Stubenbau } from '../src/world/stubenbau.js';
 import { ladeTalaufnahme, stubenlicht } from '../src/world/stubental.js';
 import { weltablauf } from '../src/scenes/spielbild.js';
-import { hatStubenbild } from '../src/ui/oberflaeche.js';
+import { FELDBETT, hatStubenbild, STUBENMODELLE } from '../src/ui/oberflaeche.js';
+import PLAN from '../content/lebendig.json';
 
 const orte = ['dorf-wirt', 'dorf-schmied', 'torfstadel'];
 test('Vorgabe aus, nur das Raumfenster unterbricht einen laufenden Aufbau', () => {
   for (const id of orte) assert.equal(hatStubenbild(id), false);
+  assert.equal(STUBENMODELLE, false);
   assert.equal(weltablauf(true, true, true), 'never');
   assert.equal(weltablauf(true, false, true), 'never');
   assert.equal(weltablauf(true, true, false), 'always');
@@ -50,6 +55,68 @@ test('Tageslicht hängt von Bewölkung, Heilung und Uhr ab', () => {
   const klar = stubenlicht(.39, 0, true);
   assert.ok(bedeckt.wolken > klar.wolken && bedeckt.licht < klar.licht);
   assert.ok(stubenlicht(0, 0, false).licht < bedeckt.licht);
+});
+
+test('D1711 · Kein zweites Werkzeug auf der Werkbank der Schmiedin', () => {
+  const id = 'dorf-schmied';
+  assert.deepEqual(festeStellplaetze(id, true).map(([name]) => name), ['schluessel', 'werkzeugkasten', 'eimer']);
+  assert.deepEqual(festeStellplaetze(id, false), stellplaetze(id));
+  const b = baueStubenbild(id, .39, 0, false, true);
+  for (const f of feilenteile) assert.equal(b.gruppe.getObjectByName(f.name), undefined);
+  assert.ok(b.gruppe.getObjectByName('Werkbank'));
+  b.loese();
+  // Im alten Raum entfallen nur die beiden Quader von Heft und Blatt.
+  const mit = baueStube('werkstatt', id, undefined, true);
+  const ohne = baueStube('werkstatt', id, undefined, true, false);
+  assert.deepEqual(mit.figur, ohne.figur);
+  assert.equal(mit.geometrie.attributes.position.count - ohne.geometrie.attributes.position.count, 36 * feilenteile.length);
+  mit.geometrie.dispose();
+  ohne.geometrie.dispose();
+});
+
+test('D1737 · Graues Tuch bleibt mit den Aufnahmen am Tag grau, ohne Schalter unverändert', () => {
+  const verhaeltnis = (c: THREE.Color) => c.r / c.b;
+  const lichter = (lebendig: boolean) => {
+    const { gruppe } = baueStubenbild('dorf-wirt', .39, 0, false, lebendig);
+    return [gruppe.children.find(o => o instanceof THREE.SpotLight && o.castShadow), gruppe.children.find(o => o instanceof THREE.HemisphereLight)] as [THREE.SpotLight, THREE.HemisphereLight];
+  };
+  const [fenster, streu] = lichter(true), [altesFenster, alteStreu] = lichter(false);
+  assert.ok(verhaeltnis(fenster.color) > .75, 'Fenster ' + verhaeltnis(fenster.color));
+  // Einmal am Kalkputz zurückgeworfen ist das Licht wärmer als am Fenster, nicht blauer.
+  assert.ok(verhaeltnis(streu.color) > verhaeltnis(fenster.color));
+  assert.ok(verhaeltnis(altesFenster.color) < verhaeltnis(fenster.color) - .08);
+  assert.equal(alteStreu.color.getHex(), 0xe4eeff);
+});
+
+test('D1711 · Vorderes Fenster erreicht Wange und Arbeitshände, Rückwurf folgt dem Tageslicht', () => {
+  for (const id of ['dorf-wirt', 'dorf-schmied']) for (const zeit of [.39, 0]) {
+    const b = baueStubenbild(id, zeit, 0, false, true);
+    b.gruppe.updateMatrixWorld(true);
+    const fenster = b.gruppe.children.find(o => o instanceof THREE.SpotLight && o.castShadow);
+    const streu = b.gruppe.children.find(o => o instanceof THREE.HemisphereLight);
+    assert.ok(fenster instanceof THREE.SpotLight && streu);
+    assert.equal(fenster.decay, 2);
+    assert.equal(fenster.distance, 0);
+    assert.ok(fenster.position.z > 1.09 && fenster.position.z < 1.98);
+    const achse = fenster.target.position.clone().sub(fenster.position);
+    const cd = PLAN.licht.fensterCd * stubenlicht(zeit, 0, false).licht;
+    assert.equal(fenster.intensity, cd);
+    assert.ok(Math.abs(streu.intensity - PLAN.licht.rueckwurf * cd / achse.lengthSq()) < 1e-8);
+    // Setzungen in m für Wange und beide Hände über dem jeweiligen Tisch.
+    for (const p of [[0, 1.62, .09], [-.16, 1.12, .32], [.16, 1.12, .32]]) {
+      const punkt = new THREE.Vector3().fromArray(p);
+      const weg = punkt.clone().sub(fenster.position);
+      // Im inneren Kegel gilt die volle Lichtstärke. Den Weg vom Ziel
+      // durch die Ersatzquelle bis zum tatsächlichen Glas weiterverfolgen.
+      assert.ok(weg.angleTo(achse) < fenster.angle * (1 - fenster.penumbra));
+      const strahl = new THREE.Raycaster(punkt, weg.negate().normalize());
+      const treffer = strahl.intersectObject(b.gruppe).find(t =>
+        t.object.castShadow || (t.object instanceof THREE.Mesh && t.object.material === b.glas));
+      assert.ok(treffer?.object instanceof THREE.Mesh && treffer.object.material === b.glas);
+      assert.ok(treffer.point.z > 1.09);
+    }
+    b.loese();
+  }
 });
 
 for (const [i, id] of orte.entries()) {
@@ -182,6 +249,30 @@ for (const [i, id] of orte.entries()) {
   });
 }
 
+test('D1747 · Feldbett: Mit dem Schalter liegt die Decke überall über der Unterlage', () => {
+  /** Tiefste Stelle der liegenden Decke über der Oberseite der Unterlage, in m. */
+  const luft = (tief: boolean) => {
+    const b = new Stubenbau(1);
+    feldbett(b, tief);
+    const decke = b.gruppe.getObjectByName('Decke') as THREE.Mesh, unterlage = b.gruppe.getObjectByName('Unterlage')!;
+    b.gruppe.updateMatrixWorld(true);
+    const p = decke.geometry.attributes.position, strahl = new THREE.Raycaster(), ab = new THREE.Vector3(0, -1, 0);
+    let wenig = Infinity;
+    for (let i = 0; i < p.count; i += 7) {
+      if (Math.abs(p.getZ(i)) > .3) continue;
+      strahl.set(new THREE.Vector3(p.getX(i), 1, p.getZ(i)), ab);
+      const treffer = strahl.intersectObject(unterlage)[0];
+      if (treffer) wenig = Math.min(wenig, p.getY(i) - treffer.point.y);
+    }
+    b.loese();
+    return wenig;
+  };
+  assert.equal(FELDBETT, false);
+  assert.ok(luft(false) < 0, 'ohne Schalter unverändert');
+  const mit = luft(true);
+  assert.ok(mit > 0 && mit < .03, String(mit));
+});
+
 test('Ohne Talaufnahme bleibt die vorhandene Textur unverändert', async t => {
   const hole = globalThis.fetch;
   t.after(() => { globalThis.fetch = hole; });
@@ -235,7 +326,7 @@ test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entp
     if (pfad === '/material/dorf-menueausblick.webp') return new Response('x', { headers: { 'Content-Type': 'image/webp' } });
     return new Response(new Uint8Array(readFileSync('public' + pfad)));
   });
-  const { richteEin } = await import('../src/world/stubenbild.js');
+  const { ladeModell, richteEin } = await import('../src/world/stubenbild.js');
   for (const id of orte) {
     for (const sofort of [false, true]) {
       const bau = baueStubenbild(id, .39, 0, false);
@@ -260,5 +351,19 @@ test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entp
       assert.equal(bau.gruppe.children.length, 0);
       assert.ok(bilder.length && bilder.every(b => b.geschlossen === 1));
     }
+  }
+  // D1746: So liegt jedes Modell im fertigen Bau. `packe` ist der Schritt aus `vite.config.ts`.
+  const { packe } = await import('../tools/modellpacken.js');
+  ersetze('fetch', async (url: string | Request) => typeof url !== 'string' || url.startsWith('blob:') ? hole(url)
+    : new Response(Uint8Array.from(await packe(readFileSync('public' + url)))));
+  for (const name of new Set(orte.flatMap(stellplaetze).map(([n]) => n))) {
+    const bau = new Stubenbau(1), signal = new AbortController().signal;
+    await assert.rejects(ladeModell(bau, [name, 0, 0, 0], signal, false), /setMeshoptDecoder/, name + ' kommt gepackt an');
+    assert.equal(bau.gruppe.children.length, 0);
+    await ladeModell(bau, [name, 0, 0, 0], signal, true);
+    let ecken = 0;
+    bau.gruppe.traverse(o => { if (o instanceof THREE.Mesh) ecken += o.geometry.attributes.position.count; });
+    assert.ok(ecken > 0, name);
+    bau.loese();
   }
 });

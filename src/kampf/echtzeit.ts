@@ -96,6 +96,8 @@ export interface Schlag {
    * Wedeln; ein Schritt in den Hieb ist das, was ihn schwer macht.
    */
   schritt?: number;
+  /** D1463: Beginn des Vorschritts als Anteil des Vorlaufs, ohne Angabe 2/3. */
+  schrittAb?: number;
   /** Wie weit der Treffer das Ziel zurückstösst, Meter (D171). Ohne Angabe 0,2. */
   rueckstoss?: number;
   /**
@@ -669,7 +671,7 @@ export interface Kaempfer {
   seitWurf?: number;
   /**
    * D376: Zustand nach der Creature-Bible §3. Ohne Angabe gilt ein Tier (Gegner mit `elemente`) als
-   * befallen; `verhaertet` lässt sich nur mit Reinkultur reinigen, `rueckgefuehrt` ist gereinigt.
+   * befallen; `verhaertet` lässt sich nur mit Reinkultur reinigen, `rueckgefuehrt` trägt kein Geflecht mehr.
    */
   zustand?: 'befallen' | 'verhaertet' | 'rueckgefuehrt' | 'wirtTot';
   /** D376: Fortschritt der Reinigung, 0…1 — bleibt am Tier, verfällt ohne Kanal. */
@@ -685,7 +687,9 @@ export interface Kaempfer {
    * D376: Wie einer aus dem Kampf ging. `phase === 'gefallen'` heisst seit D376 „aus dem Kampf“;
    * gereinigt steht hier. Ohne Angabe: besiegt, wie bisher. D426: `verschont` — ein Mensch, der aufgab und ging.
    */
-  ausgang?: 'gereinigt' | 'verschont';
+  ausgang?: 'gereinigt' | 'erloest' | 'verschont';
+  /** D1802: Der gelungene Griff endet mit `erloest`, das Tier stirbt daran. Griff, Dauer und Kosten bleiben gleich. */
+  nurErloesen?: boolean;
   /** D426: Sekunden seit der Aufgabe (erster Haltungsbruch eines Menschen); ohne Angabe kämpft er. */
   aufgegeben?: number;
   /** D944: Umgeht gerade ein Hindernis: Seite, Meter bis zum Seitenwechsel, Länge dieses Versuchs, Kurs (rad). */
@@ -815,19 +819,19 @@ function weichtAus(k: Kaempfer): boolean {
 // Eine Fassung je Werkstück. Die Regel und das Bild fragen dieselbe Waffe in jedem Bild ab.
 const holzaexte = new WeakMap<Waffe, Waffe>();
 
-/** D1463 · CMU 80_71 und 79_01 mit 120 Hz. Beide Füße stehen, der erste aktive
- * Zeitpunkt ist der Aufschlag. Für den Querhieb und den Laufhieb fehlt die Vorlage. */
+/** D1463 · Axthiebe aus Aufnahmen (`content/waffen/axt.json`, `kimodo`): beide leichten aus Kimodo, der schwere aus
+ * CMU 124_07. Zeiten, Schaden, Reichweite und Bogen bleiben die der Waffe; Clip, Marken und Vorschritt kommen aus der
+ * Aufnahme, damit der stehende Fuß in der Welt stehen bleibt. Für den Laufhieb fehlt die Vorlage. */
 export function holzhacken(axt: Waffe): Waffe {
   const vorhanden = holzaexte.get(axt);
   if (vorhanden) return vorhanden;
   const bilder = WAFFEN_DATEN.axt.kimodo;
   function uebertrage(s: Schlag, b: typeof bilder.schwer): Schlag {
-    const vorlauf = b.vorlauf / 120, aktiv = b.aktiv / 120, erholung = b.erholung / 120;
-    return { ...s, clip: b.clip, schritt: b.schritt, vorlauf, aktiv, erholung,
-      hieb: { scheitel: vorlauf, durchzug: vorlauf + aktiv } };
+    const vorlauf = b.vorlauf / 120, aktiv = b.aktiv / 120;
+    return { ...s, clip: b.clip, schritt: b.schritt, ...(b.schrittAb === undefined ? {} : { schrittAb: b.schrittAb }), hieb: { scheitel: vorlauf, durchzug: vorlauf + aktiv } };
   }
-  const schlag = uebertrage(axt.schlag, bilder.leicht);
-  const neu = { ...axt, schlag, leicht: [schlag, ...axt.leicht.slice(1)], schwer: uebertrage(axt.schwer, bilder.schwer) };
+  const leicht = axt.leicht.map((s, i) => uebertrage(s, bilder.leicht[i]!));
+  const neu = { ...axt, schlag: leicht[0]!, leicht, schwer: uebertrage(axt.schwer, bilder.schwer) };
   holzaexte.set(axt, neu);
   return neu;
 }
@@ -1370,7 +1374,7 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber, erh
   // Vorschritt (D171): im letzten Drittel des Vorlaufs und im Aktiven, in Blickrichtung.
   const sw = k.schlag.schritt ?? 0;
   if (sw > 0 && (k.phase === 'vorlauf' || k.phase === 'aktiv')) {
-    const ab = k.schlag.vorlauf * (2 / 3);
+    const ab = k.schlag.vorlauf * (k.schlag.schrittAb ?? 2 / 3);
     const spanne = k.schlag.vorlauf - ab + k.schlag.aktiv;
     const t0 = k.phase === 'vorlauf' ? k.zeit : k.schlag.vorlauf + k.zeit;
     const anteil = Math.max(0, Math.min(t0 + dt, ab + spanne) - Math.max(t0, ab));
@@ -1919,7 +1923,7 @@ export const REINIGEN: ReinigenWerte = ReinigenDaten.parse(REINIGEN_ROH);
 
 export interface MarkenEreignis {
   /** `getroffen`: ein Treffer hat den Kanal gebrochen; `geloest`: die Spielerin hat selbst gelöst. */
-  art: 'begonnen' | 'gereinigt' | 'getroffen' | 'geloest';
+  art: 'begonnen' | 'gereinigt' | 'erloest' | 'getroffen' | 'geloest';
   ziel: string;
 }
 
@@ -2129,11 +2133,11 @@ function schrittReinigen(w: Kampfwelt, m: Marke, dt: number): void {
   }
   m.loest = undefined;
   m.ladung = Math.max(0, m.ladung - reinigungsLadung(m.werte, z));
-  z.reinigung = 1; z.zustand = 'rueckgefuehrt'; z.ausgang = 'gereinigt';
+  z.reinigung = 1; z.zustand = 'rueckgefuehrt'; z.ausgang = z.nurErloesen ? 'erloest' : 'gereinigt';
   z.phase = 'gefallen'; z.zeit = 0; z.folge = []; z.betaeubtFuer = undefined;
   s.phase = 'bereit'; s.zeit = 0;
   m.ziel = null;
-  m.ereignisse.push({ art: 'gereinigt', ziel: z.id });
+  m.ereignisse.push({ art: z.ausgang, ziel: z.id });
 }
 
 // ------------------------------------------------------------------ Aufgabe (D426)

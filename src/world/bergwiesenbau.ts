@@ -13,7 +13,8 @@ const mische = (a: Ton, b: Ton, f: number): Ton => [a[0] + (b[0] - a[0]) * f, a[
 const FUSS = ton('#2b3216'), GRUEN = ton('#6f8036'), HELL = ton('#96a34f'), STROH = ton('#b7a266'), RISPE = ton('#c2ab76');
 
 /** Die Pflanze lehnt nach +x; die Lage dreht sie in den Wind. `leicht` spart Halme und Blütenblätter für die Ferne. */
-export function wiesennetz(art: Wiesenart | Narbenart, saat: number, leicht: boolean): THREE.BufferGeometry {
+export function wiesennetz(art: Wiesenart | Narbenart, saat: number, leicht: boolean,
+  haus?:{wieseM:readonly number[]; lager:number; stroh:number}): THREE.BufferGeometry {
   const wurf = mulberry(saat), ort: number[] = [], normale: number[] = [], farbe: number[] = [], quer: number[] = [], index: number[] = [];
   /** `r` ist die Richtung des Halms, `b` seine halbe Breite mit Seite; der Vertexshader legt das Band quer zum Blick. Flächen haben Breite null. */
   const punkt = (p: P3, n: P3, f: Ton, r: P3 = [0, 1, 0], b = 0) => { ort.push(...p); normale.push(...n); farbe.push(...f); quer.push(...r, b); return ort.length / 3 - 1; };
@@ -63,6 +64,19 @@ export function wiesennetz(art: Wiesenart | Narbenart, saat: number, leicht: boo
         raute(q, [d[0] + Math.cos(a) * w, d[1] + Math.sin(a) * w * .6, d[2] + Math.sin(a) * w], [-Math.sin(a), .4, Math.cos(a)], leicht ? .052 : .032, leicht ? .0105 : .0062, mal(t, .72), t);
         q = [q[0] + d[0] * lang / n, q[1] + d[1] * lang / n, q[2] + d[2] * lang / n]; d = [d[0], d[1] - .9 / n, d[2]]; const m = Math.hypot(...d); d = [d[0] / m, d[1] / m, d[2] / m];
       }
+    }
+  } else if (art === 'altgras' && haus) {
+    // D1724. Der längste Halm setzt das Höhenmaß. Aus demselben Wurzelstock
+    // wachsen jüngere Triebe zwischen dem Lager des Vorjahrs. Die Neigung
+    // verändert die Höhe, die drei gleich langen Abschnitte behalten ihre Länge.
+    const [kurz,lang]=haus.wieseM;
+    for(let i=0;i<20;i++) {
+      const lager=i>0 && i<=Math.round(20*haus.lager);
+      const stroh=i>0 && i<=Math.round(20*haus.stroh);
+      const laenge=i===0?lang:kurz+(lang-kurz)*wurf();
+      const spreiz=i===0?0:lager?.56+.12*wurf():.14+.52*wurf();
+      const neigung=i===0?0:lager?.94+.24*wurf():.12+.31*wurf();
+      halm(laenge,.008,spreiz,neigung,0,stroh?mal(STROH,.42):FUSS,stroh?STROH:mische(GRUEN,HELL,wurf()),3);
     }
   } else if (art === 'altgras') {
     // Altgras: Der Schopf steigt auf und fließt in Windrichtung über, die Spitzen hängen.

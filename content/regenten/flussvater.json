@@ -3,13 +3,13 @@
   "name": "Der Flussvater",
   "region": "oental",
   "ortstexte": {
-    "begegnung": "Das Wasser steht. Er wartet nicht, aber er kommt auch nicht.",
-    "rueckzug": "Zu früh. Sie haben sich aus dem Stauwasser zurückgezogen.",
-    "sieg": "Der Flussvater ist besiegt. Sein Protokoll liegt offen. Mit den drei Reinkulturen lässt es sich umschreiben.",
+    "begegnung": "Am mittleren Feld vom Wehr hebt sich ein breiter Kopf aus dem Wasser. Der lange Körper dahinter steckt im Beton fest.",
+    "rueckzug": "Sie sind ans Ufer zurückgegangen. Der Flussvater legt den Kopf wieder ins Wasser.",
+    "sieg": "Er schlägt noch einmal gegen das Wehr, dann verlässt ihn die Kraft. Das ganze Tal dröhnt: Neben ihm schießt das Wasser durch, und der Fluss läuft wieder. Hinter dem Fenster vom Schieberhaus springt die Anzeige um: BESTAND 0 KG. PERSONAL ERWARTET.",
     "protokoll": "Das Protokoll des Flussvaters",
-    "heilung": "Das Protokoll ist umgeschrieben. Der Dunst über dem Stau reißt auf.",
+    "heilung": "Der Dunst über dem Stau reißt auf, und zum ersten Mal seit dem Frühjahr sieht man wieder durchs ganze Tal. Die Tiere hier werden gesund. Hinter dem Fenster vom Schieberhaus springt die Anzeige noch einmal um: ANWESEND 1.",
     "geheilt": "Das Tal ist geheilt",
-    "rueckkehr": "Die letzte Zeile im Protokoll bleibt leer. Am Ufer raschelt es."
+    "rueckkehr": "Am Ufer raschelt es. Die ersten Biber sind zurück."
   },
   "basis": "Riesenwels",
   "merkmal": "Kläranlagen-Organik",
@@ -19,7 +19,7 @@
         "wasser"
       ],
       "abKpAnteil": 1.0,
-      "verhalten": "staut den Fluss, flutet das Tal"
+      "verhalten": "staut den Bach, flutet das Tal oberhalb des Wehrs"
     },
     {
       "elemente": [
@@ -51,8 +51,14 @@
   ],
   "befall": 0.3,
   "nachHeilung": [
-    { "kreatur": "kiemenbiber", "anzahl": 3 },
-    { "kreatur": "moderotter", "anzahl": 2 }
+    {
+      "kreatur": "kiemenbiber",
+      "anzahl": 3
+    },
+    {
+      "kreatur": "moderotter",
+      "anzahl": 2
+    }
   ],
   "reinkulturen": [
     "saatgut-rein",

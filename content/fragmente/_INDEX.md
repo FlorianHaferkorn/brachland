@@ -59,10 +59,10 @@ Felsgrate. Die Welt liefert die Orte umsonst; sie mussten nur belegt werden.
 | `stollenmund.json` | ruine | 47.73038, 12.07810 | **Am Stollenmund** |
 | `oberstollen.json` | ruine | 47.73342, 12.06773 | **Am oberen Mundloch** — D375, Reinkultur West: 963 m hoch unter dem Grat, Ziel von `was-am-stollen-steht` |
 | `saatkammer.json` | hof | 47.72308, 12.08712 | **In der Saatkammer** — D375, Reinkultur Süd: Hof am Südhang, Ziel von `nach-vorher-schmecken` |
-| `kirchturm.json` | ruine | 47.73585, 12.10339 | **Im Glockenstuhl** — D375, **verborgener Ort**: Kirche der versunkenen Stadt, 15,6 m unter der Flutlinie |
+| `kirchturm.json` | ruine | 47.73585, 12.10339 | **Im Glockenstuhl** — D375, **verborgener Ort**: Kirche der verlassenen, trockenen Unterstadt (D1772) |
 | `jagdhuette.json` | hof | 47.73883, 12.07153 | **Hütte im Bannwald** — D375, **verborgener Ort** im Westwald |
 | `quelltopf.json` | bach | 47.72716, 12.05902 | **Am Quelltopf** — D375, **verborgener Ort**: Bachquelle auf 971 m |
-| `alter-tresen.json` | hof | 47.72839, 12.09938 | **Am alten Tresen** — D375: das geräumte Dorf, 493 m, unter der Flutlinie |
+| `alter-tresen.json` | hof | 47.72839, 12.09938 | **Am alten Tresen** — D375: das geräumte Dorf, 493 m, trocken (D1772) |
 | `hoftor-fahrweg.json` | hof | 47.73280, 12.08381 | **Am Hoftor** — D390, Lehrstrecke Station 2: Hofpaar am Fahrweg, 222 Wegmeter vom Start |
 | `halle-gabelung.json` | ruine | 47.73462, 12.08791 | **Am Rolltor** — D390, Lehrstrecke Station 6: Halle an der Gabelung von Fahrweg und Fussweg; die Kreide nennt den Weg |
 | `steg-an-der-furt.json` | bach | 47.73641, 12.08902 | **Am Steg** — D390, Lehrstrecke Station 7: Bachquerung des Fussweges, 313 m vor der Enklave |
@@ -73,7 +73,7 @@ Felsgrate. Die Welt liefert die Orte umsonst; sie mussten nur belegt werden.
 | `opferstock.json` | ruine | 47.74906, 12.07765 | **Das Heft im Opferstock** — D392, Linien F2/F5, Kirche am Nordhang: die Zählung der Mönche in einem Satz. Ziel von `was-im-heft-steht` |
 | `huettenbuch.json` | hof | 47.74568, 12.06186 | **Hüttenbuch** — D392, Almhütte: Spur zum verborgenen Ort Quelltopf (Gleiter, Traversal v2 §5). Kein Auftrag zeigt darauf |
 | `werkstor-aushang.json` | ruine | 47.72228, 12.09905 | **Aushang am Werkstor** — D392, Linien F3/F6: Ausgabeliste Armklammer Typ B, elf aus, zehn zurück. Ziel von `was-am-werkstor-haengt` |
-| `tuer-im-schlamm.json` | hof | 47.72950, 12.09940 | **An der Haustür** — D392, Linie F1, altes Dorf unter der Flutlinie: Der Mann der Pegelwartin ist geblieben. Vor dem Wandel nur mit Tauchzeug gedacht; solange die Flut nicht gebaut ist, liegt es offen |
+| `tuer-im-schlamm.json` | hof | 47.72950, 12.09940 | **An der Haustür** — D392, Linie F1, altes Dorf am Bach: Der Mann der Pegelwartin ist geblieben. Trocken und offen (D1772) |
 
 ## Regeln
 

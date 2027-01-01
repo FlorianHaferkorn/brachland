@@ -7,7 +7,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three-stdlib';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { gangStufen } from '../src/figur/fortbewegung.js';
-import { hiebClipzeit, uebergangsDauer, type Bewegungsart } from '../src/figur/kette.js';
+import { hiebClipzeit, schlagebene, uebergangsDauer, type Bewegungsart } from '../src/figur/kette.js';
 import { rollwaffen, ladeTragteile } from './kimodowaffen.js';
 import { baueKleiderfall } from '../src/spieler/kleiderfall.js';
 import { kimodorolle, rollwechsel, rollzeit, rollhang, rollauslauf, rollantritt } from '../src/spieler/kimodorolle.js';
@@ -1752,7 +1752,7 @@ for (const rechts of [false,true]) {
 // Runde 9 · Erst nach der letzten Griffkorrektur zählen Gelenkwege.
 // Wie in der Szene läuft die Videobank vor den gleichnamigen Grundclips.
 import { Kimodosprung } from '../src/spieler/kimodosprung.js';
-import { Kimodowaffe, Kimodowechsel, kimodoDauer, tascheAmGurt } from '../src/spieler/kimodowaffe.js';
+import { Kimodowaffe, Kimodowechsel, axtblende, kimodoDauer, tascheAmGurt } from '../src/spieler/kimodowaffe.js';
 import { kimodoAbdruck, meldeLuft, neueLuft, luftBild, luftClip } from '../src/figur/sprung.js';
 import { fallhoeheAus } from '../src/spieler/bewegung.js';
 import { meldeLandung, neueLandung, landeClip, landungLaeuft } from '../src/figur/landung.js';
@@ -1837,7 +1837,7 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
     const ziel = probe ?? halt ?? abfangen ?? bank(bild ? luftClip(bild,FIGUR.sprung) : neu==='block' ? deckung : s.schlag.clip!);
     const holz:boolean=neu==='hieb' && ziel.getClip().name.startsWith('Auf_Axt_');
     if (a!==ziel) {
-      const dauer=holz?FIGUR.kimodo.bereit.wechsel:uebergangsDauer(art,neu,FIGUR.uebergang);
+      const dauer=holz?axtblende(s.schlag.vorlauf):uebergangsDauer(art,neu,FIGUR.uebergang);
       tr.wechsel(kimodoDauer(art,neu,dauer,!!probe));
       if (!probe && a?.getClip().name.startsWith('Kim_Antritt'))
         tr.ausAntritt(neu==='luft' && luft.absprung ? anlaufTempo : undefined);
@@ -1880,8 +1880,8 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
     last.schritt(dt,frei || erholung!==undefined ? waffe:undefined,halter,lage.huefte,!!probe,boden,erholung,k.sprintAnteil,false,fuehrung?tempo:0,k.clip??'');
     tr.ende();
     if (!holz && waffe==='axt' && !(probe && fuehrung)) gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
-    let links=griff?.schritt(!!(probe && fuehrung),holz);
-    wechsel.schritt(dt,art,waffe,s.phase==='aktiv',bahn && !soll,!!sprung.landeballen,holz);
+    let links=griff?.schritt(!!(probe && fuehrung),holz,holz ? schlagebene(a.getClip().name,a.time):undefined);
+    wechsel.schritt(dt,art,waffe,s.phase==='aktiv',bahn && !soll,!!sprung.landeballen,holz && axtblende(s.schlag.vorlauf));
     sprung.ausgleich();
     if(i<=60) tragen?.bild(i < -2 ? '' : anlauf?'Laufsprung':'Standsprung',i,probe?tempo:0,boden);
     if(phasenprobe && i>=-1) phasenbild(i===-1);

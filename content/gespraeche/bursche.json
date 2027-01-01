@@ -51,7 +51,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er steht an der Hangkante. Im Wasser schlägt etwas, und er hebt die Hand, man soll still sein."
+              "tut": "Er steht an der Hangkante. Unten in der leeren Stadt schlägt etwas, und er hebt die Hand, man soll still sein."
             },
             {
               "sagt": "Haben Sie das gehört?"
@@ -403,7 +403,7 @@
               "sagt": "Zum Hang."
             },
             {
-              "sagt": "Dann wollte er in der Früh hinauf und gar nicht zum Wasser. Dann hab ich die ganze Zeit in die falsche Richtung gehorcht."
+              "sagt": "Dann wollte er in der Früh hinauf und gar nicht in die Stadt. Dann hab ich die ganze Zeit in die falsche Richtung gehorcht."
             },
             {
               "sagt": "Den Verband und den Sud nehmen Sie. Das hab ich für ihn hergerichtet, aber ich kann noch mal was machen."
@@ -446,11 +446,36 @@
         {
           "zeilen": [
             {
-              "tut": "Er schaut zum Wasser hinunter."
+              "tut": "Er schaut auf die leere Stadt hinunter."
             }
           ]
         }
       ]
+    }
+  },
+  "questsprache": {
+    "merker": {"mitgehorcht": "Am Hang zusammen auf den Bruder gewartet."},
+    "knoten": {
+      "wann": {"antworten": {"1": {"nach": "horchen", "folgen": [{"art": "merke", "merker": "mitgehorcht"}]}}},
+      "nach-stadel-da": {
+        "fassungen": [
+          {
+            "zeilen": [{"sagt": "Wissen Sie noch, wie wir da gestanden sind? Ich hör ihn jede Nacht. War im Stadel was von ihm?"}],
+            "wenn": [{"art": "merker", "merker": "mitgehorcht"}]
+          },
+          {
+            "zeilen": [{"sagt": "Waren Sie im Stadel?"}],
+            "wenn": [{"art": "nicht", "b": {"art": "merker", "merker": "mitgehorcht"}}]
+          }
+        ],
+        "antworten": {"1": {"text": "„Da liegt ein Spieß. Frisch geschliffen, aber gebrochen.“"}}
+      },
+      "nach-stadel-heu": {"antworten": {"0": {"text": "„Daneben liegt ein Spieß. Frisch geschliffen, aber gebrochen.“"}}},
+      "nach-stadel-spiess": {"antworten": {"0": {"text": "„Vier Fuchsfährten führen hinein. Keine führt heraus.“"}}},
+      "horchen": {
+        "fassungen": [{"zeilen": [{"sagt": "Jetzt hört man’s besser, gell? Ich hab schon gemeint, das wär sein Schritt."}]}],
+        "antworten": [{"nach": "wo", "text": "„Wo hätte er übernachten können?“"}]
+      }
     }
   }
 }

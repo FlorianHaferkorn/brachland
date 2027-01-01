@@ -7,6 +7,8 @@
  *
  * - **Steigung nach Naismith:** 1 Stunde je 5 km plus 1 Stunde je 600 m Anstieg — 1 m Höhe kostet so viel wie
  *   8,3 m Strecke. Hier in beide Richtungen (eine Grenze ist symmetrisch). Grate werden so zu Grenzen.
+ * - **D1772: Die Stadt ist trocken.** Die Rechnung bleibt trotzdem, wie sie war: Kennungen und Grenzen hängen an
+ *   Spielständen. Die 499-m-Linie trennt jetzt Hang und Talboden, sie bedeutet dort kein Wasser mehr.
  * - **Wasser unter der Flutlinie** (499 m, `content/regions/oental.json`): Schwimmen kostet das Vierfache des Gehens
  *   (Schwimmen ≈ 1 m/s gegen Gehen ≈ 4 km/h — real eher das Drei- bis Vierfache; der Wert ist gesetzt, nicht gemessen).
  *   Jeder Ein- und Ausstieg an der Flutlinie kostet zusätzlich 20 km — praktisch eine Wand: Die Flutlinie ist
@@ -46,13 +48,13 @@ interface Kern { id: string; zeichen: string; name: string; kern: [number, numbe
  * drei Höhen im Westen, zwei Ufer, der Südhang und die Flut.
  */
 const KERNE: Record<string, Kern[]> = {
-  // Dreizehn statt zwölf: Die Flut (3,7 km², ein Viertel der Region) ist als ein Revier zu gross und zerfällt in den
-  // Seeboden vor der Terrasse und den Stau am Kalkbruch.
+  // Dreizehn statt zwölf: Der Talboden (3,7 km², ein Viertel der Region) ist als ein Revier zu gross und zerfällt in
+  // die Unterstadt vor der Terrasse und das alte Dorf am Kalkbruch.
   oental: [
     { id: 'oental-terrasse', zeichen: 'A', name: 'Terrasse von Brannburg', kern: [690, -660],
-      begruendung: 'Hangterrasse 505–525 m über der Flut mit der Enklave; nach Osten die Flutlinie, nach Westen der Hangwald. Das Revier um die Menschen.' },
+      begruendung: 'Hangterrasse 505–525 m mit der Enklave; nach Osten die Kante zur Unterstadt, nach Westen der Hangwald. Das Revier um die Menschen.' },
     { id: 'oental-nordufer', zeichen: 'B', name: 'Waldrand am Nordufer', kern: [200, -1100],
-      begruendung: 'Hangfuss nördlich der Terrasse vom Waldrand (Feldscheune, 600 m) hinunter zum Nordufer (Schuppen) — der trockene Weg zum Absetzbecken (Reinkultur Nord). Grenze: Flutlinie, Nordhang, Bannwald.' },
+      begruendung: 'Hangfuss nördlich der Terrasse vom Waldrand (Feldscheune, 600 m) hinunter zum Nordufer (Schuppen) — der Weg zum Absetzbecken (Reinkultur Nord). Grenze: Kante zur Unterstadt, Nordhang, Bannwald.' },
     { id: 'oental-nordhang', zeichen: 'C', name: 'Nordhang unter der Kirche', kern: [-300, -1700],
       begruendung: 'Hang am Nordrand mit der Kirche am Nordhang (578 m); eigener Talzug, vom Nordufer durch die Geländestufe getrennt.' },
     { id: 'oental-alm', zeichen: 'D', name: 'Alm unter dem Grat', kern: [-1450, -1400],
@@ -70,11 +72,11 @@ const KERNE: Record<string, Kern[]> = {
     { id: 'oental-suedhang', zeichen: 'J', name: 'Südhang mit Saatkammer', kern: [420, 1150],
       begruendung: 'Südhang über dem Wehr mit der Saatkammer (601 m, Reinkultur Süd); Gleiterweg vom Westhang endet hier. Grenze im Norden: der Graben.' },
     { id: 'oental-uferweg', zeichen: 'K', name: 'Uferweg zum Wehr', kern: [880, 450],
-      begruendung: 'Trockener Uferweg vom Stadel am Hangweg zum Wehr und zum Bahnhof (D380: der beschwerliche Weg zum Flussvater); schmal zwischen Hang und Flutlinie.' },
-    { id: 'oental-seeboden', zeichen: 'L', name: 'Seeboden vor der Terrasse', kern: [1500, -700],
-      begruendung: 'Flut vor der Terrasse bis zum Absetzbecken (Reinkultur Nord liegt auf dem Grund) mit dem Kirchturm im Wasser: die versunkene Stadt. Nur mit Tauchzeug oder nach dem Wandel.' },
-    { id: 'oental-stau', zeichen: 'M', name: 'Stau am Kalkbruch', kern: [1450, 650],
-      begruendung: 'Stauwasser vor dem Wehr mit der Kalkbruch-Insel und der Kapelle (vor dem Wandel nur mit Tauchzeug, D391). Grenze zum Seeboden: die Engstelle vor dem Bahnhof.' },
+      begruendung: 'Uferweg vom Stadel am Hangweg zum Wehr und zum Bahnhof (D380: der beschwerliche Weg zum Flussvater); schmal zwischen Hang und Talkante.' },
+    { id: 'oental-seeboden', zeichen: 'L', name: 'Unterstadt vor der Terrasse', kern: [1500, -700],
+      begruendung: 'Verlassene, trockene Unterstadt vor der Terrasse bis zum Absetzbecken (Reinkultur Nord liegt dort auf dem Grund), mit dem Kirchturm als Ziel (D1772).' },
+    { id: 'oental-stau', zeichen: 'M', name: 'Altes Dorf am Kalkbruch', kern: [1450, 650],
+      begruendung: 'Altes Dorf bachabwärts vom Wehr und der Kalkbruch-Rücken mit der Kapelle, trocken und zu Fuß erreichbar (D1772). Grenze zur Unterstadt: die Engstelle vor dem Bahnhof.' },
   ],
   aschefeld: [
     { id: 'aschefeld-rain', zeichen: 'A', name: 'Wald am Rain', kern: [-1250, -900],

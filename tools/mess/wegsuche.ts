@@ -12,9 +12,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import type { Kollisionsfeld } from '../../src/spieler/kollision.js';
 
 type Punkt = readonly [number, number];
 export interface Gehwelt {
+  /** Hindernisse in ihrer wirklichen Höhe, für Sichtfragen. */
+  trifftKugel: Kollisionsfeld['trifftKugel'];
   schub(p: Punkt): number;
   hoehe(p: Punkt): number;
   tiefe(p: Punkt): number;
@@ -36,7 +39,7 @@ export async function ladeGehwelt(region: string): Promise<Gehwelt> {
   if (region === 'oental') {
     const { ladeOentalAntritt } = await import('./oental-antritt-probe.js');
     const w = await ladeOentalAntritt();
-    return { schub: w.schub, hoehe: w.basisHoehe, tiefe: w.wasserTiefe, aufWeg: w.istWeg,
+    return { trifftKugel: w.trifftKugel, schub: w.schub, hoehe: w.basisHoehe, tiefe: w.wasserTiefe, aufWeg: w.istWeg,
       tiere: w.wildpunkte, halbB: w.halbB, halbT: w.halbT };
   }
   if (region === 'aschefeld') return (await (await import('./aschefeldweg-probe.js')).ladeAschefeld()).gehwelt;
@@ -44,7 +47,7 @@ export async function ladeGehwelt(region: string): Promise<Gehwelt> {
   const { ladeMoorweg } = await import('./moorweg-probe.js');
   const w = await ladeMoorweg();
   return {
-    schub: p => d2(p, w.kollision.schiebeRaus(...p)), hoehe: w.hoehe,
+    trifftKugel: w.kollision.trifftKugel, schub: p => d2(p, w.kollision.schiebeRaus(...p)), hoehe: w.hoehe,
     tiefe: p => Math.max(w.bettTiefe(p), w.wasser(p)), aufWeg: w.aufWeg,
     tiere: w.molche.map(m => m.punkt), halbB: w.breite / 2, halbT: w.tiefe / 2,
   };

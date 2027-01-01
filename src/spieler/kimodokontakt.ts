@@ -127,7 +127,8 @@ export class Kimodokontakt {
 
   /** Beim Ziehen ist die Hand noch unterwegs zum Fotogriff.
    * Die innere Kante am geladenen Modell bestimmen. Nur den fehlenden
-   * Weg am Schultergelenk ausdrehen, beide Griffpunkte bleiben fest. */
+   * Weg am Schultergelenk ausdrehen, beide Griffpunkte bleiben fest.
+   * Rückgabe, ob der Arm dafür noch ausweichen musste. */
   ziehen(arm:Kimodoarm,waffe:Object3D,quer:Vector3) {
     const oben=arm.arm.b;
     oben.getWorldPosition(ort);
@@ -149,9 +150,10 @@ export class Kimodokontakt {
       achse.set(0,1,0).cross(quer).negate().applyQuaternion(oben.parent!.getWorldQuaternion(basis).invert());
       oben.quaternion.premultiply(dreh.setFromAxisAngle(achse,winkel));
     }
+    return winkel>0;
   }
 
-  frei(arm:Kimodoarm,waffe:Object3D,radius:number,griff?:Vector3) {
+  frei(arm:Kimodoarm,waffe:Object3D,radius:number,griff?:Vector3,weite=radius) {
     // In der Ebene quer zum Stiel die kleinste freie Verschiebung
     // suchen. Für jede Ecke ist die verbotene Menge ein Kreis.
     // Beim Öffnen wandert der nächste Kantenpunkt beim Freiführen
@@ -220,7 +222,7 @@ export class Kimodokontakt {
     }
     if(!Number.isFinite(best)) return false;
     // Eine geschlossene Hand darf nicht neben dem Schaft landen.
-    if(griff && Math.hypot(griff.x+ziel.x-ort.x,griff.z+ziel.z-ort.z)>radius) return false;
+    if(griff && Math.hypot(griff.x+ziel.x-ort.x,griff.z+ziel.z-ort.z)>weite) return false;
     // Die fehlende Komponente längs des Schafts folgt aus der
     // Schlüsselbeinlänge. Der Oberarm behält seine Raumdrehung.
     basis.copy(blatt.quaternion).multiply(oben.quaternion);

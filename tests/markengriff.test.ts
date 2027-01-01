@@ -15,7 +15,11 @@
  *   7. Migration v3 → v4: alte `gefangen` werden zu `gereinigt`, die Marke startet voll, nichts geht verloren
  *      (auch nicht `begegnungen`/`reviere` aus D416); der Schritt ist idempotent.
  */
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import dieRunde from '../content/auftraege/die-runde.json';
+import derEimer from '../content/stueck/der-eimer.json';
+import flussvater from '../content/regenten/flussvater.json';
 import {
   SPIELERIN, FUCHS, WOLF, WEGELAGERER, REINIGEN, SCHRITT,
   neuerKaempfer, blickAuf, simuliere, neueMarke, reinigungsGriffe,
@@ -23,13 +27,17 @@ import {
 } from '../src/kampf/echtzeit.js';
 import { drueckeReinigen, rolleImGriff, reinigenLage, warumNicht, GRIFF_MELDUNG } from '../src/kampf/markengriff.js';
 import { kampfbericht, KREATUR_DER_ART } from '../src/kampf/kampfende.js';
+import { baueKampfwelt } from '../src/kampf/gegnerregister.js';
 import { folgenDerBegegnung, teileBeute, SCHMIEDE_WAEHRUNG } from '../src/spiel/begegnungen.js';
 import { baueRevierwelt, revierZustaende, vermerkeBegegnung } from '../src/spiel/reviere.js';
-import { Revierkarte } from '../src/data/schema.js';
+import { Auftrag, Revierkarte, Stueck } from '../src/data/schema.js';
 import { fuelleMarke, hebeMarke, laeuterung, markenFassung, markenLadung, stufeDerMarke } from '../src/spiel/marke.js';
 import { LEERER_STAND, ergaenzeStand, type Spielstand } from '../src/spiel/spielstand.js';
 import { AKTUELLE_VERSION, MIGRATIONEN, oeffne, verpacke } from '../src/spiel/speicherformat.js';
-import { werteZiel, type Taten } from '../src/spiel/auftraege.js';
+import { holeAb, lage, werteZiel, type Taten } from '../src/spiel/auftraege.js';
+import { auftragstatenAus } from '../src/spiel/auftragstaten.js';
+import { regentenfortschritt } from '../src/spiel/heilung.js';
+import { verhaerte, verhaerteterZu } from '../src/spiel/verhaertete.js';
 import { eingriffe } from '../src/spiel/wanderfiguren.js';
 import { SpielstandDaten } from '../src/data/schema.js';
 import { BELEGUNG_DATEN, aktionenVon } from '../src/spieler/eingabe.js';
@@ -234,6 +242,83 @@ const basis = (): Spielstand => ({ ...LEERER_STAND, gefangen: ['k7-wolf:3:4'], b
   const gew = zaehler.stationen.map((s: { bis?: { gewichte?: unknown } }) => s.bis?.gewichte).find(Boolean);
   pruefe('Zähler (D404/D405): gereinigt wiegt ¼, getötet voll — Gewichte aus den Daten',
     Math.abs(eingriffe(f.stand, gew) - (2 * 1 + 1 * 0.25)) < 1e-9, `${eingriffe(f.stand, gew)}`);
+}
+
+// „Die Runde“ am Bruchweg und beim Wolf aus „Der Eimer“. Die Talheilung darf keine
+// persönliche Rettung erfinden oder eine frühere Rettung aus dem Heft streichen.
+{
+  const a = Auftrag.parse(dieRunde), { wolf } = Stueck.parse(derEimer);
+  const laden = (s: Spielstand) => {
+    const o = oeffne(JSON.parse(JSON.stringify(verpacke(s))), ergaenzeStand);
+    assert(o.art === 'ok');
+    return o.huelle.spiel;
+  };
+  const vorher: Spielstand = { ...structuredClone(LEERER_STAND), auftraege: { [a.id]: 'angenommen' } };
+  const standVon = (s: Spielstand) => lage(a, s.auftraege, auftragstatenAus(s.region, s));
+  for (const fall of ['bruchweg', 'eimer', 'tot', 'steht', 'tal']) {
+    const stueck = fall === 'eimer', gerettet = stueck || fall === 'bruchweg';
+    const ort = stueck ? wolf.id : 'lager-bruchweg';
+    const id = stueck ? wolf.id : 'k7-wolf:lager-bruchweg:2:1000';
+    let s = structuredClone(vorher);
+    if (fall !== 'tal') {
+      const gruppe = stueck ? [wolf.gegnerart] : ['wegelagerer', 'wolf'] as const;
+      const w = baueKampfwelt(0, 0, 0, gruppe);
+      w.friedlich = true; // Getrennte Prüfung der Buchung nach dem Griff, keine Kampfsimulation gegen die KI.
+      w.marke = neueMarke();
+      const tier = w.gegner.at(-1)!;
+      if (!stueck) {
+        w.gegner[0].phase = 'gefallen';
+        w.gegner[0].ausgang = 'verschont';
+      }
+      if (fall === 'tot') tier.phase = 'gefallen';
+      if (fall === 'steht') w.spielerin.phase = 'gefallen';
+      if (gerettet) {
+        tier.x = 0; tier.z = -1.5; wund(tier);
+        for (let i = 0; i < 20 && tier.ausgang !== 'gereinigt'; i++) {
+          betaeubt(tier);
+          drueckeReinigen(w);
+          laufe(w, 2);
+        }
+        assert(tier.leben > 0 && tier.ausgang === 'gereinigt');
+      }
+      const f = folgenDerBegegnung(s, kampfbericht(w, gruppe), {
+        begegnung: ort, vorkommen: stueck ? id : undefined, region: a.region, zeit: 1000,
+      });
+      s = laden(f.ereignisse.reduce(vermerkeBegegnung, f.stand));
+    }
+    assert.equal(standVon(s), gerettet ? 'erfuellt' : 'angenommen');
+    assert.equal(s.marke.ladung, vorher.marke.ladung - (gerettet ? REINIGEN.ladung : 0));
+    if (fall !== 'bruchweg') {
+      s.beutel = { ...s.beutel, ...Object.fromEntries(flussvater.reinkulturen.map(k => [k, 1])) };
+      const heilung = regentenfortschritt(flussvater, s, 'reinigen');
+      assert(heilung);
+      s = laden({ ...s, ...heilung });
+    }
+    assert.deepEqual(s.begegnungen.filter(e => e.gegnerId === id && !e.mensch).map(e => e.art),
+      gerettet ? ['gereinigt'] : fall === 'tot' ? ['getoetet'] : []);
+    assert.deepEqual(s.gereinigt, gerettet ? [id] : []);
+    assert.equal(standVon(s), 'erfuellt');
+    assert.equal(!!werteZiel(a.ziel, auftragstatenAus(s.region, s)).durchHeilung, !gerettet);
+    const lohn = holeAb(s, a);
+    assert(lohn);
+    const nachher = laden({ ...s, ...lohn });
+    assert.deepEqual(nachher.beutel, { ...s.beutel,
+      reinkultur: (s.beutel.reinkultur ?? 0) + 1, kraeutersud: (s.beutel.kraeutersud ?? 0) + 2 });
+    assert.equal(nachher.marke.ladung, s.marke.ladung);
+    assert.equal(standVon(nachher), 'abgeholt');
+    pruefe(`Die Runde (${fall}): Lohn bleibt einmalig nach dem Laden`, holeAb(nachher, a) === null);
+  }
+  const id = 'verhaertet:jagdhuette', v = verhaerteterZu(id);
+  assert(v && v.region === a.region);
+  const hart = verhaerte(baueKampfwelt(0, 1.6, 0, [v.gegnerart], false, [0, 0]), v);
+  hart.marke = neueMarke();
+  assert.equal(drueckeReinigen(hart), 'verhaertet');
+  const sperre = folgenDerBegegnung(vorher, kampfbericht(hart, [v.gegnerart]), {
+    begegnung: id, vorkommen: id, region: v.region, zeit: 2000,
+  });
+  assert.deepEqual(sperre.ereignisse, []);
+  assert.equal(sperre.stand.marke.ladung, vorher.marke.ladung);
+  pruefe('Die Runde: gesperrter Griff an der Jagdhütte gibt keinen Lohn', standVon(laden(sperre.stand)) === 'angenommen');
 }
 
 // ---------------------------------------------------------------- 7. Marke im Stand und Migration

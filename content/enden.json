@@ -341,5 +341,12 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "enden": {
+      "0": {"verschlossen": "Für eine Rückkehr fehlt der Rückhalt in den Siedlungen."},
+      "1": {"verschlossen": "Zu wenige Regenten sind noch an die alten Befehle gebunden."},
+      "2": {"verschlossen": "Die Mönche tragen die Heilung noch nicht in genug Gebieten mit."}
+    }
   }
 }

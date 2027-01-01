@@ -100,7 +100,7 @@ function baueAufrufer() {
     const beimRegenten = () => true;
     const sichereStillRef = useRef(null);
     const kampfLaeuftRef = useRef(false), weltKampfRef = useRef(null);
-    const setErstsatz = () => {}, setQuittung = () => {};
+    const setErstsatz = () => {}, setQuittung = () => {}, setBlicktHinein = () => {}, beginneEinblick = () => false;
     const ausstehendeUmweltniederlage = useRef(false), aufwachSperre = useRef(false);
     const ankunftOffen = false, ankunftFehler = false;
     ${['speichereStand', 'standMit', 'sichere', 'rastSchreibt', 'raste', 'waehleRegentenaktion', 'beendeRegent', 'oeffneOrt', 'holeAuftrag', 'bereinigeAufwachverlauf', 'geheHinueber'].map(n => deklaration(app!, n)).join('\n')}

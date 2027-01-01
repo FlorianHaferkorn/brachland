@@ -2,12 +2,15 @@
   "id": "nach-vorher-schmecken",
   "region": "oental",
   "geber": "dorf-magd",
-  "titel": "Nach vorher schmecken",
-  "text": "Am Südhang, hinter dem Wehr und dann bergauf, steht ein Hof mit einer Kammer, die keiner aufgemacht hat. Mein Großvater hat von dort gesät. Ich gehe den Uferweg nicht mehr. Sehen Sie nach, was in den Säcken ist, und sagen Sie mir das Jahr.",
+  "titel": "Brot wie früher",
+  "text": "Ich möchte wieder Brot backen, das so schmeckt wie früher. Am Südhang, hinter dem Wehr und dann bergauf, steht ein Hof mit einer Saatkammer. Mein Großvater hat von dort sein Korn geholt. Ich traue mich den Uferweg nicht mehr. Schauen Sie nach, was in den Säcken ist, und sagen Sie mir das Jahr.",
   "ziel": { "art": "finde", "fragment": "saatkammer" },
   "belohnung": {
     "kraeutersud": 1,
     "reinkultur": 1,
     "saatgut-rein": 1
+  },
+  "questsprache": {
+    "text": "Am Südhang hinter dem Wehr steht ein Hof mit einer Saatkammer. Mein Großvater hat von dort gesät. Ist da noch ein Sack aus den letzten Jahren dabei? Bringen Sie mir den kleinen Probenbeutel vom jüngsten Sack mit und lassen Sie die Plombe dran."
   }
 }

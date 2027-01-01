@@ -4,14 +4,28 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ladeSpielwelt } from '../tools/spielwelt.js';
-import { mitOeffnungen } from '../tools/laibungen.js';
+import { festGerechnet } from '../tools/festrechnen.js';
+import type { BufferGeometry } from 'three';
 import type { Dorfgruppe } from '../src/world/dorfteil.js';
 import type { Oeffnung } from '../src/world/hausaufnahme.js';
 import { Dorfheute } from '../src/data/schema.js';
 import dorf from '../content/dorfheute.json';
 
+const ORIGINAL = (['sin','cos','tan','atan','atan2','asin','acos','exp','log','pow','hypot','tanh','cbrt'] as const).map(n => [n,Math[n]] as const);
+
+/** Prüfsumme eines Hauses: Puffer, Öffnungen und Zubehör. */
+function hausSumme(geo: BufferGeometry, rest: unknown) {
+  const h=createHash('sha256');
+  for(const [name,a] of Object.entries(geo.attributes)) h.update(name).update(a.array);
+  if(geo.index) h.update(geo.index.array);
+  return h.update(JSON.stringify(rest)).digest('hex');
+}
+
+// D1759: `Math.sin` und Verwandte runden je Prozessor anders, terrain.ts vergrößert das im Zufallswert. Der ganze Bestand
+// samt Weltaufbau rechnet deshalb hier mit festen Funktionen. Module erst darin laden, einige rechnen schon beim Laden.
 async function bestand(an: boolean) {
-  const spiel = await ladeSpielwelt('oental','dorfheute='+Number(an));
+  const { mitOeffnungen } = await import('../tools/laibungen.js');
+  const spiel = await ladeSpielwelt('oental','dorfheute='+Number(an)+(an ? '' : '&reihendach=0'));
   const { DORFHEUTE_AN } = await import('../src/world/dorfheute.js');
   assert.equal(DORFHEUTE_AN, an);
   const {baueKollision}=await import('../src/spieler/kollision.js');
@@ -41,10 +55,13 @@ async function bestand(an: boolean) {
     HAUSSITZPROBE.liste=null;
     if (!geo) continue;
     if (!an || i===dorf.muster.haus) {
-      const h=createHash('sha256');
-      for(const [name,a] of Object.entries(geo.attributes)) h.update(name).update(a.array);
-      if(geo.index) h.update(geo.index.array);
-      const hash=h.update(JSON.stringify([oeffnungen,gruppen])).digest('hex');
+      const hash=hausSumme(geo,[oeffnungen,gruppen]);
+      if(i===dorf.muster.haus) {
+        const hoehen=geo.attributes.position.array, alt=hoehen[1];
+        hoehen[1]=alt+1e-4;
+        assert.notEqual(hausSumme(geo,[oeffnungen,gruppen]),hash,'Eine Ecke um 0,1 mm verschoben');
+        hoehen[1]=alt;
+      }
       if(an) assert.equal(hash,'330181554e8c1a875e77b5d013923c90dbe4010729a06cafc8c010021c9affa2','Halle im Hausnetz R16');
       bestandHash.update(i+hash);
     }
@@ -142,7 +159,7 @@ async function bestand(an: boolean) {
   }
   assert.deepEqual(formen,new Set(an ? ['blatt','quader','rohr','kugel','fass'] : []));
   if (an) assert.ok(putzhaeuser>1800);
-  if(!an) assert.equal(bestandHash.digest('hex'),'59bebccf4e12a6e63c7c9f963c6d73b7c6ef285f3dd2ae241bc9b9f25ef5b095','Hauspuffer, Öffnungen und Zubehör ohne Dorfmodus R16');
+  if(!an) assert.equal(bestandHash.digest('hex'),'a999fd00ce9527f2e6f6373423e8333d030fe6aece8744eb6a89501447220556','Hauspuffer, Öffnungen und Zubehör ohne Dorfmodus R16');
   if(an) {
     assert.ok(kalk>1800 && stark>0 && 4*(stark+anzahl[3])<=kalk,'Starke Schäden einschließlich Ruinen');
     console.log('Kalkhäuser, schwere Putzschäden, Ruinen',kalk,stark,anzahl[3]);
@@ -151,11 +168,14 @@ async function bestand(an: boolean) {
 }
 
 if (process.argv.includes('--vorher')) {
-  console.log(JSON.stringify(await bestand(false)));
+  console.log(JSON.stringify(await festGerechnet(() => bestand(false))));
 } else {
   const vorher: Awaited<ReturnType<typeof bestand>> = JSON.parse(execFileSync(process.execPath,
     ['--import','tsx',fileURLToPath(import.meta.url),'--vorher'],{ encoding:'utf8' }).trim().split('\n').at(-1)!);
-  const nachher = await bestand(true);
+  const nachher = await festGerechnet(() => bestand(true));
+  assert.ok(ORIGINAL.every(([n,f]) => Math[n]===f),'Ursprüngliche Funktionen wieder da');
+  await assert.rejects(festGerechnet(() => { assert.notEqual(Math.sin,ORIGINAL[0][1]); throw new Error('Absicht'); }),/Absicht/);
+  assert.ok(ORIGINAL.every(([n,f]) => Math[n]===f),'auch nach einem Fehler');
   console.log('Œntal, Hauptkörper nach Stufe 0 bis 3', vorher.anzahl, nachher.anzahl);
   console.log('Putzfarben vor Beleuchtung, Häuser', nachher.putzhaeuser);
   console.log('Regelfenster, Haustüren, davon niedrig',nachher.fenster,nachher.haustueren,nachher.niedrig);

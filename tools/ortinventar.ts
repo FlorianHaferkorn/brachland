@@ -1,6 +1,7 @@
 /** Ortsbezogene Quellen zusammenführen. Eine Ortsakte gilt ausschließlich für ihre Region und ID. */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+// Registerpfade mit Schrägstrich, auch unter Windows.
+import { join } from 'node:path/posix';
 import { z } from 'zod';
 import { Hofbauten, Ort, Region, Revierkarte, Strecke } from '../src/data/schema.js';
 import { Akte } from './ortlogik.js';

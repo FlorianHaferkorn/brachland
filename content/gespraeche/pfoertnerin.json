@@ -696,5 +696,39 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "nach-null-wer": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Das ist nicht meine Abteilung. Bei mir steht im Buch, wer rein und wer raus ist. Haben Sie den Werksleib im Kesselhaus schon gestellt? Ihr Besucherschein liegt bei mir, der gilt. Und bitte abmelden."
+              }
+            }
+          }
+        },
+        "antworten": {
+          "0": {"text": "„Ich melde mich, wenn ich wieder draußen bin.“"},
+          "1": {"text": "„Ich war schon beim Werksleib. Ich melde mich ab.“"}
+        }
+      },
+      "nach-ablehnen-da": {"antworten": {"1": {"text": "„Tragen Sie mich jetzt aus.“"}}},
+      "nach-ablehnen-genau": {"antworten": {"0": {"text": "„Ungefähr reicht. Tragen Sie mich aus.“"}}},
+      "nach-ablehnen-abgelehnt": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Beim Werksleib gewesen. Und wer meldet sich ab? Das muss ich dazuschreiben."}}}}
+      },
+      "nach-ablehnen-ich": {
+        "fassungen": {
+          "0": {
+            "zeilen": {"2": {"sagt": "Die Batterie ist vom Weidezaun. Da steht keine Kuh mehr. Den Verband hier nehmen Sie auch mit."}}
+          }
+        }
+      },
+      "nach-ablehnen-elfte": {
+        "fassungen": {"0": {"zeilen": {"1": {"sagt": "Dann trag ich Sie hier aus. Die Batterie und der Verband liegen unter Ihrer Nummer."}}}}
+      }
+    }
   }
 }

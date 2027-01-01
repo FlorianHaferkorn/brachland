@@ -3,8 +3,11 @@
   "region": "oental",
   "geber": "werk-schichtbuch",
   "titel": "Was im Stau liegt",
-  "text": "Dann liegt da also was drin. Ich hab die Zahlen von vorm Frühjahr und die von jetzt, und geregnet hat es dazwischen kaum. Holen Sie es heraus, oder machen Sie es meinetwegen kleiner. Danach müsste der Zulauf wieder laufen. Wenn nicht, dann hab ich mich verrechnet.",
+  "text": "Dann ist es der Flussvater. Er steckt mitten im Wehr und lässt das Wasser nicht durch, und die Tiere im Tal macht er auch krank. Gehen Sie vom Werkstor nach Nordwesten zum Wehr und machen Sie ein Ende. Dann läuft der Fluss wieder. Das hab ich ausgerechnet.",
   "ziel": { "art": "regent", "regent": "flussvater" },
   "belohnung": { "herzfunke": 1, "reinkultur": 2, "quellwasser": 3 },
-  "vorher": "das-stehende-wasser"
+  "vorher": "das-stehende-wasser",
+  "questsprache": {
+    "text": "Das Holz im Gitter passt zu meinen Pegelzahlen. Gehen Sie vom Werkstor nach Nordwesten zum Wehr. Wenn Sie den Flussvater dort stellen oder mit den drei Proben reinigen, müsste der Zulauf wieder richtig laufen. Waren Sie schon bei ihm? Dann sagen Sie’s mir gleich."
+  }
 }

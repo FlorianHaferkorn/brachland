@@ -29,14 +29,14 @@ import { neueLuft, meldeLuft, kimodoAbdruck, luftBild, luftClip } from '../src/f
 import { neueLandung, meldeLandung, landeClip, landungLaeuft } from '../src/figur/landung.js';
 import { Kimodostand } from '../src/spieler/kimodostand.js';
 import { Kimodosprung } from '../src/spieler/kimodosprung.js';
-import { Kimodowaffe, Kimodowechsel, kimodoDauer } from '../src/spieler/kimodowaffe.js';
+import { Kimodowaffe, Kimodowechsel, axtblende, kimodoDauer } from '../src/spieler/kimodowaffe.js';
 import { Ausweichaufnahme, schrittgier } from '../src/spieler/kimodoausweichen.js';
 import { kimodorolle, rollwechsel, rollhang, rollauslauf, rollantritt } from '../src/spieler/kimodorolle.js';
 import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
 import { RIG_MENSCH, nachfahren } from '../src/figur/ebenen.js';
 import { PosenTraegheit, Koerperfein, sammleKnochen, elternkarte, teileClip, messeGang } from '../src/figur/laufzeit.js';
 import { gangStufen, neueSchrittrichtung, schrittRichtung } from '../src/figur/fortbewegung.js';
-import { hiebClipzeit, uebergangsDauer, type Bewegungsart } from '../src/figur/kette.js';
+import { hiebClipzeit, schlagebene, schreitet, standfuesse, uebergangsDauer, type Bewegungsart } from '../src/figur/kette.js';
 import { leseClipmarken } from '../src/figur/clipmarken.js';
 import { FIGUR, GRAD } from '../src/figur/werte.js';
 import { Handschwung, neueSchrittwahl } from '../src/figur/nachschwung.js';
@@ -95,10 +95,10 @@ function spielbild() {
 
 const gemeinsam = {
   THREE, HELD_KNOCHEN, FIGUR, ...aufnahmewahl('?kimodo=1'), VIDEOCLIPS, DECKUNGSCLIP, STANDCLIP,
-  Kimodosprung, Kimodowaffe, Kimodowechsel, kimodoDauer, Ausweichaufnahme, schrittgier,
+  Kimodosprung, Kimodowaffe, Kimodowechsel, axtblende, kimodoDauer, Ausweichaufnahme, schrittgier,
   kimodorolle, rollwechsel, rollhang, rollauslauf, rollantritt, baueSohlenkontakt,
   RIG_MENSCH, nachfahren, PosenTraegheit, Koerperfein, sammleKnochen, elternkarte, teileClip, messeGang,
-  ersterZyklus, gangStufen, neueSchrittrichtung, schrittRichtung, neueSchrittwahl, hiebClipzeit,
+  ersterZyklus, gangStufen, neueSchrittrichtung, schrittRichtung, neueSchrittwahl, hiebClipzeit, schlagebene, schreitet, standfuesse,
   uebergangsDauer, CLIPMARKEN:leseClipmarken(marken), neueWende, standVersatz, wendeSchritt,
   luftBild, luftClip, landeClip, landungLaeuft, GEHEN, RENNEN, KOMBO_AB, gleiteAmStiel, GREIFT,
   neueSchwimmhaltung, schwimmhaltung, richteSchwimmhaltung, performance,
@@ -166,9 +166,13 @@ function armprobe(scene:THREE.Object3D,vorlauf:boolean) {
 }
 
 type Meldung=(merkmal:string,wert:number,grenze:number)=>void;
-function pruefeArme(p:ReturnType<typeof armprobe>,melde:Meldung) {
+// Einzige Ausnahme von der Brustmitte. Beim Durchziehen des beidhändigen Schwungs geht der
+// Ellbogen in der Aufnahme selbst hinüber: CMU 124_07, Quellbilder 366 bis 406 bei 120 Hz.
+export const UEBER_MITTE={clip:'Auf_Axt_Schwer',seite:'r',cm:3,quelle:'CMU 124_07',bilder:[366,406]} as const;
+export function pruefeArme(p:Pick<ReturnType<typeof armprobe>,'luft'|'ausholen'> & Record<'l'|'r',{seite:number;hub:number}>,melde:Meldung,clip='',phase='') {
   for(const s of ['l','r'] as const) {
-    melde('über Mitte '+s+' cm',-100*p[s].seite,0);
+    const nach=clip===UEBER_MITTE.clip && s===UEBER_MITTE.seite && (phase==='aktiv'||phase==='erholung');
+    melde('über Mitte '+s+' cm',-100*p[s].seite,nach?UEBER_MITTE.cm:0);
     if(!p.ausholen) melde('Höhe '+s+' cm',100*p[s].hub,10);
   }
   melde('Schnitt cm',9-100*p.luft,0);
@@ -177,25 +181,6 @@ function pruefeArme(p:ReturnType<typeof armprobe>,melde:Meldung) {
 // ellbogen.py zieht die mitbewegte Schultermitte von beiden Orten ab.
 // Die Schwenkebene ohne Eigendrehung zur nächsten Armachse mitnehmen.
 // Das Scharnier bleibt auch bei gestrecktem Arm definiert.
-// Grenze für den schweren Holzschlag. CMU 79_01 kehrt selbst öfter um
-// als zweimal, gezählt mit demselben Zähler an der unveränderten Aufnahme.
-const wechselGrenze={l:2,r:2};
-function zaehleAufnahme(rig:THREE.Object3D,clips:THREE.AnimationClip[]) {
-  const clip=clips.find(c=>c.name==='Auf_Axt_Schwer')!;
-  const mixer=new THREE.AnimationMixer(rig),folge=armfolge();
-  const a=mixer.clipAction(clip); a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.play();
-  const gezaehlt={l:0,r:0};
-  for(let i=0;i<=Math.round(clip.duration/dt);i++) {
-    mixer.setTime(Math.min(clip.duration,i*dt)); rig.updateMatrixWorld(true);
-    folge(armprobe(rig,false),rig,i?'aktiv':'vorlauf',undefined,false,(merkmal,wert)=>{
-      if(merkmal==='Richtungswechsel l') gezaehlt.l=wert;
-      if(merkmal==='Richtungswechsel r') gezaehlt.r=wert;
-    });
-  }
-  mixer.stopAllAction();
-  for(const s of ['l','r'] as const) wechselGrenze[s]=Math.max(2,gezaehlt[s]);
-  console.log('Richtungswechsel in der Aufnahme Auf_Axt_Schwer',gezaehlt);
-}
 function armfolge() {
   const seiten=(['l','r'] as const).map(s=>({
     s,elle:new THREE.Vector3(),hand:new THREE.Vector3(),achse:new THREE.Vector3(),
@@ -230,7 +215,7 @@ function armfolge() {
           if(t.sinn) t.wechsel++;
           t.min=t.max=w; t.sinn=sinn;
         }
-        melde('Richtungswechsel '+t.s,t.wechsel,clip==='Auf_Axt_Schwer'?wechselGrenze[t.s]:2);
+        melde('Richtungswechsel '+t.s,t.wechsel,2);
       }
       t.achse.copy(achse); t.normal.copy(normal);
     }
@@ -362,7 +347,6 @@ export async function anatomielauf(bild:Bild, vorher=false, tragen=false, aufnah
   const heldClips = [...kimodoBank(bestand, await lade('held-clips-kimodo') as unknown as Datei,
     await lade('held-clips-antritt') as unknown as Datei,(await lade('held-clips-sprung')).animations),
     ...(await lade('held-clips-schritt')).animations];
-  zaehleAufnahme(scene.clone(),heldClips);
   if(!vorher && process.argv.includes('--clip')) pruefeClips(scene.clone(),heldClips);
   // b1e24f6d: beim Antritt und im Lauf waren die Fingerkanäle des
   // Sprints aktiv, beim Auf_*-Rückfall die unbearbeiteten Aufnahmespuren.
@@ -536,7 +520,7 @@ export async function anatomielauf(bild:Bild, vorher=false, tragen=false, aufnah
       ...(waffe==='axt'||waffe==='klinge'?[{name:'kz_lauf',bilder:216,ziehenAb:6,laufAb:24,lauf:216,tempo:GEHEN}]:[]),
       // la2.png Zeilen 1 und 3, 2 bzw. 3, J und I bei 3,2 s.
       ...(waffe==='axt'||waffe==='speer'?[{name:'kz_lang',bilder:300,ziehenAb:18,leichtAb:90,schwerAb:192}]:[])];
-    const vergleich=[...probe.slice(2,4),...(waffe==='axt'?[probe[probe.length-1]]:[]),...freiPlaene.filter(p=>p.sektor!==undefined || p.name==='sprung')];
+    const vergleich=[...probe.slice(2,4),...(waffe==='axt'?[probe[probe.length-1],kampfPlaene[1]]:[]),...freiPlaene.filter(p=>p.sektor!==undefined || p.name==='sprung')];
     for (const plan of aufnahme ? vergleich : tragen ? probe : waffe==='ohne' ? [...freiPlaene,schraegerSprung] : [...freiPlaene,...kampfPlaene]) {
       const schraeg = plan===schraegerSprung;
       const kurs = schraeg ? Math.PI/3 : 0;
@@ -669,7 +653,7 @@ export async function anatomielauf(bild:Bild, vorher=false, tragen=false, aufnah
             letzteElle=elle;
             if(vergleich) tiefen.push(-arm.dot(hoch));
           }
-          pruefeArme(pose,melde);
+          pruefeArme(pose,melde,art==='hieb'?clip:'',s.phase);
           if(mitArmen)
             folge(pose,scene,s.phase,roh.griff!,roh.stielgriff,melde,clip);
           // Foto 6 am Durchzug, zusätzlich zur allgemeinen Höhengrenze.
