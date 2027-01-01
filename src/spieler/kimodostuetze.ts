@@ -33,39 +33,58 @@ export function stuetzbahnen(lauf:AnimationClip,sprint:AnimationClip,rig:Object3
   const anzahl=3*n, m=Array.from({length:anzahl},()=>new Float64Array(anzahl));
   const b=new Float64Array(anzahl);
   const tief=Math.min(...lauf.tracks.find(t=>t.name==='pelvis.position')!.values.filter((_,i)=>i%3===2));
-  const knie=lauf.userData.sprintknie as (seite:number,t:number)=>number;
+  const spurKnie=lauf.userData.knieQuelle as (zeit:number,seite:number)=>ArrayLike<number>;
+  // Auf_Lauf09 hat zwei unterschiedliche Doppelschritte. Die Spieluhr
+  // überträgt den ganzen Zyklus, die Stützuhr dagegen den Weg des fest
+  // stehenden Ballens ab Stützmitte auf den Lauf bei 4,2 m/s.
+  const beugung=(zeit:number,seite:number)=>{
+    const q=spurKnie((zeit+lauf.duration)%lauf.duration,seite);
+    return Math.acos(Math.max(-1,1-2*(q[0]**2+q[2]**2)/(q[0]**2+q[1]**2+q[2]**2+q[3]**2)));
+  };
+  const knieBei=(seite:number,zeit:number,mitte:number,weg:number)=>
+    (beugung(zeit,seite)+beugung(mitte+weg/GEHEN,seite))/2;
+  lauf.userData.sprintknie=knieBei;
   const periode=Number(lauf.userData.sprintdauer);
   const takt=periode*(w.tempo/bezug)**(1-w.weganteil);
   function bahn(clip:AnimationClip,j:number,tempo:number) {
-    const s=j?'r':'l', schnell=tempo>bezug;
-    const dauer=schnell?120/w.taktMax:tempo===bezug?takt:lauf.duration/2;
-    const stand=tempo===GEHEN?FIGUR.kimodo.lauf.stand:w.stuetze*w.tempo/bezug*(schnell?w.schneller.stand:1);
+    const dauer=tempo===bezug?takt:lauf.duration/2;
+    const stand=tempo===GEHEN?FIGUR.kimodo.lauf.stand:w.stuetze*w.tempo/bezug;
     const spur=new Map(clip.tracks.map(t=>[t.name,t.InterpolantFactoryMethodLinear(new Float32Array(t.getValueSize()))]));
-    const mass=(k:string)=>rig.getObjectByName(k+'_'+s)!.position;
+    const mass=(k:string,seite=j)=>rig.getObjectByName(k+(seite?'_r':'_l'))!.position;
     const a=mass('calf').length(),u=mass('foot').length(),l=mass('ball').length();
-    const griff=schnell?w.schneller.vor:w.vor;
+    const griff=w.vor;
     const winkel=new Float64Array(anzahl);
+    // Becken und die drei Beinwinkel einer Seite, i Schlüssel nach ihrer Stützmitte.
+    const lies=(i:number,j:number)=>{
+      const zeit=(i/n+FIGUR.kimodo.lauf.mitteKim/24+j/2)*clip.duration/2%clip.duration, s=j?'_r':'_l';
+      const q=(name:string)=>new Quaternion().fromArray(spur.get(name+'.quaternion')!.evaluate(zeit)).normalize();
+      const d=q('pelvis'),h=mass('thigh',j).clone().setX((j?-1:1)*MASSE.w.hueften/2).applyQuaternion(d);
+      const oben=mass('calf',j).clone().applyQuaternion(d.multiply(q('thigh'+s)));
+      const unten=mass('foot',j).clone().applyQuaternion(d.multiply(q('calf'+s)));
+      const fuss=mass('ball',j).clone().applyQuaternion(d.multiply(q('foot'+s)));
+      return {h,grad:[Math.atan2(-oben.y,-oben.z),oben.angleTo(unten),PI-unten.angleTo(fuss)]};
+    };
     const bilder=Array.from({length:n},(_,i)=>{
       const phase=i/n-Math.round(i/n), t=phase*dauer;
       const zeit=(i/n+FIGUR.kimodo.lauf.mitteKim/24+j/2)*clip.duration/2;
-      const q=(name:string)=>new Quaternion().fromArray(spur.get(name+'.quaternion')!.evaluate(zeit%clip.duration)).normalize();
       const p=new Vector3().fromArray(spur.get('pelvis.position')!.evaluate(zeit%clip.duration));
-      const d=q('pelvis'),h=mass('thigh').clone().setX((j?-1:1)*MASSE.w.hueften/2).applyQuaternion(d);
-      // Über dem Spieltempo nimmt die seitliche Kippung ab. Höhe
-      // bis auf die Sohlenreserve auf die gestrecktere Stütze heben.
-      if(schnell) h.z=h.z*(1-w.schneller.kippen)+w.schneller.hoehe-.0055;
-      const oben=mass('calf').clone().applyQuaternion(d.multiply(q('thigh_'+s)));
-      const unten=mass('foot').clone().applyQuaternion(d.multiply(q('calf_'+s)));
-      const fuss=mass('ball').clone().applyQuaternion(d.multiply(q('foot_'+s)));
-      const vor=Math.atan2(-oben.y,-oben.z);
-      winkel[3*i]=schnell?Math.asin(Math.min(1,Math.sin(vor)*tempo*dauer/(bezug*takt))):vor;
-      winkel[3*i+1]=oben.angleTo(unten);
-      winkel[3*i+2]=PI-unten.angleTo(fuss);
-      const hub=federhub(Math.abs(phase-Math.round(2*phase)/2)*dauer,dauer/2,stand,tempo===GEHEN?0:schnell?w.schneller.impuls:1);
+      const {h,grad}=lies(i,j),gegen=lies(i,1-j).grad;
+      // Person 09 hebt das linke Knie höher als das rechte. Wie an den Armen
+      // die Gegenseite derselben Aufnahme in gleicher Phase einmischen.
+      const [vor,knie,fuss]=grad.map((x,k)=>x+(gegen[k]-x)*w.beine.gegenseite);
+      if(tempo===bezug) h.z+=w.hoch;
+      winkel[3*i]=vor;
+      winkel[3*i+1]=knie;
+      winkel[3*i+2]=fuss;
+      const hub=federhub(Math.abs(phase-Math.round(2*phase)/2)*dauer,dauer/2,stand,tempo===GEHEN?0:1);
       const frei=Math.abs(t)-stand/2;
-      const quelle=knie(j,w.mitte+j*periode/2+(w.kontaktBilder[j]-1)*t/(120*stand));
+      // Für die gemeinsame Schuhbahn beide Doppelschritte mitteln.
+      // Im Spiel wird das Knie des gerade belasteten Schrittes gelesen.
+      const mitte=(FIGUR.kimodo.lauf.mitteKim/24+j/2)*lauf.duration/2;
+      const weg=t*tempo;
+      const quelle=(knieBei(j,zeit,mitte,weg)+knieBei(j,zeit+lauf.duration/2,mitte+lauf.duration/2,weg))/2;
       return {t,frei,vor:griff-tempo*t+h.y+p.y,hoch:tief+h.z+hub+FIGUR.gang.sohle.ballenHoch+(t<0?.003:-.002),
-        knie:Math.acos(quelle)};
+        knie:quelle};
     });
     // Gedämpftes Gauss-Newton-Verfahren. Die Gewichte skalieren
     // Residuen in m und rad, sie geben keine Posen vor. Priorität
@@ -85,27 +104,14 @@ export function stuetzbahnen(lauf:AnimationClip,sprint:AnimationClip,rig:Object3
       }
       for(let i=0;i<anzahl;i++) {
         const j=(i+anzahl-3)%anzahl,k=(i+3)%anzahl,l=(i+6)%anzahl;
-        ziel(winkel[l]-3*winkel[k]+3*winkel[i]-winkel[j],schnell?2500:19000,[j,i,k,l],[-1,3,-3,1]);
-        ziel(winkel[i]-roh[i],i%3===0?(schnell?13:tempo===GEHEN?2:4):1,[i],[1]);
-        ziel(winkel[j]+winkel[k]-2*winkel[i],schnell?1000:4200,[j,i,k],[1,-2,1]);
+        ziel(winkel[l]-3*winkel[k]+3*winkel[i]-winkel[j],w.beine.ruck*(i%3===2?w.beine.knoechel:1),[j,i,k,l],[-1,3,-3,1]);
+        ziel(winkel[i]-roh[i],i%3===0?w.beine.schenkel:i%3===1?w.beine.knie:1,[i],[1]);
+        ziel(winkel[j]+winkel[k]-2*winkel[i],w.beine.beschleunigung*(i%3===2?w.beine.knoechel:1),[j,i,k],[1,-2,1]);
       }
       for(const [i,p] of bilder.entries()) {
         const k=3*i,index=[k,k+1,k+2];
         const o=winkel[k],v=o-winkel[k+1],f=winkel[k+2]-PI/2-v;
         const x=a*sin(o)+u*sin(v)+l*cos(f), y=a*cos(o)+u*cos(v)+l*sin(f);
-        if(schnell) {
-          const index:number[]=[],dx:number[]=[],dy:number[]=[];
-          let ax=0,ay=0;
-          for(const d of [-1,0,1]) {
-            const j=3*((i+d+n)%n), q=winkel[j], r=q-winkel[j+1];
-            const x=a*sin(q)+u*sin(r), y=a*cos(q)+u*cos(r);
-            const c=d?1:-2;
-            ax+=c*x;ay+=c*y;
-            index.push(j,j+1);dx.push(c*y,-c*u*cos(r));dy.push(-c*x,c*u*sin(r));
-          }
-          ziel(ax,5000,index,dx); ziel(ay,5000,index,dy);
-          if(winkel[k+2]>150*GRAD)ziel(winkel[k+2]-150*GRAD,1000,[k+2],[1]);
-        }
         const boden=p.frei<=dauer/n*.4;
         const flug=Math.min(Math.max(0,p.frei), (dauer/2-stand)/2);
         const luft=boden?0:Math.min(1,flug/.02)*FIGUR.kimodo.antritt.hubTempo*flug;
@@ -114,23 +120,21 @@ export function stuetzbahnen(lauf:AnimationClip,sprint:AnimationClip,rig:Object3
         if(boden || y>p.hoch-luft)
           ziel(y-p.hoch+luft,boden?120000:1600,index,[-x,x-a*sin(o),l*cos(f)]);
         if(winkel[k+1]<.5) ziel(winkel[k+1]-.5,1000,[k+1],[1]);
-        if(!schnell && p.frei>.03 && Math.abs(p.t)<.18) {
+        if(p.frei>.03 && Math.abs(p.t)<.18) {
           ziel(winkel[k+1]-roh[k+1],2,[k+1],[1]);
           ziel(winkel[k+2]-roh[k+2],2,[k+2],[1]);
         }
         if(p.frei<.04 && f<22*GRAD)ziel(f-22*GRAD,5000,index,[-1,1,1]);
-        if(schnell && p.frei<.04 && f>PI/2)ziel(f-PI/2,1200,index,[-1,1,1]);
         if(p.frei>0 && p.frei<.02) {
-          ziel(x-p.vor,schnell?80:180,index,[y,a*cos(o)-y,-l*sin(f)]);
+          ziel(x-p.vor,180,index,[y,a*cos(o)-y,-l*sin(f)]);
           ziel(y-p.hoch+flug,8000,index,[-x,x-a*sin(o),l*cos(f)]);
         }
         if(!boden && Math.abs(p.t)>.1)
-          ziel(o-roh[k],schnell?13:tempo===GEHEN?2:4,[k],[1]);
+          ziel(o-roh[k],tempo===GEHEN?2:4,[k],[1]);
         if(boden) {
           ziel(x-p.vor,120000,index,[y,a*cos(o)-y,-l*sin(f)]);
           if(tempo===bezug)ziel(winkel[k+1]-p.knie,3500,[k+1],[1]);
           if(tempo===GEHEN)ziel(winkel[k+1]-p.knie-.08,1000,[k+1],[1]);
-          if(schnell)ziel(winkel[k+1]-p.knie*(bezug/tempo)**2,10500,[k+1],[1]);
 
           if(p.t<0 && f>w.aufsatzGrad*GRAD)ziel(f-w.aufsatzGrad*GRAD,1000,index,[-1,1,1]);
         }
@@ -145,5 +149,5 @@ export function stuetzbahnen(lauf:AnimationClip,sprint:AnimationClip,rig:Object3
         p.hoch-a*cos(o)-u*cos(v)-l*sin(f),f,winkel[k+1]];
     });
   }
-  return [GEHEN,bezug,BEWEGUNG.laufen.rennen.standard].map(v=>[0,1].map(j=>bahn(v===GEHEN?lauf:sprint,j,v)));
+  return [GEHEN,bezug].map(v=>[0,1].map(j=>bahn(v===GEHEN?lauf:sprint,j,v)));
 }

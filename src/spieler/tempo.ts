@@ -43,6 +43,8 @@ export function renntempoAusAdresse(suche: string, laufen = BEWEGUNG.laufen): nu
   const parameter = new URLSearchParams(suche);
   const vorgabe = parameter.get('kimodo') === '1' ? laufen.rennen.kimodo : laufen.rennen.standard;
   const wert = Number(parameter.get('renntempo')?.replace(',', '.'));
+  // D1842. Mit Kimodo gibt es nur das eine Renntempo, für ein anderes fehlt die Bewegung.
+  if (vorgabe === laufen.rennen.kimodo) return vorgabe;
   return laufen.rennenProbe.find(r => Math.abs(r - wert) < 1e-6) ?? vorgabe;
 }
 

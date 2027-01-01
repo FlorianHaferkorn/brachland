@@ -7331,6 +7331,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
             : LEBENDIG && !k && art === 'stand' && L.art === 'gang' ? { knochen: ARMKNOCHEN, dauer: FIGUR.nachschwung.arme.auspendeln } : undefined);
         if (KIMODO && !probe && L.schluessel.startsWith('Kim_Antritt'))
           L.traegheit.ausAntritt(art === 'luft' && luft?.current.absprung ? L.eingabe.tempo : undefined);
+        if (KIMODO && L.schluessel === 'Kim_Lauf' && schluessel.startsWith('Kim_Auslauf')) L.traegheit.insAuslauf();
         for (const a of L.aktiv) if (!sollA.includes(a)) { a.stop(); L.aktiv.delete(a); }
         for (const a of sollA) {
           if (L.aktiv.has(a) && !(neu && a === ziel) && !(obenNeu && a === oben)) continue;

@@ -2,7 +2,9 @@
  * geht, löst die Korrektur aus. Die Jacke ist am Saum offen, deshalb
  * weder Volumen aus einem Radius noch ein Test auf Sichtbarkeit. */
 import { BufferAttribute, MathUtils, Box3, Matrix4, Quaternion, Ray, SkinnedMesh, Vector3, type Object3D } from 'three';
+import A from '../../content/anatomie.json';
 import { FIGUR, GRAD } from '../figur/werte.js';
+import { federSchritt, neueFeder } from '../figur/feder.js';
 import { druckformen } from './kleiderfall.js';
 
 type Seite='l'|'r';
@@ -137,15 +139,23 @@ const ursprung=new Quaternion(),basis=new Quaternion(),drehung=new Quaternion(),
 const blattAlt=new Quaternion(),brustlage=new Quaternion(),bewegung=new Quaternion(),versatz=new Vector3(),schluessel=new Vector3();
 const ziel=new Vector3(),lokal=new Quaternion(),bogen=new Quaternion(),drall=new Quaternion();
 const einschraenken=(x:number)=>Math.asin(Math.max(-1,Math.min(1,x)));
+export const neueLuft=()=>({ziel:0,feder:neueFeder(),ruhe:0});
+/** Außenwinkel in Grad. Den größten Bedarf über die Doppelschritte
+ * halten, danach lösen. Kritisch gedämpfte Feder, exakt integriert. */
+export function schwebe(z:ReturnType<typeof neueLuft>,dt:number,grund:number,bedarf:number,gang=true) {
+  const w=FIGUR.kimodo.jacke.luft;
+  z.ruhe=bedarf>=z.ziel?0:z.ruhe+dt;
+  if(z.ruhe>w.halten) z.ziel=Math.max(grund,z.ziel-w.loesen*dt);
+  z.ziel=gang?Math.min(w.max,Math.max(grund,z.ziel,bedarf)):0;
+  return federSchritt(z.feder,z.ziel,2*Math.LN2/w.feder,dt);
+}
+
 export class Kimodojacke {
   private stoff!:Teil;
   private arme!:Record<Seite,Teil>;
   private readonly brust:Object3D;
   private bild=0;
-  seitenweg=0;
-
-  sprint=false;
-  bewegung:'gang'|'tritt'|'rolle'|undefined;
+  bewegung:'tritt'|'rolle'|undefined;
   constructor(private readonly figur:Object3D,private readonly mitDruck=false) {
     this.brust=figur.getObjectByName('spine_03')!;
   }
@@ -246,10 +256,44 @@ export class Kimodojacke {
     return schnitt(this.arme[s],this.stoff,stand);
   }
 
+  private readonly luft={l:neueLuft(),r:neueLuft()};
+  /** Der Stoff gibt vor dem Arm nach. Nur einen Kontakt prüfen,
+   * der ganze Arm folgt der Feder, ohne Zwischenposen zu probieren. */
+  schwebe(s:Seite,dt:number,grund:number,gang:boolean) {
+    const z=this.luft[s], w=FIGUR.kimodo.jacke;
+    if(!gang && z.feder.x<.02 && z.ziel===0) return;
+    const arm=this.brust.getObjectByName('upperarm_'+s)!;
+    arm.parent!.getWorldQuaternion(basis);
+    // Quer wie im BVH-Vergleich aus der Hüfte. Ein gleichbleibender
+    // Außenwinkel lässt damit auch bei gehobenem Arm den vollen
+    // Ausschlag in der Sagittalebene stehen.
+    const becken=this.figur.getObjectByName('pelvis')!;
+    quer.set(-1,0,0).applyQuaternion(becken.getWorldQuaternion(drehung)).setY(0).normalize()
+      .applyQuaternion(basis.invert());
+    quer.crossVectors(elle.set(0,1,0).applyQuaternion(arm.quaternion),quer).normalize();
+    ursprung.copy(arm.quaternion);
+    // Wie bei der Hand zwei Eindringtoleranzen für die Übertragung
+    // von der Schulter aufs Netz frei lassen.
+    const reserve=Math.atan2(2*A.waffenarm.eindringen,arm.getObjectByName('lowerarm_'+s)!.position.length())/GRAD;
+    const setze=(grad:number)=>{
+      drehung.setFromAxisAngle(quer,(s==='l'?-1:1)*grad*(1-reserve/w.medianGrad)*GRAD);
+      arm.quaternion.copy(ursprung).premultiply(drehung);
+    };
+    setze(z.feder.x);
+    let bedarf=0;
+    if(gang && this.schneidet(s)) {
+      for(const {gewichte,anfang} of this.druck) gewichte[anfang+(s==='l'?0:1)]=1;
+      stand=++this.bild;
+      // Innerhalb des mittleren Korrekturfensters bleiben. Beim
+      // Antritt keine einzelne enge Pose als Dauerhaltung übernehmen.
+      if(schnitt(this.arme[s],this.stoff,stand)) bedarf=w.medianGrad;
+    }
+    setze(schwebe(z,dt,gang?Math.min(grund,w.medianGrad):0,bedarf,gang));
+  }
+
   /** Drehungen von Schlüsselbein und Arm erhalten die Segmentlängen, die Beugung,
    * den Handwinkel und den fest an der Hand sitzenden Griff. */
   frei(s:Seite) {
-    const sprint=this.sprint;
     if(!this.schneidet(s)) return true;
     if(this.druck.length) {
       const druck=(w:number)=>{
@@ -268,7 +312,7 @@ export class Kimodojacke {
       }
     }
     const {drehGrad,medianGrad}=FIGUR.kimodo.jacke;
-    const seitlich=FIGUR.kimodo.jacke.seitlich-this.seitenweg;
+    const seitlich=FIGUR.kimodo.jacke.seitlich;
     const arm=this.brust.getObjectByName('upperarm_'+s)!;
     const blatt=arm.parent!;
     blattAlt.copy(blatt.quaternion);
@@ -365,36 +409,6 @@ export class Kimodojacke {
         for(const hub of [0,winkel,-winkel,2*winkel,-2*winkel])
           if(frei(klein,2*klein,seitlich,griff,hub)||frei(0,2*klein,seitlich,griff,hub)||
             frei(-klein,2*klein,seitlich,griff,hub)||frei(2*klein,2*klein,seitlich,griff,hub)) return true;
-    }
-    if(this.bewegung==='gang') {
-      // Bei der engen Armführung von 104_53 zuerst mit weniger
-      // seitlicher Korrektur des Ellbogens am Stoff vorbeiführen.
-      if(sprint && this.seitenweg>0 && ab>0) {
-        for(const seit of [0,-klein/3,-klein/2])
-          if(frei(klein,seit,seitlich,0)||frei(2*klein,seit,seitlich,0)) return true;
-      }
-      if(this.seitenweg>0 && ab>0) {
-        for(const hub of [0,winkel,-winkel,2*winkel,-2*winkel]) {
-          if(frei(klein,-klein,seitlich,0,hub)||frei(2*klein,-klein,seitlich,0,hub)||
-            frei(klein,-klein,seitlich,2*klein/3,hub)||frei(2*klein,-klein,seitlich,2*klein/3,hub)||
-            frei(klein,-klein,seitlich,klein,hub)||frei(2*klein,-klein,seitlich,klein,hub)||
-            frei(klein,-2*klein/3,seitlich,klein,hub)||frei(2*klein,-2*klein/3,seitlich,klein,hub)||
-            frei(klein,-klein/2,seitlich,0,hub)||frei(0,-klein/2,seitlich,0,hub)||
-            frei(klein,-klein/2,seitlich,klein,hub)||frei(2*klein,-klein/2,seitlich,0,hub)||frei(2*klein,-klein/2,seitlich,klein,hub)||
-            frei(klein,-klein/3,seitlich,klein,hub)||frei(2*klein,-klein/3,seitlich,klein,hub)||
-            frei(0,-klein/2,seitlich,winkel,hub)||frei(klein,-klein/2,seitlich,winkel,hub)) return true;
-        }
-      }
-      if(ab>0 && (frei(klein,0,0,0)||frei(0,0,seitlich,0)||frei(klein,0,seitlich,0)||
-        frei(2*klein,0,seitlich,0)||frei(-klein,0,seitlich,0)||frei(0,0,seitlich,0,winkel)||
-        frei(0,0,seitlich,0,-winkel)||frei(0,0,seitlich,klein))) return true;
-      if(ab>0) for(const hub of [0,winkel,-winkel,2*winkel,-2*winkel]) {
-        if(frei(klein,-klein,seitlich,0,hub)||frei(0,-klein,seitlich,0,hub)||
-          frei(klein,-klein,seitlich,klein,hub)) return true;
-      }
-      if(frei(klein,0,0,0)||frei(0,0,seitlich,0)||frei(0,klein,seitlich,0)||
-         frei(klein,klein,seitlich,0)||frei(klein,klein,seitlich,0,winkel)||frei(klein,klein,seitlich,0,-winkel)||
-         frei(2*klein,klein,seitlich,0)||frei(2*klein,klein,seitlich,0,winkel)||frei(2*klein,klein,seitlich,0,-winkel)) return true;
     }
     // Zunächst innerhalb der kleineren Stufe der Aufnahmetreue
     // lösen. Erst bei Restkontakt weiter abspreizen und den Vorschub

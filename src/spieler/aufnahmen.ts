@@ -46,7 +46,7 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
   const kim = mitWegtabelle(datei);
   for (const c of kim) c.userData.ruhe = ruhemarken(c,datei.scene);
   const trab = kim.find(c => c.name === 'Kim_Lauf')!;
-  const lauf = kimodolauf(bestand.find(c => c.name === 'Auf_Lauf')!, trab, datei.scene);
+  const lauf = kimodolauf(spruenge.find(c => c.name === 'Auf_Lauf09')!, trab, datei.scene);
   lauf.userData.ruhe = ruhemarken(lauf,datei.scene);
   const rechts = mitWegtabelle(start)[0].clone();
   rechts.name='Kim_AntrittR';
@@ -64,7 +64,7 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
     return spur;
   }));
   antritt.userData=rechts.userData;
-  // Alle Spuren gemeinsam ab dem dritten Aufsatz an Auf_Lauf
+  // Alle Spuren gemeinsam ab dem dritten Aufsatz an Auf_Lauf09
   // anschließen. Dieselbe Phasenachse wie in Kimodoschritt.
   const spuren = new Map(lauf.tracks.map(t=>[t.name,t.InterpolantFactoryMethodLinear(new Float32Array(t.getValueSize()))]));
   for (const [j,clip] of [antritt,rechts].entries()) {
@@ -95,12 +95,6 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
   const quelle=spruenge.find(c=>c.name==='Auf_Sprint')!;
   const sprint=kimodosprint(lauf,quelle,datei.scene);
   lauf.userData.sprintdauer=quelle.duration;
-  const knie=['l','r'].map(s=>quelle.tracks.find(t=>t.name==='calf_'+s+'.quaternion')!
-    .InterpolantFactoryMethodLinear(new Float32Array(4)));
-  lauf.userData.sprintknie=(seite:number,t:number)=>{
-    const q=knie[seite].evaluate((t+quelle.duration)%quelle.duration);
-    return 1-2*(q[0]**2+q[2]**2);
-  };
   lauf.userData.stuetzbahnen=stuetzbahnen(lauf,sprint,datei.scene);
   const neu=[...wechsel,antritt,rechts,lauf,sprint].map(c=>gelenkclip(c,datei.scene));
   // Diese Spuren liegen während der Ein- und Ausblendung unter dem CMU-Sprung.

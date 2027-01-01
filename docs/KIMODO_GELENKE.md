@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-31
+last-reviewed: 2027-01-01
 shelf-life-days: 90
 ---
 # Kimodo · Gelenke und Querschnitte, Runden 12, 21 und 23 bis 32
@@ -670,6 +670,8 @@ Beim bildgleichen Vergleich der linken Hand mit dem jeweiligen Aufnahmeclip am R
 
 Die 60-Hz-Probe im Spielablauf misst bei den 32 Starts höchstens 7,8 mm Gleitweg. Auf der geraden Strecke vom Stand über Lauf und Sprint zum Halt sind es 14,24 mm. Die tiefste Ecke der Sohle liegt dort 0,009 mm über Grund. Die getrennte Winkelprobe misst die größte Änderung der Winkelgeschwindigkeit in Grad je Bild². Im Sprint sinkt sie auf der Ebene von 16,80 auf 4,88 und auf dem Filmweg von 17,19 auf 4,67. Beim Bremsen sinkt sie von 12,11 auf 5,88 und von 12,30 auf 5,98. Die Grenze bleibt bei 6.
 
+Das Sondertempo gibt es seit D1842 nicht mehr.
+
 **Sondertempo.** Bei 8,5 m/s und 235 Schritten/min ergäben 61,46 cm Stützweg nur 72,3 ms Stütze, 183,0 ms Flug und 6,17 cm Hub. Der Spieltest fordert höchstens 5,5 cm. Nur oberhalb von 6,5 m/s nimmt der Stützweg deshalb wieder zu. Bei 8,5 m/s sind es rechnerisch 90,8 ms bzw. 77,2 cm und 164,5 ms Flug. Der Kosinusanteil im Stützimpuls sinkt auf 64 %, die übrigen 36 % liefert eine konstante Nettokraft mit gleichem Impuls. Die Flugbeschleunigung bleibt −9,81 m/s². Für die zusätzliche Reichweite steigt die Hüfte um 27 mm. Die Stützknie strecken sich stärker und die seitliche Kippung von Becken und Brust geht bis auf die Hälfte zurück. Das sind Abweichungen von 104_53 für den Sonderlauf. Das Spieltempo mit `?kimodo=1` bleibt 6,5 m/s.
 
 **Sprung und Lasten.** Beim Übergang in CMU 49_05 entfällt die doppelte Überblendung der Sprintbeine. Die Beine erreichen die Aufnahme beim Abdruck getrennt innerhalb der bestehenden Weg- und Winkelgrenzen. Bei 6,5 und 8,5 m/s liegt der größte mittlere Winkelfehler gegenüber 49_05 bei 0,136° und 0,343°. Ab dem fünften Flugbild liegt er jeweils unter 0,001°. Das Abfangen erreicht mindestens 15,80° Beugung. Die freie Faust folgt der Mitte zwischen Handgelenk und Mittelfingergrundgelenk aus Blatt 1, Bilder 23 und 35. Für die Jacke zählen alle vier Knochengewichte. An Ecke 524 trägt der obere Brustwirbel als zweiter Einfluss 83/255. Die Stoffkorrektur berücksichtigt auch bei der Speerlandung die im letzten Bild erreichte Schulterlage.
@@ -841,3 +843,380 @@ weiter: Machete 14,0 (leicht), 20,8 (schwer) und 11,3 (Block), Speer 21,5, 19,6
 und 12,7, Axtblock 8,9°/Bild². Die weiche Blende der Axt senkt den Ruck auch
 dort, führt die Spitze im Trefferfenster aber bis 150 cm an ihrer Bahn vorbei.
 Sie ist dafür verworfen. Für den Laufhieb der Axt fehlt die Vorlage.
+
+## D1463 · Holzhacken und Waffenlauf, kimodo31 auf kimodo32, 30.12.2026
+
+Nur `?kimodo=1`. Die gemeinsame Basis 72066f17 und der Bewegungsstand
+06893be2 liegen im Merge 8414e36c. Keine Änderungen an Orten oder Ausrüstung.
+Die getragene Axt und der Gürtel sind benutzte Gegenstände der Spielfigur.
+
+| Beleg | Merkmal und Maßstab | Übertragung | Abweichung |
+|---|---|---|---|
+| `.cache/referenz/cmu-axt/80_71.bvh`, `.cache/bewegung/axt/80_71.png` und `mess.py` | Leichter Hieb von oben, Bilder 432–546, Handabbremsung nach dem Geschwindigkeitsmaximum, Kontaktansatz 516 | 120 Hz, Bild 0 nach der T-Pose. Vorlauf 84, aktiv 12, Erholung 18 Intervalle, Tiefpunkt um 527 | Kontaktansatz aus der Handbahn. Kein Kontaktgeber am Werkzeug. Die Seite wechselt beim Ausholen. Die abwärts gerichteten Treffer belegen keinen rechten Querhieb mit 95° Halbwinkel. Dafür bleibt Axt_Quer. |
+| `.cache/referenz/cmu-axt/79_01.bvh`, `.cache/bewegung/axt/79_01.png` | Erster voller Hieb, Bilder 22–229, Aufschlag um 126 laut Auftrag | Vorlauf 104, aktiv 25, Erholung 78 Intervalle. Beide Stiefel in Doppelstütze wie im Quellabschnitt | Ende der Aktivzeit beim schweren Schlag nahe dem alten Fenster auf dem 120-Hz-Raster. Schnitt und Zeitfenster sind Zuordnungen für das Spiel. Der Vorschritt entfällt bei beiden Hieben. Reichweite und Trefferbogen bleiben Spielwerte. |
+| CMU T-Pose, beide Handgelenke, `src/kampf/griffe.json`, Maße D1400 und Faustbreite D1329 | Beinlänge 0,876 m, Griff im Handteller der Waldläuferin, mindestens 0,105 m zwischen Faustmitten | `tools/aufnahmeclips.mjs --axt` nutzt die vorhandene Beinbindung und den Gelenklöser. Kontaktflächen für die Axt mit dem vorhandenen Schräggriff 0,6. Obere Faust gleitet, linke am Ende. Schneide in der senkrechten Schlagebene. | Die BVH liefert weder Schaft noch Schneide. Die Kontaktrechnung überträgt Handgelenke auf die unterschiedlich langen Arme und die modellierten Hände. Gewichte und 7,8° Arbeitsgrenze im Bau sind numerische Setzungen für die 8°-Prüfung. Keine gemessenen Kräfte oder Drehmomente. |
+| Lauf und Sprint aus kimodo30/32, CMU 16_45, 16_46, 104_53 | Sechs Winkel im Raum pro Bild gegenüber gleicher freier Phase, je 1,5° Toleranz | Trennebene am Netz, Schulterabstand mit 15° Reserve zur Aufnahme. Keine Auslenkung der Wirbelsäule für den Griff | Die bestehende Handgrenze bleibt bei 135 % der halben Schulterbreite. |
+| Leere Scheide aus kimodo32, Beckenbahn und Gurtkante des gepackten Modells | Frontprojektion der Achse gegen das Weltlot. Höchstens 15° insgesamt und 8° gegenüber dem Becken | 23 mm weiter hinten am Gurt (Zug und Spiel am Gurt), vorhandene Feder mit 0,046 s Halbwert. Prüfung über je 180 Bilder bei 60 Hz | Dämpfung ist eine Näherung. 9,47° im Lauf, 11,53° im Sprint, drei bzw. zwei Bilder Nachlauf. Der kleinste Abstand zum Körpernetz beträgt im Lauf 7,31 mm und im Sprint 0,72 mm. Mit 19 mm Versatz schnitt die leere Scheide im Sprint noch 0,592 mm ein. |
+
+[Herkunft und Nutzung](../assets/HERKUNFT.md). Die BVH-Dateien bleiben lokal.
+Die [Regelprüfung](../tests/echtzeit.test.ts) vergleicht die vier alten Schläge
+und den Schadenszeitpunkt. Der [Rigvergleich](../tests/kimodoaufnahme.test.ts)
+liest die Richtungen beider Armsegmente vor der Griffkorrektur aus der
+gepackten Bank. Er prüft die gespielten Arme nach der Eingangsblende von
+0,20 s sowie Handtempo, Aufschlag und Stand. Rückblende aus dem Hieb 0,32 s.
+Die [Trageprüfung](../tests/kimodotragen.test.ts) prüft den Kontakt mit der Haut.
+
+### Zeitvergleich und Grenzen der Übertragung
+
+Vorlauf, aktive Zeit und Erholung in Sekunden aus [axt.json](../content/waffen/axt.json).
+Erster Stand von kimodo31, Spitze beider Handgelenke in m/s am Waldläuferinnenrig, unverblendete Clips
+mit der jeweiligen Regeluhr bei 60 Hz. Die Werte beschreiben die Clips vor
+der Armführung. Für den Querhieb gilt weiterhin die bisherige Uhr.
+
+| Schlag | Zeiten vorher | Zeiten mit Kimodo | Hand vorher → Kimodo |
+|---|---|---|---|
+| Leicht | 0,30 / 0,23 / 0,55 | 0,70 / 0,10 / 0,15 | 19,07 → 8,25 |
+| Quer | 0,26 / 0,24 / 0,42 | 0,26 / 0,24 / 0,42 | 18,53 → 18,53 |
+| Schwer | 0,87 / 0,21 / 0,70 | 0,8667 / 0,2083 / 0,65 | 13,65 → 9,09 |
+
+Im Lauf und Sprint ergeben die sechs Winkel je Bild mit allen drei Waffen
+maximal 0,000° Abweichung zur freien Phase. Die zusätzliche Abspreizung
+erreicht 6,956°. Der Platz reicht trotzdem nicht. Mit freier Wirbelsäule
+und eingehaltenem Querabstand brauchte die Hand im Lauf 169,7 % bei der
+Machete und 173,0 % bei der Axt, im Sprint 150,2 % und 155,1 % der halben
+Schulterbreite. Mit der unveränderten 135-%-Grenze scheitert die Netzprüfung
+bei der Machete im Lauf in Bild 85. Die Abnahme bleibt offen.
+
+### Nachprüfung am gepackten Rig am 30.12.2026
+
+Der Laufkonflikt lässt sich an Bild 188 von `laufen` im Aufnahmeplan
+von [anatomielauf.ts](../tests/anatomielauf.ts) nachvollziehen. In Laufrichtung
+−Z liegt die äußerste Ecke des rechten Unterschenkels bei X = 241 mm
+(`Female_Ranger_Feet`, Ecke 12696, `calf_r`). Die Innenkanten der Machete und
+der Axt liegen bei 182 und 171 mm. Bis zur Trennebene fehlen dort 59 und
+70 mm. Die Schultermitte liegt bei −21 mm, die mittlere halbe Schulterbreite
+beträgt rund 167 mm. Die Hüftquerachse ist um 0,52° gegen X gedreht.
+Selbst auf 522 mm Armlänge ergibt das unter 5 mm seitlichen Spielraum
+gegenüber der X-Projektion. Die Handgrenze, der Griff, die freie Rumpfspur
+und der Netztest bleiben bestehen. Die Trennebene verlangt auch bei
+unterschiedlicher Höhe und Tiefe der Netzpunkte einen freien Abstand in X.
+
+Die CMU-Ausschnitte zeigen Doppelstütze. Beim Übertragen wechselte der
+Bodenanker mit der Fußneigung. Der [Clipbau](../tools/aufnahmeclips.mjs)
+übernimmt jetzt pro Fuß die mittlere Knöchel-Ballen-Richtung des Schnitts
+und setzt Ferse und Ballen nach `gang.sohle` gemeinsam auf. Die Hüftbreite
+kommt aus `MASSE.w` (0,184 m). Die kleine Bewegung des Fußwinkels aus der
+BVH entfällt zugunsten der Standbindung. Beim Schließen der Hände hält der
+Löser die Ellbogen auf ihrer Brustseite. Die halbe Eindringtoleranz von
+0,5 mm dient als Rundungsreserve für die Quantisierung.
+
+Die [Griffblende](../src/spieler/kimodowaffe.ts) übernimmt beim Übergang
+aus der Bereitschaft wieder die geführte Hand. Der erste Sprung im
+[Spieltest](../tests/kimodospiel.test.ts) hatte 26,23 cm bei 12 cm Grenze.
+Vor dem Kontakt erreichte die Hand des leichten Hiebs im selben Test
+13,65 cm je Bild. [Die Clipuhr](../src/figur/kette.ts) verteilt deshalb
+die 84 Intervalle aus 80_71 mit `u + 0,2 u² (1−u)` über den unveränderten
+Vorlauf. Der Bremsanteil 0,2 ist eine technische Setzung für diese Grenze.
+Die Abspielrate liegt zwischen 0,8 und 1,067. Der schwere Schlag bleibt
+linear. Die [Regelprüfung](../tests/echtzeit.test.ts) prüft jedes Intervall,
+den Aufschlag und die unveränderten vier Schläge ohne Schalter.
+
+[Aufnahmevergleich](../tests/kimodoaufnahme.test.ts) am gepackten Rig,
+56 Folgen bei 60 Hz. Die fünf schon in der Bank enthaltenen Clips stimmen
+nach dem Entpacken in allen Spurwerten und Zeitpunkten mit 8414e36c überein.
+Die Quelle bezeichnet die Hand vor der Griffkorrektur am Spielmaß.
+
+| Schlag | Aufschlag in der BVH | größte Armabweichung | Hand Quelle → geführt in m/s | Fußversatz |
+|---|---|---|---|---|
+| Leicht | 432 + 84 = 516 | 6,19° | 7,52 → 8,00 | 6,43 mm |
+| Schwer | 22 + 104 = 126 | 6,82° | 7,95 → 9,08 | 15,02 mm |
+
+`kimodospiel` und `kimodoaufnahme` bestehen. Der [Tragetest](../tests/kimodotragen.test.ts)
+stoppt bei der Machete im Lauf in Bild 85, der [Anatomietest](../tests/anatomie.test.ts)
+beim Übergang vom Gehen zum Lauf in Bild 104. Die nachfolgenden
+Axtkampfpläne sind damit nicht abgenommen. Die Beugeebene des rechten
+Arms kehrt in 79_01 im Schnitt 22–229 bereits in der Vorlage dreimal
+um mehr als 15° um. Die Anatomieprüfung lässt zwei Umkehrungen zu.
+
+Vor der Korrektur überschritt der [Anschluss nach dem Ausweichen](../tests/kimodoausweichen.test.ts)
+die Grenzen. Der größte Weg der Hand je Bild
+ist von 18,65 auf 21,80 cm gestiegen (höchstens 16 cm). Die Änderung
+des Schultertempos erreicht 20,41 statt zuvor 24,02° je Bild²
+(höchstens 5°). Nach der Rolle greifen die Ausweichkorrektur und die
+Übergabe an die aufgenommene Zweihandpose ineinander. Die Übergabe
+vor die Wegbegrenzung zu verschieben führte zum Verlust des Stützpunkts.
+Eine spätere Übergabe nach dem Armwechsel erzeugte einen neuen Sprung.
+Beide Versuche an `kimodoausweichen.ts` wurden verworfen.
+
+### Korrektur des Anschlusses am 30.12.2026
+
+**Vorlage.** Die letzten beiden gezeigten Posen der Schritte aus CMU
+102_24, 102_25 und 76_11 beziehungsweise der Rolle aus 127_24 liefern
+die Ausgangslage und die Winkeländerung. Ziel sind die beiden Hände
+von 80_71 und 79_01 im Maßstab des Spielrigs. [Herkunft](../assets/HERKUNFT.md).
+
+**Übertragung.** In [Ausweichaufnahme](../src/spieler/kimodoausweichen.ts)
+zog die Vorschau auf die Spitze die rechte Hand vor. Danach überschrieb
+eine weitere Blende die bereits begrenzten Arme. Beides entfällt für
+die Holzschläge. Die vorhandene Stützbindung übernimmt beide Arme und
+den Rumpf gemeinsam aus den letzten zwei Bildern. Erst danach klingt
+der Nachlauf beider Arme ab. Der Auslauf von 0,32 s und der Griffwechsel
+von 0,20 s sind die technischen Übergangszeiten aus
+`figurlaufzeit.json`, Abschnitt `kimodo.bereit`. Sie verändern weder
+die Kampfuhr noch die Aufschlagbilder. Für die Kombination aus Ausweichen
+und Holzschlag gibt es keine durchgehende Aufnahme.
+
+**Prüfung.** Im aktiven Fenster bleiben alle acht Anschlüsse je Axtschlag
+innerhalb von 5 cm zur Standprobe (leicht höchstens 2,99 cm, schwer
+4,94 cm). Diese Grenze gilt für die Axt jetzt auch im regulären
+[Ausweichtest](../tests/kimodoausweichen.test.ts). Der gesonderte
+Vergleich der anderen Waffen mit ihrer Standbahn bleibt offen.
+
+**Laufgrenze.** Mit den Werten aus Bild 188 oben liegt das Handgelenk
+bei höchstens etwa −21 + 1,35 × 167 + 5 = 209 mm in X. Bereits die
+Trennebene liegt bei 241 mm. Weiteres Abspreizen nach Erreichen der
+Handgrenze ist damit für den vorhandenen Tragegriff keine Lösung.
+Die 59 bzw. 70 mm sind Überlappungen der Projektion, keine Eindringtiefen.
+Die Schnittprüfung am Netz bleibt eigenständig. Die sechs Filme
+`lf-*` gegen `le-*` und die Spielprüfung bleiben bei der Leitung.
+
+## kimodo33
+
+D1463, 31.12.2026. Nur `?kimodo=1`. Der Ausgangsstand 8414e36c enthält
+die gemeinsame Basis und die Bewegungsspur. Die beiden Holzschläge aus
+kimodo31 und der neue Lauf der Leitung bleiben erhalten. Die Prüfung
+verwendet die gepackten Spuren und die Waldläuferin auf der CPU.
+
+### Vorlagen, Übertragung und Abweichungen
+
+| Vorlage und Fundstelle | Merkmal und Maßstab | Umsetzung | Abweichung |
+|---|---|---|---|
+| `.cache/referenz/cmu-lauf/09_04.bvh` [30,118) und `09_06.bvh` [16,104), nullbasiert, 120 Hz | Je ein Doppelschritt, links 0,876 m Beinlänge, horizontal 2,6914 und 2,6960 m | `node tools/aufnahmeclips.mjs --lauf09` baut Auf_Lauf09 in held-clips-sprung.glb. 44 Schlüssel je Abschnitt und ein gemeinsamer Nahtschlüssel, Meshopt, Rotationen 16 Bit. Stützmitten 32,9 / 53,9 / 75,4 / 95,9 in Spielbildern bei 60 Hz. | 1,40 statt 1,467 s, also 4,76 % schneller. Der Spielweg bei 4,2 m/s beträgt je 2,94 m. Stiefelkontakt und freier Fall bestimmen die vertikale Bahn. |
+| Dieselben Abschnitte, Arm–ForeArm und Blick | Schulterbreite 0,3587 m, Oberarme 0,3170 / 0,3357 m | Kim_Lauf überträgt den seitlichen Ellbogenweg. Armspuren einschließlich Schlüsselbein und Hand um 21 Spielbilder versetzt spiegeln, links 15 %, rechts 70 % beimischen. Blickkorrektur 21° um X, keine weitere Rumpfvorlage. | Anpassung der Asymmetrie und Blickhöhe am Rig. Die Schulterkorrektur aus der früheren Kalibrierung bleibt. 16_45 und 16_46 bleiben für D1331 und die unabhängige Stichprobe aus zehn Läufen. |
+| `104_53.bvh` [209,286), 120 Hz und Auf_Lauf09 | Linke Stützmitte bei 31/120 s in Auf_Sprint | Im Sprint Schlüsselbein, Arme und Hände aus 104_53, Rumpf, Kopf und Beinspuren aus 09_04 und 09_06. Die Stützzeit stammt aus 104_53. Für das Knie zählen Fußphase und Stützweg aus Auf_Lauf09 zu gleichen Teilen. | Übertragung auf 6,5 m/s. Die Gewichte in `sprint.beine` sind numerische Gewichte der Beinrechnung. Sie reduzieren die Glättung der Kniebeugung. |
+| CMU 09, beide Ausschnitte oben, RightHand | Handgelenk ab Mitte LeftArm/RightArm auf die horizontale Achse LeftUpLeg → RightUpLeg projiziert. Maxima rechts 245,22 mm in 09_04 Bild 30 und 265,12 mm in 09_06 Bild 85. | Bei 179,33 mm halber Schulterbreite gilt rechts 1,478405546, links weiterhin 1,35. Die Untergrenze bleibt 0,50. Die Beugung des rechten Laufellbogens nach Spiegelung beträgt 95,46–118,77°, nach außen gerundet 95–119°. | Das ist ein unbewaffneter Lauf. Die frühere Spanne 103–141° führte bei der Axt zu einem Sprung auf den Anschlag von 25°. |
+| `w-waldlaeufer-fein.glb`, Jacke und rechtes Bein, gepackte Waffen der Stufe 0, Griffe nach Fotos 1, 3 und 4 | Trennebene aus Haut und Innenkante in m, bestehende Reserve 1 mm | Stoffdruck vor der Armkorrektur. Außenwinkel über die vorhandene kritische Feder mit 18 s⁻¹, 1,4 s Haltezeit und 4°/s Rücknahme. Bei Restüberstand einmalig die Schulter um die Schaftparallele drehen. Die Schaftachse und die Handgelenkstellung bleiben dabei erhalten. | Kinematischer Übertragungsfilter ohne gemessenes Drehmoment. Den Winkelanschlag im Lauf über ±7,5° und im Sprint wie bisher über ±15° glätten. Der Übergang zwischen Handweg und Netzabstand umfasst einen Schaftdurchmesser. Der Netzabstand hat im Konflikt Vorrang, die Prüfung meldet den überschrittenen Handweg. |
+| `.cache/referenz/laeuferinnen/blatt1.jpg` Nr. 35 und `blatt2.jpg` Nr. 39/52 | Finger am Handteller, Daumen am Zeigefinger | 9,9° um X statt 8,65° an der Daumenwurzel im Sprint, am vorherigen linken Hautabstand abgeglichen. Kuppenabstand links/rechts 0,118/0,115 Zeigefingerbreiten. | Winkel am Spielrig, aus den Fotos ist nur die Form ablesbar. |
+| Ausweichschritte 102_24, 102_25 und 76_11 aus D1462, Eintritt aus Auf_Lauf09 | Restweg des Beckens nach dem ersten Bremsimpuls | Beim Auslaufen über den Rand den radialen Anteil mit höchstens dem schon errechneten Bremsimpuls abbauen. Die drei Spitzen sinken von 12,19 / 12,10 / 12,28 auf 11,90 / 11,90 / 11,91 cm. | Kinematische Begrenzung auf 12 cm. Für diese Kombination existiert keine eigene Aufnahme. |
+
+Die BVH-Daten stammen aus der CMU Graphics Lab Motion Capture Database.
+Die [Herkunftstabelle](../assets/HERKUNFT.md) nennt Urheber, BVH-Fassung
+und Nutzungsbedingungen. Nur als Teil des Spiels verwenden. Die Daten
+selbst auch umgerechnet nicht weiterverkaufen.
+
+### Korrekturen nach dem vollen Prüflauf
+
+| Vorlage und Fundstelle | Übertragung auf das Spielrig | Abweichung |
+|---|---|---|
+| CMU 127_24, erste Stütze im Rollclip, Bild 19 | Auf dem kürzesten Drehbogen einrollen. Den Anteil der bisherigen sinusförmigen Zeitkorrektur mit (1 + cos ΔGier) / 2 gewichten. | Die vorhandene Kurve bleibt geradeaus erhalten. Bei 180° entfällt die zusätzliche Beschleunigung des freien Fußes. Die Zeit bis zur Stütze bleibt gleich. |
+| Auf_Lauf09, linkes und rechtes Knie in beiden Doppelschritten | Für den Stützweg die Strecke vom mittleren Auflagepunkt durch 4,2 m/s teilen. Zur gleichen Fußphase und zur gleichen Strecke je ein Knieziel lesen. Beide Vergleiche am Spielrig behalten jeweils 6° Toleranz. | Der Mittelwert verteilt die Abweichung gleichmäßig. Der frühere Vergleich mit dem Stützknie von 104_53 und die Werte `kontaktBilder` entfallen. Bei gleicher Phase weichen die beiden Vorlagen um mehr als die Summe der beiden Toleranzen ab. |
+| Auf_Sprint, Armspuren 104_53 auf beiden Rumpfphasen von Auf_Lauf09 | Den Überstand über 21° je Arm aus beiden Durchgängen bestimmen und den ganzen Bogen versetzen. Die Jackenfeder dreht quer zur Hüftachse und zum Arm. Dieselbe Reserve wie bei der freien Hand, 2 mm am Ellbogen. | Am Schulteranschlag über den vorhandenen Korrekturwinkel von 6° einblenden. Halsachse im Raum halten und die relative Blickrichtung gegen die Brust am Kopf wiederherstellen. |
+| Fanggabel aus `public/figuren/kampf/fein/speer-0.glb`, Bügel und Teleskoprohr aus `tools/waffenentwurf.py`, Funktion `speer_c` | Die Feder folgt dem Schaftradius. Für die zusätzliche Drehung um die Schaftparallele jedes Dreieck berücksichtigen, dessen Projektion längs des Schafts die Körperprojektion überlappt oder berührt. | Der bis etwa 12 cm ausladende Bügel vor dem Körper bestimmt die benötigte Breite am Handgelenk nur bei Überlappung. Der unabhängige Schnittvergleich prüft die ganze Waffe. |
+| Übergang von CMU 102_24, 102_25, 76_11 und 127_24 zu 80_71 und 79_01 | Die Armübergabe aus dem Ausweichen dauert bis 0,32 + 0,20 s. Bis zum Ende die Trennung beider Arme berücksichtigen und die linke Faust noch offen führen. | Keine durchgehende Aufnahme. Die beiden Holzschläge, ihre Zeitspuren und die Kampfwerte bleiben unverändert. |
+
+### Flüssigkeit am Spielrig
+
+[Aufnahmeprüfung](../tests/kimodoaufnahme.test.ts), ab Bild 108 in den
+durchgängigen Folgen laufen und sprint_halt. Je Achse der größte Betrag
+von θ(i+1) − 2θ(i) + θ(i−1) in Grad je Bild² bei 60 Hz. Vor und seitlich
+beziehen sich auf die gerade Laufrichtung −Z. Schulterdrehung gegen +X.
+Roh bezeichnet die auf dasselbe Skelett und dieselbe Uhr übertragene
+Aufnahme vor der Laufzeitkorrektur. Der Zuschlag von 1° je Bild² je Achse
+für Griff und Stoff ist eine Prüfsetzung. 1° entspricht am 0,3357 m langen
+Oberarm einem Bogen von 5,86 mm. Alle Werte sind für die Anzeige gerundet.
+
+| Tempo und Last | Oberarm L vor / ab | Elle L | Oberarm R vor / ab | Elle R | Rumpf vor / seit | Kopf vor / seit | Schulter |
+|---|---|---:|---|---:|---|---|---:|
+| Lauf Quelle | 1,58 / 0,95 | 0,93 | 1,54 / 1,20 | 0,96 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Lauf frei | 1,56 / 0,92 | 0,93 | 1,55 / 1,17 | 0,96 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Lauf Machete | 1,56 / 0,92 | 0,93 | 1,33 / 0,98 | 1,37 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Lauf Axt | 1,56 / 0,92 | 0,93 | 1,02 / 0,72 | 0,88 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Lauf Speer | 1,56 / 0,92 | 0,93 | 0,83 / 0,69 | 0,52 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Sprint Quelle | 3,77 / 3,00 | 2,36 | 4,77 / 5,55 | 2,35 | 1,06 / 1,32 | 1,24 / 0,43 | 1,34 |
+| Sprint frei | 2,78 / 3,29 | 1,34 | 2,62 / 4,80 | 1,32 | 1,64 / 1,71 | 1,24 / 0,43 | 1,56 |
+| Sprint Machete | 2,78 / 3,29 | 1,34 | 2,14 / 2,57 | 3,35 | 1,64 / 1,71 | 1,24 / 0,43 | 1,56 |
+| Sprint Axt | 2,78 / 3,29 | 1,34 | 1,78 / 2,57 | 3,02 | 1,64 / 1,71 | 1,24 / 0,43 | 1,56 |
+| Sprint Speer | 2,78 / 3,29 | 1,34 | 1,43 / 1,43 | 1,36 | 1,64 / 1,71 | 1,24 / 0,43 | 1,56 |
+
+Alle 88 Kombinationen bestehen mit ungerundeten Werten. Das engere
+Winkelfenster aus dem Lauf ist für den Sprint verworfen. Damit stieg
+die zweite Differenz am rechten Ellbogen bei der Machete auf 4,610 und
+bei der Axt auf 3,813°/Bild² gegenüber erlaubten 3,354°/Bild².
+
+Im alten `.cache/bewegung/film/lg-axt-lauf-s/mess.json` wechselt der
+Ellbogen zwischen Bild 162 und 163 von 19,08 auf 25,01°. Der größte
+Betrag der zweiten Differenz dort beträgt 7,00°, im alten CPU-Lauf
+6,97° bei Bild 144. Die genannten 3,4° am Oberarm ließen sich auf den
+beiden Achsen des Tors im eingeschwungenen Filmabschnitt nicht
+reproduzieren. Die frühere Handbegrenzung griff erst bei vollem
+Laufanteil. Sie wird jetzt mit der Bewegung eingeblendet. Beim freien
+Arm greift die geschlossene Dralllösung auch bei genau 4,2 m/s.
+
+### Prüfbefunde
+
+Die Aufnahmeprüfung meldet elf Abweichungen gegenüber 33 vor der
+Nacharbeit. Alle betreffen den Waffenarm. Sechs davon sind die Maxima
+des rechten Handwegs in Prozent der mittleren halben Schulterbreite.
+
+| Waffe | Lauf | Sprint | Vorlage |
+|---|---:|---:|---:|
+| Machete | 167,9 | 175,0 | 147,84 |
+| Axt | 167,2 | 177,4 | 147,84 |
+| Speer | 180,0 | 188,7 | 147,84 |
+
+Bei der Machete im Lauf, Bild 142, liegt die Hand mit der gegebenen
+Griffrichtung etwa 281 mm von der Schultermitte entlang der Hüftachse
+entfernt. Zulässig sind rund 248 mm. Die Innenkante liegt im
+Spielrahmen bei X ≈ 222 mm. Die Trennebene verlangt auch bei
+unterschiedlicher Höhe und Tiefe der Netzpunkte einen freien Abstand
+in X. Die Abweichung im Handweg ist keine Eindringtiefe.
+
+Im Sprint erreicht die Machete 79,8 % des Oberarm- und 63,9 % des
+Ellbogenausschlags, am Ellbogen r = 0,773 und 43,33 ms Nachlauf.
+Die Axt erreicht am Ellbogen 60,9 % gegenüber geforderten 80–90 %.
+Beim Speer beträgt der Oberarmausschlag 46,0 % gegenüber 50–70 %.
+Die zusätzliche Abspreizung im Lauf beträgt 15,006° gegenüber 15°.
+
+Der Spieltest passiert jetzt alle Rollen. Bei 180° auf der Ebene
+sinkt der größte Eintrittsweg von 140,183 auf 129,379 mm je Bild
+relativ zum Becken. Der Kern bleibt bei 139,820 mm. Danach stoppt
+der Lauf bei 46,230° rechts gegenüber 44,82° plus 1° in der unabhängigen
+Zehnerstichprobe. Die Stichprobe bleibt unverändert.
+
+Eine gesonderte Diagnose der nachfolgenden Abschnitte zeigt weitere
+Abweichungen. Bei 6,5 m/s erreicht der Kniewinkel beim Aufsatz oder
+Abdruck gegen die Fußphase von Auf_Lauf09 links 16,00° und rechts
+rund 4,51° Abweichung, gegen den Stützweg 20,97° und 12,19°. Beide
+Grenzen bleiben 6°. Beim Sondertempo 8,5 m/s liegt der Vorfuß nach der Umstellung teils bei
+21,97° gegenüber mindestens 22°, der Kniewinkel beim Aufsatz über 158°.
+Eine zusätzliche Absenkung der Ferse verschlechterte die Korrektur
+im Lauf und wurde verworfen. Ein weiterer Konflikt liegt in der
+Streckung. In Auf_Lauf09 dreht `calf_r` bei Schlüssel 62 fast nur um Z
+(5,73°). Beim Übertragen auf das X-Scharnier bleiben von 6° räumlicher
+Winkeltoleranz nur rund 2° Beugung. Der bisherige Abdruckvergleich
+erfasst auch die anschließende Flugphase und verlangt höchstens 166°
+Innenwinkel. Eine Erweiterung der Grenzen ist nicht erfolgt.
+
+Die Trageprobe passiert den Netzvergleich für Machete, Axt und Speer.
+Sie stoppt anschließend wegen drei Axtbefunden. Beim Nachspielen der
+Eingaben 6, 36, 72 in der Kampfregel beginnt in Bild 96 der Wechsel
+aus der Erholung von `Axt_Quer` in den Vorlauf von `Auf_Axt_Hieb`.
+Beide heißen in der Laufzeit `hieb`. Die Griffblende in
+`Kimodowechsel.schritt` erkennt anhand der Bewegungsart keinen
+Wechsel. Rechts stehen 7,297 m/s Ellbogentempo einer Grenze von
+6,381 m/s gegenüber. Eine höhere Gewichtung im Zweihandlöser blieb
+wirkungslos. Die Übertragung der vorhandenen Lösekorrektur allein auf
+den rechten Arm führte zu 1,56 cm Überlappung der Armkapseln. Beide
+Versuche sind verworfen.
+
+Beim schweren Hieb und in `kz_lang` zeigt die rechte Beugeebene vier
+Richtungswechsel statt höchstens zwei. Das betrifft dieselbe Stelle,
+72 Spielbilder nach Beginn des Hiebs. In der gepackten Einzelspur
+`Auf_Axt_Schwer` aus CMU 79_01 [22,229] bei 120 Hz ergibt der
+Paralleltransport aus der Armprüfung für die Bilder 0, 22, 42, 52 und
+78 bei 60 Hz gerundet 0°, +27°, −14°, +44° und +22°. Damit enthält
+selbst die Spur ohne Übergang drei Umkehrungen über 15°. Eine weitere
+Glättung des Hiebs würde die vorgegebene Schlagbewegung verändern.
+
+Die Anatomieprüfung meldet fünf Axtbefunde. Der offene Griff nach der
+Rolle und die beiden Überschreitungen der Brustmitte entfallen. Beim
+Anschluss aus dem Schritt kommen zwei Befunde hinzu. In Bild 63 liegt
+der rechte Ellbogen bei 2,788 statt höchstens 2,756 m/s, in Bild 94
+kehrt die linke Beugeebene dreimal statt zweimal um. Beim Anschluss
+aus der Rolle bleiben rechts fünf Wechsel. Hinzu kommen Bild 96 der
+leichten Kette und der schwere Hieb aus dem Tragetest. Beide Tests
+brechen noch vor ihren abschließenden Prüfungen ab.
+
+Für die Entscheidung der Leitung bleiben die Übergabe aus dem Querhieb,
+die Vereinbarkeit der Trennebene mit dem Handweg und der Umgang mit den
+Abweichungen der Vorlagen offen. Der vorhandene Vergleich der Filme
+`lh-*` gegen `lg-*` und die Spielprüfung stehen aus.
+
+### Nachprüfung von kimodo33 am 31.12.2026
+
+Der volle Prüflauf der Leitung meldete 416 von 420 bestandenen Testbefehlen.
+Die folgenden Angaben beziehen sich auf die CPU-Prüfungen am gepackten Rig.
+Die vorherigen Tabellen beschreiben den Ausgangsstand.
+
+| Vorlage und Fundstelle | Übernommenes Merkmal und Maßstab | Umsetzung | Abweichung |
+|---|---|---|---|
+| CMU 09_04 [30,118) und 09_06 [16,104), 120 Hz, Arm bis ForeArm | Querweg des Ellbogens in m im Bezugssystem der Aufnahme | [Lauf](../src/spieler/kimodolauf.ts) überträgt die Breite senkrecht zur Laufbahn. Die vorherige Schulterachse dreht und kippt beim Schritt. | Der rechte Oberarmausschlag sinkt von 46,23 auf 45,51° bei höchstens 45,82°. Die Anteile der gespiegelten Seite bleiben 15 und 70 %. |
+| Dieselben Ausschnitte, Hips bis Neck1 entlang der Laufrichtung | Median 12,88°, am Rig vorher 13,07°. Strecke am Rig 0,5615 m, zwischen erstem und drittem Wirbel 0,2367 m. | [Körperkorrektur](../src/figur/laufzeit.ts) verteilt die Differenz über den kürzeren Hebel. 0,19° × 0,5615 / 0,2367 ≈ 0,45°. Am Brustwirbel zurückdrehen. | Im Lauf 12,88°, im Sprint entfällt diese Korrektur. Die in der älteren Notiz genannten 6° sind kein Messwert für diese Achse. |
+| CMU 127_24 und Schritte aus D1462 zum Griff von 80_71 und 79_01 | Schulter–Hand-Achse und Beugeebene am Ende der Ausweichbewegung | [Arm](../src/spieler/kimodoarm.ts) dreht die bisherige Beugeebene mit der Achse und baut die Restdrehung in der vorhandenen Übergabezeit von bis zu 0,32 + 0,20 s ab. Links nach Schritt und Rolle, rechts nach Rolle. | Kinematischer Anschluss zweier Aufnahmen. Eine gemeinsame Aufnahme fehlt. Die Schlagspuren, der Trefferzeitpunkt und alle Prüfgrenzen bleiben erhalten. |
+
+**Verworfene Varianten.** Im Lauf mit Machete bestimmt die aufgesetzte
+Saumnaht des Netzes `Female_Ranger_Feet` in Bild 142 den äußeren Rand
+(Ecke 6157). Sie liegt rund 254 mm rechts der Schultermitte. Der
+Unterschenkel erreicht in Bild 144 selbst rund 245 mm (Ecke 12696).
+Mit der bestehenden Griffrichtung sind weitere rund 20 mm bis zum
+Handgelenk nötig. Der Grenzwert aus 09_06, Bild 85, entspricht am Rig
+rund 248 mm. Die Projektion auf die Hüftachse kommt noch hinzu.
+Die Stoffzugabe der unteren Reihe aus `tools/gaengerschnitt.mjs`,
+`feldjacke`, allein reicht daher nicht aus. Die Probe mit zusätzlichem
+Saumdruck und veränderter Verteilung der Griffkorrektur blieb über dem
+Handweg. Sie erzeugte im Sprint mit Machete 3,582°/Bild² am Ellbogen bei
+erlaubten 3,354°/Bild². Diese Änderungen sind zurückgenommen.
+
+Eine Übernahme beider fertigen Griffposen beim Wechsel vom Querhieb in den
+leichten Holzschlag führte in zwei Varianten zu 4,43 bzw. 2,21 mm
+Überlappung der Armkapseln. Auch diese Änderungen sind zurückgenommen.
+
+**Flüssigkeit nach der Korrektur.** Größte zweite Differenz in Grad/Bild²,
+60 Hz. Dieselbe Auswertung wie oben. Alle 88 Werte bleiben unter dem
+jeweiligen Rohwert plus 1°/Bild². Das belegt nur die geprüften Achsen
+im eingeschwungenen Zustand.
+
+| Tempo und Last | Oberarm L vor / ab | Elle L | Oberarm R vor / ab | Elle R | Rumpf vor / seit | Kopf vor / seit | Schulter |
+|---|---|---:|---|---:|---|---|---:|
+| Lauf Quelle | 1,61 / 0,72 | 0,93 | 1,55 / 1,21 | 0,96 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Lauf frei | 1,60 / 0,71 | 0,93 | 1,55 / 1,19 | 0,96 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Lauf Machete | 1,60 / 0,71 | 0,93 | 1,33 / 0,98 | 1,31 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Lauf Axt | 1,60 / 0,71 | 0,93 | 1,02 / 0,71 | 0,86 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Lauf Speer | 1,60 / 0,71 | 0,93 | 0,84 / 0,54 | 0,52 | 0,68 / 0,80 | 0,73 / 0,37 | 1,02 |
+| Sprint Quelle | 3,77 / 3,00 | 2,36 | 4,77 / 5,55 | 2,35 | 1,06 / 1,32 | 1,24 / 0,43 | 1,34 |
+| Sprint frei | 2,78 / 3,29 | 1,34 | 2,62 / 4,80 | 1,32 | 1,64 / 1,71 | 1,24 / 0,43 | 1,56 |
+| Sprint Machete | 2,78 / 3,29 | 1,34 | 2,14 / 2,57 | 3,35 | 1,64 / 1,71 | 1,24 / 0,43 | 1,56 |
+| Sprint Axt | 2,78 / 3,29 | 1,34 | 1,78 / 2,57 | 3,02 | 1,64 / 1,71 | 1,24 / 0,43 | 1,56 |
+| Sprint Speer | 2,78 / 3,29 | 1,34 | 1,43 / 1,43 | 1,36 | 1,64 / 1,71 | 1,24 / 0,43 | 1,56 |
+
+**Verbleibende Prüfbefunde.** Alle 15 Einzelvergleiche mit der
+Zehnerstichprobe bestehen. Danach stoppt `kimodospiel` am Seitenvergleich
+der Ellbogen mit 18,39° links und 20,65° rechts, rund 12,3 % bei erlaubten
+10 %. Auch die Oberarme liegen mit 50,23° und 45,51° rund 10,4 % auseinander.
+Der spätere Abdruckvergleich umfasst auch die Flugphase. In Auf_Lauf09
+hat das linke Knie an Schlüssel 0 nur 6,01° Beugung. Selbst mit 6° zusätzlicher
+Beugung ergibt das 167,99° Innenwinkel gegenüber 166° im Abdruckfenster.
+
+`kimodoaufnahme` meldet elf Abweichungen. Die maximalen rechten Handwege
+im Lauf und Sprint betragen bei der Machete 167,8 / 175,0 %, bei der Axt
+167,1 / 177,4 % und beim Speer 179,8 / 188,7 % gegenüber höchstens 147,84 %.
+Mit der korrigierten Querprojektion steigt die zusätzliche Abspreizung
+am Speer von 15,006 auf 16,480° in Bild 154 bei erlaubten 15°. Im Sprint
+bleiben die vier Ausschläge von 79,8 und 63,9 % bei der Machete, 60,9 %
+bei der Axt und 46,0 % beim Speer aus dem vorigen Befund. Ein Ausgleich
+der Speerneigung allein am Ellbogen unterschritt dessen Mindestweg
+mit 11,39° gegenüber 12° und wurde verworfen.
+
+`anatomie` meldet nach dem Anschluss aus Rolle und Schritt keine
+zusätzlichen Richtungswechsel mehr. Es bleiben das Ellbogentempo
+bei der leichten Kette in Bild 96 und nach dem Schritt in Bild 63
+sowie die vier Richtungswechsel im schweren Hieb. `kimodotragen`
+meldet weiterhin die leichte Kette und den schweren Hieb in beiden
+Eingabefolgen. Die Tests brechen vor ihren Schlussprüfungen ab.
+
+### Nacharbeit nach kimodo33 am 31.12.2026
+
+Gemessen am gepackten Rig bei 60 Hz, ohne Sichtprüfung im Spiel.
+
+| Stelle | Ursache | Umsetzung | Vorher | Nachher |
+|---|---|---|---:|---:|
+| Rechtes Bein beim Abdrücken im Lauf | Der Ballen blieb ein Bild zu lang am Boden gebunden, danach sprang das Bein in die Aufnahme zurück. | Eigene Lösehöhe `lauf.abheben` von 6 mm in [figurlaufzeit.json](../content/figurlaufzeit.json). `lauf.sohle` bestimmt weiterhin nur die Höhe des Clips. | Sprung 6,8°, Korrektur 7,0° | Sprung 4,4°, Korrektur 5,8° |
+| Axtstiel in der rechten Faust beim Einstieg in den Hieb | Arme und Axt wurden getrennt überblendet, die Finger blieben in der Griffschräge des Hiebs. | `fasse` in [kimodofuehrung.ts](../src/spieler/kimodofuehrung.ts) legt den Stiel nach der Blende in die Schar der Griffschrägen und schließt die Finger dazu. | 12,3 mm im Stiel | höchstens 1 mm |
+| Axtstiel in der linken Hand beim Folgehieb | Beide Hände hielten den Stiel schon, die Axt wurde trotzdem frei überblendet. | Halten beide Hände, geben sie wie im Schlag selbst die Achse vor. | 18,1 mm im Stiel | höchstens 1 mm |
+
+**Verworfen.** Die weiche Blende der Axt auch für Machete und Speer senkt
+den Ruck am Oberarm im schweren Machetenhieb von 20 auf 7°/Bild², führt die
+Spitze im Trefferfenster aber weit von ihrer Bahn weg (Machete leicht
+36 auf 150 cm, Speer schwer 40 auf 81 cm). Ein weiteres Handgelenk im Sprint
+(29°) widerspricht der Aufnahme 104_53, die selbst nur 16,1 bis 16,5° nutzt.
+Es bleibt bei 15°.

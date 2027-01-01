@@ -7,7 +7,6 @@ import type { Kimodoarm } from './kimodoarm.js';
 
 const haut=new Vector3(), achse=new Vector3(), ort=new Vector3(), ziel=new Vector3();
 const dreh=new Quaternion(), basis=new Quaternion(), invers=new Matrix4(), zurWaffe=new Matrix4();
-const hebel=new Vector3(), hinten=new Vector3(), bindung=new Matrix4();
 const richtungen=Array.from({length:32},(_,i)=>[Math.cos(i*Math.PI/16),Math.sin(i*Math.PI/16)]);
 
 export class Kimodokontakt {
@@ -69,85 +68,80 @@ export class Kimodokontakt {
     if(d<r)waffe.position.sub(ort.setLength((r-d+1e-8)*waffe.scale.y).applyQuaternion(waffe.quaternion));
   }
 
+  private anfang=0;
+  private ende=0;
+
   /** Stützebene des verformten Rumpfs einschließlich des rechten
    * Beins. Abstand zur Schulter auf der Querachse in Metern. */
-  aussen(quer:Vector3,schulter:Vector3) {
+  aussen(quer:Vector3,schulter:Vector3,laengs?:Vector3) {
     let rand=-Infinity;
+    this.anfang=Infinity;
+    this.ende=-Infinity;
     for(const {netz,nummern} of this.rumpf) {
       invers.copy(netz.bindMatrixInverse).invert();
-      for(const i of nummern)
-        rand=Math.max(rand,netz.getVertexPosition(i,haut).applyMatrix4(invers).dot(quer));
-    }
-    return rand-schulter.dot(quer);
-  }
-
-  /** Nach dem Anlegen kann die hintere Jackenkante noch über die
-   * Trennebene ragen. Der Arm behält seine Raumlage ab Schlüsselbein.
-   * Nur der an der Brust gebundene Anteil der Ecke schwenkt relativ
-   * zu dieser Achse. Die Hautgewichte kommen aus dem gepackten Netz. */
-  brustwinkel(arm:Kimodoarm,waffe:Object3D,quer:Vector3) {
-    let rand=Infinity;
-    waffe.traverse(o=>{
-      if(!(o instanceof Mesh)) return;
-      const p=o.geometry.attributes.position;
-      for(let i=0;i<p.count;i++)
-        rand=Math.min(rand,haut.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).dot(quer));
-    });
-    rand-=A.waffenarm.eindringen;
-    const brust=arm.blatt.b.parent!;
-    ort.setFromMatrixPosition(arm.blatt.b.matrixWorld);
-    hinten.set(-quer.z,0,quer.x);
-    let winkel=0;
-    for(const {netz,nummern} of this.rumpf) {
-      const {skinIndex,skinWeight}=netz.geometry.attributes;
-      const k=netz.skeleton.bones.findIndex(knochen=>knochen===brust);
-      if(k<0)continue;
-      invers.copy(netz.bindMatrixInverse).invert();
-      bindung.multiplyMatrices(brust.matrixWorld,netz.skeleton.boneInverses[k]).multiply(netz.bindMatrix);
       for(const i of nummern) {
-        // Am Jackensaum wirkt der obere Brustwirbel auch als zweiter
-        // Einfluss (Ecke 524 der Waldläuferin mit 83/255 Gewicht).
-        let spur=0;
-        while(spur<4 && skinIndex.getComponent(i,spur)!==k) spur++;
-        if(spur===4)continue;
-        const gewicht=skinWeight.getComponent(i,spur);
-        if(!gewicht)continue;
-        const weg=netz.getVertexPosition(i,haut).applyMatrix4(invers).dot(quer)-rand;
-        if(weg<=0)continue;
-        Mesh.prototype.getVertexPosition.call(netz,i,hebel);
-        hebel.applyMatrix4(bindung).sub(ort).multiplyScalar(gewicht);
-        const x=hebel.dot(quer),z=hebel.dot(hinten);
-        if(x<=0 && z<=0)continue;
-        // x cos(w) - z sin(w) = x - weg
-        winkel=Math.max(winkel,Math.acos(Math.max(-1,(x-weg)/Math.hypot(x,z)))-Math.atan2(z,x));
+        rand=Math.max(rand,netz.getVertexPosition(i,haut).applyMatrix4(invers).dot(quer));
+        if(laengs) {
+          const t=haut.dot(laengs);
+          this.anfang=Math.min(this.anfang,t);
+          this.ende=Math.max(this.ende,t);
+        }
       }
     }
-    return winkel;
+    return rand-schulter.dot(quer);
   }
 
   /** Beim Ziehen ist die Hand noch unterwegs zum Fotogriff.
    * Die innere Kante am geladenen Modell bestimmen. Nur den fehlenden
    * Weg am Schultergelenk ausdrehen, beide Griffpunkte bleiben fest.
    * Rückgabe, ob der Arm dafür noch ausweichen musste. */
-  ziehen(arm:Kimodoarm,waffe:Object3D,quer:Vector3) {
+  ziehen(arm:Kimodoarm,waffe:Object3D,quer:Vector3,lauf=false,speer=false) {
     const oben=arm.arm.b;
     oben.getWorldPosition(ort);
-    const rand=this.aussen(quer,ort)+A.waffenarm.eindringen;
     waffe.updateWorldMatrix(true,true);
+    // Beim Laufen um die Parallele zum Schaft durch die Schulter
+    // drehen. Dadurch bleibt die Schaftachse im Raum unverändert.
+    if(lauf) achse.set(0,1,0).transformDirection(waffe.matrixWorld);
+    else achse.set(0,1,0).cross(quer).negate();
+    const rand=this.aussen(quer,ort,speer?achse:undefined)+A.waffenarm.eindringen;
+    const seit=achse.dot(quer);
+    ziel.crossVectors(quer,achse);
     let winkel=0;
     waffe.traverse(o=>{
       if(!(o instanceof Mesh)) return;
       const p=o.geometry.attributes.position;
-      for(let i=0;i<p.count;i++) {
+      const pruefe=(i:number)=>{
         haut.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).sub(ort);
-        const x=haut.dot(quer), y=-haut.y;
-        if(x>=rand || y<=0) continue;
+        // Rodrigues auf die Querachse projiziert. Der zur Achse
+        // parallele Anteil bleibt bei jeder Drehung gleich.
+        const fest=seit*haut.dot(achse),x=haut.dot(quer)-fest,y=haut.dot(ziel);
+        if(x+fest>=rand || y<=0) return;
         const radius=Math.hypot(x,y);
-        winkel=Math.max(winkel,Math.asin(Math.min(1,rand/radius))-Math.atan2(x,y));
+        winkel=Math.max(winkel,Math.asin(Math.min(1,(rand-fest)/radius))-Math.atan2(x,y));
+      };
+      if(!speer) {
+        for(let i=0;i<p.count;i++) pruefe(i);
+        return;
+      }
+      // Eine Drehung um die Schaftparallele erhält die Längskoordinate.
+      // Alle Dreiecke im Bereich des Körpers zählen, auch lange Kanten
+      // zwischen zwei außerhalb liegenden Ringen des Teleskoprohrs.
+      const m=o.matrixWorld.elements;
+      const x=achse.x*m[0]+achse.y*m[1]+achse.z*m[2];
+      const y=achse.x*m[4]+achse.y*m[5]+achse.z*m[6];
+      const z=achse.x*m[8]+achse.y*m[9]+achse.z*m[10];
+      const t=achse.x*m[12]+achse.y*m[13]+achse.z*m[14];
+      const laengs=(i:number)=>x*p.getX(i)+y*p.getY(i)+z*p.getZ(i)+t;
+      const index=o.geometry.index;
+      for(let i=0;i<(index?.count??p.count);i+=3) {
+        const a=index?.getX(i)??i,b=index?.getX(i+1)??i+1,c=index?.getX(i+2)??i+2;
+        const u=laengs(a),v=laengs(b),w=laengs(c);
+        if(Math.max(u,v,w)<this.anfang || Math.min(u,v,w)>this.ende) continue;
+        pruefe(a); pruefe(b); pruefe(c);
       }
     });
     if(winkel>0) {
-      achse.set(0,1,0).cross(quer).negate().applyQuaternion(oben.parent!.getWorldQuaternion(basis).invert());
+      achse.applyQuaternion(oben.parent!.getWorldQuaternion(basis).invert());
       oben.quaternion.premultiply(dreh.setFromAxisAngle(achse,winkel));
     }
     return winkel>0;

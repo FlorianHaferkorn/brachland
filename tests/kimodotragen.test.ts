@@ -158,8 +158,8 @@ for(const [id,bilder] of reihen) {
       if(!(r>.8 && (gehen?versatz>=1:versatz/60<=.04 && passt))) fehler.push(id+' '+gelenk+' Korrelation '+r+' Versatz '+versatz+' Ausschlag '+anteil);
     }
   }
-  for(const a of bilder) for(const b of bilder)
-    assert.ok(a.schaft.angleTo(b.schaft)<=15*GRAD,id+' Pendeln');
+  const pendeln=Math.max(...bilder.flatMap(a=>bilder.map(b=>a.schaft.angleTo(b.schaft))))/GRAD;
+  if(pendeln>15) fehler.push(id+' Pendeln '+pendeln.toFixed(2)+'°');
 }
 assert.equal(griffe.size,4);
 for(const [id,bilder] of griffe) {

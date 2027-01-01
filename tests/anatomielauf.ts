@@ -705,6 +705,10 @@ export async function anatomielauf(bild:Bild, vorher=false, tragen=false, aufnah
             }
           }
         }
+        // Den langen Schaft beidseits des Griffs gegen dieselben
+        // Dreiecke prüfen, auch wenn seine Achse exakt waagerecht ist.
+        if(tragen && waffe==='speer' && roh.lauf===1 && (name==='laufen'||name==='sprint_halt'))
+          assert.ok(!schneidetRumpf(waffen.speer),'Speer Netzschnitt '+name+' '+i);
         if(!vorher && waffe==='speer' && (name==='stand'||name==='gehen_laufen'||name==='sprint_halt')) {
           if(!roh.lauf) assert.ok(vorGriff && spitze('speer').distanceTo(vorGriff)<1e-6,'Speerspitze beim Tragen '+name+' '+i);
           if(roh.lauf===1) {

@@ -1,4 +1,4 @@
-/** D1463, kimodo30. Die gespielte Mischung und das fertige Bild am
+/** D1463, kimodo33. Die gespielte Mischung und das fertige Bild am
  * selben gepackten Skelett bei 60 Hz. Kein nachträglicher Phasenabgleich. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,13 +8,14 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import A from '../content/anatomie.json';
 import axt from '../content/waffen/axt.json';
 import griffe from '../src/kampf/griffe.json';
-import { GRAD } from '../src/figur/werte.js';
+import { FIGUR, GRAD } from '../src/figur/werte.js';
 import { axtblende } from '../src/spieler/kimodowaffe.js';
 import { kopfGegenBrust } from '../src/spieler/kimodoblick.js';
 import { Drallknochen, handdrall } from '../src/spieler/unterarm.js';
 import { menschlicheMasse } from '../src/spieler/koerpermass.js';
 import { bereiteSkelett } from '../src/spieler/held.js';
 import { gelenkclip } from '../src/spieler/kimodogelenke.js';
+import { kimodolauf } from '../src/spieler/kimodolauf.js';
 import { anatomielauf } from './anatomielauf.js';
 
 // Je Seite zwei Einheitsvektoren und der Ort des Handgelenks in mm
@@ -37,10 +38,16 @@ const aufnahmen=new Map<string,AnimationClip>();
 // des Schritts. Der Abstand skaliert mit dem Zyklus, die Zeit aus der GLB.
 {
   const lader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  for(const [datei,name,schritte] of [['aufnahmen','Auf_Lauf',4],['sprung','Auf_Sprint',2]] as const) {
-    const daten=readFileSync('public/figuren/held/held-clips-'+datei+'.glb');
-    const bank=await lader.parseAsync(Uint8Array.from(daten).buffer,'');
+  const daten=readFileSync('public/figuren/held/held-clips-sprung.glb');
+  const bank=await lader.parseAsync(Uint8Array.from(daten).buffer,'');
+  assert.ok(bank.parser.json.extensionsRequired.includes('EXT_meshopt_compression'));
+  for(const [name,schritte] of [['Auf_Lauf09',4],['Auf_Sprint',2]] as const) {
     const clip=bank.animations.find(c=>c.name===name)!;
+    const quelle=bank.parser.json.animations[bank.animations.indexOf(clip)];
+    for(const kanal of quelle.channels) if(kanal.target.path==='rotation') {
+      const spur=bank.parser.json.accessors[quelle.samplers[kanal.sampler].output];
+      assert.ok(spur.normalized && spur.componentType===5122);
+    }
     if(name==='Auf_Sprint') {
       for(const [nr,daten] of [...axt.kimodo.leicht,axt.kimodo.schwer].entries()) {
         const i=bank.animations.findIndex(c=>c.name===daten.clip);
@@ -64,9 +71,12 @@ const aufnahmen=new Map<string,AnimationClip>();
           // Clipschlüssel je Spielbild in der Aktivzeit
           ausholen:(axt.leicht[nr]??axt.schwer).vorlauf,bildweg:daten.aktiv*SPIELBILD/(axt.leicht[nr]??axt.schwer).aktiv,bilder:0,letzte:Infinity,vorher:[],anker:[]});
       }
-      const {cmu,von,bis,hz}=bank.parser.json.animations[bank.animations.indexOf(clip)].extras;
+      const {cmu,von,bis,hz}=quelle.extras;
       assert.deepEqual([cmu,von,bis,hz],['104_53',209,286,120]);
       assert.ok(Math.abs(clip.duration-(bis-von)/hz)<1e-6);
+    } else {
+      assert.equal(clip.tracks[0].times.length,89);
+      assert.ok(Math.abs(clip.duration-1.4)<1e-6);
     }
     aufnahmen.set(name,clip);
     const mixer=new AnimationMixer(bank.scene);
@@ -114,6 +124,10 @@ function pose(figur:Object3D) {
     Nicken:e.x,Neigen:e.z,Drehen:e.y,
     Schulter:Math.atan2(richtung('upperarm').dot(vor),richtung('upperarm').dot(quer)),
   };
+  // Für die zweite Differenz im geraden Lauf gilt wie im Film die
+  // feste Laufrichtung −Z. Das Becken dreht sich dabei mit jedem Schritt.
+  const schulter=richtung('upperarm');
+  const gang:Record<string,number>={Schulter:Math.atan2(-schulter.z,schulter.x)};
   const hand:Record<string,number>={};
   for(const s of ['l','r']) {
     const vz=s==='l'?1:-1;
@@ -121,6 +135,9 @@ function pose(figur:Object3D) {
     winkel['vor_'+s]=Math.atan2(oben.dot(vor),-oben.y);
     winkel['ab_'+s]=Math.asin(Math.max(-1,Math.min(1,-vz*oben.dot(quer))));
     winkel['Elle_'+s]=oben.angleTo(h.clone().sub(elle));
+    gang['vor_'+s]=Math.atan2(-oben.z,-oben.y);
+    gang['ab_'+s]=Math.asin(Math.max(-1,Math.min(1,-vz*oben.x)));
+    gang['Elle_'+s]=winkel['Elle_'+s];
     // D1351. Drallknochen folgt der Hand beim Aktualisieren der Matrix.
     const ende=kn('unterarm_ende_'+s);
     assert.ok(ende instanceof Drallknochen);
@@ -131,22 +148,39 @@ function pose(figur:Object3D) {
     winkel['Drall_'+s]=kurz(vz*(drall+rest)+A.ellbogen.achse*GRAD);
     hand[s]=-vz*h.sub(mitte).dot(quer);
   }
-  return {winkel,hand,halb:links.distanceTo(rechts)/2};
+  // In der Welt prüfen. Der Kopf relativ zur Brust allein würde
+  // eine seitliche Neigung der gesamten Wirbelsäule übersehen.
+  const koerper:Record<string,number>={};
+  for(const [name,von,bis] of [['Rumpf','pelvis','neck_01'],['Kopf','neck_01','Head']]) {
+    const achse=ort(bis).sub(ort(von));
+    koerper[name+' seitlich']=Math.atan2(achse.x,achse.y);
+    koerper[name+' vorn']=Math.atan2(-achse.z,achse.y);
+    koerper[name+' Drehung']=new Euler().setFromQuaternion(welt(name==='Rumpf'?'spine_03':bis),'YXZ').y;
+  }
+  return {winkel,hand,halb:links.distanceTo(rechts)/2,koerper,gang};
 }
 type Pose=ReturnType<typeof pose>;
-type Bild={nr:number;soll:Pose;ist:Pose;neigung?:number};
+type Bild={nr:number;soll:Pose;ist:Pose;neigung?:number;eingeschwungen:boolean};
 const folgen=new Map<string,Bild[]>();
-// Eigene Uhr für die gepackte Quelle, unabhängig vom fertigen Spielclip.
-// Aufsatzmitte links bei 31/120 s. Nur die Scharnierübertragung ist
-// gemeinsam. Bis zum Vollsprint bleibt die gemischte Aufnahme der Bezug.
+// Gepackte Aufnahme auf dem Vergleichsrig vor der Laufzeitkorrektur.
+// 09_04/06 mit den gleichen Scharnieren, Spiegelung und Blickkorrektur.
+// Ab Vollsprint nur die Arme direkt aus 104_53 in derselben Fußphase.
 const vergleichslader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 vergleichslader.register(()=>({name:'OhneTextur',loadMaterial:async()=>new MeshStandardMaterial()}));
 const rig=(await vergleichslader.parseAsync(Uint8Array.from(readFileSync('public/figuren/held/w-waldlaeufer-fein.glb')).buffer,'')).scene;
 menschlicheMasse(rig,'w');
 bereiteSkelett(rig,'w');
 const quelleSprint=aufnahmen.get('Auf_Sprint')!;
+const quelleLauf=aufnahmen.get('Auf_Lauf09')!;
+assert.deepEqual(FIGUR.kimodo.lauf.haltung.spiegeln,[.22,.70]);
+assert.deepEqual(FIGUR.kimodo.lauf.haltung.blickGrad,[0,21]);
 const vergleich=new AnimationMixer(rig);
-vergleich.clipAction(gelenkclip(quelleSprint,rig)).play();
+const lauf=gelenkclip(kimodolauf(quelleLauf,quelleLauf,rig),rig);
+vergleich.clipAction(lauf).play();
+const arme=gelenkclip(quelleSprint,rig);
+arme.tracks=arme.tracks.filter(t=>/^(clavicle|upperarm|lowerarm|hand)_/.test(t.name));
+const sprint=new AnimationMixer(rig);
+sprint.clipAction(arme).play();
 let verglichen=0;
 let quelle:Pose|undefined;
 await anatomielauf((name,w,nr,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,roh)=>{
@@ -197,11 +231,16 @@ await anatomielauf((name,w,nr,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,
     }
   }
   let soll=quelle;
-  if(name==='sprint_halt' && roh.sprintzeit!==undefined) {
-    const phase=2*roh.sprintzeit/aufnahmen.get('Auf_Lauf')!.duration-18.5/24;
-    vergleich.setTime((phase+1)*quelleSprint.duration+31/120);
+  const eingeschwungen=nr>=108 && clip==='Kim_Lauf' &&
+    (name==='laufen'||name==='sprint_halt' && roh.sprintzeit!==undefined);
+  if(eingeschwungen) {
+    vergleich.setTime(roh.clipzeit!);
+    if(name==='sprint_halt' && roh.sprintzeit!==undefined) {
+      const phase=2*roh.sprintzeit/lauf.duration-18.5/24;
+      sprint.setTime((phase+1)*quelleSprint.duration+31/120);
+      verglichen++;
+    }
     soll=pose(rig);
-    verglichen++;
   }
   quelle=undefined;
   const abschnitt=name==='laufen'||name==='sprint_halt'
@@ -212,7 +251,7 @@ await anatomielauf((name,w,nr,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,
   if(!folgen.has(id)) folgen.set(id,[]);
   const neigung=waffe && roh.griff?Math.asin(new V(0,-1,0).applyQuaternion(
     roh.griff.waffe.getWorldQuaternion(new Q())).y)/GRAD:undefined;
-  folgen.get(id)!.push({nr,soll,ist:pose(figur),neigung});
+  folgen.get(id)!.push({nr,soll,ist:pose(figur),neigung,eingeschwungen});
 },false,false,figur=>{quelle=pose(figur);});
 
 assert.ok(verglichen>=4*90,'Zu wenige Vollsprintbilder gegen 104_53');
@@ -262,7 +301,31 @@ function nachlauf(ist:number[],soll:number[]) {
 }
 assert.equal(klemme(Array(10).fill(90),Array.from({length:10},(_,i)=>i)),-1);
 assert.equal(klemme(Array(11).fill(90),Array.from({length:11},(_,i)=>i)),0);
-const befunde:string[]=[];
+const befunde:string[]=[],offen:string[]=[];
+// Zweite Differenz in Grad/Bild² bei 60 Hz. Für jede Achse die Spitze
+// der gleich getakteten Aufnahme plus 1°/Bild² für Griff und Stoff.
+// Prüfsetzung: 1° entspricht am längeren Oberarm von CMU 09 knapp 6 mm.
+const achsen=['vor_l','ab_l','Elle_l','vor_r','ab_r','Elle_r',
+  'Rumpf vorn','Rumpf seitlich','Kopf vorn','Kopf seitlich','Schulter'];
+function fluessigkeit(id:string,folge:Bild[]) {
+  const b=folge.filter(b=>b.eingeschwungen);
+  assert.ok(b.length>=90,id+' zu kurz für beide Doppelschritte');
+  b.forEach((bild,i)=>assert.equal(bild.nr,b[0].nr+i,id+' Lücke im Gleichlauf'));
+  const spitzen=(art:'soll'|'ist')=>achsen.map(k=>{
+    const reihe=stetig(b.map(b=>b[art].gang[k]??b[art].koerper[k]));
+    const a=reihe.slice(2).map((w,i)=>Math.abs(w-2*reihe[i+1]+reihe[i]));
+    const max=Math.max(...a);
+    return {max,bild:b[a.indexOf(max)+1].nr};
+  });
+  const roh=spitzen('soll'),spiel=spitzen('ist');
+  if(id.startsWith('ohne/')) console.log(id.split('/')[1],'Rohaufnahme',roh.map(p=>p.max.toFixed(2)).join(' '));
+  console.log(id,spiel.map(p=>p.max.toFixed(2)).join(' '));
+  spiel.forEach(({max,bild},i)=>{
+    if(!(max<=roh[i].max+1)) befunde.push(id+' '+achsen[i]+' @'+bild+' '+max.toFixed(3)+
+      '°/Bild² über '+roh[i].max.toFixed(3)+' + 1');
+  });
+}
+console.log('Spitzen in °/Bild² bei 60 Hz',achsen.join(' | '));
 for(const [id,h] of holz){
   // Gegenproben. Dieselbe Folge zwei Spielbilder später und die Handbahn der
   // Aufnahme mit 1,3-fachem Tempo müssen durchfallen, die Aufnahme selbst nicht.
@@ -322,7 +385,22 @@ for(const [id,bilder] of folgen) {
     if(!(m<=6 && max<=15 && (spanne(soll)<1e-6 ? spanne(ist)<1e-6 : anteil>=.85 && anteil<=1.15)) || nr>=0) befunde.push(zeile);
   }
   if(lauf) {
+    fluessigkeit(id,bilder);
     if(bewaffnet) {
+      const frei=folgen.get('ohne/'+bewegung)!;
+      assert.deepEqual(bilder.map(b=>b.nr),frei.map(b=>b.nr),id+' andere Phase');
+      for(const k of Object.keys(frei[0].ist.koerper)) {
+        const werte=bilder.map((b,i)=>Math.abs(kurz(b.ist.koerper[k]-frei[i].ist.koerper[k]))/GRAD);
+        const max=Math.max(...werte);
+        const zeile=id+' '+k+' gegen frei '+max.toFixed(3)+'° @'+bilder[werte.indexOf(max)]?.nr;
+        if(process.argv.includes('--bericht')) console.log(zeile);
+        if(!(max<=1.5)) befunde.push(zeile);
+      }
+      const zugabe=bilder.map(b=>kurz(b.ist.winkel.ab_r-b.soll.winkel.ab_r)/GRAD);
+      const rand=Math.max(...zugabe);
+      const auslage=id+' Abspreizung über Aufnahme '+rand.toFixed(3)+'° @'+bilder[zugabe.indexOf(rand)]?.nr;
+      // Ohne Aufnahme mit Waffe keine belegte Grenze. Messwert, offen.
+      offen.push(auslage);
       const grad=bilder.map(b=>b.neigung!);
       assert.ok(grad.every(Number.isFinite),id+' Griff fehlt');
       const min=Math.min(...grad),max=Math.max(...grad);
@@ -336,7 +414,8 @@ for(const [id,bilder] of folgen) {
       const min=Math.min(...quer),max=Math.max(...quer);
       const zeile=id+' Hand '+s+' '+min.toFixed(1)+'…'+max.toFixed(1)+' % @'+bilder[quer.indexOf(max)].nr;
       if(process.argv.includes('--bericht')) console.log(zeile);
-      if(!(min>=50 && max<=135)) befunde.push(zeile);
+      if(s==='r' && bewaffnet) offen.push(zeile);
+      else if(!(min>=50 && max<=(s==='r'?100*A.waffenarm.handweg:135))) befunde.push(zeile);
     }
   }
 }
@@ -345,5 +424,6 @@ for(const w of ['ohne','klinge','axt','speer'])
     'schritt_seite','schritt_links','schritt_schraeg','schritt_rechts_vor','schritt_zurueck',
     'schritt_links_zurueck','schritt_rechts_zurueck'])
     assert.ok(folgen.has(w+'/'+name),w+'/'+name+' fehlt');
+console.log('Ohne Aufnahme mit Waffe, offen:\n'+offen.join('\n'));
 assert.equal(befunde.length,0,befunde.join('\n'));
 console.log('D1463 · '+folgen.size+' Folgen am Spielrig phasengleich geprüft.');

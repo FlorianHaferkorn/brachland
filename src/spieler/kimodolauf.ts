@@ -1,5 +1,5 @@
-/** D1338 · Nur für die Probe. Auf_Lauf enthält zwei Doppelschritte von
- * CMU 16_45 und 16_46. Die gemeinsame GLB bleibt auch für D1331 erhalten. */
+/** D1338 · Nur für die Probe. Auf_Lauf09 enthält je einen Doppelschritt von
+ * CMU 09_04 und 09_06 in der Sprungbank. Auf_Lauf (16_45/46) bleibt für D1331. */
 import { type KeyframeTrack, type Object3D, MathUtils, AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
 import { FIGUR, G, GRAD } from '../figur/werte.js';
 import { GEHEN } from './tempo.js';
@@ -9,7 +9,7 @@ const spuren = (c: AnimationClip) => new Map(c.tracks.map(t =>
   [t.name, t.InterpolantFactoryMethodLinear(new Float32Array(t.getValueSize()))]));
 const kreis = (t: number, n: number) => t - n*Math.floor(t/n);
 
-/** Auf_Lauf enthält pro Take genau einen vollständigen Doppelschritt.
+/** Auf_Lauf09 enthält pro Take genau einen vollständigen Doppelschritt.
  * Die Schnitte im Quellclip sind schon geschlossen. Alle Gelenke lesen
  * dieselbe Uhr, die Stützmitten bleiben auf Kimodos Fußphase. */
 export function kimodolauf(aufnahme: AnimationClip, trab: AnimationClip, rig: Object3D) {
@@ -78,47 +78,46 @@ export function kimodolauf(aufnahme: AnimationClip, trab: AnimationClip, rig: Ob
   };
   const beine = [bein('l',links),bein('r',links-.5)];
   // Feste Korrekturen der Mittelhaltung im Raum der Wurzel (+X links,
-  // +Y hinten, +Z oben). Jede Tochter erhält ihre eigene Raumdrehung.
-  // Somit drehen Schulterkorrektur und Vorlage weder Arm noch Blick mit.
+  // +Y hinten, +Z oben). Die Brust behält die Drehung der Aufnahme.
   const h = w.haltung;
   const um = (achse: Vector3, grad: number) => new Quaternion().setFromAxisAngle(achse,grad*GRAD);
   const x = new Vector3(1,0,0), y = new Vector3(0,1,0), z = new Vector3(0,0,1);
-  const vor = um(x,h.vorGrad), blick = um(z,h.blickGrad[0]).multiply(um(x,h.blickGrad[1]));
+  const blick = um(z,h.blickGrad[0]).multiply(um(x,h.blickGrad[1]));
   const rumpf = roh.map((q,i) => {
     const spur = (k: string) => dreh(k+'.quaternion',i);
     const unten = q.clone().multiply(spur('spine_01'));
     const brust = unten.clone().multiply(spur('spine_02')).multiply(spur('spine_03'));
     const lokal = (eltern: Quaternion, kind: Quaternion) => eltern.clone().invert().multiply(kind);
-    const neu = vor.clone().multiply(brust);
     const lage = new Map([
-      ['spine_01.quaternion',lokal(becken[i],unten.premultiply(vor))],
-      ['neck_01.quaternion',lokal(neu,blick.clone().multiply(brust).multiply(spur('neck_01')))],
+      ['spine_01.quaternion',lokal(becken[i],unten)],
+      ['neck_01.quaternion',lokal(brust,blick.clone().multiply(brust).multiply(spur('neck_01')))],
     ]);
     const arme=['l','r'].map((s,j)=>{
       const seite = j ? -1 : 1;
       const schulter = brust.clone().multiply(spur('clavicle_'+s));
       const arm = schulter.clone().multiply(spur('upperarm_'+s));
       schulter.premultiply(um(z,-seite*h.schulterGrad)).premultiply(um(y,seite*h.tiefGrad[j]));
-      lage.set('clavicle_'+s+'.quaternion',lokal(neu,schulter));
+      lage.set('clavicle_'+s+'.quaternion',lokal(brust,schulter));
       const ort=rig.getObjectByName('upperarm_'+s)!.position.clone().applyQuaternion(schulter)
-        .add(rig.getObjectByName('clavicle_'+s)!.position.clone().applyQuaternion(neu));
+        .add(rig.getObjectByName('clavicle_'+s)!.position.clone().applyQuaternion(brust));
       return {s,seite,schulter,arm,ort};
     });
-    // CMU 16_45 und 16_46 haben breitere Schultern und längere
+    // Die Person aus CMU 09 hat breitere Schultern und längere
     // Oberarme als die Läuferin. Den Querweg des Ellbogens in Metern
     // übertragen, den Schwung in der dazu senkrechten Ebene erhalten.
-    const achse=arme[0].ort.clone().sub(arme[1].ort);
-    const versatz=(w.vorlage.schulterbreite-achse.length())/2;
-    achse.normalize();
+    const versatz=(w.vorlage.schulterbreite-arme[0].ort.distanceTo(arme[1].ort))/2;
     for (const [j,{s,seite,schulter,arm}] of arme.entries()) {
       const alt=y.clone().applyQuaternion(arm);
-      const seit=alt.dot(achse);
+      // +X ist die Querachse der Aufnahme. Die Verbindung der beiden
+      // Schultern dreht und kippt im Schritt. Eine Projektion auf diese
+      // Linie verändert auch den aufgenommenen Vor- und Rückschwung.
+      const seit=alt.x;
       // Liegt der Arm innerhalb der Schulterbreite, führt der
       // Ellbogen. Sonst den Versatz über den ganzen Arm verteilen.
-      const weg=seite*alt.x*MASSE.w.oberarm;
+      const weg=seite*seit*MASSE.w.oberarm;
       const anteil=MathUtils.smoothstep(weg,0,versatz);
       const quer=seit+(seit*(w.vorlage.oberarm[j]-MASSE.w.oberarm)+seite*versatz)/(MASSE.w.oberarm+anteil*MASSE.w.unterarm);
-      const ziel=alt.clone().projectOnPlane(achse).setLength(Math.sqrt(1-quer**2)).addScaledVector(achse,quer);
+      const ziel=alt.clone().setX(0).setLength(Math.sqrt(1-quer**2)).setX(quer);
       arm.premultiply(new Quaternion().setFromUnitVectors(alt,ziel));
       lage.set('upperarm_'+s+'.quaternion',lokal(schulter,arm));
     }
@@ -139,9 +138,19 @@ export function kimodolauf(aufnahme: AnimationClip, trab: AnimationClip, rig: Ob
     });
     tracks.push(new QuaternionKeyframeTrack(name,zeiten,werte));
   }
+  // Person 09 hält den rechten Arm offener als den linken. Die um einen
+  // halben Doppelschritt versetzte Gegenseite spiegeln und einmischen,
+  // beide Seiten stammen damit weiter aus der Aufnahme.
+  for (const k of ['clavicle_','upperarm_','lowerarm_','hand_']) {
+    const arme = ['l','r'].map(s=>tracks.find(t=>t.name===k+s+'.quaternion')!), alt = arme.map(t=>t.values.slice());
+    for (const [j,t] of arme.entries()) for (let i=0;i<=n;i++) {
+      const m = 4*((i%n+zyklus/2)%n), g = alt[1-j];
+      new Quaternion().fromArray(alt[j],4*i).slerp(new Quaternion(g[m],-g[m+1],-g[m+2],g[m+3]),h.spiegeln[j]).toArray(t.values,4*i);
+    }
+  }
   const clip = new AnimationClip('Kim_Lauf',n/60,tracks);
   // Dieselbe Phasenachse wie Kimodo, aber gleichförmiger Weg. 2,94 m bei
-  // 4,2 m/s statt 2,968 m bei 4,24 m/s, unveränderte Aufnahmefrequenz.
+  // 4,2 m/s. Die beiden 88-Bild-Folgen bei 120 Hz dauern hier je 0,70 s.
   clip.userData.bahn = zeiten.map((t,i) => {
     const d = kreis(i/zyklus-links+.25,.5)-.25;
     const seite = Math.abs(kreis(i/zyklus-links+.5,1)-.5) < .25 ? 0 : 2;
@@ -222,6 +231,10 @@ export function laufarme(wechsel: AnimationClip, lauf: AnimationClip, stand: Ani
       if (wende) {
         const abstand = Math.abs(weg-Number(wechsel.userData.scheitel));
         const q = new Quaternion().fromArray(t.values,4*i).normalize();
+        // Der Einstieg läuft bis zu doppelt so schnell ab wie der Lauf.
+        // Bei so rascher Schrittfolge schwingt der Arm kürzer aus.
+        const d = FIGUR.kimodo.lauf.haltung.wende;
+        ziel.slerp(lese(phase-d).slerp(lese(phase+d),.5),2/3);
         return q.slerp(ziel,MathUtils.smoothstep(abstand,0,GEHEN*lauf.duration/4)).toArray();
       }
       // Schon im ersten Schritt mitnehmen. Beim Anhalten über den

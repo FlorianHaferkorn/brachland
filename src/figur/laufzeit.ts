@@ -68,6 +68,8 @@ export class PosenTraegheit {
   /** D1333: Diese Knochen wechseln langsamer (Hieb aus dem Lauf: Der Arm schlägt sofort, das Bein braucht einen Schritt). */
   private beine: { knochen: ReadonlySet<string>; dauer: number } | null = null;
   private bereit = false;
+  private weiter = false;
+  private erste?: { roh: Float64Array; lroh: Float64Array; dauer: number };
 
   constructor(knochen: THREE.Object3D[]) {
     const n = knochen.length;
@@ -85,6 +87,11 @@ export class PosenTraegheit {
   wechsel(dauer: number, hart?: ReadonlySet<string>, beine?: { knochen: ReadonlySet<string>; dauer: number }): void {
     this.offen = Math.max(this.offen, dauer); if (hart) this.hart = hart; this.beine = beine ?? null;
   }
+
+  /** D1463, nach wechsel(): Beim Loslassen läuft der alte Armschwung ein Bild
+   * weiter. Erst das zweite Bild des neuen Clips zeigt dessen Tempo. Aus der
+   * ersten Pose allein ergibt sich ein Versatz, der den Arm ein Bild anhält. */
+  insAuslauf(): void { this.weiter = this.bereit && this.offen >= 0; }
 
   /** Nach wechsel() die letzte belastete Stellung des Antritts mitnehmen.
    * Der neue Clip kennt den Versatz der Bein-IK nicht. Der letzte
@@ -137,7 +144,7 @@ export class PosenTraegheit {
   get laeuft(): boolean { return this.z.laeuft; }
 
   /** Alles vergessen (Figur neu aufgestellt, Schalter aus) — das nächste Bild beginnt ohne Versatz. */
-  ruhe(): void { this.bereit = false; this.offen = -1; this.z.laeuft = false; }
+  ruhe(): void { this.bereit = this.weiter = false; this.erste = undefined; this.offen = -1; this.z.laeuft = false; }
 
   /**
    * Nach `mixer.update`: Rohpose sichern (und zurücklegen, wo der Mixer nicht geschrieben hat), einen offenen
@@ -155,6 +162,27 @@ export class PosenTraegheit {
       if (this.bereit && p.x === lschluss[l] && p.y === lschluss[l + 1] && p.z === lschluss[l + 2]) {
         p.set(lroh[l], lroh[l + 1], lroh[l + 2]);
       } else { lroh[l] = p.x; lroh[l + 1] = p.y; lroh[l + 2] = p.z; }
+    }
+    const laeuftWeiter = this.weiter;
+    if (this.erste && this.offen < 0) {
+      // Zweites Bild: Der Versatz gilt gegen das erste, sein Tempo ist
+      // der Unterschied zwischen altem Schwung und neuem Clip.
+      const { roh: r, lroh: l, dauer } = this.erste;
+      for (let o = 0; o < 4 * n; o += 4) {
+        _q.fromArray(roh, o).invert().premultiply(_qp.fromArray(r, o)).multiply(_qp).invert();
+        _q.premultiply(_dreh.fromArray(this.davor, o)).multiply(_qp).toArray(this.davor, o);
+      }
+      for (let o = 0; o < 3 * n; o++) this.ldavor[o] += lroh[o] - l[o];
+      starteUebergang(this.z, this.vorher, this.davor, r, this.dtVor, dauer, this.lvorher, this.ldavor, l);
+    }
+    this.erste = laeuftWeiter ? { roh: roh.slice(), lroh: lroh.slice(), dauer: this.offen } : undefined;
+    this.weiter = false;
+    // Erstes Bild: Die Arme setzen ihre gezeigte Bewegung unverändert fort.
+    const fort: [number, number[]][] = [];
+    if (laeuftWeiter) for (let i = 0; i < n; i++) if (/^(clavicle|upperarm|lowerarm|hand)_/.test(knochen[i].name)) {
+      _qp.fromArray(this.vorher, 4 * i);
+      _q.fromArray(this.davor, 4 * i).invert().premultiply(_qp);
+      fort.push([i, _dreh.identity().slerp(_q, this.dtVor > 0 ? dt / this.dtVor : 0).multiply(_qp).toArray()]);
     }
     if (this.offen >= 0 && this.bereit) {
       starteUebergang(this.z, this.vorher, this.davor, roh, this.dtVor, this.offen, this.lvorher, this.ldavor, lroh,
@@ -174,6 +202,7 @@ export class PosenTraegheit {
         knochen[i].position.set(lv[l], lv[l + 1], lv[l + 2]);
       }
     }
+    for (const [i, q] of fort) { this.vorher.set(q, 4 * i); knochen[i].quaternion.fromArray(q); }
     if (!this.bereit) { this.davor.set(this.vorher); this.ldavor.set(this.lvorher); }
     this.dtVor = dt;
     this.bereit = true;
@@ -481,6 +510,9 @@ class Haftung {
   punkt = new THREE.Vector3();
   ab = new THREE.Vector3();
   impuls = new THREE.Vector3();
+  /** Versatz des Abdrucks gegen die Laufspur beim Lösen, in m, und ob er gilt. */
+  los = new THREE.Vector3();
+  geloest = false;
   drehImpuls = new THREE.Quaternion();
   ziel = new THREE.Vector3();
   u = 1;
@@ -746,31 +778,10 @@ function uebertrageStuetzbahn(b:Bein,i:number,e:FeinEingabe,hoeheAn:Bodenprobe,g
     return;
   }
   const f=k.stuetze[i], plan=k.antritt[i], ab=f.luft;
-  const {sprint:w,antritt:an}=FIGUR.kimodo, schnell=w.schneller, bremsen=w.bremsen;
-  const mehr=THREE.MathUtils.smoothstep(e.tempo,BEWEGUNG.laufen.rennen.kimodo,BEWEGUNG.laufen.rennen.standard);
-  const rand=an.hubTempo*ab+an.hubBeschleunigung*Math.max(0,ab-dt)*ab*(1+.5*mehr);
+  const {sprint:w,antritt:an}=FIGUR.kimodo, bremsen=w.bremsen;
+  const rand=an.hubTempo*ab+an.hubBeschleunigung*Math.max(0,ab-dt)*ab;
   const o=b.unter.position.length(), u=b.fuss.position.length();
   const radius=(winkel:number)=>o*o+u*u+2*o*u*Math.cos(winkel);
-  if(e.tempo>BEWEGUNG.laufen.rennen.kimodo+1e-6 && ab<schnell.abrollen && !plan.gewicht) {
-    const r=radius(f.beugung*(1-schnell.strecken*mehr));
-    _a.copy(b.ballen.position).applyQuaternion(b.pq);
-    const x=b.zx+_a.x,z=b.zz+_a.z;
-    _achse.set(Math.cos(g),0,-Math.sin(g));
-    for(let j=0;j<4;j++) {
-      const auf=auflage(i,b.zx,b.zz,b.pq,b.ballen,hoeheAn);
-      const y=_ziel.y-Math.sqrt(Math.max(0,r-(b.zx-_ziel.x)**2-(b.zz-_ziel.z)**2));
-      const delta=y-klemme(y,auf+k.hub[i],auf+rand);
-      const grad=-Math.atan2(_a.y,vx*_a.x+vz*_a.z);
-      const faktor=(b.zx-_ziel.x)*vx+(b.zz-_ziel.z)*vz;
-      const hebel=-vx*_a.x-vz*_a.z+faktor*(-_a.y)/Math.max(.3,_ziel.y-y);
-      if(delta<.0001 || hebel>-.03)break;
-      const winkel=klemme(-delta/hebel,schnell.vorfussGrad*GRAD-grad,(f.abdruck?schnell.abdruckGrad:w.aufsatzGrad-1)*GRAD-grad);
-      b.pq.premultiply(_q.setFromAxisAngle(_achse,-winkel*mehr));
-      _a.copy(b.ballen.position).applyQuaternion(b.pq);
-      b.zx=x-_a.x;b.zz=z-_a.z;
-      b.zy=auflage(i,b.zx,b.zz,b.pq,b.ballen,hoeheAn);
-    }
-  }
   if(b.kontakt) return;
   const r=radius(f.beugung);
   const y=_ziel.y-Math.sqrt(Math.max(0,r-(b.zx-_ziel.x)**2-(b.zz-_ziel.z)**2));
@@ -794,7 +805,7 @@ function uebertrageStuetzbahn(b:Bein,i:number,e:FeinEingabe,hoeheAn:Bodenprobe,g
     : k.sprintAnteil**3*THREE.MathUtils.smoothstep(ab,0,v.loesen)
       *THREE.MathUtils.smoothstep(b.zy-auf,v.abstand[0],v.abstand[1])
       *(k.startzeit?k.gleichlauf/(k.gleichlauf+v.angleichen):1);
-  const faktor=anteil*(1-mehr)*THREE.MathUtils.smoothstep(k.sprintAnteil,0,.25);
+  const faktor=anteil*THREE.MathUtils.smoothstep(k.sprintAnteil,0,.25);
   const d=faktor*Math.min(0,dist/Math.max(1e-6,Math.hypot(dx,dz))-1);
   b.zx+=d*dx; b.zz+=d*dz;
   b.zy=Math.max(b.zy,auflage(i,b.zx,b.zz,b.pq,b.ballen,hoeheAn));
@@ -805,7 +816,7 @@ function stuetzeStiefel(b: Bein, i: number, e: FeinEingabe, hoeheAn: Bodenprobe,
   const auf = e.knoechelhoehe, zehe = b.ballen, w = FIGUR.kimodo;
   if (!auf || !zehe) return;
   let lang = b.lang-.002;
-  if (e.kimodo?.angepassterSprint && e.tempo<=BEWEGUNG.laufen.rennen.kimodo+1e-6 && (e.kimodo.sprintAnteil || e.kimodo.verzoegert) && !e.kimodo.antritt[i].gewicht) {
+  if (e.kimodo?.angepassterSprint && (e.kimodo.sprintAnteil || e.kimodo.verzoegert) && !e.kimodo.antritt[i].gewicht) {
     const l=_a.set(b.zx,b.zy,b.zz).distanceTo(_ziel);
     const rand=FIGUR.kimodo.antritt.kniereserve;
     if(l>lang-rand) lang-=rand*Math.exp((lang-rand-l)/rand);
@@ -824,7 +835,7 @@ function stuetzeStiefel(b: Bein, i: number, e: FeinEingabe, hoeheAn: Bodenprobe,
     // Die Reichweite folgt aus dem Scharnierwinkel am Spielrig.
     let reichweite=lang;
     const k=e.kimodo;
-    if(k?.cmu && k.sprintAnteil && !k.antritt[i].gewicht && e.tempo<=BEWEGUNG.laufen.rennen.kimodo+1e-6) {
+    if(k?.cmu && k.sprintAnteil && !k.antritt[i].gewicht) {
       const o=b.unter.position.length(), u=b.fuss.position.length();
       const aufnahme=Math.sqrt(o*o+u*u+2*o*u*k.stuetze[i].knie);
       const l=_n.set(b.zx,b.zy,b.zz).distanceTo(_ziel);
@@ -1556,7 +1567,7 @@ export class Koerperfein {
             // Bergab ist der erste Aufsatz aus der ebenen Vorlage oft
             // unerreichbar. Bis zum Schnitt mit dem Hang im Schwung bleiben.
             const fern = bergab && Math.hypot(x-_ziel.x,hoehe-_ziel.y,z-_ziel.z) > b.lang;
-            if (fern || kim.cmu && !kim.sprintAnteil && _v.y-hoehe > FIGUR.kimodo.lauf.sohle) {
+            if (fern || kim.cmu && !kim.sprintAnteil && _v.y-hoehe > FIGUR.kimodo.lauf.abheben) {
               kontakt = 0;
               kim.kontakt &= ~(3 << (2*i));
             }
@@ -1628,11 +1639,19 @@ export class Koerperfein {
           if (!kim.abbruch) f.impuls.subVectors(f.punkt,f.impuls);
           else if (!kontakt) f.punkt.addScaledVector(f.impuls,(1-u)*(1-Math.exp(-kim.abbruch/.02)));
           f.u=plan.u;
-          b.wx+=plan.gewicht*(f.punkt.x-_ballen.x-b.wx);
-          b.wz+=plan.gewicht*(f.punkt.z-_ballen.z-b.wz);
+          // Nach dem Abdruck schwingt der Fuß mit der Aufnahme weiter, nur
+          // der Versatz klingt aus. Am Weltpunkt festgehalten zöge er das
+          // Bein bis zur Streckung nach hinten und risse es dann herum.
+          const los=!kim.abbruch && !kontakt && plan.u===1;
+          if (!los) f.geloest=false;
+          else if (!f.geloest) {
+            f.geloest=true;
+            f.los.set(f.punkt.x-_ballen.x-b.wx,0,f.punkt.z-_ballen.z-b.wz);
+          }
+          b.wx+=plan.gewicht*(los ? f.los.x : f.punkt.x-_ballen.x-b.wx);
+          b.wz+=plan.gewicht*(los ? f.los.z : f.punkt.z-_ballen.z-b.wz);
           h.fest=false; h.ox=h.oz=0;
-        } else halteAuflage(b, x, z, kontakt, dt, kim.cmu, !!(kim.ruhe & (2 << (2*i))), kim.cmu && kim.sprintAnteil>0,kim.verzoegert ? 1 :
-          THREE.MathUtils.smoothstep(e.tempo,BEWEGUNG.laufen.rennen.kimodo,BEWEGUNG.laufen.rennen.standard));
+        } else halteAuflage(b, x, z, kontakt, dt, kim.cmu, !!(kim.ruhe & (2 << (2*i))), kim.cmu && kim.sprintAnteil>0,kim.verzoegert ? 1 : 0);
         if (kontakt === 3) { b.cx = _sohle.ferse.x + b.wx + h.ox; b.cz = _sohle.ferse.z + b.wz + h.oz; }
       } else if (kim && kontakt) {
         const h = b.halt;
@@ -1752,25 +1771,22 @@ export class Koerperfein {
       const wende=e.kimodo.clip==='Kim_Links'||e.kimodo.clip==='Kim_Rechts';
       const kipp=start ? Math.asin(_a.set(1,0,0).transformDirection(pelvis.matrixWorld).y) : 0;
       fuehreBecken(bahn,pelvis,dt,ziel,hoeheAn,e.kimodo.cmu,e.kimodo);
+      if(e.kimodo.cmu && e.kimodo.sprintAnteil<1) {
+        // Die Rumpfachse auf den Median von CMU 09 zurückführen.
+        // Gegenrotation an der Brust erhält Arm- und Blickrichtung.
+        const ausgleich=FIGUR.kimodo.lauf.haltung.vorGrad*GRAD*THREE.MathUtils.smoothstep(bahn.lauf,0,1)*(1-e.kimodo.sprintAnteil);
+        dreheWelt(this.wirbel[0],Math.cos(g),0,-Math.sin(g),ausgleich);
+        dreheWelt(this.wirbel[2],Math.cos(g),0,-Math.sin(g),-ausgleich);
+      }
       if(e.kimodo.cmu && e.kimodo.sprintAnteil) {
-        const a=e.kimodo.sprintAnteil, schnell=BEWEGUNG.laufen.rennen;
-        const mehr=klemme((e.tempo-schnell.kimodo)/(schnell.standard-schnell.kimodo),0,1);
-        const kipp=Math.asin(_a.set(1,0,0).transformDirection(pelvis.matrixWorld).y);
-        const seit=mehr*kipp*FIGUR.kimodo.sprint.schneller.kippen-e.kimodo.rollversatz;
+        const a=e.kimodo.sprintAnteil;
         const vor=a*FIGUR.kimodo.sprint.vorlageGrad*GRAD-e.kimodo.nickversatz*FIGUR.kimodo.sprint.glaettung.hebel;
-        dreheWelt(pelvis,Math.sin(g),0,Math.cos(g),seit);
+        dreheWelt(pelvis,Math.sin(g),0,Math.cos(g),-e.kimodo.rollversatz);
         dreheWelt(this.wirbel[0],Math.cos(g),0,-Math.sin(g),vor);
         dreheWelt(this.wirbel[2],Math.cos(g),0,-Math.sin(g),-vor);
         dreheWelt(this.wirbel[0],Math.sin(g),0,Math.cos(g),e.kimodo.rollversatz);
-        dreheWelt(this.wirbel[1],Math.sin(g),0,Math.cos(g),-seit-e.kimodo.rollversatz);
-        const brust=Math.asin(_a.set(1,0,0).applyQuaternion(this.wirbel[2].getWorldQuaternion(_qp)).y);
-        dreheWelt(this.wirbel[1],Math.sin(g),0,Math.cos(g),brust*mehr*FIGUR.kimodo.sprint.schneller.kippen);
-        for(const {ober} of this.arme) {
-          dreheWelt(ober,Math.sin(g),0,Math.cos(g),-brust*mehr*FIGUR.kimodo.sprint.schneller.kippen);
-        }
         pelvis.updateWorldMatrix(true,false);
-        e.kimodo.sprintarme?.(e.kimodo.zeit,a,g,this.arme,pelvis,!!e.waffenarm,mehr,
-          klemme((e.kimodo.renntempo-schnell.kimodo)/(schnell.standard-schnell.kimodo),0,1));
+        e.kimodo.sprintarme?.(e.kimodo.zeit,a,g,this.arme,pelvis,!!e.waffenarm);
       }
       if(start || wende) {
         const ausgleich=start ? Math.asin(_a.set(1,0,0).transformDirection(pelvis.matrixWorld).y)-kipp : -this.rollen.x/3;

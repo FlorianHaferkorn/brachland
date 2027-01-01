@@ -144,13 +144,16 @@ export function rollwechsel(figur:T.Object3D, clip:T.AnimationClip) {
       anfang:new T.Quaternion(), ziel:new T.Quaternion().fromArray(lese.evaluate(dauer)).normalize() };
   });
   const lage=new T.Quaternion(), eltern=new T.Quaternion();
-  let zeit=Infinity, richtung=0;
+  let zeit=Infinity, richtung=0, gleichlauf=0;
   function gier(winkel:number) {
     becken.parent!.getWorldQuaternion(eltern);
     return lage.setFromAxisAngle(y,winkel).multiply(eltern).premultiply(eltern.invert());
   }
   function beginn(gruppe:T.Object3D, winkel:number, boden:(x:number,z:number)=>number) {
     richtung=winkel;
+    // Anteil des Richtungswechsels (Differenz der Einheitsvektoren
+    // zum Quadrat, normiert auf eine Kehrtwende).
+    gleichlauf=(1-Math.cos(richtung-gruppe.rotation.y))/2;
     rollstart(gruppe,becken);
     const punkt=gruppe.getWorldPosition(new T.Vector3());
     // Ausgangslage des Beckens in die spätere Hangfläche umrechnen.
@@ -166,9 +169,10 @@ export function rollwechsel(figur:T.Object3D, clip:T.AnimationClip) {
   }
   function ein(gruppe:T.Object3D, t:number) {
     if(t>=dauer) return;
-    // Beim Einfedern und vor dem Handkontakt knapp 9 % langsamer
-    // als in der linearen Blende, die Mitte holt diese Zeit wieder auf.
-    const u=t/dauer, anteil=u-.014*Math.sin(2*Math.PI*u);
+    // Bei einer Kehrtwende addiert sich jede Beschleunigung der Blende
+    // zur Schwenkbewegung des freien Fußes um das Becken.
+    // Beim Einrollen geradeaus bleibt die Zeitkurve von 127_24 erhalten.
+    const u=t/dauer, anteil=u-(1-gleichlauf)*.014*Math.sin(2*Math.PI*u);
     for(const s of spuren) s.knochen.quaternion.slerpQuaternions(s.anfang,s.ziel,anteil);
     becken.quaternion.premultiply(gier(richtung-gruppe.rotation.y));
   }

@@ -175,6 +175,10 @@ export class Ausweichaufnahme {
 
   get rollrestAktiv() { return this.rollrest>0 || this.rollanschluss; }
 
+  get armanschluss() {
+    return this.folge>=0 && this.folge<FIGUR.kimodo.bereit.auslauf+this.armzeit;
+  }
+
   get rollanschluss() { return this.ausRolle && this.folge>=0; }
 
   get aktiv() { return this.zeit>=0; }
@@ -646,8 +650,8 @@ export class Ausweichaufnahme {
     // Der Durchzug am Holz stammt direkt aus der Aufnahme. Eine
     // weitere Arm-IK würde den zweihändigen Griff wieder trennen.
     if(!holz) {
-      this.folgeArm('l',dt);
-      this.folgeArm('r',dt,halter,waffe);
+      this.folgeArm('l',dt,0);
+      this.folgeArm('r',dt,0,halter,waffe);
     }
     this.sichereWege(dt);
     // Am seitlich ausgestreckten Arm kann die Wegbegrenzung den
@@ -737,7 +741,7 @@ export class Ausweichaufnahme {
   /** Die drei Abstände Schulter–Elle, Elle–Hand und Hand–Spitze
    * vom aktuellen Rig abnehmen. Nur die Übertragung auf die bewegte
    * Schulter lösen. Der Griffpunkt im Raum der Hand bleibt unverändert. */
-  private folgeArm(s:string,dt:number,halter?:T.Object3D,waffe?:WaffenArt) {
+  private folgeArm(s:string,dt:number,anteil:number,halter?:T.Object3D,waffe?:WaffenArt) {
     const {q,lage,ort,normal,vor,mitte,korrektur,punkt,faust,griffpunkt}=this;
     const o=this.knoten['upperarm_'+s], e=this.knoten['lowerarm_'+s], h=this.knoten['hand_'+s];
     const hand=this.glieder.find(g=>g.b===h)!;
@@ -750,7 +754,8 @@ export class Ausweichaufnahme {
     const winkel=spitze && this.vorschau || this.winkelArm(s,achse);
     const alt=this.arme[s];
     const grenze=w.folgeWinkel*GRAD*60*60*dt*.9;
-    const fort=(d:number,v:number)=>dt*T.MathUtils.clamp(d*60*w.nachlauf.ruhe/2,v-grenze,v+grenze);
+    const fort=(d:number,v:number)=>dt*T.MathUtils.clamp(
+      T.MathUtils.lerp(d*60*w.nachlauf.ruhe/2,d/dt,anteil),v-grenze,v+grenze);
     const diff=winkel.hebung-alt.hebung;
     const neigung=alt.hebung+fort(Math.atan2(Math.sin(diff),Math.cos(diff)),alt.tempo);
     vor.copy(hoch).negate().applyAxisAngle(achse,neigung);
@@ -1115,7 +1120,18 @@ export class Ausweichaufnahme {
     if(this.bremszeit>1e-6) {
       schritt.copy(tempo).addScaledVector(this.bremsen,-dt);
       this.bremszeit-=dt;
-    } else schritt.divideScalar(dt).sub(tempo).clampLength(0,grenzeWelt.beschleunigung*dt).add(tempo).clampLength(0,grenzeWelt.tempo);
+    } else {
+      schritt.divideScalar(dt).sub(tempo).clampLength(0,grenzeWelt.beschleunigung*dt).add(tempo).clampLength(0,grenzeWelt.tempo);
+      // Am Rand kann das Becken noch auswärts laufen (CMU 09). Reicht
+      // die normale Verzögerung noch nicht, nur den nötigen Rest in m/s
+      // radial abbauen, höchstens mit dem errechneten Bremsimpuls.
+      if(aktiv && this.zeit<=w.ein && this.bremsen.lengthSq()>0) {
+        const frei=ort.subVectors(beckenVor,regel).setY(0).addScaledVector(tempo,dt);
+        const rest=(frei.length()-w.spiel+reserve)/dt;
+        if(rest>grenzeWelt.beschleunigung*dt)
+          schritt.copy(tempo).sub(frei.setLength(Math.min(rest,this.bremsen.length()*dt)));
+      }
+    }
     ziel.copy(beckenVor).addScaledVector(schritt,dt);
     if(this.neu || this.resttempo>0 || holz) ziel.sub(regel).setY(0).clampLength(0,w.spiel-(holz?reserve:0)).add(regel).setY(beckenVor.y);
   }

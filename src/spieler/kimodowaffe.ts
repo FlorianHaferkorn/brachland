@@ -113,6 +113,33 @@ export function klingeAmGurt(klinge:T.Object3D, figur:T.Object3D) {
   const achse = new T.Vector3(0,0,-1).applyQuaternion(becken.getWorldQuaternion(new T.Quaternion()).invert()
     .multiply(figur.getWorldQuaternion(new T.Quaternion())));
   const nachVorn = new T.Vector3(), lageBecken = new T.Quaternion();
+  // Das unsichtbare Blatt treibt Traglast nicht an. Für die leere
+  // Scheide die seitliche Bewegung des Gurts gegen das Weltlot verfolgen.
+  const pendel=neueFeder(), lot=new T.Vector3(), rechts=new T.Vector3(), blatt=new T.Vector3();
+  const ruhewinkel=Math.atan2(-lage.dir[0],-lage.dir[1]);
+  function neigung(drehung:T.Quaternion) {
+    blatt.set(0,-1,0).applyQuaternion(drehung);
+    return Math.atan2(-blatt.dot(rechts),-blatt.dot(lot));
+  }
+  function leereScheide(dt:number,anteil:number) {
+    if (!(anteil>0 && dt>0)) { pendel.x=pendel.v=0; return; }
+    // Achsen der Frontansicht im Beckenraum. Die Gier der Figur folgt
+    // der Laufrichtung, die Neigung der Figur darf das Lot nicht kippen.
+    becken.getWorldQuaternion(lageBecken).invert();
+    lot.copy(hoch).applyQuaternion(lageBecken);
+    hinten.set(0,0,1).applyQuaternion(figur.getWorldQuaternion(ausweich)).applyQuaternion(lageBecken);
+    rechts.crossVectors(lot,hinten).normalize();
+    hinten.crossVectors(rechts,lot);
+    const begrenzung=lage.leerBogenGrad*GRAD/2;
+    const ziel=begrenzung*Math.tanh((neigung(ruhe)-ruhewinkel)/begrenzung);
+    const soll=ruhewinkel+federSchritt(pendel,ziel,w.halbwert,dt);
+    const weg=lage.leerGrad*GRAD;
+    const drehung=T.MathUtils.clamp(neigung(klinge.quaternion)-soll,-weg,weg);
+    const ort=p.copy(anker).applyQuaternion(klinge.quaternion).add(klinge.position);
+    klinge.quaternion.premultiply(q.setFromAxisAngle(hinten,drehung*anteil));
+    klinge.position.copy(anker).applyQuaternion(klinge.quaternion).negate().add(ort)
+      .addScaledVector(hinten,lage.leerHinten*anteil);
+  }
   return {
     loese() { feder.loese(); },
     schritt(dt:number,anteil:number) {
@@ -123,10 +150,8 @@ export function klingeAmGurt(klinge:T.Object3D, figur:T.Object3D) {
       nachVorn.copy(achse).applyQuaternion(becken.getWorldQuaternion(lageBecken));
       const druck = (1-T.MathUtils.smoothstep(abstand.y,lage.knoechelVoll,lage.knoechelAb))
         * T.MathUtils.smoothstep(abstand.dot(nachVorn),0,lage.knoechelHinten);
-      // Bei gezogener Klinge folgt nur die leere Scheide dem Halter.
-      // Im Lauf begrenzen die Schlaufen den seitlichen Weg am Gürtel.
-      const ausschlag = klinge.visible ? lage.auslenkungGrad
-        : T.MathUtils.lerp(lage.auslenkungGrad,lage.leerGrad,anteil);
+      const leer=klinge.visible ? 0 : anteil;
+      const ausschlag = lage.auslenkungGrad*(1-leer);
       klinge.quaternion.copy(ruhe).premultiply(q.setFromAxisAngle(achse,ausschlag*GRAD*druck));
       klinge.position.copy(anker).applyQuaternion(klinge.quaternion).negate().add(gurt()).add(versatz);
       feder.schritt(dt,anteil);
@@ -152,6 +177,7 @@ export function klingeAmGurt(klinge:T.Object3D, figur:T.Object3D) {
         klinge.quaternion.premultiply(ausweich.setFromAxisAngle(querachse,Math.min(lage.kippen,(eng-hub)/(lage.auf+lage.knauf))+lage.stau.kippen*stau));
         klinge.position.copy(anker).applyQuaternion(klinge.quaternion).negate().add(ort).addScaledVector(hinten,hub+zug);
       }
+      leereScheide(dt,leer);
     },
   };
 }

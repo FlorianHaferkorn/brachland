@@ -1,6 +1,6 @@
-/** D1463 · Ein vollständiger Doppelschritt CMU 104_53 auf der
+/** D1463 · Die Arme aus einem Doppelschritt CMU 104_53 auf der
  * gemeinsamen Uhr der beiden Doppelschritte von Kim_Lauf. */
-import { AnimationClip, MathUtils, type Object3D, Quaternion, QuaternionKeyframeTrack, VectorKeyframeTrack, Vector3 } from 'three';
+import { AnimationClip, MathUtils, type Object3D, Quaternion, QuaternionKeyframeTrack, Vector3 } from 'three';
 import A from '../../content/anatomie.json';
 import { FIGUR, GRAD } from '../figur/werte.js';
 
@@ -14,13 +14,10 @@ export function kimodosprint(lauf:AnimationClip, aufnahme:AnimationClip,rig:Obje
   const n=Math.round(lauf.duration*60);
   const zeit=Array.from({length:n+1},(_,i)=>lauf.duration*i/n);
   const quelle=zeit.map(t=>sprintzeit(t,lauf.duration,aufnahme.duration));
-  const orte=quelle.map(t=>new Vector3().fromArray(kanal.get('pelvis.position')!.evaluate(t)));
-  const mitte=orte.slice(0,n).reduce((p,v)=>p.addScaledVector(v,1/n),new Vector3());
-  // Die vertikale Bahn berechnet Kimodoschritt aus der Kontaktzeit.
-  // Auf beiden Spuren denselben Referenzhub genau einmal abziehen.
+  // 104_53 pumpt mit Rumpf und Becken und hebt die Ferse kaum. Rumpf,
+  // Kopf und Beine deshalb aus dem Lauf, der weite Armschwung aus 104_53.
   const spuren=lauf.tracks.map(t=>{
-    if(t.name==='pelvis.position') return new VectorKeyframeTrack(t.name,zeit,
-      orte.flatMap((p,i)=>[p.x-mitte.x,p.y-mitte.y,t.values[3*i+2]]));
+    if(!/^(clavicle|upperarm|lowerarm|hand)_/.test(t.name)) return t.clone();
     const spur=kanal.get(t.name)!;
     return new QuaternionKeyframeTrack(t.name,zeit,quelle.flatMap(z=>Array.from(spur.evaluate(z))));
   });
@@ -31,7 +28,7 @@ export function kimodosprint(lauf:AnimationClip, aufnahme:AnimationClip,rig:Obje
   return sprint;
 }
 
-export type Sprintarme=(zeit:number,anteil:number,gier:number,arme:readonly {ober:Object3D;unter:Object3D}[],becken:Object3D,waffenarm:boolean,mehr:number,weiter:number)=>void;
+export type Sprintarme=(zeit:number,anteil:number,gier:number,arme:readonly {ober:Object3D;unter:Object3D}[],becken:Object3D,waffenarm:boolean)=>void;
 
 /** Die beiden Schritthälften von 104_53 in derselben Fußphase
  * vergleichen. Nur die Differenz der Vor-/Rückführung umverteilen.
@@ -39,15 +36,20 @@ export type Sprintarme=(zeit:number,anteil:number,gier:number,arme:readonly {obe
 function uebertrageArme(clip:AnimationClip,n:number,rig:Object3D):Sprintarme {
   const w=FIGUR.kimodo.sprint;
   const kanal=new Map(clip.tracks.map(t=>[t.name,t.values]));
-  const winkel=Array.from({length:n},(_,j)=>{
+  // Den ganzen Abspreizbogen versetzen, statt den Rückschwung
+  // an der Jackengrenze bildweise abzuschneiden. Beide Durchgänge
+  // von 104_53 liegen auf verschiedenen Rumpfphasen von Auf_Lauf09.
+  const ueberhang=[0,0];
+  const winkel=Array.from({length:2*n},(_,j)=>{
     const lage=(name:string)=>new Quaternion().fromArray(kanal.get(name+'.quaternion')!,4*j).normalize();
     const becken=lage('pelvis');
     const quer=new Vector3(-1,0,0).applyQuaternion(becken).setZ(0).normalize();
     const vor=new Vector3(-quer.y,quer.x,0);
     const brust=becken.multiply(lage('spine_01')).multiply(lage('spine_02')).multiply(lage('spine_03'));
-    return ['l','r'].map(s=>{
+    return ['l','r'].map((s,i)=>{
       const arm=brust.clone().multiply(lage('clavicle_'+s)).multiply(lage('upperarm_'+s));
       const v=new Vector3(0,1,0).applyQuaternion(arm);
+      ueberhang[i]=Math.max(ueberhang[i],Math.asin((i?-1:1)*v.x)-w.armAbGrad*GRAD);
       return Math.atan2(v.dot(vor),-v.z);
     });
   });
@@ -73,15 +75,11 @@ function uebertrageArme(clip:AnimationClip,n:number,rig:Object3D):Sprintarme {
   const ausgleich=glaette(rollen,w.glaettung.rollen).map((x,i)=>x-rollen[i]);
   clip.userData.kipp=ausgleich;
   const versatz=[0,1].map(i=>{
-    const paar=winkel.map((b,j)=>MathUtils.lerp(b[i],winkel[(j+n/2)%n][1-i],w.gegenseite));
+    const paar=winkel.slice(0,n).map((b,j)=>MathUtils.lerp(b[i],winkel[(j+n/2)%n][1-i],w.gegenseite));
     // Eine symmetrische Dreipunktregel verteilt Richtungswechsel auf
     // die Nachbarbilder. Die Extremwerte der Mischung bleiben erhalten.
     const fein=glaette(paar,w.glaettung.arme);
-    // Bei Höchsttakt nur einen Dreipunktschritt auf die eigene
-    // Seite anwenden, damit die kurze Umkehrbewegung erhalten bleibt.
-    const kurz=paar.map((x,j)=>x+(winkel[(j+n-1)%n][i]+winkel[(j+1)%n][i]-2*winkel[j][i])/4);
-    const faktor=spanne(paar)/spanne(kurz),min=Math.min(...paar),ab=Math.min(...kurz);
-    return fein.map((x,j)=>[x-winkel[j][i],min+(kurz[j]-ab)*faktor-winkel[j][i]]);
+    return fein.map((x,j)=>x-winkel[j][i]);
   });
   const elle=['l','r'].map(s=>{
     const beugung=Array.from({length:n},(_,j)=>{
@@ -90,11 +88,11 @@ function uebertrageArme(clip:AnimationClip,n:number,rig:Object3D):Sprintarme {
     });
     return glaette(beugung,w.glaettung.ellen).map((x,i)=>x-beugung[i]);
   });
-  const ziel=[new Quaternion(),new Quaternion()],q=new Quaternion();
+  const ziel=[new Quaternion(),new Quaternion()],q=new Quaternion(),ausHals=new Quaternion();
   const quer=new Vector3(),seite=new Vector3(),u=new Vector3(),v=new Vector3(),achse=new Vector3();
   const normal=new Vector3(0,0,1).applyQuaternion(new Quaternion().fromArray(A.neutral.spine_03).normalize().invert());
   const brustVor=new Vector3(),anschlag=Math.PI/2+A.schulter.zurueck*GRAD;
-  return (zeit,anteil,gier,arme,becken,waffenarm,mehr,weiter)=>{
+  return (zeit,anteil,gier,arme,becken,waffenarm)=>{
     const t=zeit*2*n/clip.duration,j=Math.floor(t);
     quer.set(-1,0,0).applyQuaternion(becken.getWorldQuaternion(q)).setY(0).normalize();
     seite.set(Math.cos(gier),0,-Math.sin(gier));
@@ -104,26 +102,22 @@ function uebertrageArme(clip:AnimationClip,n:number,rig:Object3D):Sprintarme {
     for(let i=0;i<2;i++) {
       const a=versatz[i];
       const p=a[j%n],folge=a[(j+1)%n];
-      const delta=MathUtils.lerp(MathUtils.lerp(p[0],p[1],mehr),MathUtils.lerp(folge[0],folge[1],mehr),t-j)*anteil;
+      const delta=MathUtils.lerp(p,folge,t-j)*anteil;
       const arm=arme[i].ober.getWorldQuaternion(ziel[i]).premultiply(q.setFromAxisAngle(quer,delta));
       u.set(0,1,0).applyQuaternion(arm);
-      const ab=Math.asin(u.dot(seite)),ueber=Math.sign(ab)*Math.max(0,Math.abs(ab)-w.armAbGrad*GRAD);
+      const ab=Math.asin(u.dot(seite)),rand=w.armAbGrad*GRAD;
+      const ueber=MathUtils.clamp((i?1:-1)*ueberhang[i]*anteil,ab-rand,ab+rand);
       if(ueber) {
         arm.premultiply(q.setFromAxisAngle(v.crossVectors(u,seite).normalize(),-ueber));
         u.set(0,1,0).applyQuaternion(arm);
       }
-      // Im Sonderlauf gerät die rechte Faust im Rückschwung an
-      // Tasche und Brenner. Nur die Beugeebene um den Oberarm
-      // drehen, ohne die Schulterbahn oder die Beugung zu ändern.
-      if(i && weiter && !waffenarm) {
-        const hinten=u.x*Math.sin(gier)+u.z*Math.cos(gier);
-        const frei=MathUtils.smoothstep(hinten,-.5,.7)*MathUtils.smoothstep(anteil,0,.7)*weiter;
-        arm.premultiply(q.setFromAxisAngle(u,w.schneller.gurtGrad*GRAD*frei));
-      }
       // Nach dem Einholen des Ellbogens kann die Schulter am hinteren
       // Anschlag stehen. Wie am Tragegriff den Überschuss mit dem
       // oberen Brustwirbel aufnehmen. Die Schlüsselbeine drehen zurück.
-      const rest=brustVor.angleTo(u)-anschlag;
+      // Den Anschlag über die vorhandene Schulterreserve einblenden.
+      // Ein harter Wechsel der Brustdrehung erreicht sonst den Hals.
+      const d=brustVor.angleTo(u)-anschlag,breite=FIGUR.kimodo.jacke.medianGrad*GRAD;
+      const rest=d<=-breite?0:d>=breite?d:(d+breite)**2/(4*breite);
       if(rest>kipp) { kipp=rest; achse.crossVectors(brustVor,u).normalize(); }
     }
     if(kipp>0) {
@@ -131,13 +125,19 @@ function uebertrageArme(clip:AnimationClip,n:number,rig:Object3D):Sprintarme {
       brust.quaternion.multiply(q.setFromAxisAngle(achse,kipp));
       q.invert();
       for(const {ober} of arme) ober.parent!.quaternion.premultiply(q);
+      // Die Halsachse in der Welt behalten. Am Kopf die Gegenrotation
+      // im neuen Halsraum aufheben, damit die relative Blickspur bleibt.
+      const hals=brust.getObjectByName('neck_01')!,kopf=hals.getObjectByName('Head')!;
+      q.multiply(hals.quaternion);
+      kopf.quaternion.premultiply(ausHals.copy(q).invert().multiply(hals.quaternion));
+      hals.quaternion.copy(q);
     }
     for(let i=0;i<2;i++) {
       const r=elle[i],u=arme[i].unter.quaternion;
       achse.set(u.x,u.y,u.z).normalize();
       // Der Waffenarm hat bereits einen eigenen Nachlauf am Griff.
       // Nur den verbleibenden Anteil des Filters vor dem Griff anwenden.
-      const weich=i && waffenarm ? w.glaettung.waffenarm : 1-mehr;
+      const weich=i && waffenarm ? w.glaettung.waffenarm : 1;
       const beuge=MathUtils.lerp(r[j%n],r[(j+1)%n],t-j)*anteil;
       u.multiply(q.setFromAxisAngle(achse,weich*Math.sign(u.w)*beuge));
       const b=arme[i].ober;

@@ -6,7 +6,6 @@ import type { WaffenArt } from '../kampf/echtzeit.js';
 import A from '../../content/anatomie.json';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import { Kimodofuehrung } from './kimodofuehrung.js';
-import type { Kimodoarm } from './kimodoarm.js';
 import { Kimodojacke } from './kimodojacke.js';
 import { Kimodoblick } from './kimodoblick.js';
 import { BEWEGUNG, GEHEN } from './tempo.js';
@@ -37,9 +36,9 @@ function seite(figur:Object3D,s:string,vz:number) {
 type Seite=ReturnType<typeof seite>;
 
 // Nach der Stoffkorrektur den freien Teil des Kreisbogens um
-// den Oberarm nutzen. Erst bei Restkontakt das Scharnier mitnehmen.
-const quer=new V(), schulter=new V(), achse=new V(), elle=new V(), beugung=new Q(), scharnier=new V(), stofflage=new Q();
-function handabstand(s:Seite,andere:Seite,jacke:Kimodojacke,blatt:Q,tempo:number,arm:Kimodoarm) {
+// den Oberarm nutzen. Die Ellbogenbeugung bleibt unverändert.
+const quer=new V(), schulter=new V(), achse=new V(), elle=new V();
+function handabstand(s:Seite,andere:Seite,blatt:Q) {
   quer.subVectors(s.o.b.getWorldPosition(v),andere.o.b.getWorldPosition(ziel)).setY(0).normalize();
   const a=s.arm.b;
   // Die Schulterbreite vor der Waffenführung verwenden. Eine
@@ -51,53 +50,18 @@ function handabstand(s:Seite,andere:Seite,jacke:Kimodojacke,blatt:Q,tempo:number
   // BVH in aufnahmeclips.mjs. Innen genügt der Drall um den Oberarm.
   const breite=schulter.length(), reserve=2*A.waffenarm.eindringen;
   const ort=s.hand.b.getWorldPosition(ziel).sub(v).dot(quer)+schulter.dot(quer);
-  const grenze=clamp(ort,breite/2+reserve,A.waffenarm.handweg*breite-reserve);
+  const grenze=clamp(ort,breite/2+reserve,(s.vz>0?A.waffenarm.handwegLinks:A.waffenarm.handweg)*breite-reserve);
   if(ort===grenze) return;
-  const innen=ort<grenze, rand=grenze-schulter.dot(quer);
-  stofflage.copy(a.quaternion);
-  lage.copy(innen?stofflage:s.arm.alt);
-  const seite=s.vz>0?'l':'r';
+  const rand=grenze-schulter.dot(quer);
+  lage.copy(a.quaternion);
   quer.applyQuaternion(s.blatt.b.getWorldQuaternion(q).invert());
-  // Die Beugeebene um den Oberarm drehen. Bei Restkontakt auch
-  // den Ellbogen in kleinen Schritten verschieben. Immer den
-  // kürzesten freien Bogen innerhalb der Schultergrenze wählen.
-  const seit=FIGUR.kimodo.jacke.medianGrad;
-  beugung.copy(s.elle.b.quaternion);
-  scharnier.set(beugung.x,beugung.y,beugung.z).normalize();
-  // In der Sprintmischung den Vorgriff zum Ausweichen enger führen.
-  // Ab der mittleren Toleranz zuerst alle seitlichen Lösungen der
-  // Aufnahme prüfen, bevor der Arm ein weiteres Grad nach vorn geht.
-  const sprint=MathUtils.smoothstep(tempo,GEHEN,BEWEGUNG.laufen.rennen.kimodo);
-  const max=innen?0:FIGUR.kimodo.jacke.drehGrad-1;
-  const start=innen?0:Math.round(MathUtils.lerp(max,seit,sprint));
-  // Vor dem vollen seitlichen Ausweichen auch die kleineren
-  // Kombinationen mit einer Beugung im Ellbogen prüfen.
-  const fein=[0,seit/6,-seit/6,seit/3,-seit/3,seit/2,-seit/2,2*seit/3,-2*seit/3];
-  for(let bis=start;bis<=max;bis++) for(const weit of [false,true])
-    for(const delta of [0,seit/2,-seit/2,2*seit/3,-2*seit/3])
-    for(const ab of weit ? [seit-1,1-seit,seit,-seit] : fein) {
-    if(innen && (ab||delta)) continue;
-    s.elle.b.quaternion.copy(beugung).multiply(q.setFromAxisAngle(scharnier,delta*grad));
-    achse.copy(y).applyQuaternion(lage);
-    ziel.copy(achse).projectOnPlane(quer).normalize();
-    const winkel=ab*GRAD+Math.asin(clamp(achse.dot(quer),-1,1));
-    ziel.multiplyScalar(Math.cos(winkel)).addScaledVector(quer,Math.sin(winkel));
-    oben.copy(lage).premultiply(q.setFromUnitVectors(achse,ziel));
-    v.copy(s.hand.b.position).applyQuaternion(s.elle.b.quaternion).applyQuaternion(oben);
-    const mitte=v.dot(ziel)*ziel.dot(quer), cos=v.dot(quer)-mitte, sin=elle.crossVectors(ziel,v).dot(quer);
-    const phase=Math.atan2(sin,cos);
-    const rest=rand-s.elle.b.position.length()*ziel.dot(quer);
-    const drall=phase-(phase<0?-1:1)*acos((rest-mitte)/Math.max(1e-9,Math.hypot(sin,cos)));
-    oben.multiply(q.setFromAxisAngle(y,drall));
-    for(let i=bis===start?0:bis;i<=bis;i++) for(const vor of [1,-1]) {
-      a.quaternion.copy(oben).premultiply(q.setFromAxisAngle(quer,s.vz*vor*i*GRAD));
-      v.copy(y).applyQuaternion(a.quaternion).applyQuaternion(s.blatt.b.quaternion).applyQuaternion(brust);
-      if(arm.imFenster(v,s.elle.b.quaternion) && !jacke.schneidet(seite)) return;
-      if(!i) break;
-    }
-  }
-  a.quaternion.copy(stofflage);
-  s.elle.b.quaternion.copy(beugung);
+  // Genau eine stetige Lösung: Drall um den Oberarm, bis die Hand am Rand steht.
+  achse.copy(y).applyQuaternion(lage);
+  v.copy(s.hand.b.position).applyQuaternion(s.elle.b.quaternion).applyQuaternion(lage);
+  const mitte=v.dot(achse)*achse.dot(quer), cos=v.dot(quer)-mitte, sin=elle.crossVectors(achse,v).dot(quer);
+  const phase=Math.atan2(sin,cos), rest=rand-s.elle.b.position.length()*achse.dot(quer);
+  const drall=phase-(phase<0?-1:1)*acos((rest-mitte)/Math.max(1e-9,Math.hypot(sin,cos)));
+  a.quaternion.copy(lage).multiply(q.setFromAxisAngle(y,drall));
 }
 
 // Kurze Spitzen bleiben erhalten. Hält eine Auslenkung über 60 % an,
@@ -310,8 +274,7 @@ export class Kimodoanatomie {
   }
   schritt(waffe:WaffenArt|undefined,stielgriff:number,boden:Boden|undefined,tempo:number,...werte:Parameters<Kimodoblick['schritt']>) {
     const [dt,art,,,tritt]=werte;
-    this.jacke.bewegung=tritt?'tritt':art==='rolle'?'rolle':art==='gang'?'gang':undefined;
-    this.jacke.sprint=art==='gang' && tempo>=BEWEGUNG.laufen.rennen.kimodo-1e-6;
+    this.jacke.bewegung=tritt?'tritt':art==='rolle'?'rolle':undefined;
     const fingerhaltung=!tritt && (art==='stand'||art==='gang'||art==='hut');
     const schluss=art==='gang' ? (MathUtils.smoothstep(tempo,0,GEHEN)
       +MathUtils.smoothstep(tempo,GEHEN,BEWEGUNG.laufen.rennen.kimodo))/2 : 0;
@@ -325,16 +288,19 @@ export class Kimodoanatomie {
       const links=s.vz>0;
       const arm=links?this.fuehrung.links:this.fuehrung.rechts;
       if(!this.fuehrung.aktiv || this.fuehrung.aufgenommen(links)) {
-        this.jacke.seitenweg=0;
-        arm.aufnahme(dt,this.jacke.bewegung==='gang'?this.jacke:false);
+        const luft=art==='gang';
+        arm.aufnahme(dt);
         // Die Netzkorrektur kann die Schulter bis zur Rückführgrenze
         // bewegen. Auch dann gelten Tempo und voller Gelenkumfang.
         q.copy(s.arm.b.quaternion);
-        this.jacke.frei(links?'l':'r');
-        if(!q.equals(s.arm.b.quaternion)) arm.aufnahme(dt,false);
+        const {lauf:nah,sprint:weit}=FIGUR.kimodo.jacke.luft,i=links?0:1;
+        this.jacke.schwebe(links?'l':'r',dt,MathUtils.smoothstep(tempo,0,GEHEN)*nah[i]
+          +MathUtils.smoothstep(tempo,GEHEN,BEWEGUNG.laufen.rennen.kimodo)*(weit[i]-nah[i]),luft);
+        if(!luft) this.jacke.frei(links?'l':'r');
+        if(!q.equals(s.arm.b.quaternion)) arm.aufnahme(dt);
         if(links && tritt && (waffe==='axt'||waffe==='speer')) arm.loesen(this.fuehrung.rechts,dt);
-        if(art==='gang' && tempo>GEHEN) handabstand(s,this.seiten[Number(links)],this.jacke,
-          links && this.fuehrung.aktiv ? this.fuehrung.rechts.blatt.alt : this.seiten[Number(links)].blatt.b.quaternion,tempo,arm);
+        if(art==='gang' && tempo>=GEHEN-1e-6) handabstand(s,this.seiten[Number(links)],
+          links && this.fuehrung.aktiv ? this.fuehrung.rechts.blatt.alt : this.seiten[Number(links)].blatt.b.quaternion);
       }
       // Die Gegenrotation erhält die erreichte Arm- und Handbahn.
       const c=s.blatt.b.quaternion,a=s.arm.b.quaternion;
@@ -348,8 +314,6 @@ export class Kimodoanatomie {
       }
       arm.merke();
     }
-    // Die freie Hand führt dieselbe Jackenkorrektur wie ohne Last.
-    this.fuehrung.ausweichen();
     this.blick.schritt(...werte);
   }
 }
