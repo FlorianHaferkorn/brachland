@@ -12,6 +12,7 @@
  * Spanten und Ansatzpunkte stehen in der Modelldatei (`userData.wasser`), geschrieben von `tools/tiere/welsfein.mjs`.
  */
 import { PHYSIK } from '../engine/physik.js';
+import { vorgabeAn } from '../spiel/schalter.js';
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, Raycaster, Sphere, Vector3, type Object3D, type SkinnedMesh } from 'three';
 
 /** [z, Mitte, halbe Breite oben, Höhe oben, Tiefe unten, Exponent, halbe Breite unten] in Metern der Bindelage; `gelenke` [Name, Gewicht] je Spant; `faeden` [Gelenk, x, y, z, Länge höchstens]. */
@@ -63,20 +64,50 @@ const FILMTIEFE = 1;
  * kein Himmel. Vorher war der Himmel im Film bis 2,9-fach verstärkt, der Kopf glänzte im Regen wie Blech.
  * `grau` 0…1 (D1781): So weit verliert der gespiegelte Himmel seine Farbe. Die Umgebungskarte zeigt immer klaren Himmel, unter der Regendecke wurde der lange Rücken davon blau.
  */
+/**
+ * D1824 (Vorgabe im langen Flussvater, zurück mit `?welsfilm=0`): Vorlage sind `regent-flussvater-haut.jpg` und `-schwanz.jpg`. Übernommen: Rücken fast schwarz mit kleinen ockerfarbenen
+ * Flecken, feines nasses Korn mit harten Lichtpunkten, aus der Ferne ein weicher Glanzstreifen längs des Rückens. Der bisherige Film warf 7 bis 18 mm hohe Wellen; ihre Kämme
+ * spiegelten den Himmel als Netz aus weissen Linien. Auf einer geneigten Flanke läuft Regen in Wirklichkeit in Zehntelmillimetern ab, sichtbar wird er nur im Glanz.
+ */
+export const WELSFILM_AN = vorgabeAn('welsfilm');
+/** Welthöhe des Spiegels, an dem der Vorderleib liegt; die Szene führt sie nach. */
+export const HAUTPEGEL = { value: -999 };
+const HAUTKORN = /* glsl */ `
+  // Längs des Leibs und um ihn herum, in Metern (der Abstand von der Achse zählt mit, sonst laufen vorn am Maul Strahlen zusammen); ab rund 3 cm je Bildpunkt geht das Korn in Rauheit über, sonst flimmert es.
+  vec2 hautOrt = vec2(vFilm.z + .9 * length(vFilm.xy), atan(vFilm.x, vFilm.y) * 1.7); float hautWeite = length(fwidth(vFilm)), hautNah = 1. - smoothstep(.014, .055, hautWeite), hautGanzNah = 1. - smoothstep(.004, .016, hautWeite);
+  float rinne = wwRauschen(vec2(hautOrt.x * 5.5 + 1.2 * wwRauschen(hautOrt * 1.7), hautOrt.y * .8 - filmuhr * .35)), korn = wwRauschen(hautOrt * vec2(15., 27.)), perle = wwRauschen(hautOrt * vec2(41., 63.) + vec2(0., -filmuhr * .25));
+  float film = smoothstep(.35, .75, rinne), filmhoehe = korn * .013 * hautNah + perle * .0045 * hautGanzNah; vec3 filmX = dFdx(-vViewPosition), filmY = dFdy(-vViewPosition), filmA = cross(filmY, normal), filmB = cross(normal, filmX); float filmDet = dot(filmX, filmA);
+  normal = normalize(abs(filmDet) * normal - sign(filmDet) * (dFdx(filmhoehe) * filmA + dFdy(filmhoehe) * filmB)); roughnessFactor = mix(mix(mix(.40, .30, film), mix(.26, .15, film), hautNah), .12, randNass * .8);
+`;
+const HAUTFARBE = /* glsl */ `#include <color_fragment>
+  float hautHoch = vFilm.y / max(.2, length(vFilm.xy)), hautRuecken = smoothstep(-.45, .35, hautHoch); vec2 hautZelle = vec2(vFilm.z + .9 * length(vFilm.xy), atan(vFilm.x, vFilm.y) * 1.7) * vec2(7., 11.);
+  // Helle Stellen dämpfen: Lippen und Bauch sind Fleisch, kein Anstrich.
+  float hautHell = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)); diffuseColor.rgb /= 1. + 4.5 * max(0., hautHell - .06); // Der Scheitel fast schwarz, die Flanken goldbraun wie im Zielbild.
+  diffuseColor.rgb *= mix(vec3(1.), mix(mix(vec3(1.05, .84, .56), vec3(.80, .74, .72), smoothstep(.06, .15, hautHell)), vec3(.40, .38, .36), smoothstep(.62, .97, hautHoch)), hautRuecken);
+  // Barteln: dunkler und grauer als die Lippe, zur Spitze hin fast schwarz.
+  diffuseColor.rgb = mix(diffuseColor.rgb, (.018 + .13 * hautHell) * vec3(1.10, .94, .88), smoothstep(1.72, 2.1, abs(vFilm.x)) * smoothstep(-15., -17., vFilm.z));
+  // Flecken in Gruppen, jeder anders gross und anders hell, die meisten kaum zu sehen.
+  float fleck = 0., gruppe = smoothstep(.38, .70, wwRauschen(hautZelle * .16 + 3.)); for (int i = 0; i < 2; i++) { vec2 q = hautZelle * (i == 0 ? 1. : 2.3) + (i == 0 ? 0. : 31.) + .5 * wwRauschen(hautZelle * .9), nr = floor(q), ort = fract(q) - .25 - .5 * vec2(wwHash(nr), wwHash(nr + 19.)); float w = wwHash(nr + 5.), gross = .05 + .17 * w * w;
+    fleck = max(fleck, smoothstep(gross, gross * .35, length(ort * vec2(.55 + .5 * wwHash(nr + 2.), 1.))) * step(wwHash(nr + 9.), .15 + .6 * gruppe) * (.25 + .75 * wwHash(nr + 13.))); }
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.230, .150, .068), .75 * fleck * hautRuecken * (1. - smoothstep(.03, .12, length(fwidth(vFilm)))));
+  // Wasserlinie: nasser dunkler Rand, den die Wellen hochlecken, und ein dünner, zerrissener heller Saum. Nur im See, der Schwanz liegt trocken tiefer.
+  float randHoch = vHautHoch - hautpegel - .05 * sin(filmuhr * 1.3 + vFilm.z * 1.9) * wwRauschen(vec2(vFilm.z * 1.1, filmuhr * .3)), randSee = step(vFilm.z, 0.), randNass = randSee * smoothstep(.30, .06, randHoch - .14 * wwRauschen(vFilm.zx * 3.1));
+  diffuseColor.rgb *= 1. - .62 * randNass; /* Nur an steilen Flächen: Flach auf dem offenen Unterkiefer wird aus dem Saum ein Fleck. */ float randSteil = length(vec2(dFdx(vHautHoch), dFdy(vHautHoch))) / max(1e-5, length(fwidth(vFilm))), randSaum = randSee * smoothstep(.22, .50, randSteil) * smoothstep(.075, .015, abs(randHoch - .02)) * smoothstep(.36, .60, wwRauschen(vec2(vFilm.z * 4.3 + filmuhr * .35, vFilm.x * 4.3))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .37, .35), .8 * randSaum);
+`;
 export function nasserGlanz(m: MeshStandardMaterial, wasserfilm = false, grau = 0, /** Der Leib liegt frei unter dem Regenhimmel, nicht unter Kronen: Die nasse Haut spiegelt ihn voll. */ offen = false): MeshStandardMaterial {
-  if (m.userData.nass) return m; m.userData.nass = true; const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
-  m.onBeforeCompile = (sh, r) => { vorher.call(m, sh, r); sh.uniforms.filmuhr = FILMUHR;
-    sh.vertexShader = 'varying vec3 vFilm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFilm = position;');
-    sh.fragmentShader = 'uniform float filmuhr; varying vec3 vFilm;\n' + RAUSCHEN + sh.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
-  // D1316: Wasser steht nie glatt auf der Haut. Oben liegt es als bewegter Film in Lachen, an den Flanken läuft es in Rinnsalen ab; beides bricht das Glanzlicht.
+  if (m.userData.nass) return m; m.userData.nass = true; const fein = offen && WELSFILM_AN; const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => { vorher.call(m, sh, r); sh.uniforms.filmuhr = FILMUHR; if (fein) sh.uniforms.hautpegel = HAUTPEGEL;
+    sh.vertexShader = 'varying vec3 vFilm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFilm = position;'); if (fein) sh.vertexShader = 'varying float vHautHoch;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vHautHoch = (modelMatrix * vec4(transformed, 1.)).y;');
+    sh.fragmentShader = `uniform float filmuhr; varying vec3 vFilm;${fein ? ' uniform float hautpegel; varying float vHautHoch;' : ''}\n` + RAUSCHEN + sh.fragmentShader.replace('#include <color_fragment>', fein ? HAUTFARBE : '#include <color_fragment>').replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
+${fein ? HAUTKORN : `  // D1316: Wasser steht nie glatt auf der Haut. Oben liegt es als bewegter Film in Lachen, an den Flanken läuft es in Rinnsalen ab; beides bricht das Glanzlicht.
   float filmOben = smoothstep(.25, .80, inverseTransformDirection(normal, viewMatrix).y), lache = wwRauschen(vFilm.xz * vec2(5.5, 3.2) + vec2(filmuhr * .10, filmuhr * .06)), kraeusel = wwRauschen(vFilm.xz * vec2(21., 15.) + vec2(filmuhr * .9, -filmuhr * .5));
   float rinnsal = wwRauschen(vec2((vFilm.z + .35 * vFilm.x) * 13. + 1.6 * lache, vFilm.y * 2.2 + filmuhr * .55)), film = mix(smoothstep(.52, .80, rinnsal), smoothstep(${offen ? '.05, .75' : '.30, .62'}, lache), filmOben);
   float filmhoehe = (film * .007 + film * kraeusel * ${offen ? '.011' : '.006'}) * ${FILMTIEFE.toFixed(2)}; vec3 filmX = dFdx(-vViewPosition), filmY = dFdy(-vViewPosition), filmA = cross(filmY, normal), filmB = cross(normal, filmX); float filmDet = dot(filmX, filmA);
   normal = normalize(abs(filmDet) * normal - sign(filmDet) * (dFdx(filmhoehe) * filmA + dFdy(filmhoehe) * filmB)); roughnessFactor = mix(roughnessFactor, .075, film * .85);
-`).replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
+`}`).replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     iblIrradiance = vec3(0.); vec3 spiegelung = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
-    radiance *= mix(${offen ? '.10' : wasserfilm ? '.05' : '.10'}, ${offen ? '.45' : VERDECKT.toFixed(2)} * (1. + ${offen ? '.45' : wasserfilm ? '.25' : '2.6'} * film), smoothstep(${offen ? '-.10, .30' : wasserfilm ? '.10, .62' : '-.12, .40'}, spiegelung.y))
+    radiance *= mix(${fein ? '.05' : offen ? '.10' : wasserfilm ? '.05' : '.10'}, ${fein ? '2.5' : offen ? '.45' : VERDECKT.toFixed(2)} * (1. + ${fein ? '.35' : offen ? '.45' : wasserfilm ? '.25' : '2.6'} * film), smoothstep(${fein ? '.35, .92' : offen ? '-.10, .30' : wasserfilm ? '.10, .62' : '-.12, .40'}, spiegelung.y))
     #ifdef USE_COLOR
       * smoothstep(.25, .85, vColor.r)
     #endif
@@ -87,7 +118,7 @@ export function nasserGlanz(m: MeshStandardMaterial, wasserfilm = false, grau = 
     totalEmissiveRadiance += vColor.rgb * smoothstep(.12, .22, vColor.b - vColor.r) * ${LEUCHTEN.toFixed(2)};
   #endif`); };
   if (wasserfilm) { const ohne = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { ohne.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = vec3(.02); material.specularColorBlended = vec3(.02);'); }; }
-  m.customProgramCacheKey = () => schluessel + (wasserfilm ? 'wasserfilm' : 'nass') + (grau || ''); m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => schluessel + (wasserfilm ? 'wasserfilm' : 'nass') + (grau || '') + (fein ? 'korn' : ''); m.needsUpdate = true; return m;
 }
 
 /**
@@ -246,7 +277,7 @@ ${zerrissen ? `      // D1812: Schaum liegt in Fladen und Streifen, dazwischen s
       ${zerrissen ? 'korn = .55 * korn + .45 * wwRauschen(vBall.xy * vec2(33., 27.) + vBall.w * 19.);' : ''} diffuseColor.a = smoothstep(.0, .5, kern) * (${zerrissen ? '.05' : '.16'} * fetzen + smoothstep(.46 + .30 * vBall.z, .74 + .26 * vBall.z, fetzen * .50 + korn * .55 + .22 * kern) * .66) * (1. - .45 * vBall.z)${gross ? ' * weich' : ''}; if (diffuseColor.a < .02) { discard; return; }`);
   };
   const gischt = new Mesh(gg, gm); gischt.name = 'Gischt'; gischt.receiveShadow = true; gischt.renderOrder = 4;
-  const rand = new Float32Array(K * 5), vorher = new Vector3(), querVor = new Vector3(), breite2 = faeden.flatMap((f, i) => (f[5] > .015 ? [i] : [])); let regung = 0, kennt = false;
+  const rand = new Float32Array(K * 5), vorher = new Vector3(), querVor = new Vector3(), breite2 = faeden.flatMap((f, i) => (f[5] > .015 ? [i] : [])); let regung = 0, kennt = false, dtVor = 0;
   const zurueck = new Matrix4(), M = new Matrix4(), v = new Vector3(), m = new Vector3(), quer = new Vector3(), hoch = new Vector3(), mitte = new Float32Array(N * 2), breite = new Float32Array(N), kopf = new Float32Array(N), ueber = new Float32Array(N);
   /** Haltung am Spant: gewichtete Gelenke der letzten Zeichnung, zurück in den Raum des Tiers. */
   const haltung = (l: readonly (readonly [number, number])[]) => { M.elements.fill(0); const B = haut.skeleton.boneMatrices!; for (const [j, w] of l) for (let x = 0; x < 16; x++) M.elements[x] += B[j * 16 + x] * w; return M.premultiply(zurueck); };
@@ -266,7 +297,7 @@ ${zerrissen ? `      // D1812: Schaum liegt in Fladen und Streifen, dazwischen s
       if (!haut.skeleton.boneMatrices) return; if (gross) unruh += regung; const pegel = (z: number) => stand[0] + (stand[1] - stand[0]) * (z + 4) / 7; dt *= traege; uhr.value = FILMUHR.value = (uhr.value + dt) % 3600; nass.value = triefen; unruhe.value = unruh; flug.value += dt; schwall.visible = flug.value < 2; spiegelhoehe.value = stand[0]; zurueck.copy(traeger.matrixWorld).invert();
       for (let i = 0; i < N; i++) {
         const s = spanten[i], H = haltung(gewicht[i]); m.set(0, s[1], s[0]).applyMatrix4(H); quer.set(1, 0, 0).transformDirection(H); hoch.set(0, 1, 0).transformDirection(H); mitte[i * 2] = m.x; mitte[i * 2 + 1] = m.z;
-        if (gross && i === 3 && Number.isFinite(m.x)) { if (kennt && dt > 1e-4) { const v = (Math.hypot(m.x - vorher.x, m.y - vorher.y, m.z - vorher.z) + .5 * querVor.distanceTo(quer)) / dt; regung = Math.max(regung * Math.exp(-dt * 1.1), Math.min(1, Math.max(0, v - .06) * 1.3)); } vorher.copy(m); querVor.copy(quer); kennt = true; }
+        if (gross && i === 3 && Number.isFinite(m.x)) { /* Die Knochen stehen noch wie im vorigen Bild, also zählt auch dessen Zeit; sonst macht ein einzelner Ruckler Gischt um den ruhigen Leib. */ if (kennt && dt > 1e-4) { const v = (Math.hypot(m.x - vorher.x, m.y - vorher.y, m.z - vorher.z) + .5 * querVor.distanceTo(quer)) / Math.max(dt, dtVor); regung = Math.max(regung * Math.exp(-dt * 1.1), Math.min(1, Math.max(0, v - .06) * 1.3)); } vorher.copy(m); querVor.copy(quer); kennt = true; dtVor = dt; }
         const spiegel = pegel(m.z), dy = (spiegel - m.y) / Math.max(.3, hoch.y), b = breite[i] = spantbreite(s, dy); kopf[i] = m.y + hoch.y * s[3]; ueber[i] = Math.max(0, m.y - hoch.y * s[4] - spiegel - .5, (spiegel - kopf[i] - .15) * 2);
         const stark = Math.min(1, b / .12) * (1 - .55 * Math.min(1, Math.max(0, (i / (N - 1) - .12) * 1.6)));
         // Die Strömung staut sich am Kopf: Dort liegt der Schaum breiter als an der Flanke.

@@ -6,6 +6,7 @@
  */
 import { BufferAttribute, BufferGeometry, Color, NormalBlending, Points, PointsMaterial, type IUniform, type MeshStandardMaterial } from 'three';
 import { PALETTE } from './palette.js';
+import { WELSFILM_AN } from './welswasser.js';
 import { BRUCH, ZERFALL, zerfallsbeginn } from './welslang.js';
 import { bettmitte } from './welsbruch.js';
 
@@ -13,8 +14,10 @@ export interface Pilzwerte { /** Helligkeit der Fäden; 0,2 in Ruhe. */ licht: I
 export const pilzwerte = (): Pilzwerte => ({ licht: { value: .2 }, front: { value: -3 }, tod: { value: -1 }, uhr: { value: 0 } });
 
 /** Dünner Grat, wo das Rauschen seine Mitte kreuzt; aus der Ferne nie schmaler als ein Bildpunkt, dafür schwächer. */
-const GRAT = 'float pilzGrat(vec2 p, float breit);\n', GRAT_BAU = /* glsl */ `
+const GRAT = 'float pilzGrat(vec2 p, float breit); float pilzHaar(vec2 p, float breit);\n', GRAT_BAU = /* glsl */ `
 float pilzGrat(vec2 p, float breit) { float n = abs(wwRauschen(p) - .5), w = fwidth(p.x) + fwidth(p.y), b = max(breit, w); return smoothstep(b, b * .25, n) * breit / b; }
+// D1824: gleich breit über die ganze Länge. Wo das Rauschen flach liegt, lief der Grat zu hellen Klecksen auseinander.
+float pilzHaar(vec2 p, float breit) { float r = wwRauschen(p), w = fwidth(p.x) + fwidth(p.y), steil = (abs(dFdx(r)) + abs(dFdy(r))) / max(w, 1e-5), d = abs(r - .5) / max(steil, .08), b = max(breit, .8 * w); return smoothstep(b, b * .2, d) * breit / b * smoothstep(.10, .40, steil); }
 `;
 const BROESEL = /* glsl */ `varying float vInnen;
 float pilzHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -31,12 +34,14 @@ export function pilzleib(m: MeshStandardMaterial, w: Pilzwerte, mass: { vorn: nu
   // Das Stück sackt auf seinen Ursprung zusammen: der Vorderleib auf den Grund, die Trümmer im Wasser auf ihre Mitte.
   transformed *= vec3(1. - .30 * vZerfall, 1. - .90 * vZerfall, 1. - .30 * vZerfall);` : /* glsl */ `#include <begin_vertex>
   vPilz = vec3(position.xy, position.z + ${f(mass.vorn)}); vZerfall = 0.;`);
+    // D1824: Korn und Flecken bleiben beim Bruch am selben Ort der Haut.
+    if (gebrochen) sh.vertexShader = sh.vertexShader.replace(' vFilm = position;', ' vFilm = leib.xyz;');
     sh.fragmentShader = `uniform float pilzLicht, pilzFront, pilzUhr; uniform vec3 pilzFarbe; varying vec3 vPilz; varying float vZerfall;\n${gebrochen ? BROESEL : ''}${faeden ? GRAT : ''}` + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-  ${faeden ? `float pilzWinkel = atan(vPilz.x, vPilz.y), pilzOrt = mix(.42, 1., smoothstep(${f(mass.vorn - 14)}, ${f(mass.vorn - 6)}, vPilz.z) * smoothstep(${f(mass.vorn + 5.5)}, ${f(mass.vorn + 2.5)}, vPilz.z)) * smoothstep(2.3, 1.9, length(vPilz.xy));
+  ${faeden ? `float pilzWinkel = atan(vPilz.x, vPilz.y), pilzOrt = ${WELSFILM_AN ? `mix(.16, 1., smoothstep(${f(mass.vorn - 5)}, ${f(mass.vorn - 1)}, vPilz.z) * smoothstep(${f(mass.vorn + 4.5)}, ${f(mass.vorn + 1)}, vPilz.z))` : `mix(.42, 1., smoothstep(${f(mass.vorn - 14)}, ${f(mass.vorn - 6)}, vPilz.z) * smoothstep(${f(mass.vorn + 5.5)}, ${f(mass.vorn + 2.5)}, vPilz.z))`} * smoothstep(2.3, 1.9, length(vPilz.xy));
   // Verworfene Koordinaten: Sonst liest man das Raster des Rauschens als runde Schlingen.
   vec2 pilzNetz = vec2(vPilz.z, pilzWinkel * 1.7); pilzNetz += .55 * vec2(wwRauschen(pilzNetz * 1.3), wwRauschen(pilzNetz * 1.3 + 7.)) + .16 * vec2(wwRauschen(pilzNetz * 5.1 + 3.), wwRauschen(pilzNetz * 5.1 + 11.));
   float pilzDicht = smoothstep(.30, .72, .7 * wwRauschen(pilzNetz * .75 + 2.) + .3 * wwRauschen(pilzNetz * 2.3));
-  float pilzFaden = clamp(pilzGrat(pilzNetz * vec2(1.1, 2.3), .020) + .75 * pilzGrat(pilzNetz * vec2(2.6, 5.3) + 5., .026) * pilzDicht + .5 * pilzGrat(pilzNetz * vec2(6.1, 11.) + 9., .030) * pilzDicht * pilzDicht, 0., 1.) * pilzOrt * mix(.55, 1., pilzDicht);
+  float pilzFaden = ${WELSFILM_AN ? 'clamp(.8 * pilzHaar(pilzNetz * vec2(1.3, 2.7), .012) + .7 * pilzHaar(pilzNetz * vec2(3.1, 6.1) + 5., .016) * pilzDicht + .5 * pilzHaar(pilzNetz * vec2(7.3, 13.) + 9., .022) * pilzDicht * pilzDicht, 0., 1.) * pilzOrt * mix(.35, .8, pilzDicht)' : `clamp(pilzGrat(pilzNetz * vec2(1.1, 2.3), .020) + .75 * pilzGrat(pilzNetz * vec2(2.6, 5.3) + 5., .026) * pilzDicht + .5 * pilzGrat(pilzNetz * vec2(6.1, 11.) + 9., .030) * pilzDicht * pilzDicht, 0., 1.) * pilzOrt * mix(.55, 1., pilzDicht)`};
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .17, .17), .38 * pilzFaden + .10 * pilzDicht * pilzOrt);` : ''}
   ${gebrochen ? /* glsl */ `if (vInnen > .5) { // Bruchfläche: Pilz in Fasern, dazwischen totes Fleisch, nass und dunkel.
     float faser = pilzFleisch(vPilz), grob = pilzKorn(vPilz.xy * 1.3 + vPilz.z * .9); diffuseColor.rgb = mix(vec3(.034, .013, .011), vec3(.150, .120, .092), smoothstep(.30, .78, faser * .7 + grob * .35)); }
