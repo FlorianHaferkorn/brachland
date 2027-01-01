@@ -156,7 +156,7 @@ import { durchlassstrom } from '../world/durchlass.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueWehr } from '../world/wehrbau.js';
 import { baueWehrziel } from '../world/wehrziel.js';
-import { sturzschub } from '../world/wehrsturz.js';
+import { ohneSchub, sturzschub } from '../world/wehrsturz.js';
 import { Wehrsturz } from './Wehrsturz.js';
 import { setzeWehrstimmung } from '../world/wehrstimmung.js';
 import { kiesanteil, schlammabstand, wehrbestand } from '../world/wehrumgebung.js';
@@ -5969,14 +5969,15 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     const zuSteil = amBoden && !klettert.current && steigung > grenze;
 
     // D1821: Im Durchlass reisst der Abfluss die Figur mit, bis das Wasser sie stehen lässt. Gegen ihn kommt sie nur watend oder schwimmend an.
-    let sogX = 0, sogZ = 0;
+    let sogX = 0, sogZ = 0, schubX = 0, schubZ = 0, eigenX = 0, eigenZ = 0;
     if (durchlass && !sperre && !imKampf && durchlassstrom(p.x - durchlass[0], p.y - durchlass[1], p.z - durchlass[2], tiefe, SOG)) {
       driftSchritt(sog.current, SOG, dt); sogX = sog.current.x * dt; sogZ = sog.current.z * dt;
       const eigen = Math.hypot(dx, dz), hoechstens = (schwimmt ? SCHWIMMEN_TEMPO : WATEN_TEMPO) * dt; if (eigen > hoechstens) { dx *= hoechstens / eigen; dz *= hoechstens / eigen; }
+      eigenX = dx / dt; eigenZ = dz / dt; schubX = sogX / dt; schubZ = sogZ / dt;
     } else {
       sog.current.x = sog.current.z = 0;
       // D1788: Im Sturzbach hinter dem Wehr hält sich niemand. Wo der Durchlass schon mitreisst, zählt nur dessen Sog, sonst schöbe dasselbe Wasser doppelt.
-      const schub = WEHRZIEL_AN && FLUTPEGEL[1] > 0 ? sturzschub(p.x, p.z, p.y) : null; if (schub) { dx += schub[0] * dt; dz += schub[1] * dt; }
+      const schub = WEHRZIEL_AN && FLUTPEGEL[1] > 0 ? sturzschub(p.x, p.z, p.y) : null; if (schub) { eigenX = dx / dt; eigenZ = dz / dt; schubX = schub[0]; schubZ = schub[1]; dx += schub[0] * dt; dz += schub[1] * dt; }
     }
 
     const startX = p.x, startZ = p.z;
@@ -6156,8 +6157,9 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     const strecke = klettert.current ? 0 : Math.hypot(p.x - startX, p.z - startZ);
     if (dt > 0) {
       // Bei freiem Flug das Endtempo mitnehmen. Der Weg pro Bild ist nur das Mittel.
-      lauf.x = schirm && p.x === startX + dx ? schirm.vx : (p.x - startX) / dt;
-      lauf.z = schirm && p.z === startZ + dz ? schirm.vz : (p.z - startZ) / dt;
+      // Was Wasser geschoben hat, ist kein eigener Schwung.
+      lauf.x = schirm && p.x === startX + dx ? schirm.vx : ohneSchub((p.x - startX) / dt, schubX, eigenX);
+      lauf.z = schirm && p.z === startZ + dz ? schirm.vz : ohneSchub((p.z - startZ) / dt, schubZ, eigenZ);
     }
     sw.tempo = dt > 0 ? strecke / dt : 0;
     if (strecke > 1e-4) sw.bahn = Math.atan2(startX - p.x, startZ - p.z);

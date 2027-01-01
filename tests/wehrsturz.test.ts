@@ -1,7 +1,7 @@
 /** D1788: Hydraulik des Sturzbachs gegen die Vorgabe der Leitung (rund 50 m³/s je Feld, gut 7 m/s) und gegen Handrechnung. */
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs'; import { anfangsstand, FELDSTROM, zieheFlutpegel } from '../src/world/flutpegel.js';
-import { abtrieb, anteil, feldsturz, G, STURZ, STURZLAGE, sturzdruck, sturzschub, sturzstand, taltiefe, zieheSturz, type Sturzplan } from '../src/world/wehrsturz.js';
+import { abtrieb, anteil, feldsturz, G, ohneSchub, STURZ, STURZLAGE, sturzdruck, sturzschub, sturzstand, taltiefe, zieheSturz, type Sturzplan } from '../src/world/wehrsturz.js';
 const P: Sturzplan = STURZ, WEITE = 5.4, FALL = 46.5 - 3.35 - 42.45;
 
 test('Volles Feld: Grenztiefe, Tempo und Wechselsprung stimmen mit der Handrechnung', () => {
@@ -46,4 +46,11 @@ test('Beim Ausklingen wird der Sturzbach nie schneller: Tal-Tempo und Schub fall
     const jetzt = [sturzdruck(P, strom, stand, 24, 1, 0, WEITE, 46.5, 41.9).tempo, Math.hypot(...(sturzschub(1096.5, 859, 42) ?? [0, 0])), Math.hypot(...(sturzschub(1099, 859, 41.9) ?? [0, 0]))];
     jetzt.forEach((v, i) => { assert(v <= alt[i]! + 1e-6, `${['Tal', 'x 9,5', 'x 12'][i]} bei ${summe.toFixed(1)} m³/s: ${alt[i]!.toFixed(2)} -> ${v.toFixed(2)}`); alt[i] = v; });
   }
+});
+test('Ein Schub bleibt nicht im Nachlauf stecken: sonst käme er in jedem Bild noch einmal dazu', () => {
+  assert.equal(ohneSchub(4, 0, 2), 4, 'ohne Schub wie bisher'); assert.equal(ohneSchub(-1.4, 0, 2), -1.4);
+  assert.equal(ohneSchub(-1.9 + 1.25, 1.25, -1.9), -1.9 + 1.25 - 1.25, 'gegen die Strömung'); assert(Math.abs(ohneSchub(-.65, 1.25, -1.9) + 1.9) < 1e-9);
+  assert(Math.abs(ohneSchub(4.9, 3, 1.9) - 1.9) < 1e-9, 'mit der Strömung'); assert.equal(ohneSchub(0, 2.9, 1.9), 0, 'an der Wand kein Rückwärtstempo'); assert.equal(ohneSchub(0, -2.9, -1.9), 0); assert.equal(ohneSchub(0, 2.9, 0), 0);
+  // 60 Bilder: Der Nachlauf merkt sich nur das Eigene und wächst nicht.
+  let lauf = 1.9; for (let i = 0; i < 60; i++) lauf = ohneSchub(lauf + 2.94, 2.94, lauf); assert(Math.abs(lauf - 1.9) < 1e-9, `${lauf}`);
 });

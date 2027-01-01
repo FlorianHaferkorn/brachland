@@ -58,5 +58,7 @@ export function sturzschub(x: number, z: number, y: number): [number, number] | 
   const d = sturzdruck(STURZ, L.strom, L.stand, ab, i as 0 | 1 | 2, Math.abs(z - L.felder[i]!), L.weite, L.spiegel, y); if (d.tiefe < .25) return null;
   const k = Math.min(1, (d.tiefe - .25) / .5) * .75, mitte = L.felder[1]! - STURZ.zug * Math.max(0, ab - 6); return [d.tempo * k, (z < mitte ? -1 : 1) * d.tempo * k * .3];
 }
+/** Was die Figur aus eigener Kraft lief: gemessenes Tempo ohne den Schub des Wassers, zwischen Stand und eigenem Tempo. Bliebe der Schub im Nachlauf, käme er im nächsten Bild noch einmal dazu. */
+export const ohneSchub = (gemessen: number, schub: number, eigen: number): number => (schub === 0 ? gemessen : Math.max(Math.min(0, eigen), Math.min(Math.max(0, eigen), gemessen - schub)));
 /** Maße für das Wehr im Œntal. `bett` ist das Gelände 1 bis 4 m hinter der Achse, `lang` und `seite` die Fläche des Bilds, `wolken` die Gischt. */
 export const STURZ = { sohle: 3.35, bett: 42.45, gefaelle: .012, breit: 21, rauh: 28, /* Regel der Leitung, 01.01.2027: Der Durchlass wird begehbar, wenn Tiefe mal Tempo unter 1 m²/s fällt, bei 5,4 m Weite also unter 5,4 m³/s. Bis dahin bleibt das Wasser reissend, danach klingt es ab. */ von: 4, voll: 5.9, lang: 66, seite: 14, wolken: 84, /** So viele Meter zieht das Tal je Meter nach Norden. */ zug: .3, /** Nach so vielen Sekunden ist jeder Stamm fort. */ fort: 24 } as const;
