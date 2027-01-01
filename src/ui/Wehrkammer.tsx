@@ -19,6 +19,7 @@ import { firmenwelle } from '../world/wehrschilder.js';
 import { BLICKE, FAHRT, huettenschritte, KAMMER, kammerschritte, SCHWELLEN, STANDORTE, TAFEL, type Raumname, type Raumstoff, type Raumteil, vorraumschritte } from '../world/wehrkammer.js';
 import { mulberry } from '../world/wandschaden.js';
 import { OBERFLAECHE } from './oberflaeche.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 
 const W = STAUBECKEN.flut.wehr, H = W.ziel.huette;
 const GRUNDRISS = { ...H, sued: Math.min(...W.felder) - W.weite / 2 - W.pfeiler - H.wand };
@@ -249,7 +250,7 @@ export default function Wehrkammer({ ref, steuerung, huette, kammer, tageszeit, 
   return (
     <div ref={ref} role="dialog" aria-modal="true" aria-label={T.name} data-wehrraum={raum} data-da={!faehrt || undefined} style={{ position: 'fixed', inset: 0, zIndex: 30, background: '#060707' }}
       onPointerDown={() => { if (fahrt.current) { fahrt.current.eilig = true; anstoss.current(); } }}>
-      <Canvas style={{ position: 'absolute', inset: 0 }} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop="demand" gl={{ antialias: true }} camera={{ fov: 55, near: .03, far: 24 }} onCreated={s => { anstoss.current = () => s.invalidate(); }}>
+      <Canvas style={{ position: 'absolute', inset: 0 }} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop="demand" gl={{ ...glPruefung(), antialias: true }} camera={{ fov: 55, near: .03, far: 24 }} onCreated={s => { anstoss.current = () => s.invalidate(); }}>
         <Raeume fahrt={fahrt} licht={licht} naechster={naechster} schleier={schleier} onRaum={beiRaum} onDa={beiDa} />
       </Canvas>
       <div ref={schleier} aria-hidden style={{ position: 'absolute', inset: 0, background: '#060707', opacity: 1, pointerEvents: 'none' }} />
