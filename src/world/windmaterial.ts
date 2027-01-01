@@ -24,7 +24,11 @@ import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 import { LAUBHIMMEL_AN, RINDESPAR_AN } from './echt.js';
 import { WILDBIRKE_GLSL } from './wildfarbe.js';
 
+import type { baueWurzelsohle } from './halmsohle.js';
+import { PALETTE } from './palette.js';
+
 export interface WindMaterialWerte {
+  wurzelsohle?: ReturnType<typeof baueWurzelsohle>;
   /** Geglättete Flächennormalen am Tierkörper. */
   fell?: boolean;
   /** Ausschlag der Krone in Metern bei vollem Windattribut. */
@@ -704,6 +708,55 @@ const atmenGlsl = (tritte: boolean) => /* glsl */ `
   }
 `;
 
+/** D1826. Aufrechte Regionsbäume. Die Instanzmatrix enthält neben der Drehung
+ * eine eigene Breite. Hanggefälle zurück in beide Modellachsen übertragen und
+ * die Normalen mit der inversen transponierten Scherung mitführen. */
+function mitWurzelsohle(shader: Parameters<THREE.Material['onBeforeCompile']>[0],
+  sohle: NonNullable<WindMaterialWerte['wurzelsohle']>, tiefe: boolean) {
+  shader.uniforms.uHalmsohle = { value: sohle.karte };
+  shader.uniforms.uSohlenUrsprung = { value: sohle.ursprung };
+  shader.uniforms.uSohlenRahmen = { value: sohle.rahmen };
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>
+#ifdef USE_INSTANCING
+attribute float aWurzel;
+${sohle.glsl}
+#endif`)
+    .replace('void main() {', `void main() {
+#ifdef USE_INSTANCING
+  float wurzelHub = 0.;
+  vec2 wurzelHang = vec2(0.);
+  if (aWurzel > 0.) {
+    vec2 ort = (instanceMatrix * vec4(position, 1.)).xz;
+    float fuss = instanceMatrix[3].y;
+    float faktor = aWurzel / instanceMatrix[1].y;
+    vec2 hang;
+    wurzelHub = (halmSohle(ort, fuss, hang) - fuss) * faktor;
+    wurzelHang = vec2(dot(hang, instanceMatrix[0].xz), dot(hang, instanceMatrix[2].xz)) * faktor;
+  }
+#endif`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  transformed.y += wurzelHub;
+#endif`);
+  if (tiefe) return;
+  shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+#ifdef USE_INSTANCING
+  objectNormal.xz -= wurzelHang * objectNormal.y;
+  objectNormal = normalize(objectNormal);
+#endif`);
+  // REFERENZ_FOTOS §4, Picea roots. Braun in der Bodensenke,
+  // darüber Moos in den Furchen desselben Rindenscans wie am Stamm.
+  shader.uniforms.uWurzelerde = { value: new THREE.Color(PALETTE.stube.erde) };
+  shader.fragmentShader = shader.fragmentShader
+    .replace('uniform vec3 uRindeMoos;', 'uniform vec3 uRindeMoos;\nuniform vec3 uWurzelerde;')
+    .replace('diffuseColor.rgb *= holzFarbe;', `
+    float erdkontakt = 1. - smoothstep(0., .065, rHoehe);
+    float winkel = erdkontakt * (1. - smoothstep(.12, .43, rindeScan.a));
+    holzFarbe = mix(holzFarbe, mix(uRindeMoos, uWurzelerde, erdkontakt), winkel);
+    diffuseColor.rgb *= holzFarbe;`);
+}
+
 /**
  * Standardmaterial mit Silhouettenlicht und optionalem Wind.
  *
@@ -882,8 +935,10 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
       .replace('#include <color_fragment>', '#include <color_fragment>' + (w.triebkarte ? '' : VARIATION_GLSL))
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (w.triebkarte ? TRIEB_DECKUNG : LOECHER_GLSL) + (nahlaub ? nahlaubGlsl('laubmaske') : ''))
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + RAND_GLSL + DURCHLASS_GLSL);
+    if (w.wurzelsohle) mitWurzelsohle(shader, w.wurzelsohle, false);
   };
-  material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.trittTakt ? '-tritte' : '') + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '') + (w.wildbirke ? '-wildbirke' : '');
+  const wurzelKey = w.wurzelsohle ? '-wurzel-' + w.wurzelsohle.schritt : '';
+  material.customProgramCacheKey = () => wurzelKey + hofSchluessel + 'brachland-wind-rand-v18' + (w.trittTakt ? '-tritte' : '') + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '') + (w.wildbirke ? '-wildbirke' : '');
   if ((w.loecher ?? 0) > 0 || w.triebkarte) mitKameralaub(material, 'laubmaske');
   if (w.rinde === true || w.rinde === 'ganz') ladeRinde();
 
@@ -908,8 +963,9 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n#include <color_pars_fragment>\nuniform float uLoecher;\nuniform float uLoecherSkala;\nvarying vec3 vLoecherPos;' + LOCH_FUNKTION_GLSL)
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (w.triebkarte ? TRIEB_DECKUNG : LOECHER_GLSL));
+      if (w.wurzelsohle) mitWurzelsohle(shader, w.wurzelsohle, true);
     };
-    tiefe.customProgramCacheKey = () => w.triebkarte ? 'brachland-tiefe-trieb' : 'brachland-tiefe-loecher-v4';
+    tiefe.customProgramCacheKey = () => wurzelKey + (w.triebkarte ? 'brachland-tiefe-trieb' : 'brachland-tiefe-loecher-v4');
   }
 
   return {

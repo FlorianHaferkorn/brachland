@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
+import { agxMitLook } from '../src/scenes/tonwert.js';
+import daten from '../content/dorfheute.json';
 
 if (process.argv[2] === 'shaderkind') {
   Object.defineProperty(globalThis, 'location', { value: { search: process.argv[3] }, configurable: true });
@@ -34,6 +36,59 @@ if (process.argv[2] === 'shaderkind') {
   const alt = capture('&hauskompakt=0'), neu = capture('&hauskompakt=1'), nurIndex = capture('&hauskompakt=1&hausshader=0');
   let anzahl = 0;
   const pruefe = (name: string, gut: boolean) => { assert.ok(gut, name); anzahl++; console.log(`  ✓ ${name}`); };
+  const dorfDach='&weltlook=1&dorfheute=1&waldwuchs=0';
+  const standard=capture(dorfDach), dach=capture(dorfDach+'&dachfein=1');
+  assert.deepEqual(capture(dorfDach+'&dachfein=0'),standard,'D1828 · ohne Schalter gleicher Hausshader');
+  pruefe('Nur markierte Dachflächen erhalten das Pfannenraster und Moos',
+    !standard.fragment.includes('vec2 pfanne = vRaumUv.xy') &&
+    dach.fragment.includes('if (scanR==2. && floor(vRaumUv.z + .5)<0.)') &&
+    dach.fragment.includes('vec2 pfanne = vRaumUv.xy') && dach.fragment.includes('dachMoos=wetter.r') &&
+    dach.schluessel!==standard.schluessel);
+  pruefe('Mulde, Wulst und indirektes Licht in der Ferne',
+    dach.fragment.includes('ziegelFlanke = sicht*vec2(-steigung') &&
+    dach.fragment.includes('vec3 dachLicht=vec3('+daten.dachfein.streulicht.join(',')+');') &&
+    dach.fragment.includes('reflectedLight.indirectDiffuse *= dachLicht;'));
+  pruefe('Halbe Einzelstreuung läuft bis 40 m aus, die Feuchtefelder bleiben',
+    dach.fragment.includes('1.-smoothstep(21.0,40.0,length(vViewPosition))') &&
+    dach.fragment.includes('0.5*einzeln') && dach.fragment.includes('texelFetch(uDachkarte,feldOrt,0)') &&
+    dach.fragment.includes('ausbauFein(ziegelOrt*6.1') && !standard.uniforms.includes('uDachkarte') &&
+    dach.uniforms.includes('uDachkarte'));
+  // D1828. Lineare Rückrechnung aus den beiden Medianen der rechten Tafel.
+  // Nur diffuse Übertragung bei gleichem Licht, ohne neue Schatten oder Glanz.
+  const sonne=[.186051,.140921,.098037], schatten=[.029867,.031740,.035240];
+  const altTon=new THREE.Color('#61594f').toArray();
+  const faktor=new THREE.Color(daten.dachfein.ton[0]).toArray().map((w,i)=>w/altTon[i]);
+  for(const [licht,ziel] of [[sonne,[145,102,71]],[schatten,[76,58,45]]]) {
+    const linear=licht.map((w,i)=>faktor[i]*(w+schatten[i]*(daten.dachfein.streulicht[i]-1)));
+    const rgb=new THREE.Color(...agxMitLook([linear[0],linear[1],linear[2]],1)).convertLinearToSRGB().toArray();
+    pruefe('AgX-Grundton '+ziel.join('/'),rgb.every((w,i)=>Math.abs(Math.round(w*255)-ziel[i])<=1));
+  }
+  // Alter Ton nach d1410 (480,55) und (670,35). Die Aufnahme umfasst
+  // verschieden stark beschattete Pfannen, daher die Spanne der Teilflächen.
+  const altFaktor=new THREE.Color(daten.dachfein.altton).toArray().map((w,i)=>w/altTon[i]);
+  for(const [licht,ziel] of [[sonne,[133,96,67]],[schatten,[70,58,49]]]) {
+    const linear=licht.map((w,i)=>altFaktor[i]*(w+schatten[i]*(daten.dachfein.streulicht[i]-1)));
+    const rgb=new THREE.Color(...agxMitLook([linear[0],linear[1],linear[2]],1)).convertLinearToSRGB().toArray();
+    pruefe('AgX-Alterston '+ziel.join('/'),rgb.every((w,i)=>Math.abs(Math.round(w*255)-ziel[i])<=7));
+  }
+  const pfanne=daten.dachfein;
+  for(const [lage,ton,streu,ziele] of [
+    ['Polster',pfanne.moos,pfanne.mooslicht,[[106,87,43],[64,60,32]]],
+    ['Saum',pfanne.moosrand,pfanne.randlicht,[[76,60,34],[51,48,26]]],
+  ] as const) {
+    const albedo=new THREE.Color(ton).toArray();
+    pruefe(lage+' im Shader',dach.fragment.includes(albedo.map(w=>w.toFixed(7)).join(',')) &&
+      dach.fragment.includes(streu.join(',')));
+    for(const [j,licht] of [sonne,schatten].entries()) {
+      const linear=licht.map((w,i)=>albedo[i]/altTon[i]*(w+schatten[i]*(streu[i]-1)));
+      const rgb=new THREE.Color(...agxMitLook([linear[0],linear[1],linear[2]],1)).convertLinearToSRGB().toArray();
+      pruefe(lage+(j?' Schatten ':' Sonne ')+ziele[j].join('/'),
+        rgb.every((w,i)=>Math.abs(Math.round(w*255)-ziele[j][i])<=2));
+    }
+  }
+  pruefe('Kleinere Flechten in Gruppen, weniger als halbe Beimischung',
+    dach.fragment.includes('smoothstep(.88,.98,kruste)*smoothstep(.55,.70,gruppe)*.18') &&
+    dach.fragment.includes('vec3(.16,.155,.14)'));
   const dorf = capture('&bau=1&dorfheute=1&pom=1').fragment;
   pruefe('Gemeinsame Karte für Schnitt und Zeichnung',dorf.includes('uniform vec4 uBruch[64]') &&
     dorf.includes('randAbstand=bruchrand') && dorf.includes('mat3(viewMatrix)*kalkNormale') && !alt.fragment.includes('uBruch'));

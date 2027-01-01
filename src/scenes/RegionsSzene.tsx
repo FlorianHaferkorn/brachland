@@ -119,7 +119,7 @@ import { haengeDeckungEin } from '../world/kantenglaettung.js';
 import { haengeFigurschattenEin } from '../world/figurschatten.js';
 import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
-import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
+import { baumRaster, kronenlicht, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
 import { Blocksaum, Hofkraut } from './Hofkraut.js';
 import { rasenzugaenge } from '../world/dorfrasen.js';
 import { DORFWIESE_AN } from '../world/dorfwiese.js';
@@ -182,7 +182,7 @@ import dorfheute from '../../content/dorfheute.json';
 import { hofbirke } from '../world/dorfwuchs.js';
 import { Dorfteile } from './Dorfteile.js';
 import { blendeFerne } from './Dorfpfannen.js';
-import { DORFHEUTE_AN, DORF_NACHLAUF, DORF_SICHT, DORF_STUFEN, mitDorfumrissen } from '../world/dorfheute.js';
+import { DACHFEIN_AN, DORFHEUTE_AN, DORF_NACHLAUF, DORF_SICHT, DORF_STUFEN, mitDorfumrissen } from '../world/dorfheute.js';
 import { merkeTraufen } from '../world/winkeldach.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
@@ -237,7 +237,8 @@ import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, HANGWIESE_AN, KRONENLICHT
 import { MILBINGERHOF_AN, TORFNEBEL_AN, TORFSTADEL_AN, WIRTSHOF_AN, HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { setzeStammfuss } from '../world/stammfuss.js';
+import { baueWurzelsohle } from '../world/halmsohle.js';
+import { passeBaumfussAn, setzeStammfuss, WURZELFEIN_AN } from '../world/stammfuss.js';
 import { baueGrasteppich, mitMoorhuettenboden, NAH_HALB, NAH_ZELLE, NAH_HALB_ECHT, NAH_ZELLE_ECHT, NAH_ZELLE_FEIN, TEPPICH_HALB, TEPPICH_ZELLE_FEIN, FERN_ZELLE, TEPPICH_FRIST_MS } from '../world/grasteppich.js';
 import { istLoserFeldweg } from '../world/feldwegrelief.js';
 import { GRAS_ECHT, GRAS_FEIN, WEIHER_AN, GEWAESSER_ECHT } from '../world/echt.js';
@@ -1146,7 +1147,10 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
    */
   // D364: Rinde je Art (Scan-Albedo, Normale, Rauheit, Moos) — Buche und Fichte darum immer zwei Materialien.
   // D367: `ueberblend` gibt die Mittelstufe im Band vor der Impostor-Grenze nach einem Raster ab.
+  const wurzelsohle = useMemo(() => WURZELFEIN_AN ? baueWurzelsohle(feld, wild ? null : kronen) : undefined, [feld, wild, kronen]);
+  useEffect(() => () => wurzelsohle?.karte.dispose(), [wurzelsohle]);
   const baumWerte = (triebkarte: THREE.Texture, rinde: RindenArt) => ({
+    wurzelsohle,
     wildbirke: WILDWUCHS_AN && rinde === 'buche',
     amplitude: 0.55, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke * 0.2,
     // Schaerfe 3 -> 10 (D160): Auf Blattmassen aus kleinen Kugeln ist `1 - |N·V|` fast ueberall hoch,
@@ -1159,12 +1163,12 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
   const baumBasis = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   // D283 (`?laub=2`): Buchen bekommen den Laub-, Fichten den Nadel-Büschelatlas — darum zwei Materialien.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const baumWind = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('buche'), 'buche'), baumBasis()), []);
+  const baumWind = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('buche'), 'buche'), baumBasis()), [wurzelsohle]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const baumWindNadel = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('fichte'), 'fichte'), baumBasis()), []);
+  const baumWindNadel = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('fichte'), 'fichte'), baumBasis()), [wurzelsohle]);
   // Unterste Bildzeile im CC0-Büschelatlas: die vier echten Tannentriebe.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const baumWindTanne = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('weisstanne'), 'fichte'), baumBasis()), []);
+  const baumWindTanne = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('weisstanne'), 'fichte'), baumBasis()), [wurzelsohle]);
   useEffect(() => {
     wind.setzeRand(new THREE.Color(rand.farbe), rand.staerke);
     baumWind.setzeRand(new THREE.Color(rand.farbe), rand.staerke * 0.2);
@@ -1197,7 +1201,8 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
   }, [feld, klause]);
 
   const uhr = useRef(0);
-  useSpielbild((_, dt) => {
+  useSpielbild(({ camera }, dt) => {
+    wurzelsohle?.nachziehen(camera.position.x, camera.position.z);
     uhr.current += dt;
     for (const m of [wasserMaterial, fallMaterial]) {
       const z = m.userData.zeit as { value: number } | undefined;
@@ -1289,7 +1294,7 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
       {regenschutz && <Regenbild schutz={regenschutz} feld={feld} kronen={istAus('baeume') ? null : kronen} />}
       {hausbestand?.haeuser.map(haus => <hausbestand.Schicht key={haus.lage.b.spiel.name} haus={haus}
         feld={feld} regenschutz={regenschutz} kameradach={kameradach} fenster={fenster} />)}
-      <LodBaender zugaenge={zugaenge} regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
+      <LodBaender kronen={DACHFEIN_AN && !istAus('baeume') ? kronen : undefined} zugaenge={zugaenge} regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
                   fallMaterial={fallMaterial} hausMaterial={hausMaterial} feinMaterial={feinMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
@@ -1396,8 +1401,9 @@ function WeltStrassenmobiliar({ region, welt, feld, bewohnt, abschnitte }: {
  * auf einmal neu zu bauen kostet einen sichtbaren Ruckler, fehlende werden im
  * nächsten Bild nachgezogen.
  */
-function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
+function LodBaender({ kronen, zugaenge, regenschutz, kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
                      wegMaterial, wasserMaterial, fallMaterial, hausMaterial, feinMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
+  kronen?: BaumRaster | null;
   zugaenge?: ReturnType<typeof rasenzugaenge>;
   regenschutz?: Regenschutz;
   kameradach?: Kameradach;
@@ -1532,7 +1538,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     }), bewohnt, hofHaeuser ?? (REFERENZHAUS_AN && HOF_UNIFORM.bereit.value ? {
       mitte: HOF_UNIFORM.mitte.value.toArray(),
       vorne: [-HOF_UNIFORM.achse.value.y, HOF_UNIFORM.achse.value.x],
-    } : undefined), moor, undefined, gruppen && { gruppen, blockputz: true, eingang: zugaenge?.eingang,
+    } : undefined), moor, undefined, gruppen && { gruppen, lichtAmDach: kronen ? (x,z) => kronenlicht(kronen,x,z) : undefined, blockputz: true, eingang: zugaenge?.eingang,
       amWeg: (x,z) => !!imGebaeude?.(x,z) || (strassenwuchs?.probe(x,z,true)?.rand ?? Infinity) < .75 });
     if (gruppen) {
       dorfteile.current.je.set(`${k.ix}:${k.iz}`, gruppen);
@@ -1555,7 +1561,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     kameradach?.erfasse(geb, k.ix, k.iz);
     regenschutz?.erfasse(geb, `${k.ix}:${k.iz}`);
     return geb;
-  }, [kameradach, regenschutz, zugaenge, welt, boden, bewohnt, imGebaeude, strassenwuchs, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, muster, moor, lod2]);
+  }, [kronen, kameradach, regenschutz, zugaenge, welt, boden, bewohnt, imGebaeude, strassenwuchs, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, muster, moor, lod2]);
 
   /** Wasser mit gesunkenem Pegel (D241); der Zustand steht im Cache-Schlüssel. */
   const wasserKachel = useMemo(() => (
@@ -2692,6 +2698,10 @@ function useNormiertesPropMesh(art: PropArt, variante: number, stufe: PropStufe 
       const w = geo.getAttribute('_wind');
       if (w) geo.setAttribute('aWind', w);
       else if (eigen) windAusHoehe(geo, geo.boundingBox?.max.y ?? 20);
+      if (WURZELFEIN_AN && eigen && blender) {
+        if (!wild) passeBaumfussAn(geo, true);
+        else geo.setAttribute('aWurzel', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count), 1));
+      }
       speicher.set(scene, geo);
       // Die Höhe steht in VARIANTEN und ist bereits in die Datei eingerechnet.
       return geo;
