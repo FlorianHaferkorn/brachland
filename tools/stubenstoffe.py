@@ -441,7 +441,8 @@ def vorhang(name='vorhang', dreiecke=3000, faden=2.6, fransen=.75):
 
 
 def mantel(name='mantel', dreiecke=2600):
-    """Mantel am Kragen über einem Haken. Wand bei y = +.055, Raum bei −y; der freie Ärmel hängt bei −x. Ursprung: Haken."""
+    """Mantel an der Kapuze über einem Haken, schmal in sich gefallen, so breit wie er hängt (rund 36 cm): Im Saal hängen vier mit 17,5 cm Abstand,
+    ohne nachträgliches Raffen. Wand bei y = +.055, Raum bei −y. Beide Ärmel hängen vorn vor dem Rumpf, mit Aufschlag. Ursprung: Haken."""
     leere()
     lang = 1.04
 
@@ -451,38 +452,50 @@ def mantel(name='mantel', dreiecke=2600):
 
     def rumpf(x, y):
         w, v = x / 1.5 * 2 * math.pi * 1.06, .5 - y / lang
-        # Oben am Haken gerafft, Schultern fallen ab, nach unten weit.
-        a = .030 + .130 * weich(0, .26, v) + .050 * v
-        b = .026 + .095 * weich(0, .26, v) + .050 * v
-        f = 1 + weich(.05, .4, v) * (.24 * math.sin(6 * w + 1.4 * v) + .15 * math.sin(11 * w - 2 * v + 3 * noise.noise(Vector((w, v * 2, 3)))) + .16 * noise.noise(Vector((math.cos(w), math.sin(w), v * 3))))
+        # Oben am Haken gerafft, schmale Schultern, unten wenig weiter. Der Stoffüberschuss liegt in tiefen Längsfalten.
+        a = .026 + .080 * weich(.02, .30, v) + .040 * v
+        b = .022 + .046 * weich(.02, .30, v) + .022 * v
+        f = 1 + weich(.10, .45, v) * (.20 * math.sin(7 * w + 1.1 * v) + .12 * math.sin(12 * w - 1.6 * v + 3 * noise.noise(Vector((w, v * 2, 3)))) + .14 * noise.noise(Vector((math.cos(w), math.sin(w), v * 3))))
         f *= 1 + .05 * (w / math.pi)
-        tief = -(b * .92) - .012 + b * f * math.cos(w)
-        stau = .010 * noise.noise(Vector((3 * math.sin(w), 3 * math.cos(w), v * 11))) * weich(.15, .4, v)
-        return ((a * f + stau) * math.sin(w) + .02 * v, min(.050, tief + stau), .01 - v * lang * (1 + .05 * math.sin(2 * w + 1) + .025 * math.sin(5 * w) + .02 * noise.noise(Vector((w * 5, 4, 1)))))
+        tief = .040 - b + b * f * math.cos(w)
+        stau = .008 * noise.noise(Vector((3 * math.sin(w), 3 * math.cos(w), v * 11))) * weich(.15, .4, v)
+        return ((a * f + stau) * math.sin(w) + .015 * v, min(.050, tief + stau), .01 - v * lang * (1 + .05 * math.sin(2 * w + 1) + .02 * math.sin(5 * w) + .02 * noise.noise(Vector((w * 5, 4, 1)))))
 
     def aermel(seite, saat):
+        hoch = .66 if seite < 0 else .60
+
         def form(x, y):
             w, v = x / .40 * 2 * math.pi, .5 - y / .66
-            r = .070 - .008 * v + .006 * math.sin(3 * w + 7 * v) + .008 * noise.noise(Vector((2 * math.cos(w), 2 * math.sin(w), v * 9 + saat)))
-            r *= .35 + .65 * weich(0, .16, v)
-            knick = .012 * math.sin(30 * v + 2 * math.sin(w)) * math.exp(-((v - .48) / .2) ** 2)
-            r += knick
-            # Aufschlag am Handgelenk.
-            r += .017 * weich(.80, .83, v) * (1 - .6 * weich(.95, 1, v))
-            mitte = Vector((seite * (.085 + .105 * weich(0, .3, v) + .03 * v), -.105 - .075 * v, -.12 - v * .66))
-            return mitte + Vector((r * math.cos(w), r * .92 * math.sin(w), .012 * math.cos(w)))
+            # Leer hängt ein Ärmel flach: breit zur Seite, dünn nach vorn, mit wenigen langen Zugfalten aus der Schulter.
+            r = .055 + .008 * v + .009 * math.sin(4 * w + 2.2 * v + saat) * weich(.05, .4, v) + .014 * noise.noise(Vector((1.6 * math.cos(w), 1.6 * math.sin(w), v * 5 + saat)))
+            r *= .42 + .58 * weich(0, .22, v)
+            # Stauchfalten am Ellenbogen, der Stoff ist vom Tragen geknickt.
+            r += .007 * math.sin(30 * v + 2.6 * math.sin(w)) * math.exp(-((v - .46) / .12) ** 2)
+            # Umgeschlagener Aufschlag am Handgelenk, steht weiter ab.
+            r += .020 * weich(.80, .815, v)
+            mitte = Vector((seite * (.056 + .052 * weich(0, .30, v) + .014 * math.sin(math.pi * v) - (.034 if seite < 0 else .006) * v), -.066 - (.056 if seite < 0 else .040) * weich(0, .30, v) - (.050 if seite < 0 else .020) * v, -.13 - v * hoch))
+            return mitte + Vector((r * math.cos(w), r * .58 * math.sin(w) - .012 * math.cos(2 * w), .030 * math.cos(w) * seite * v + .006 * math.sin(3 * w)))
         return bahn(.40, .66, .0165, form, saat, True)
 
-    def kragen(x, y):
-        # Breiter Umlegekragen, fällt wie ein Schulterstück über den Rumpf, unten umgeschlagen und schief.
-        u, v = x / .86 * 2, .5 - y / .30
+    def kapuze(x, y):
+        # Kapuze am Aufhänger: spitz am Haken, Zugfalten laufen von dort aus, fällt schmal über den Ärmelansatz, vorn tiefer als hinten, Saum umgeschlagen.
+        u, v = x / .86 * 2, .5 - y / .34
         w = u * 2.9
-        r = .040 + .185 * weich(-.05, .8, v) + .022 * math.sin(4 * w + 2) * v + .022 * noise.noise(Vector((math.cos(w) * 2, math.sin(w) * 2, v * 3))) * v
-        r += .016 * math.exp(-((v - .93) / .07) ** 2)
-        spitz = .07 * max(0, math.cos(w + 1.3)) + .03 * math.sin(3 * w)
-        return (r * 1.06 * math.sin(w) - .012 * v, min(.048, -.035 - .075 * weich(0, .8, v) - r * math.cos(w)), .012 - (.25 + spitz) * max(0, v) ** 1.25 + .012 * weich(.9, 1, v))
-    o = verbinde([bahn(1.5, lang, .0185, rumpf, 53, True), aermel(-1, 54), aermel(1, 55), bahn(.86, .30, .0165, kragen, 56, True)])
-    fertig(o, name, dreiecke, [fleck(o, (-.27, -.15, -.52), .13, .15)], 53, .06)
+        falte = v * (.25 + .75 * weich(-.5, .4, math.cos(w))) * (.55 * math.sin(6 * w + 1.3) + .45 * math.sin(9 * w - 1.5 * v) + 1.3 * noise.noise(Vector((math.cos(w) * 2, math.sin(w) * 2, v * 2.5))))
+        # Zur Wand hin schmaler, sonst steht dort eine Ecke ab.
+        a = .022 + .102 * weich(-.10, .95, v) * (.72 + .28 * weich(-.9, .1, math.cos(w))) + .013 * falte
+        b = .024 + .090 * weich(-.10, .95, v) + .013 * falte
+        q = .008 * weich(.90, .915, v)
+        vorn = max(0, math.cos(w))
+        return ((a + q) * math.sin(w), min(.048, -.020 - .034 * weich(0, .8, v) - (b + q) * math.cos(w)), .020 - (.195 + .100 * vorn ** 3 + .026 * math.sin(2 * w + .6) + .014 * math.sin(5 * w)) * max(0, v) ** 1.1)
+    teile = [bahn(1.5, lang, .0185, rumpf, 53, True), aermel(-1, 54), aermel(1, 55), bahn(.86, .34, .0165, kapuze, 56, True)]
+    for n, (o, hoehe) in enumerate(zip(teile, (.010, .009, .009, .012))):
+        runzeln(o, hoehe, 53 + n, 1.6, wolle=True)
+        # Eigener Ort im Fadenmaß je Teil, sonst sitzt der Flicken auf allen Teilen zugleich.
+        for l in o.data.uv_layers.active.data:
+            l.uv.x += 2 * n
+    o = verbinde(teile)
+    fertig(o, name, dreiecke, [fleck(o, (-.10, -.19, -.50), .10, .13, 0, .2)] if dreiecke > 2000 else [], 53, .06)
 
 
 def jacke():

@@ -1284,7 +1284,7 @@ export function schildbild(breit: number, hoch: number, saat = 1801): { karte: T
 }
 /** Das Schild an der Wand (z = 0): gerundete Ecken, leicht verbogen, vier Schrauben. Gibt die Zeichenfunktion zurück. */
 export function blechschild(b: Stubenbau, x: number, y: number, breit: number, hoch: number, dreh = 0, farbe = 0xffffff, gewoelbt = false): (schrift: string) => void {
-  const { karte, male } = schildbild(breit, hoch), m = stoff(farbe, gewoelbt ? .32 : .55, .1), ab = b.gruppe.children.length, r = .035; m.map = karte; m.side = THREE.DoubleSide; m.userData.art = (gewoelbt ? 'matt' : 'papier') satisfies Alterart;
+  const { karte, male } = schildbild(breit, hoch), m = stoff(farbe, gewoelbt ? .5 : .55, .1), ab = b.gruppe.children.length, r = .035; m.map = karte; m.side = THREE.DoubleSide; m.userData.art = (gewoelbt ? 'matt' : 'papier') satisfies Alterart;
   const punkt = (u: number, v: number): Punkt => {
     // Rechteck mit runden Ecken: Zeilen am Rand werden kürzer. Eine Ecke ist aufgebogen.
     const a = (v - .5) * hoch, innen = Math.max(0, Math.abs(a) - (hoch / 2 - r)), ein = r - Math.sqrt(Math.max(0, r * r - innen * innen)), q = (u - .5) * (breit - 2 * ein);
