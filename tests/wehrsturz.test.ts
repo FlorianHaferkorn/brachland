@@ -1,7 +1,8 @@
 /** D1788: Hydraulik des Sturzbachs gegen die Vorgabe der Leitung (rund 50 m³/s je Feld, gut 7 m/s) und gegen Handrechnung. */
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs'; import { anfangsstand, FELDSTROM, zieheFlutpegel } from '../src/world/flutpegel.js';
-import { abtrieb, anteil, feldsturz, G, ohneSchub, STURZ, STURZLAGE, sturzdruck, sturzschub, sturzstand, taltiefe, zieheSturz, type Sturzplan } from '../src/world/wehrsturz.js';
+import { lenkeSprint } from '../src/spieler/tempo.js'; import { driftSchritt } from '../src/spieler/wegphysik.js';
+import { abtrieb, anteil, feldsturz, G, ohneSchub, soganteil, zieheWasser, STURZ, STURZLAGE, sturzdruck, sturzschub, sturzstand, taltiefe, zieheSturz, type Sturzplan } from '../src/world/wehrsturz.js';
 const P: Sturzplan = STURZ, WEITE = 5.4, FALL = 46.5 - 3.35 - 42.45;
 
 test('Volles Feld: Grenztiefe, Tempo und Wechselsprung stimmen mit der Handrechnung', () => {
@@ -53,4 +54,31 @@ test('Ein Schub bleibt nicht im Nachlauf stecken: sonst käme er in jedem Bild n
   assert(Math.abs(ohneSchub(4.9, 3, 1.9) - 1.9) < 1e-9, 'mit der Strömung'); assert.equal(ohneSchub(0, 2.9, 1.9), 0, 'an der Wand kein Rückwärtstempo'); assert.equal(ohneSchub(0, -2.9, -1.9), 0); assert.equal(ohneSchub(0, 2.9, 0), 0);
   // 60 Bilder: Der Nachlauf merkt sich nur das Eigene und wächst nicht.
   let lauf = 1.9; for (let i = 0; i < 60; i++) lauf = ohneSchub(lauf + 2.94, 2.94, lauf); assert(Math.abs(lauf - 1.9) < 1e-9, `${lauf}`);
+});
+
+/** 60 Bilder je Sekunde an der Sogkante: Eigenschwung, Watbremse, Wasser, Ort und Nachlauf wie in der Figur. `ufer` ist der Schub des Sturzbachs dort (null: trockener Kies). */
+function kante(neu: boolean, richtung: number, start: number, ufer: number | null) {
+  const dt = 1 / 60, ENDE = 14, SOG: [number, number] = [6.21, 0], schub: [number, number] | null = ufer === null ? null : [ufer, 0], lauf = { x: richtung * 1.9, z: 0 }, zug = { x: 0, z: 0 }, v: number[] = [];
+  let x = start; zug.x = neu ? soganteil(x, ENDE) * 6.21 + (1 - soganteil(x, ENDE)) * (ufer ?? 0) : x <= ENDE ? 6.21 : 0;
+  for (let i = 0; i < 600; i++) {
+    lenkeSprint(lauf, richtung * 1.9, 0, dt, false); let dx = lauf.x * dt, mit = 0, eigen: number, geschoben: number;
+    if (neu) { zieheWasser(zug, soganteil(x, ENDE), SOG, schub, dt); mit = zug.x * dt; eigen = dx / dt; geschoben = zug.x; }
+    else if (x <= ENDE) { driftSchritt(zug, SOG, dt); mit = zug.x * dt; eigen = dx / dt; geschoben = zug.x; }
+    else { zug.x = 0; eigen = dx / dt; geschoben = ufer ?? 0; dx += geschoben * dt; }
+    x += dx + mit; v.push((dx + mit) / dt); lauf.x = ohneSchub((dx + mit) / dt, geschoben, eigen);
+  }
+  const sprung = Math.max(...v.slice(1).map((w, i) => Math.abs(w - v[i]!)));
+  // Richtungswechsel mit 0,2 m/s Totband.
+  let lage = 0, wechsel = 0; for (const w of v) { const s = w > .2 ? 1 : w < -.2 ? -1 : 0; if (s && lage && s !== lage) wechsel++; if (s) lage = s; }
+  return { sprung, wechsel, x, zurueck: Math.max(...v), ruhe: Math.max(...v.slice(-120).map(Math.abs)) };
+}
+test('Eine Übergabe statt zwei Kanten: an der Sogkante kein Sprung, kein Zittern, beim Dagegenlaufen kein Hin und Her', () => {
+  assert.equal(soganteil(12.4, 14), 1); assert.equal(soganteil(15.6, 14), 0); assert.equal(soganteil(14, 14), .5);
+  for (const ufer of [2.98, 1.25, null]) for (const [richtung, start] of [[-1, 17], [1, 11], [0, 11]] as const) {
+    const n = kante(true, richtung, start, ufer), was = `Ufer ${ufer}, Richtung ${richtung}: Sprung ${n.sprung.toFixed(2)}, Wechsel ${n.wechsel}, Ende ${n.x.toFixed(2)}`;
+    assert(n.sprung <= .3, was); if (richtung >= 0) continue;
+    // Auf trockenem Kies liegt ein Ruhepunkt: Der Schwung trägt einmal darüber, dann steht die Figur.
+    if (ufer !== null) assert.equal(n.wechsel, 0, was); else assert(n.wechsel <= 1 && n.zurueck <= .3 && n.ruhe < .1, `${was}, zurück ${n.zurueck.toFixed(2)} m/s, am Ende ${n.ruhe.toFixed(2)}`);
+  }
+  const alt = kante(false, -1, 17, null); console.log('Gegenprobe alt', alt.sprung.toFixed(2), alt.wechsel); assert(alt.sprung > .3, 'die alte Kante springt');
 });

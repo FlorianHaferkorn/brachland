@@ -8,6 +8,7 @@
  *   Grenztiefe (q²/g)^(1/3) auf der Sohle, Energie bis zum Fuss erhalten, gegenseitige Tiefe des Wechselsprungs nach Bélanger,
  *   Tiefe weiter unten nach Strickler über die Breite des Kiesbetts. Bei 50 m³/s: 2,1 m und 4,5 m/s auf der Sohle, 1,3 m und 7 m/s am Fuss.
  */
+import { driftSchritt } from '../spieler/wegphysik.js';
 export const G = 9.81;
 /** Spielmeter. `sohle` unter dem Spiegel (Schwelle des Tiere-Chats in der Mitte), `bett` am Fuss des Wehrs, `gefaelle` und `breit` des Kiesbetts, `rauh` nach Strickler. */
 export interface Sturzplan { sohle: number; bett: number; gefaelle: number; breit: number; rauh: number; /** Bis hierher trägt der Bach das Bild selbst (m³/s je Feld), ab hier ist der Sturzbach ganz da. */ von: number; voll: number }
@@ -60,5 +61,14 @@ export function sturzschub(x: number, z: number, y: number): [number, number] | 
 }
 /** Was die Figur aus eigener Kraft lief: gemessenes Tempo ohne den Schub des Wassers, zwischen Stand und eigenem Tempo. Bliebe der Schub im Nachlauf, käme er im nächsten Bild noch einmal dazu. */
 export const ohneSchub = (gemessen: number, schub: number, eigen: number): number => (schub === 0 ? gemessen : Math.max(Math.min(0, eigen), Math.min(Math.max(0, eigen), gemessen - schub)));
+/** Eine Übergabe statt zwei Kanten: Anteil des Durchlass-Sogs `ab` Meter hinter dem Mund, voll bis 1,5 m vor seinem `ende`, null ab 1,5 m dahinter. Der Rest ist Sturzbach. */
+export const soganteil = (ab: number, ende: number, halb = 1.5): number => { const t = Math.max(0, Math.min(1, (ende + halb - ab) / (2 * halb))); return t * t * (3 - 2 * t); };
+/** An der Figur ist es ein Wasser: Sog und Sturzbach nach Anteil gemischt, nie beide ganz. Der Körper läuft mit Wasserwiderstand auf dieses Tempo zu, auch wenn es null ist; `zug` ist sein Tempo (m/s). */
+export function zieheWasser(zug: { x: number; z: number }, g: number, sog: readonly [number, number], schub: readonly [number, number] | null, dt: number): void {
+  const x = g * sog[0] + (1 - g) * (schub?.[0] ?? 0), z = g * sog[1] + (1 - g) * (schub?.[1] ?? 0);
+  driftSchritt(zug, [x, z], dt);
+  // Der quadratische Widerstand läuft nur langsam auf null zu: den Rest nimmt der Stand der Füsse.
+  if (!x && !z && Math.hypot(zug.x, zug.z) < .05) zug.x = zug.z = 0;
+}
 /** Maße für das Wehr im Œntal. `bett` ist das Gelände 1 bis 4 m hinter der Achse, `lang` und `seite` die Fläche des Bilds, `wolken` die Gischt. */
 export const STURZ = { sohle: 3.35, bett: 42.45, gefaelle: .012, breit: 21, rauh: 28, /* Regel der Leitung, 01.01.2027: Der Durchlass wird begehbar, wenn Tiefe mal Tempo unter 1 m²/s fällt, bei 5,4 m Weite also unter 5,4 m³/s. Bis dahin bleibt das Wasser reissend, danach klingt es ab. */ von: 4, voll: 5.9, lang: 66, seite: 14, wolken: 84, /** So viele Meter zieht das Tal je Meter nach Norden. */ zug: .3, /** Nach so vielen Sekunden ist jeder Stamm fort. */ fort: 24 } as const;
