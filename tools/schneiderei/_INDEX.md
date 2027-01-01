@@ -47,6 +47,8 @@ node --import tsx tools/schneiderei/wirt.mjs
 | `taschen.mjs` | D1739, D1767 · Taschenleisten mit Dicke, Wulst und Steppnaht. |
 | `hautdetail.mjs` | Hände, Hals und Lidstand des Wirts (D1767): Adern, Knöchel, Schmutz und Halsfalten als Farbe und Relief, Lider tiefer, Brauen gelöst, Wange und Kieferrand hängen. Werte in `RUHE` und `HANDTON` |
 | `glattlegen.mjs` | Ärmelansatz glatt von der Schulter, Schlitzleiste an der Hose, Karten dort beruhigt (D1767). Glättung ohne Schrumpfen, sonst wird die Schulter schmaler |
+| `gaengerhose.mjs` | Gefallene Hose der Brachgängerin (D1818) aus dem Stand zurück in die Bindepose: Gewichte vom Körper, Umfang je Höhe nach `schnittmasse.json`, Gesäßtaschen und Knieflicken. `node --import tsx tools/schneiderei/gaengerhose.mjs <hose-hoch.glb> <körperordner> <ziel.json.gz>` |
+| `trocken.py` | Hose ohne Blender und ohne Sperre anlegen und fallen lassen, rund zwei Minuten je Versuch (D1818). `SCHNEIDER_KOERPER=<ordner> python3 tools/schneiderei/trocken.py <bild.png> [anlegen]` |
 | `halskragen.mjs` | D1739 · Offener Hemdkragen am Hals des Wirts. `kopfrahmen` rechnet die Tafeln auf Kinn und Ohrbreite des jeweiligen Kopfes um (D1767). |
 | `stiefel.mjs` | D1767 · Echter Stiefel der Figur im Stand als Auflage für den Hosensaum, Ausgabe `stiefel.json` neben `koerper.glb`. |
 | `kragen.mjs` | D1710 · Umlegekragen, offener Knopf und Leistenanschluss der Schneider-Nahfigur. Aufruf über `einkleiden.mjs --ausputz` oder den vollständigen Bau. |

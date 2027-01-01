@@ -19,7 +19,10 @@ for (const f of ['m-bursche-fern.glb', 'm-wirt-fern.glb', 'w-alte-fern.glb']) as
 // Die Nahstufe steht nicht im Installationsbestand: Das Ausschlussmuster in vite.config.ts erfasst sie.
 const muster = readFileSync('vite.config.ts', 'utf8').match(/globIgnores: \[[^\]]*?'\*\*\/figuren\/held\/\[mw\]-\*\.glb'/);
 assert(muster, 'vite.config.ts schliesst die Gestalten nicht mehr aus');
-for (const f of HELD_NAH.keys()) assert.match(f, /^[mw]-.*\.glb$/);
+// D1818: Eine Fassung im Unterordner braucht dort ihr eigenes Muster, das erste erfasst sie nicht.
+const ausschluss = readFileSync('vite.config.ts', 'utf8').split('globIgnores: [')[1]!, erfasst = (f: string) => /^[mw]-[^/]*\.glb$/.test(f) || /^\w+\/[mw]-[^/]*\.glb$/.test(f) && ausschluss.includes(`'**/figuren/held/${f.split('/')[0]}/*.glb'`);
+for (const f of HELD_NAH.keys()) assert(erfasst(f), f + ' läge im Installationsbestand');
+assert(!erfasst('fremd/w-bauer-fein.glb') && !erfasst('held-clips.glb'), 'Gegenprobe');
 
 // Kreaturen: Dieselbe Datei besteht unter geführtem Namen und fällt unter fremdem durch.
 assert.deepEqual(kreaturVerstoesse('flussvater-wehr.glb', skelett(true, 'TEXCOORD_0'), 1000), []);

@@ -91,7 +91,7 @@ export default defineConfig({
         // brauchen auch die Bewohner vor dem ersten Regionswechsel ohne Netz.
         globIgnores: ['**/wildboden-*.js', '**/wildwuchs.glb', '**/wildwuchs-blatt.glb', // D1724: erst mit ?wildwuchs=1
           '**/stuben/**', // D1655: ausschließlich beim Öffnen des jeweiligen Ortsfensters
-          '**/material/haus6/**', '**/material/dorf11/**', '**/props/muster/**', '**/hausbau/**', '**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
+          '**/material/haus6/**', '**/material/dorf11/**', '**/props/muster/**', '**/hausbau/**', '**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/gangkleid/*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
           '**/figuren/kampf/fein/{hirschfaenger,messer}-*.glb', // D1324: auf Vorrat, führt noch niemand
           '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein,wurzelkeiler-fein,flussvater-lang}.glb', // D840, D1369: nur ?tierfein=1; D1781: nur ?welslang=1
             // D448: Zielbild-Felsmulde (104 MB, nur ?lookfels=1)

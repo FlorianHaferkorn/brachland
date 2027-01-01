@@ -1,5 +1,5 @@
 {
- "herkunft": "D1767, 31.12.2026. Schnittmaße je Figur in m. `foerster` ist der Grundschnitt (D1663, D1682, D1688), jede andere Figur nennt nur Abweichungen. Umfänge und Längen aus dem Maßband an koerper.glb, Weiten und Zugaben sind Setzungen nach dem Zielbild.",
+ "herkunft": "D1767, 31.12.2026. Schnittmaße je Figur in m. `foerster` ist der Grundschnitt (D1663, D1682, D1688), jede andere Figur nennt nur Abweichungen. Umfänge und Längen aus dem Maßband an koerper.glb, Weiten und Zugaben sind Setzungen nach dem Zielbild. D1818: `brachgaengerin` nur Hose, Beinumfänge je Höhe aus g150-brachgaengerin-studie-01 (vorn, seitlich, hinten), dazu Breite von vorn und Lage der Beinmitte, wie weit sie außen neben der Linie Hüfte, Knie, Knöchel liegt (Mittel aus vorn und hinten, beide Beine).",
  "foerster": {
   "hemd": {
    "leib": 0.9726863021292359,
@@ -792,6 +792,100 @@
    ],
    "guertelhalt": true,
    "stiefel": true
+  }
+ },
+ "brachgaengerin": {
+  "hemd": {},
+  "weste": {},
+  "hose": {
+   "schaft": 0.165,
+   "mehr": 0.1,
+   "taille": 0.985,
+   "schritt": 0.21,
+   "bundweite": 0.9,
+   "stauch": 0.62,
+   "hemdgrenze": 0.92,
+   "knoechel": [
+    [
+     -0.08,
+     0.036
+    ],
+    [
+     0.064,
+     0.087
+    ]
+   ],
+   "bein": [[0, 0, 0.225], [0.05, -0.006, 0.242], [0.1, -0.012, 0.26], [0.145, -0.026, 0.28], [0.175, -0.046, 0.303], [0.195, -0.069, 0.328], [0.21, -0.09, 0.35], [0.25, -0.08, 0.34], [0.42, -0.04, 0.298], [0.5, -0.029, 0.285], [0.6, -0.018, 0.27], [0.7, -0.012, 0.255], [0.78, -0.006, 0.236]],
+   "arme_frei": true, "schafthuelle": true, "biegung": 4, "knick": 48, "saumhalt": true, "grundhuelle": true, "rohre": true, "saum": [-0.002, 0.213],
+   "auflagen": [
+    [
+     "Schlitzleiste",
+     1,
+     [
+      0.014,
+      0.09
+     ],
+     0.026,
+     0.17,
+     0,
+     2
+    ],
+    [
+     "Eingriff rechts",
+     -1,
+     [
+      0.175,
+      0.066
+     ],
+     0.01,
+     0.12,
+     -0.42,
+     2
+    ],
+    [
+     "Eingriff links",
+     1,
+     [
+      0.175,
+      0.066
+     ],
+     0.01,
+     0.12,
+     -0.42,
+     2
+    ],
+    [
+     "Gesäßtasche rechts",
+     -1,
+     [
+      0.105,
+      0.1
+     ],
+     0.12,
+     0.13,
+     0.04,
+     1
+    ],
+    [
+     "Gesäßtasche links",
+     1,
+     [
+      0.105,
+      0.1
+     ],
+     0.12,
+     0.13,
+     0.04,
+     1
+    ]
+   ],
+   "guertelhalt": true,
+   "stiefel": true
+  },
+  "umfang": {
+   "bein": [[0.72, 0.7], [0.628, 0.61], [0.581, 0.58], [0.488, 0.572], [0.395, 0.518], [0.3, 0.5], [0.23, 0.46]],
+   "breite": [[0.708, 0.208], [0.638, 0.186], [0.567, 0.158], [0.505, 0.149], [0.443, 0.152], [0.39, 0.16], [0.336, 0.162], [0.283, 0.158], [0.23, 0.149], [0.177, 0.137]],
+   "mitte": [[0.708, 0.006], [0.638, 0.005], [0.567, 0.005], [0.505, 0.01], [0.443, 0.015], [0.39, 0.018], [0.336, 0.021], [0.283, 0.023], [0.23, 0.024], [0.177, 0.025]]
   }
  }
 }

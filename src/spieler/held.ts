@@ -126,10 +126,14 @@ export function bewohnerNahPfad(w: Pick<HeldWahl, 'eigen'> | null, stoffprobe: b
   if (stoffprobe && w?.eigen === 'm-foerster') return `/.cache/d1575-foerster-${stoffprobe === 5 ? 5 : 4}.glb`;
   return w?.eigen ? `/figuren/held/${w.eigen}-fein.glb` : null;
 }
+/** D1818: `?gangkleid=1` zeigt die Brachgängerin mit neu geschneiderter Hose und geformten Ärmeln. Vorgabe aus, bis Flo den Vergleich gesehen hat. */
+export const gangkleidGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('gangkleid') === '1';
+const GANGKLEID_AN = typeof location !== 'undefined' && gangkleidGewaehlt(location.search);
 /** D760: Die Brachgängerin (Waldläuferin) hat ein eigenes Modell aus `tools/heldfein.mjs`, seit D1343 auch der Brachgänger. */
-export function gestaltPfad(w: Pick<HeldWahl, 'koerper' | 'kleid'>): string {
+export function gestaltPfad(w: Pick<HeldWahl, 'koerper' | 'kleid'>, gangkleid = GANGKLEID_AN): string {
   const fein = HELDFEIN && w.kleid === 'waldlaeufer' ? '-fein' : '';
-  return `/figuren/held/${w.koerper}-${w.kleid}${fein}.glb`;
+  // Gleicher Dateiname im Unterordner: Skelett, Griffe, Haar und Waffenhalter hängen am Namen und gelten für beide Fassungen.
+  return `/figuren/held/${gangkleid && fein && w.koerper === 'w' ? 'gangkleid/' : ''}${w.koerper}-${w.kleid}${fein}.glb`;
 }
 /** D1340: Auf dem feinen Kopf sitzt bisher nur das zurückgebundene Haar sauber, die alten Blöcke (auch der Bart) passen nicht auf ihn. */
 const FEINE_FRISUREN: readonly Haar[] = ['Long'];

@@ -7,7 +7,8 @@
  * 23.12.2026: je bis 2.700, nach der Kleidung auf Messwert plus 5 % senken), D1343: Brachgänger. Seit D1346 Vorgabe. Deckel in KB. Lädt nur bei Bedarf und steht nicht im Precache.
  */
 export const HELD_NAH: ReadonlyMap<string, number> = new Map([
-  ['w-waldlaeufer-fein.glb', 2550], ['m-waldlaeufer-fein.glb', 2500], ['w-magd-fein.glb', 2580],
+  ['w-waldlaeufer-fein.glb', 2550], ['gangkleid/w-waldlaeufer-fein.glb', 2550], // D1818: gleicher Deckel wie die Fassung, die sie hinter `?gangkleid=1` ersetzt
+  ['m-waldlaeufer-fein.glb', 2500], ['w-magd-fein.glb', 2580],
   ['m-bursche-fein.glb', 2460], ['m-wirt-fein.glb', 2460], ['w-alte-fein.glb', 2490],
   ['m-foerster-fein.glb', 2700], ['w-schmiedin-fein.glb', 2530], // D1353, D1354: Grenze wie zu Beginn bei Bursche, Wirt und Alter, wird auf den Messwert gesenkt
   // D1690: Förster mit Kleidung aus Schnittmustern, technische Entscheidung der Leitung vom 28.12.2026 (Bildqualität vor Bildrate, D716).

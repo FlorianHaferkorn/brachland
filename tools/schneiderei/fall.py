@@ -129,7 +129,7 @@ def gleiten(weg, normal, luft):
     return weg+stoss[:,None]*normal-reibung[:,None]*quer
 
 
-def fall(p, radius, system, auflage, frist, schritte, halt=None):
+def fall(p, radius, system, auflage, frist, schritte, halt=None, zwang=None):
     """Gedämpftes Verlet-Verfahren. Kontakt lokal als Tangentialebene.
 
     Die Aufstellung liegt außerhalb beider Hüllen. Gerade an offenen
@@ -137,6 +137,7 @@ def fall(p, radius, system, auflage, frist, schritte, halt=None):
     Vorzeichen einer einzelnen, mitunter zurückgefalteten Dreiecksnormalen.
 
     `halt`: Punkte, die ihre Höhe behalten, etwa der Bund unter dem geschlossenen Gürtel (D1767).
+    `zwang(p)`: wie bei `anlegen`, hält jedes Hosenbein auf seiner Seite (D1818).
     """
     import numpy as np
     massen,kanten,biegung,dt = system
@@ -193,6 +194,8 @@ def fall(p, radius, system, auflage, frist, schritte, halt=None):
             if halt is not None:
                 weg[halt,2] = 0.
             p = p+weg
+            if zwang:
+                zwang(p)
         if schritt%400 == 0 or schritt == schritte:
             yield schritt,p,np.sqrt(skalar(weg,weg).max())/dt
 

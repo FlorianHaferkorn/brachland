@@ -38,7 +38,10 @@ export function haengekoerper(t) {
   return { P, G, F: [...t.F, ...F] };
 }
 
-export function feldjacke(t) {
+/** D1818: Weite des Ärmels je Abstand von der Körpermitte (m, Bindepose) gegen den geraden Schnitt, abgelesen aus g150-brachgaengerin-studie-01 (vorn und seitlich). Der Ellenbogen liegt bei 0,415. */
+export const AERMELFORM = [[.2, .97], [.27, .87], [.345, 1.16], [.415, 1.1], [.5, 1.02], [.57, 1.15], [.62, 1.14]];
+const armweite = (form, s) => { if (!form) return 1; let k = 1; while (k < form.length - 1 && form[k][0] < s) k++; const [a, b] = [form[k - 1], form[k]]; return a[1] + (b[1] - a[1]) * stufe(a[0], b[0], s); };
+export function feldjacke(t, form) {
   const halsrand = ([x, y, z]) => 1.489 - .012 * stufe(.02, .09, z) - .03 * stufe(.03, 0, z) * Math.max(0, 1 - Math.abs(x) / .07) - y;
   const roh = t.F.filter(q => { const m = [0, 1, 2].map(k => q.reduce((s, i) => s + t.P[i][k], 0) / 4), s = Math.abs(m[0]); return s > .165 && m[1] > 1.25 ? s < ENDE : s < .3 && m[1] > HUEFTE && halsrand(m) > 0; });
   const v = verdichte(roh, t.P); let F = v.F, P = v.P.map(p => [...p]);
@@ -55,6 +58,7 @@ export function feldjacke(t) {
     const s = Math.abs(p[0]), armteil = stufe(.15, .21, s) * stufe(1.2, 1.28, p[1]), luft = .021 - .008 * armteil, [, b] = nah(p, 1)[0], tief = p.reduce((a, v, k) => a + (v - t.P[b][k]) * t.N[b][k], 0); let q = p.map((v, k) => v + t.N[b][k] * Math.max(0, luft - tief) * .7 + n0[i][k] * luft * .4);
     const auf = seite.get(i) ?? Math.sign(p[0]), vorn = p[2] < MITTE ? stufe(.13, 0, s) * (1 - armteil) : 0; q[0] += auf * vorn * (.038 + .012 * stufe(1.2, 1.42, p[1])); // Der Pullover zeigt sich zwischen den Kanten.
     const bund = p[1] > 1.25 ? stufe(ENDE - .03, ENDE - .015, s) : 0, weit = 1.07 - .04 * bund;
+    const mehr = 1 + (armweite(form, s) - 1) * armteil; if (mehr !== 1) q = [q[0], ARM.y + (q[1] - ARM.y) * mehr, ARM.z + (q[2] - ARM.z) * mehr];
     start.push(q); schnitt.push(armteil > .5 ? [q[0] * 1.05, ARM.y + (q[1] - ARM.y) * weit, ARM.z + (q[2] - ARM.z) * weit] : [q[0] * weit, 1.2 + (q[1] - 1.2) * 1.02, MITTE + (q[2] - MITTE) * weit]);
     halt.push(Math.max(bund, (1 - armteil) * stufe(.07, .025, halsrand(p)))); G.push(schossgewichte(p, oben[i]));
   });

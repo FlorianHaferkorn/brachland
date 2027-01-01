@@ -1,0 +1,18 @@
+{
+ "herkunft": "D1818, 31.12.2026. Ärmel und Hosenbein der Brachgängerin aus docs/bilder/zielbild/g150-brachgaengerin-studie-01.png: 571 Bildpunkte je 1,774 m (mit Haar), 3,107 mm je Bildpunkt. Breite quer zum Glied in der Vorderansicht (Bein: Mittel aus vorn und hinten), Tiefe in der Seitenansicht, Umfang als Ellipse daraus. Zweimal abgelesen, am 01.01.2027 ein zweites Mal: Am Bein ragt in der Seitenansicht das hintere Bein vor und zählt nicht mit, am Oberarm ist die dunkle Innenkante nur auf 2 Bildpunkte sicher. Ablesefehler des Umfangs am Bein 3 %, am Oberarm 5 %. Millimeter. `t` ist der Anteil zwischen den Gelenken, `hoehe` in Metern über der Sohle.",
+ "brachgaengerin": {
+  "id": "w",
+  "stellen": [
+   { "name": "Oberarm oben", "von": "upperarm", "bis": "lowerarm", "t": 0.4, "breite": 79, "tiefe": 141, "umfang": 359 },
+   { "name": "Oberarm unten", "von": "upperarm", "bis": "lowerarm", "t": 0.7, "breite": 90, "tiefe": 137, "umfang": 364 },
+   { "name": "Ellenbogen", "von": "upperarm", "bis": "lowerarm", "t": 1, "breite": 107, "tiefe": 145, "umfang": 398 },
+   { "name": "Unterarm", "von": "lowerarm", "bis": "hand", "t": 0.38, "breite": 89, "tiefe": 133, "umfang": 355 },
+   { "name": "Ärmel am Bund", "von": "lowerarm", "bis": "hand", "t": 0.7, "breite": 110 },
+   { "name": "Schenkel", "von": "thigh", "bis": "calf", "hoehe": 0.628, "umfang": 610 },
+   { "name": "über dem Knie", "von": "thigh", "bis": "calf", "hoehe": 0.581, "breite": 155, "umfang": 580 },
+   { "name": "Knie", "von": "thigh", "bis": "foot", "hoehe": 0.488, "breite": 146, "tiefe": 212, "umfang": 572 },
+   { "name": "Wade", "von": "calf", "bis": "foot", "hoehe": 0.395, "breite": 162, "tiefe": 168, "umfang": 518 },
+   { "name": "Unterschenkel", "von": "calf", "bis": "foot", "hoehe": 0.3, "breite": 160, "tiefe": 161, "umfang": 500 }
+  ]
+ }
+}

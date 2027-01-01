@@ -338,6 +338,7 @@ owns: *.test.ts
 | `gelenke.test.ts` | D1485–D1489 · Kniebreite und Rundung, Ellbogenspitze, Umfang, Volumen, Orientierung, Ruhe, Nähte und Kleidungsabstand bei Beugung, Übergang bis 18 m in beiden Richtungen. |
 | `unterarm.test.ts` | D1351 · Zwischenknochen im Unterarm: Ruhelage unverändert, 50 bis 130° Handdrehung schnüren den Ärmel nicht ein, kein Umschlag, Klone folgen der eigenen Hand. |
 | `koerperbild.test.ts` | D1769 · Proportionen gegen das Zielbild, höchstens 1,5 % der Körpergröße, nah und fern, Gegenprobe mit abgesenkten Schultern, Größe aus den Daten |
+| `gangkleid.test.ts` | D1818 · Neu geschneiderte Brachgängerin (`?gangkleid=1`): je fünf Stellen an Ärmel und Hosenbein gegen die Studie, Kante höchstens 1,5 % der Körpergröße, Umfang höchstens 6 %, Gegenprobe mit der bisherigen Kleidung, Hose und Knie in den Spielclips |
 | `koerpermass.test.ts` | D1400 · Gelenkabstände auf den Zielmaßen, Ecken folgen ihren Knochen, Sohlen am Boden, Knie unter 22°, Hände offen; zweimal anlegen und Klone ändern nichts, Waffenclips bleiben. D1573 prüft getrennte Standbreiten und Fingerbeugung von Förster und Probe. D1575 prüft Daumenabstand, Kuppenabstände und Fingerfächer im Stand in beiden Proben. Alle übrigen Spuren bleiben gleich. |
 | `griff.test.ts` | D1327 · Griffdaten vollständig und menschlich, linke Faust auf dem Stiel, gelöst ist alles wie im Clip, Haut bleibt in Ruhe unverändert. |
 | `flamme.test.ts` | D1381: Farbton der Flamme weit weg vom Befall, Glut kühlt ab, Massstab und Freigang des Abflammgeräts. |

@@ -3,7 +3,9 @@
  * Pullover im Ausschnitt, Hemdschoss, Strickbündchen, aufgesetzte Taschen mit Klappe, Flicken mit Stichen, Knöpfe. Ersetzt die Teile der Studie,
  * deren Taschen, Aufschläge und Schulterbesatz zerrissen und deren Manschetten schwarz waren. Vorbild ist das eigene Zielbild G-150.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { GAENGERKOERPER, gewichte, ladeSkelett, mische, normalen, raster, spannweite, traeger, verdichte } from './kleidbau.mjs';
 import { schossgewichte } from './gaengerschnitt.mjs';
 import { buegle, glatterRand, haende, knopf, krume, lade, mischeFarbe, raender, saum, zu } from './magdkleid.mjs';
@@ -16,7 +18,7 @@ const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 /** Bildlagen in der Reihenfolge des Stapels, Kachel in Metern (`stoffbild` in `magdkleid.mjs`). */
 export const GAENGERLAGEN = [['Leinen', .15], ['Strick', .1], ['Rippe', .1], ['Hemd', .1]];
 /** Danach folgen im Stapel die Stoffe der Studie: 4 Köper, 5 Leder, 6 Kragen, 7 Holz, 8 Messing. */
-const LEDER = 5, MESSING = 8;
+const KOEPER = 4, LEDER = 5, MESSING = 8;
 // Farben aus dem Zielbild gemessen (`g150-brachgaengerin-studie-01.png`) und auf das Licht des Prüfstands umgerechnet.
 const TUCH = zu('#43362b'), LODEN = zu('#3b372a'), WOLLE = zu('#33302e'), HEMD = zu('#4b3f31'), ERDE = zu('#5a4a38'), HORN = zu('#2b211a'), GRAU = zu('#403b36'), GARN = zu('#6b5a41'), RIEMEN = zu('#3a281d'), MESSINGTON = zu('#6e6040'), SAUMHOEHE = .885;
 /** Segeltuch: an Kanten, Ellenbogen und Schultern hell gescheuert, am Schoss mit Erde. */
@@ -60,11 +62,16 @@ function buendchen(t, s) {
   const P = R.flat(), F = [], karte = []; for (let i = 0; i + 1 < R.length; i++) for (let j = 0; j < B; j++) { const k = (j + 1) % B, q = [[i, j, j], [i, k, j + 1], [i + 1, k, j + 1], [i + 1, j, j]]; if (s < 0) q.reverse(); F.push(q.map(([a, b]) => a * B + b)); karte.push(q.map(([a, , u]) => [u / B * .2, a * .012])); }
   return { P, F, karte };
 }
-/** Hemdschoss unter der Jacke: ein Ring mit weichen Falten, hinten länger. */
-function schoss(t) {
-  const spann = spannweite(t.P), B = 96, Z = 9, R = []; let r0 = new Array(B).fill(0);
-  for (let z = 0; z < Z; z++) { const f = z / (Z - 1); r0 = r0.map((r, j) => Math.max(r + .0008, spann(1.03 - .175 * f, j / B * 2 * Math.PI) + .017)); R.push(r0.map((r, j) => { const w = j / B * 2 * Math.PI, y = 1.03 - (.152 + .016 * stufe(.3, -.8, Math.cos(w)) + .008 * Math.sin(3 * w + 1) + .004 * Math.sin(8 * w)) * f, a = .0032 * f * (Math.sin(9 * w + Math.sin(2 * w)) + .7 * Math.sin(14 * w + 2)); return [Math.sin(w) * (r + a), y, .02 - Math.cos(w) * (r + a)]; })); }
-  const P = R.flat(), F = [], karte = []; for (let i = 0; i + 1 < Z; i++) for (let j = 0; j < B; j++) { const k = (j + 1) % B; F.push([(i + 1) * B + j, (i + 1) * B + k, i * B + k, i * B + j]); karte.push([[(j) / B * 1.1, (i + 1) * .023], [(j + 1) / B * 1.1, (i + 1) * .023], [(j + 1) / B * 1.1, i * .023], [j / B * 1.1, i * .023]]); }
+/**
+ * Hemdschoss unter der Jacke: ein Ring mit weichen Falten, hinten länger. D1818: Mit der geschneiderten Hose hängt er wie in der Studie 6 bis 8 cm
+ * unter der Jacke hervor, weiter als das Hosenbein darunter und vorn unter dem letzten Knopf offen.
+ */
+function schoss(t, hose = null) {
+  const koerper = spannweite(t.P), beine = hose && spannweite(hose), spann = (y, w) => Math.max(koerper(y, w), beine ? beine(y, w) - .004 : 0), B = 96, Z = hose ? 13 : 9, LANG = hose ? .07 : 0, R = []; let r0 = new Array(B).fill(0);
+  for (let z = 0; z < Z; z++) { const f = z / (Z - 1); r0 = r0.map((r, j) => Math.max(r + .0008, spann(1.03 - (.175 + LANG) * f, j / B * 2 * Math.PI) + .017)); R.push(r0.map((r, j) => { const w = j / B * 2 * Math.PI, y = 1.03 - (.152 + LANG + (hose ? .014 * stufe(.75, 1, Math.cos(w)) : 0) + .016 * stufe(.3, -.8, Math.cos(w)) + .008 * Math.sin(3 * w + 1) + .004 * Math.sin(8 * w)) * f, a = .0032 * f * (Math.sin(9 * w + Math.sin(2 * w)) + .7 * Math.sin(14 * w + 2)); return [Math.sin(w) * (r + a), y, .02 - Math.cos(w) * (r + a)]; })); }
+  const SCHLITZ = Math.ceil(Z * .68); // D1818: Die offene Knopfleiste läuft oben spitz zu. Als gerader Streifen sah sie aus wie ausgestanzt.
+  if (hose) for (let z = SCHLITZ; z < Z; z++) { const f = (z - SCHLITZ) / (Z - 1 - SCHLITZ), m = R[z][0].map((v, k) => (v + R[z][1][k]) / 2); for (const j of [0, 1]) R[z][j] = m.map((v, k) => v + (R[z][j][k] - v) * (.04 + .96 * f)); }
+  const P = R.flat(), F = [], karte = []; for (let i = 0; i + 1 < Z; i++) for (let j = 0; j < B; j++) { const k = (j + 1) % B; if (hose && !j && i >= SCHLITZ) continue; F.push([(i + 1) * B + j, (i + 1) * B + k, i * B + k, i * B + j]); karte.push([[(j) / B * 1.1, (i + 1) * .023], [(j + 1) / B * 1.1, (i + 1) * .023], [(j + 1) / B * 1.1, i * .023], [j / B * 1.1, i * .023]]); }
   F.forEach(q => q.reverse()); karte.forEach(q => q.reverse()); // Aussenseite nach aussen
   return { P, F, karte, G: P.map(p => schossgewichte(p, [['pelvis', 1]])) };
 }
@@ -97,7 +104,8 @@ export function naht(ort, ecke, saat) {
   return aus;
 }
 /** Alle Teile wie `magdkleid`: Netze mit `lage`, Hände, Rückweg in die Standhaltung. `riemen(p)` schiebt Punkte vor Jacke und Schultertuch. */
-export async function gaengerkleid(ordner = 'assets/kleid/brachgaengerin') {
+/** Köper der Hose (Lage 4): Farbe des Tuchs im Ton der bisherigen Hose, `mittel` ist deren Mittelwert. `kachel` rechnet Meter in die Kachel der Studie um. */
+export async function gaengerkleid(ordner = 'assets/kleid/brachgaengerin', beinkleid = null) {
   const s = await ladeSkelett(), t = traeger(s.orte, GAENGERKOERPER), nr = s.nr, teile = new Map(), stand = s.haltung('Idle', .92), dreh = (m, p, w) => { const e = m.elements; return [0, 1, 2].map(k => e[k] * p[0] + e[4 + k] * p[1] + e[8 + k] * p[2] + e[12 + k] * w); };
   const hin = k => ({ ...k, P: k.P.map((p, i) => dreh(mische(k.G[i], stand, nr), p, 1)) }), her = k => ({ ...k, P: k.P.map((p, i) => dreh(mische(k.G[i], stand, nr).invert(), p, 1)) });
   const lege = (name, g, G, lage, farbe, art) => { const n = netz(g.P, g.F, g.karte, G, nr, farbe, { P: hin({ P: g.P, G }).P, zurueck: (v, i) => eins(dreh(mische(G[i], stand, nr).invert(), v, 0)) }), z = n.pos.length / 3; n.lage = Array.from({ length: z }, (_, i) => art ? art(n.uv.slice(2 * i, 2 * i + 2)) : lage); teile.set(name, n); };
@@ -141,7 +149,15 @@ export async function gaengerkleid(ordner = 'assets/kleid/brachgaengerin') {
   const pu = drunter(ps, .005, () => 1); lege('Pullover', pu, pu.G, 1, matt(WOLLE, 6));
   teile.forEach(kuerze);
   const B = verbinde([-1, 1].map(v => buendchen(t, v))); lege('Buendchen', B, gewichteVon(B.P, t), 2, matt(WOLLE.map(v => v * 1.35), 8));
-  const Hb = drunter(schoss(t), .006, p => stufe(SAUMHOEHE - .005, SAUMHOEHE + .02, p[1])), hs = saum(Hb, .0016, .006); lege('Hemdschoss', hs, hs.G, 3, p => mischeFarbe(matt(HEMD, 4)(p), ERDE, .4 * stufe(.95, .86, p[1])));
+  const beintuch = beinkleid && JSON.parse(gunzipSync(readFileSync(beinkleid.datei))), Hb = drunter(schoss(t, beintuch?.P.filter((p, i) => p[1] > .74 && p[1] < .98)), .006, p => stufe(SAUMHOEHE - .005, SAUMHOEHE + .02, p[1]));
+  // D1818: Mit eigenen Gewichten schob das hintere Bein den Hemdschoss durch die Jacke. Er folgt jetzt der Jacke, unter der er liegt, und unter ihrem Saum den Beinen.
+  if (beinkleid) { const aussen = her(J).P, nah = raster(aussen); Hb.G = Hb.P.map((p, i) => { const w = stufe(SAUMHOEHE - .04, SAUMHOEHE, p[1]), m = new Map(Hb.G[i].map(([b, v]) => [b, v * (1 - w)])); for (const [b, v] of gewichte(nah(p, 8), J.G)) m.set(b, (m.get(b) ?? 0) + v * w); const l = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), n = l.reduce((a, b) => a + b[1], 0); return l.map(([b, v]) => [b, v / n]); }); }
+  const hs = saum(Hb, beinkleid ? .0036 : .0016, beinkleid ? .003 : .006); lege('Hemdschoss', hs, hs.G, 3, p => mischeFarbe(matt(HEMD, 4)(p), ERDE, .4 * stufe(.95, .86, p[1])));
+  // D1818: Beim Gehen und beim Hieb stach der Hemdschoss hinten durch die Jacke. Über ihrem Saum liegt er in der Tiefe 6 cm dahinter (`lagenstoff.ts`), wie der Bund der Magd.
+  if (beinkleid) { const n = teile.get('Hemdschoss'); n.lage = n.lage.map((l, i) => l + .3 * stufe(SAUMHOEHE - .004, SAUMHOEHE + .012, n.pos[3 * i + 1]) * stufe(.42, .6, Math.abs(Math.atan2(n.pos[3 * i], .02 - n.pos[3 * i + 2])))); } // Nicht in der offenen Front: Dort läge er hinter dem Pullover.
+  if (beinkleid) { // D1818: Hose aus dem Schnittmuster, gefallen in `schneiderei/hose.py`, zurückgelegt von `schneiderei/gaengerhose.mjs`.
+    const h = beintuch, steh = hin(h), ton = faltenton(steh, h.P), grund = matt(beinkleid.mittel, 12), karte = h.karte.map(q => q.map(e => e.map(v => v / beinkleid.kachel * .3)));
+    for (const [name, wahl, f] of [['Hose', 0, 1], ['Hosenbesatz', 1, .9]]) { const F = h.F.map((q, i) => [q, i]).filter(([, i]) => h.teil[i] === wahl), v = verdichte(F.map(e => e[0]), h.P); lege(name, { P: v.P, F: v.F, karte: F.map(e => karte[e[1]]) }, v.von.map(i => h.G[i]), KOEPER, p => ton(p, grund(p).map(c => c * f))); } }
   // ---- Umhängetasche: Riemen von der rechten Schulter zur linken Hüfte, straff über Schultertuch, Jacke und Pullover. Gerechnet in der Standhaltung.
   const sitz = (() => { // Platz der Tasche in der Bindepose: links vorn an der Hüfte, dort schlägt der Arm nicht an.
     const Jb = her(J), w = -.86, y = .97, r = spannweite(Jb.P.filter(p => Math.abs(p[0]) < .3 && p[1] < 1.2)), n = [Math.sin(w), 0, -Math.cos(w)], weit = Math.max(...[-.05, -.02, .02, .05, .08].map(d => r(y + d, w))), p = [n[0] * weit, y, .02 + n[2] * weit], nah = raster(Jb.P)([p[0], 1.02, p[2]], 12); const h = -.62; return { p, n: [Math.sin(h), 0, -Math.cos(h)], quer: [Math.cos(h), 0, Math.sin(h)], g: gewichte(nah, Jb.G) }; })(); // Sie hängt frei und schaut weiter nach vorn als die Hüfte dahinter.
@@ -178,8 +194,8 @@ export function haengeTasche(netze, sitz) {
   const G = sitz.g, s = G.reduce((x, g) => x + g[1], 0); for (const n of netze) for (let i = 0; i < n.pos.length / 3; i++) { wandle(sub(n.pos.slice(3 * i, 3 * i + 3), m), true).forEach((v, k) => { n.pos[3 * i + k] = v; }); wandle(n.nor.slice(3 * i, 3 * i + 3), false).forEach((v, k) => { n.nor[3 * i + k] = v; }); for (let k = 0; k < 4; k++) { n.gel[4 * i + k] = G[k]?.[0] ?? 0; n.gew[4 * i + k] = (G[k]?.[1] ?? 0) / s; } }
 }
 /** Hosenbund unter das Hemd: Über dem Saum folgt die Hose dem Hemd und bleibt 9 mm dahinter, weiter oben fällt sie weg. */
-export function hoseDrunter(n, hemd) {
+export function hoseDrunter(n, hemd, ab = .79, voll = .875) {
   const idx = []; for (let t = 0; t < n.idx.length; t += 3) if ([0, 1, 2].some(k => n.pos[3 * n.idx[t + k] + 1] < .985)) idx.push(...n.idx.slice(t, t + 3)); n.idx = idx;
-  for (let i = 0; i < n.pos.length / 3; i++) { const p = n.pos.slice(3 * i, 3 * i + 3), w = stufe(.79, .875, p[1]); if (!w) continue; const e = hemd(p); if (!e) continue; if (e.d > -.009) plus(p, e.n, -w * (e.d + .009)).forEach((v, k) => { n.pos[3 * i + k] = v; });
+  for (let i = 0; i < n.pos.length / 3; i++) { const p = n.pos.slice(3 * i, 3 * i + 3), w = stufe(ab, voll, p[1]); if (!w) continue; const e = hemd(p); if (!e) continue; if (e.d > -.009) plus(p, e.n, -w * (e.d + .009)).forEach((v, k) => { n.pos[3 * i + k] = v; });
     const g = new Map(); for (let k = 0; k < 4; k++) g.set(n.gel[4 * i + k], (g.get(n.gel[4 * i + k]) ?? 0) + n.gew[4 * i + k] * (1 - w)); for (const [b, v] of e.g) g.set(b, (g.get(b) ?? 0) + v * w); const l = [...g].sort((x, y) => y[1] - x[1]).slice(0, 4), s = l.reduce((x, y) => x + y[1], 0); for (let k = 0; k < 4; k++) { n.gel[4 * i + k] = l[k]?.[0] ?? 0; n.gew[4 * i + k] = (l[k]?.[1] ?? 0) / s; } }
 }
