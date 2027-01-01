@@ -15,7 +15,7 @@ import { gischtwolke, sogschaum, strahl, wasserwand, wasserwurf } from '../world
 import { durchfluss } from '../world/durchfluss.js';
 import { uferwelle, wellentempo } from '../world/uferwelle.js';
 import { Altwels } from './Altwels.js';
-import { nasserGlanz, welswasser, type Wasserdaten, type Wurf } from '../world/welswasser.js';
+import { HAUTPEGEL, nasserGlanz, WELSFILM_AN, welswasser, type Wasserdaten, type Wurf } from '../world/welswasser.js';
 import { armzug, kampfclip, kampfzusatz, mischerstand, type Kampfzeiten, type Wehrkampf, type Wehrlage } from './Flussvater.js';
 import { useSpielbild } from './spielbild.js';
 import { useWasserUmgebung } from './WasserUmgebung.js';
@@ -71,6 +71,8 @@ export function bartgriff(scene: Object3D, haut: SkinnedMesh, seite: 'L' | 'R') 
   kette[0].updateWorldMatrix(true, true); kette[0].getWorldPosition(wurzel);
   const laenge = kette[1].getWorldPosition(a).distanceTo(wurzel) + kette[2].getWorldPosition(b).distanceTo(a) + weit;
   return { laenge, wurzel: () => kette[0].getWorldPosition(wurzel), spitze: () => spitze.copy(ende).applyMatrix4(kette[2].matrixWorld),
+    /** Wo die Spitze nach der Bewegung dieses Bildes liegt, ohne den Griff des vorigen. */
+    frisch: () => { kette[0].updateWorldMatrix(true, true); return spitze.copy(ende).applyMatrix4(kette[2].matrixWorld); },
     /** Führt die Spitze mit dem Anteil `g` zum Ziel; liefert den Restabstand. */
     greife(nach: Vector3, g: number): number {
       kette[0].updateWorldMatrix(true, true); kette[0].getWorldPosition(wurzel); ziel.copy(nach).sub(wurzel); const l = ziel.length(); ziel.multiplyScalar(Math.min(1, laenge * .94 / l)).add(wurzel); kette.forEach((k, i) => ruhe[i].copy(k.quaternion));
@@ -107,7 +109,7 @@ export function Welslang({ ort, lage, kampf, tot, gerastet = false, tafel = null
     const griff = { L: bartgriff(scene, haut, 'L'), R: bartgriff(scene, haut, 'R') };
     // Achse in Ruhe: Ort jedes Gelenks der Kette und seine Länge ab dem Maul (z der Bindung).
     scene.updateMatrixWorld(true); const pegel = { value: 0 }, achse = haut.skeleton.bones.flatMap((b, i) => (/^(Leib_|Schwanz_|Nacken|Kopf)/.test(b.name) ? [[mass.vorn - haut.skeleton.boneInverses[i].elements[14], ...b.getWorldPosition(new Vector3()).toArray()] as [number, number, number, number]] : [])).sort((a, b) => a[0] - b[0]), flocken = pilzflocken(achse, pilz, pegel);
-    return { bruchstoff: bruchnetze[0].stoff, stuecke, bruch, warm, bilder: 0, fest: false, wurf, sog, durch, zieht: 0, dampft: 0, welle, rinnt: 0, wellenweg: 99, bricht: false, flocken, pegel, pilz, mass, griff, auftritt: auftrittsstand(), arm: { seite: 'L' as 'L' | 'R', g: 0, rest: 9, wo: new Vector3() }, aufschlag, schluss: ZERFALL.ab + ZERFALL.dauer + 12, frei: false, mixer, zeiten, sterben, lauf, wasser, ruhe, ende, zielt, sinkt, roh: mischerstand([...new Set([...zielt, ...sinkt].map(g => g.o))]), stoffe: [nass], name: '', platsch: 0, krumm: { auf: 0, tempo: 0 }, tod: -1, lief: false };
+    return { bruchstoff: bruchnetze[0].stoff, stuecke, bruch, warm, bilder: 0, fest: false, wurf, sog, durch, zieht: 0, dampft: 0, welle, rinnt: 0, wellenweg: 99, bricht: false, flocken, pegel, pilz, mass, griff, auftritt: auftrittsstand(), arm: { seite: 'L' as 'L' | 'R', g: 0, rest: 9, wo: new Vector3() }, treibt: 0, aufschlag, schluss: ZERFALL.ab + ZERFALL.dauer + 12, frei: false, mixer, zeiten, sterben, lauf, wasser, ruhe, ende, zielt, sinkt, roh: mischerstand([...new Set([...zielt, ...sinkt].map(g => g.o))]), stoffe: [nass], name: '', platsch: 0, krumm: { auf: 0, tempo: 0 }, tod: -1, lief: false };
     // Ort und Gelände liegen fest; ihre Funktion wird bei jedem Sieg neu gebildet und darf ihn nicht neu aufbauen, sonst gälte er als längst tot.
   }, [scene, animations]);
   useEffect(() => {
@@ -145,6 +147,9 @@ export function Welslang({ ort, lage, kampf, tot, gerastet = false, tafel = null
         bein.set(fig.x + (w.x - fig.x) / weit * .28 - (w.z - fig.z) / weit * quer, fig.y + .12 + (AUFTRITT.klammer - .12) * hinauf * hinauf * (3 - 2 * hinauf) + .10 * Math.abs(Math.sin(auf.t * 5)) * (1 - such), fig.z + (w.z - fig.z) / weit * .28 + (w.x - fig.x) / weit * quer);
         if (auf.t <= dt) s.arm.wo.copy(bein); else s.arm.wo.lerp(bein, 1 - Math.exp(-dt * 7)); }
       s.arm.rest = g.greife(s.arm.wo, s.arm.g * s.arm.g * (3 - 2 * s.arm.g)); }
+    // D1824: Lauert er, liegen die Spitzen der Bartfäden auf dem Wasser und treiben; der Ansatz am Maul bleibt darüber. Im Kampf und bei sinkendem See hebt sie die Bewegung.
+    HAUTPEGEL.value = ort[1] - FLUTPEGEL[1]; s.treibt += ((WELSFILM_AN && s.tod < 0 && !k && auf.phase !== 'steigt' && FLUTPEGEL[1] < .05 ? 1 : 0) - s.treibt) * (1 - Math.exp(-dt * 1.4));
+    if (s.treibt > .01) for (const L of ['L', 'R'] as const) { if (s.arm.g > .004 && s.arm.seite === L) continue; const b = s.griff[L], t = s.pilz.uhr.value * .5 + (L === 'L' ? 0 : 2.1); bein.copy(b.frisch()); bein.set(bein.x + .32 * Math.sin(t), HAUTPEGEL.value + .03 + .03 * Math.sin(t * 2.7), bein.z + .32 * Math.sin(t * .73 + 1)); b.greife(bein, s.treibt * s.treibt * (3 - 2 * s.treibt)); }
     // Im Tod hält kein Muskel mehr die Bartfäden: Sie sinken neben dem Kopf auf den Grund.
     if (s.tod > 11 && s.tod < BRUCH.bricht && hoeheAn) { const g = klemme((s.tod - 11) / 3.5, 0, 1); for (const L of ['L', 'R'] as const) { const b = s.griff[L]; bein.copy(b.spitze()); bein.y = hoeheAn(bein.x, bein.z) + .1; b.greife(bein, g * g * (3 - 2 * g)); } }
     // Fäden: heller, wenn er sich regt; im Tod erlöschen sie vom Kopf zum Schwanz.
@@ -167,7 +172,7 @@ export function Welslang({ ort, lage, kampf, tot, gerastet = false, tafel = null
     s.wurf.schritt(dt, pegelstand); s.sog.schritt(dt, pegelstand); s.welle.schritt(dt, pegelstand); s.durch.schritt(dt, s.tod < 0 ? -1 : s.tod - BRUCH.bricht, pegelstand, FELDSTROM[1], hoeheAn && ((x, z) => hoeheAn(ort[0] + x, ort[2] + z) - ort[1])); s.warm.visible = s.bilder++ < 12; if (s.warm.visible) s.wurf.netz.visible = s.sog.netz.visible = s.durch.netz.visible = s.welle.netz.visible = s.flocken.visible = true;
     if (!ebene.current) return; ebene.current.visible = s.tod < BRUCH.bricht;
     const pegel = -FLUTPEGEL[1], lebt = s.tod < 0 ? 1 : 1 - .8 * klemme(s.tod / s.sterben, 0, 1);
-    s.wasser.schritt(dt, ebene.current, [pegel, pegel], (.14 + .86 * s.platsch) * lebt, ((lage.current === 'fern' ? .22 : .32) + 1.4 * s.platsch) * lebt);
+    s.wasser.schritt(dt, ebene.current, [pegel, pegel], ((WELSFILM_AN ? .30 : .14) + (WELSFILM_AN ? .70 : .86) * s.platsch) * lebt, ((lage.current === 'fern' ? .22 : .32) + 1.4 * s.platsch) * lebt);
     // Der Schwall eines Schlags entsteht erst im Kampf; auch er wird beim Laden einmal gezeichnet.
     if (s.bilder <= 13) { const w = s.bilder < 13, n = s.wasser.schwall; n.visible = w; n.frustumCulled = !w; }
   });

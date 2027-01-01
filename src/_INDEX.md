@@ -184,7 +184,7 @@ owns: *.ts, *.tsx
 | `world/befallschwund.ts` | D845, D848, D970 · Befall bricht beim Reinigen in Brocken ab, die fallen, mit der tiefsten Ecke aufliegen und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
 | `world/wehrlager.ts` | D843 · Sucht Lage und Achse, in der der Flussvater im Bach liegt, ohne in die Ufer zu ragen. D1313: Mass 1,7 und Tiefgang des grossen Flussvaters im Staubecken. |
-| `world/welswasser.ts` | D1021–D1024, D1312 · Flussvater: Himmelsglanz der nassen Haut, matt leuchtende Fruchtkörper, Schaumsaum entlang der Schnittlinie von Haut und Spiegel, ablaufende Fäden aus den Bögen mit Spritzern am Fuss, Schwall beim Aufschlag, Schaumfeld ringsum und Gischt an der Wasserlinie. D1316: Wasserfilm auf der Haut, Lachen auf dem Rücken, Rinnsale an den Flanken. |
+| `world/welswasser.ts` | D1021–D1024, D1312 · Flussvater: Himmelsglanz der nassen Haut, matt leuchtende Fruchtkörper, Schaumsaum entlang der Schnittlinie von Haut und Spiegel, ablaufende Fäden aus den Bögen mit Spritzern am Fuss, Schwall beim Aufschlag, Schaumfeld ringsum und Gischt an der Wasserlinie. D1316: Wasserfilm auf der Haut, Lachen auf dem Rücken, Rinnsale an den Flanken. D1824: für den langen Leib statt des Films feines nasses Korn, Flecken, dunkle Barteln und ein nasser Rand mit Saum an der Wasserlinie (`HAUTPEGEL`, `?welsfilm=0` zurück). |
 | `world/zurueckweichen.ts` | D844 · Ein Tier weicht vor einer Person einzelne Schritte zurück und behält sie im Blick. |
 | `world/wolf-bewegung.ts` | D764 · K7-Wolf als Gelenktier. D953 · Schrittvergleich über `wolfwild` am feinen Tier. |
 | `world/keiler-bewegung.ts` | D1369 · Wurzelkeiler mit Skelett, nur im Kampf und nur mit `?tierfein=1`. |
@@ -557,9 +557,9 @@ owns: *.ts, *.tsx
 | `world/wehrhuette.ts` | D1786 (`?flut=1&wehrziel=1`): kleines Schieberhaus statt des amtlichen Hauses: Netze, eigene Trefferkörper, Podest und Treppe, freies Wasser vor der Tür. Maße in `content/staubecken.json` `flut.wehr.ziel.huette` |
 | `world/wehrschilder.ts` | D1786: Blechtafel, Fischzählung in Handschrift, Industriebildschirm mit Leuchtdioden und die blaue Welle der VERIDIA als gezeichnete Stammstücke; Wortlaut aus Fundtext und Ortstexten |
 | `world/welslang.ts` | D1781: Ursprung des langen Flussvaters im mittleren Durchlass und Sperrkreise entlang seines Leibs |
-| `world/welspilz.ts` | D1789: leuchtende Pilzfäden in der Haut des langen Flussvaters, ihr Erlöschen im Tod, der Zerfall des Leibs und die treibenden Flocken |
+| `world/welspilz.ts` | D1789: leuchtende Pilzfäden in der Haut des langen Flussvaters, ihr Erlöschen im Tod, der Zerfall des Leibs und die treibenden Flocken; D1824: Fäden überall gleich breit, gehäuft an der Verwachsung |
 | `world/welsbruch.ts` | D1813: zerlegt den toten Flussvater im Durchlass in geschlossene Bruchstücke mit Fleisch an den Bruchflächen |
-| `world/welsruecken.ts` | D1812: legt den Rücken des langen Flussvaters beim Laden an die Unterkante der Schütztafel, je Wehr verschieden |
+| `world/welsruecken.ts` | D1812: legt den Rücken des langen Flussvaters beim Laden an die Unterkante der Schütztafel, je Wehr verschieden; gemessen auf den Flächen (D1837) |
 | `world/durchfluss.ts` | D1813: geschlossener Wasserkörper im mittleren Durchlass nach dem Durchbruch, Höhe und Tempo aus Pegel und Abfluss; endet nach 14 m im Bach |
 | `world/durchlass.ts` | D1821: trägt die Strömung im mittleren Durchlass die Figur mit? Begehbar, sobald Tiefe mal Tempo unter 1 m²/s liegt; ohne eigenen Zustand |
 | `world/wasserwurf.ts` | D1813: Wasserwand, Tropfen und Gischt beim Aufschlag, Strahlen am Leib vorbei und der Durchbruch am Wehr |

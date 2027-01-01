@@ -22,7 +22,7 @@ const arg = (n, v) => +(process.argv.find(a => a.startsWith(n + '='))?.slice(n.l
 let saat = 1781; const wuerfel = () => { saat = (saat + 0x6d2b79f5) | 0; let t = Math.imul(saat ^ (saat >>> 15), 1 | saat); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, zwischen = (a, b) => misch(a, b, wuerfel());
 
 // ---- Lage: x nach Osten, z nach Süden ab Mitte des mittleren Durchlasses, y über dem Spiegel.
-const BAHN = [[-16.1, .34, 10.6], [-13.2, .24, 8.2], [-10.33, .14, 5.77], [-7.6, .14, 3.75], [-5, .28, 1.95], [-2.4, .28, .7], [0, .0, 0], [1.7, -.42, -.12], [3.2, -1.42, -.05], [4.7, -2.56, .25], [6.4, -3.16, .9], [8.6, -3.48, 1.85], [11, -4.34, 2.5], [13.2, -4.22, 2.5]];
+const BAHN = [[-16.1, .34, 10.6], [-13.2, .24, 8.2], [-10.33, .14, 5.77], [-7.6, .14, 3.75], [-5, .28, 1.95], [-2.4, .28, .7], [0, .0, 0], [1.7, -.42, -.12], [3.2, -1.42, -.06], [4.75, -2.58, -.02], [6.4, -3.08, -.62], [7.7, -2.96, -1.85], [8.2, -2.74, -3.45], [7.85, -2.78, -5], [7.0, -3.34, -6.25]];
 const KURVE = new CatmullRomCurve3(BAHN.map(p => new Vector3(...p)), false, 'centripetal'); KURVE.arcLengthDivisions = 800; const LANG = KURVE.getLength();
 let VORN = 0; { let nah = 9; for (let i = 0; i <= 800; i++) { const p = KURVE.getPointAt(i / 800), d = Math.hypot(p.x, p.z); if (d < nah) { nah = d; VORN = i / 800 * LANG; } } }
 const Z0 = -VORN, Z1 = LANG - VORN;
@@ -74,9 +74,9 @@ const mundraum = (x, y, z) => ell(x, y, z, [0, maulhoehe(1.45) - .09, Z0 + 1.45]
 function leib(x, y, z) {
   const s = z - Z0 + MAUL.vor * glatt(.02, -.12, y - MAUL.y) * glatt(2.6, 1.1, z - Z0), sk = klemme(s, 0, LANG); let [w, o, u] = masse(sk), e = misch(2.5, 2, glatt(4, 9, sk));
   // Der Leib füllt den Durchlass von Pfeiler zu Pfeiler; die Tafel darüber hängt schief, links tief, rechts hoch.
-  const an = Math.exp(-(((z - .1) / 1.45) ** 2)); if (an > .004) { w = misch(w, 2.60, an); o = misch(o, .84, an); u = misch(u, 1.75, an); e = misch(e, 3.2, an); y -= .16 * x * an * glatt(-.4, .4, y); }
+  /* Ohne den Abzug bliebe am Ende eine Stufe von 4 mm: ein dunkler Strich quer über den Rücken (D1837). */ const an = Math.exp(-(((z - .1) / 1.45) ** 2)) * 1.004 - .004; if (an > 0) { w = misch(w, 2.60, an); o = misch(o, .84, an); u = misch(u, 1.75, an); e = misch(e, 3.2, an); y -= .16 * x * an * glatt(-.4, .4, y); }
   // Auf dem Kies liegt er mit seinem Gewicht: unten flach, dafür breiter.
-  const liegt = glatt(4.6, 6.6, z) * glatt(LANG - 1, LANG - 4, sk); if (liegt > .004) { w *= 1 + .10 * liegt; if (y < 0) y -= .55 * liegt * Math.max(0, -y - .62 * u) * (y < -.62 * u ? 1 : 0); }
+  const liegt = glatt(4.6, 6.6, z) * glatt(LANG - 1, LANG - 4, sk); if (liegt > 0) { w *= 1 + .10 * liegt; if (y < 0) y -= .55 * liegt * Math.max(0, -y - .62 * u) * (y < -.62 * u ? 1 : 0); }
   const h = y > 0 ? o : u, ax = Math.abs(x) / w, ay = Math.abs(y) / h, k = (ax ** e + ay ** e) ** (1 / e), kopf = Math.max(0, -s, s - LANG);
   const d = (k - 1) * Math.min(w, h) * misch(1, Math.max(w, h) / Math.min(w, h), klemme(ax / (ax + ay + 1e-6)) * (w > h ? 1 : 0) + klemme(ay / (ax + ay + 1e-6)) * (h > w ? 1 : 0)) * .8; /* Stirnseite stumpf statt spitz */ return Math.hypot(Math.max(d, 0), kopf) + (kopf > 0 && d < 0 ? -.17 * (1 - Math.exp(d / .17)) : Math.min(d, 0));
 }
