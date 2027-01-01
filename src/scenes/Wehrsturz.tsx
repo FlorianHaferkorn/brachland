@@ -57,6 +57,8 @@ const FLAECHE = (felder: readonly number[], weite: number) => /* glsl */`
       if (i == 1) frei = 1. - loch*nass*(1.-smoothstep(.72,.95,kern))*(1.-smoothstep(sprung-1.4,sprung+1.6,ab)); else neben = max(neben,g); }
     // Wo der Strahl eines Nachbarfelds schiesst, gehört ihm das Bild.
     art.z = max(frei,neben);
+    // Zwischen Strahl und langsamem Wasser reibt es: Dort schäumt ein Streifen, nach aussen immer dünner.
+    art.x = max(art.x,sturzLoch*.72*(1.-smoothstep(.95,1.75,kern+.35*(sN(vec2(ab*.7-sturzUhr*1.9,z*.9))-.5)))*smoothstep(1.,3.,ab)*(1.-smoothstep(13.,19.,ab)));
     y += .16*(sN(vec2(ab*.45-sturzUhr*1.5,z*.6))-.5)*smoothstep(2.,8.,ab)*min(1.,sturzTal.z);
     // Stirn der Welle: Zungen von einem halben Meter, davor trocken.
     float stirn = ab + 1.8*sN(vec2(z*.55,3.)) + .7*sN(vec2(z*2.1,sturzUhr*.8)), da = 1.-smoothstep(vorn-2.6,vorn,stirn); art.x = max(art.x,smoothstep(vorn-9.,vorn-2.,stirn)*da);
