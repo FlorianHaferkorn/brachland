@@ -4,7 +4,7 @@ import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { aktionenVon } from '../spieler/eingabe.js';
 import type { Platz } from '../spiel/speicherformat.js';
-import { bindeMenueeingabe, menueFokusindex, menueScrollschritt, type Menueeingabe } from './karte.js';
+import { bindeMenueeingabe, menueFokusindex, menueScrollschritt, menueScrollziel, type Menueeingabe } from './karte.js';
 import { bindeMenueRueckweg, leiteMenueeingabe } from './menueSchalter.js';
 import { liesRegentenPad } from './regentenPad.js';
 import { aktionsfokus, istFortsetzbarerPlatz, istLeererZielplatz, MenueEinstellungen, MenueSpielstandFrage, MenueSpielstaende,
@@ -332,9 +332,10 @@ export function MenueRahmen(p: MenueRahmenProps) {
         if (!panel.contains(aktiv)) panel.focus({ preventScroll: true });
         // Bei sehr geringer Fensterhöhe kann der Rahmen selbst scrollen.
         if (menue && menue.scrollHeight > menue.clientHeight) panel.scrollIntoView({ block: 'nearest' });
-        const scrollziel = (panel.contains(aktiv) ? aktiv?.closest<HTMLElement>('[data-menue-scrollziel]') : null)
-          ?? panel.querySelector<HTMLElement>('[data-menue-scrollziel="detail"]')
-          ?? panel;
+        const scrollziel = menueScrollziel(
+          (panel.contains(aktiv) ? aktiv?.closest<HTMLElement>('[data-menue-scrollziel]') : null) ?? null,
+          panel.querySelector<HTMLElement>('[data-menue-scrollziel="detail"]'),
+          art === 'hoch' || art === 'seiteHoch' || art === 'anfang') ?? panel;
         // Beim Blättern nie einen aus dem Bild gerollten Knopf mit A auslösen.
         if (CONTROLLER && ereignis.code.startsWith('Pad:')) {
           if (scrollziel !== panel && scrollziel.tabIndex < 0) scrollziel.setAttribute('tabindex', '-1');

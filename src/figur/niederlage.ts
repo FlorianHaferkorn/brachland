@@ -164,3 +164,35 @@ export function legeAufBoden(l: Liegende, halter: THREE.Object3D, hoeheAn: Hoehe
   for (const [ober, unter, hand] of l.arme) { hebe(ober, unter, ARM_DICK, hoeheAn); hebe(unter, hand, HAND_DICK, hoeheAn); }
   return luft;
 }
+
+/**
+ * D1802: Ein Tier liegt nach seinem Sturz waagerecht. Am Hang steckte es bis zur Hälfte in der Erde oder hing in der Luft.
+ * Hier neigt es sich mit dem Gelände, der Rumpf bleibt so hoch über dem Boden, wie ihn der Sturz auf ebenem Grund legt.
+ * Ein starrer Körper kippt ohne eigenen Sturz und steckte schon auf ebenem Grund bis 0,4 m tief: Er liegt mit der tiefsten
+ * Ecke auf. `leib` sind die Knochen oder der starre Körper, `anteil` (0…1), wie weit der Sturz ist.
+ */
+export function legeTierAnHang(leib: readonly THREE.Object3D[] | THREE.Mesh, halter: THREE.Object3D, hoeheAn: Hoehe, anteil: number): void {
+  if (anteil <= 0) return;
+  const starr = leib instanceof THREE.Mesh ? leib : null, teile = leib instanceof THREE.Mesh ? [leib] : leib;
+  if (!teile.length) return;
+  const mitte = (aus: THREE.Vector3) => {
+    aus.set(0, 0, 0);
+    for (const o of teile) aus.add(o.getWorldPosition(_b));
+    return aus.multiplyScalar(1 / teile.length);
+  };
+  halter.updateWorldMatrix(true, true);
+  halter.parent!.getWorldPosition(_a);
+  const grund = _a.y, hoch = mitte(_a).y - grund, n = begrenzeNormale(bodenNormale(hoeheAn, _a.x, _a.z, 0.8), NEIGUNG_MAX);
+  if (n[1] < 0.9999) kippe(halter, _q.setFromUnitVectors(_auf, _c.set(n[0], n[1], n[2])).slerp(_qe.identity(), 1 - anteil));
+  // Über alle Knochen gemittelt: An einer Uferkante zählt nicht nur die Stelle unter der Mitte.
+  let luftig = 0;
+  for (const o of teile) { o.getWorldPosition(_b); luftig += (_b.y - hoeheAn(_b.x, _b.z)) / teile.length; }
+  halter.position.y += (hoch / Math.max(0.5, n[1]) - luftig) * anteil;
+  halter.updateWorldMatrix(false, true);
+  if (!starr) return;
+  const ecken = starr.geometry.getAttribute('position');
+  let luft = Infinity;
+  for (let i = 0; i < ecken.count; i++) { _a.fromBufferAttribute(ecken, i).applyMatrix4(starr.matrixWorld); luft = Math.min(luft, _a.y - hoeheAn(_a.x, _a.z)); }
+  halter.position.y -= luft * anteil;
+  halter.updateWorldMatrix(false, true);
+}

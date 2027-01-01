@@ -77,7 +77,30 @@ export function abstandZumRing(x: number, z: number, ring: Ring): number {
 }
 
 /** Bauplatz mit Hüllrechteck. Es schließt ferne Grundrisse aus, bevor `abstandZumRing` jede Wand rechnet (D897). */
-interface Eimerplatz extends Hausplatz { x0: number; x1: number; z0: number; z1: number }
+interface Eimerplatz extends Hausplatz { x0: number; x1: number; z0: number; z1: number; waende: Float64Array }
+
+/** Je Wand Anfang, Richtung und Längenquadrat hintereinander. Dieselben Zahlen, die `abstandZumRing` sonst jedes Mal neu bildet (D1806). */
+function flacheWaende(ring: Ring): Float64Array {
+  const w = new Float64Array(Math.max(0, ring.length - 1) * 5);
+  for (let k = 0, o = 0; k < ring.length - 1; k++, o += 5) {
+    const [ax, az] = ring[k], [bx, bz] = ring[k + 1], dx = bx - ax, dz = bz - az;
+    w[o] = ax; w[o + 1] = az; w[o + 2] = dx; w[o + 3] = dz; w[o + 4] = dx * dx + dz * dz;
+  }
+  return w;
+}
+
+/** `abstandZumRing` auf den flachen Wänden, Bit für Bit dasselbe Ergebnis. Die nächste Ecke ist der Anfang der nächsten Wand. */
+function abstandZuWaenden(x: number, z: number, w: Float64Array, bzEnde: number): number {
+  let innen = false, d2 = Infinity;
+  for (let o = 0; o < w.length; o += 5) {
+    const ax = w[o], az = w[o + 1], dx = w[o + 2], dz = w[o + 3], l2 = w[o + 4], bz = o + 6 < w.length ? w[o + 6] : bzEnde;
+    if ((az > z) !== (bz > z) && x < dx * (z - az) / dz + ax) innen = !innen;
+    const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    const ex = x - ax - dx * t, ez = z - az - dz * t, q = ex * ex + ez * ez;
+    if (q < d2) d2 = q;
+  }
+  return innen ? 0 : Math.sqrt(d2);
+}
 
 /** Sicher weiter weg als `d`: Der Abstand zum Hüllrechteck ist nie größer als der zum Grundriss. */
 function weiterAls(p: Eimerplatz, x: number, z: number, d: number): boolean {
@@ -112,7 +135,7 @@ export function baueHausplanum(
     if (!(gewicht > 0) || !Number.isFinite(summe)) continue;
     const y = summe / gewicht;
     const xs = ring.map(q => q[0]), zs = ring.map(q => q[1]);
-    const platz: Eimerplatz = { ring, y, ueberTiefstem: y - tief,
+    const platz: Eimerplatz = { ring, waende: flacheWaende(ring), y, ueberTiefstem: y - tief,
       weite: RAND + Math.max(AUSLAUF_MIN, Math.min(AUSLAUF_MAX, AUSLAUF * Math.max(hoch - y, y - tief))),
       x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
     plaetze.set(punkte, platz);
@@ -129,7 +152,7 @@ export function baueHausplanum(
     wandabstand: (x, z) => {
       let d = Infinity;
       for (const p of eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? [])
-        if (!weiterAls(p, x, z, d)) d = Math.min(d, abstandZumRing(x, z, p.ring));
+        if (!weiterAls(p, x, z, d)) d = Math.min(d, abstandZuWaenden(x, z, p.waende, p.ring[p.ring.length - 1][1]));
       return d;
     },
     platz: punkte => plaetze.get(punkte),
@@ -140,7 +163,7 @@ export function baueHausplanum(
       let wirkung = 0, summe = 0, gewicht = 0;
       for (const p of liste) {
         if (weiterAls(p, x, z, p.weite)) continue;
-        const d = abstandZumRing(x, z, p.ring);
+        const d = abstandZuWaenden(x, z, p.waende, p.ring[p.ring.length - 1][1]);
         if (d >= p.weite) continue;
         const w = 1 - weich((d - RAND) / (p.weite - RAND)), g = w / (.02 + d * d);
         wirkung = Math.max(wirkung, w); summe += p.y * g; gewicht += g;
@@ -155,24 +178,26 @@ export function baueHausplanum(
 
 /** Meter bis zum nächsten Fahrbahnrand: auf der Fahrbahn 0, ab `WEG_REICHWEITE` unendlich. Wege liegen dafür in einem Raster. */
 export function baueWegabstand(wege: readonly { punkte: Ring; halb: number }[]): Hoehe {
-  const eimer = new Map<number, [number, number, number, number, number][]>();
+  const gesammelt = new Map<number, number[]>();
   const schluessel = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
   for (const { punkte, halb } of wege) for (let k = 0; k < punkte.length - 1; k++) {
     const [ax, az] = punkte[k], [bx, bz] = punkte[k + 1], r = halb + WEG_REICHWEITE;
     for (let i = Math.floor((Math.min(ax, bx) - r) / ZELLE); i <= Math.floor((Math.max(ax, bx) + r) / ZELLE); i++)
       for (let j = Math.floor((Math.min(az, bz) - r) / ZELLE); j <= Math.floor((Math.max(az, bz) + r) / ZELLE); j++) {
-        const s = schluessel(i, j), stueck: [number, number, number, number, number] = [ax, az, bx - ax, bz - az, halb];
-        const liste = eimer.get(s);
-        if (liste) liste.push(stueck); else eimer.set(s, [stueck]);
+        const s = schluessel(i, j), dx = bx - ax, dz = bz - az, liste = gesammelt.get(s);
+        if (liste) liste.push(ax, az, dx, dz, halb, dx * dx + dz * dz); else gesammelt.set(s, [ax, az, dx, dz, halb, dx * dx + dz * dz]);
       }
   }
+  // Je Stück sechs Zahlen hintereinander: Anfang, Richtung, halbe Breite, Längenquadrat (D1806).
+  const eimer = new Map([...gesammelt].map(([s, zahlen]) => [s, Float64Array.from(zahlen)]));
   // `hoehe` fragt dieselbe Stelle zweimal hintereinander (Formbarkeit und Grenze), darum der eine gemerkte Wert (D897).
   let altX = NaN, altZ = NaN, alt = Infinity;
   return (x, z) => {
     if (x === altX && z === altZ) return alt;
     let f = Infinity;
-    for (const [ax, az, dx, dz, halb] of eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE))) ?? []) {
-      const l2 = dx * dx + dz * dz, t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    const w = eimer.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE)));
+    if (w) for (let o = 0; o < w.length; o += 6) {
+      const ax = w[o], az = w[o + 1], dx = w[o + 2], dz = w[o + 3], halb = w[o + 4], l2 = w[o + 5], t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
       // Weiter weg als der bisher nächste Weg oder die Reichweite: ändert das Ergebnis nicht.
       const ex = x - ax - dx * t, ez = z - az - dz * t, r = Math.min(f, WEG_REICHWEITE) + halb + 1e-6;
       if (ex * ex + ez * ez > r * r) continue;

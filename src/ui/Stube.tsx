@@ -10,7 +10,7 @@
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
 import { LICHTABFALL_AN } from '../engine/physik.js';
-import { hatEinblick, hatEinrichtung, hatStubenbild, OBERFLAECHE, STUBENSTART, WIRTSSTUBE } from './oberflaeche.js';
+import { hatEinblick, hatEinrichtung, hatSaal, hatStubenbild, OBERFLAECHE, STUBENSTART, wirksameRaumart, WIRTSSTUBE } from './oberflaeche.js';
 import type { Einblick } from './einblick.js';
 import { baueStubenmeldung, Stubengrenze, Stubentor, type Stubenstufe } from './stubenstart.js';
 import { LEBENDIG_AN, auswahl } from '../bewohner/lebendig.js';
@@ -38,6 +38,7 @@ import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett
 const S = PALETTE.stube;
 const Stubenbild = lazy(() => import('./Stubenbild.js'));
 const Stubenmoebel = lazy(() => import('./Stubenmoebel.js'));
+const Saalbild = lazy(() => import('./Saalbild.js'));
 /** D1729: Gestalt und Haltung hängen vor dem ersten Bild, sonst steht die Person kurz mit ausgebreiteten Armen und Rohstoffen da. */
 const nutzeVorBild = STUBENSTART || WIRTSSTUBE ? useLayoutEffect : useEffect;
 
@@ -271,9 +272,9 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
 /** Im Raum ist nichts anklickbar. Mit der üblichen Zeigeranmeldung wirft die Leinwand einen Fehler, wenn man weggeht, bevor sie steht. */
 const OHNE_ZEIGER = () => ({ enabled: false, priority: 0 });
 /** Raum und Person bauen sich verborgen auf: mit `?stubenstart=1`, in der neuen Wirtsstube und in eingerichteten Räumen. */
-const bautVerdeckt = (id: string) => STUBENSTART || hatEinblick(id) || hatEinrichtung(id);
+const bautVerdeckt = (id: string) => STUBENSTART || hatEinblick(id) || hatEinrichtung(id) || hatSaal(id);
 /** Diese Räume entstehen schon, wenn man vor der Tür steht; „Eintreten“ blendet sie nur noch ein. */
-export const bautVorDerTuer = (id: string) => hatEinblick(id) || hatEinrichtung(id);
+export const bautVorDerTuer = (id: string) => hatEinblick(id) || hatEinrichtung(id) || hatSaal(id);
 /** So weit darf die Tageszeit laufen, bevor ein wartender Raum sein Licht neu bekommt: rund anderthalb Minuten vor der Tür. Setzung. */
 const LICHT_ALT = .06;
 
@@ -312,6 +313,16 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
           <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} einblick={einblick} nah={nah} />
           {bewohner && <Personenplatz bewohner={bewohner} personDa={meldung?.personDa}><Bewohner {...bewohner} ort={[0, 0, 0]} drehung={0} fertig={meldung?.personDa} /></Personenplatz>}
         </Suspense>
+        {tor}
+      </Canvas>
+    </div>
+  );
+  // D1801: Eigener Nebel, sonst verschwände die Rückwand in 13 m. Alles steht still, ein Bild je Änderung genügt.
+  if (wirksameRaumart(ort) === 'saal-lang') return (
+    <div style={huelle} data-stubenstufe={stufe}>
+      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : 'demand'} camera={{ fov: 60, near: .05, far: 60 }} gl={{ antialias: true }}
+              onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 8, 40); scene.background = new THREE.Color('#0b0d0c'); }}>
+        <Suspense fallback={null}><Saalbild tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} /></Suspense>
         {tor}
       </Canvas>
     </div>

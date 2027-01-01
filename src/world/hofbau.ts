@@ -15,10 +15,11 @@ import { mitFreigabe } from './bildspeicher.js';
 import { mitRegionslicht } from './regionslicht.js';
 import { bereiteHofholzVor, verfeinereHofbaumaterial } from './hausmaterial.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMatrizen, type EfeuKarte } from './efeukarten.js';
-import { EFEUKARTEN_AN } from './echt.js';
+import { EFEUKARTEN_AN, WEHRZIEL_AN } from './echt.js';
 import { mulberry } from './props.js';
 import type { Hofbau } from '../data/schema.js';
 import daten from '../../content/hofbauten.json';
+import staubecken from '../../content/staubecken.json';
 import type { Weltdaten } from './osm.js';
 import { baueHoftrittweg } from './hoftrittweg.js';
 import type { HoehenFeld } from './lod.js';
@@ -39,9 +40,11 @@ export interface HofbauLage {
   laenge: number; breite: number;
 }
 
-/** Gebäude-Indizes einer Region, die ein Hof-Modell ersetzt. */
+/** Gebäude-Indizes einer Region, die ein Hof-Modell ersetzt; mit `?wehrziel=1` auch das Schieberhaus, dort steht die kleine Hütte (D1786). */
 export function ersetzteGebaeude(region: string): Set<number> {
-  return new Set(daten.hofbauten.filter(h => h.region === region).map(h => h.gebaeude));
+  const aus = new Set(daten.hofbauten.filter(h => h.region === region).map(h => h.gebaeude));
+  if (WEHRZIEL_AN && region === 'oental') aus.add(staubecken.flut.wehr.ziel.huette.gebaeude);
+  return aus;
 }
 
 /** Lage je Hofbau aus dem Grundriss: u = Firstrichtung, Ursprung am Wohngiebel, Terrassenhöhe nach hausframe.py vor der Einebnung. */

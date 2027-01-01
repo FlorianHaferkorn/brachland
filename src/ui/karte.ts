@@ -253,6 +253,13 @@ export function menueScrollschritt(hoehe: number, seite: boolean): number {
   return Math.max(1, Math.min(seite ? Infinity : 64, hoehe - (seite ? 32 : 20)));
 }
 
+type Rollflaeche = Pick<HTMLElement, 'scrollTop' | 'scrollHeight' | 'clientHeight'>;
+/** Steht der Fokus in einer Liste, die nicht weiter rollt, rollt der Text daneben. Sonst bliebe sein Ende ungelesen. */
+export function menueScrollziel<T extends Rollflaeche>(umFokus: T | null, detail: T | null, auf: boolean): T | null {
+  const rolltNoch = (el: T) => auf ? el.scrollTop > 0 : el.scrollHeight - el.clientHeight - el.scrollTop > 1;
+  return umFokus && (rolltNoch(umFokus) || !detail || !rolltNoch(detail)) ? umFokus : detail;
+}
+
 export function menueFokusindex(index: number, anzahl: number, schritt: -1 | 1): number {
   if (anzahl === 0) return -1;
   if (index < 0 || index >= anzahl) return schritt === 1 ? 0 : anzahl - 1;

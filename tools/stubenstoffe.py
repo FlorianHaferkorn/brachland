@@ -344,8 +344,9 @@ def decke_hang():
     fertig(o, 'decke-hang', 4600, [fleck(o, (.40, -.40, .30), .17, .16, .72)], 31, glatt=5, faden=2)
 
 
-def decke_wirr():
-    """Zurückgeschlagen und zerwühlt, bleibt auf dem Bett. Seitenwände halten sie beim Fallen."""
+def decke_wirr(name='decke-wirr', dreiecke=2800, saat=37, falten=1., fransen=.3):
+    """Zurückgeschlagen und zerwühlt, bleibt auf dem Bett. Seitenwände halten sie beim Fallen.
+    `falten` kleiner 1: weniger, breitere Falten. So bleibt die Decke auch mit wenigen Dreiecken weich, statt beim Verringern zu knicken (D1801)."""
     leere()
     bett(False)
     for s in (-1, 1):
@@ -354,12 +355,13 @@ def decke_wirr():
     koerper('knie', (.05, .06, .50), (.34, .22, .13), (0, 0, .5), .06)
 
     def form(x, y):
-        falte = .11 * math.sin(7.5 * x + 4 * y + 1.5 * math.sin(4 * y)) + .06 * math.sin(4 * x - 8 * y + 1) + .07 * noise.noise(Vector((x * 5, y * 5, 3)))
+        a, b = x * falten + (saat - 37) * .31, y * falten
+        falte = .11 * math.sin(7.5 * a + 4 * b + 1.5 * math.sin(4 * b)) + .06 * math.sin(4 * a - 8 * b + 1) + .07 * noise.noise(Vector((a * 5, b * 5, 3)))
         return (.18 + x * .74 + .05 * math.sin(4 * y), y * .55 + .04 * math.sin(6 * x), .84 + .7 * falte)
-    o = bahn(1.72, 1.36, .0185, form, 37, heil=True)
-    falle(o, 60, biegung=6, masse=.5)
-    runzeln(o, .07, 37, wolle=True)
-    fertig(o, 'decke-wirr', 2800, [], 37, .3, 10)
+    o = bahn(1.72, 1.36, .0185, form, saat, heil=True)
+    falle(o, 60, biegung=6 / falten ** 2, masse=.5)
+    runzeln(o, .07, saat, weit=falten, wolle=True)
+    fertig(o, name, dreiecke, [], saat, fransen, round(10 / falten ** 2))
 
 
 def gefaltet():
@@ -400,7 +402,7 @@ def gefaltet():
     fertig(o, 'gefaltet', 2000, [], 41, 0)
 
 
-def kissen():
+def kissen(name='kissen', dreiecke=700):
     """Strohkissen, 52 × 38 cm, Mitte eingedrückt. Ursprung: Mitte der Unterseite."""
     leere()
     teile = []
@@ -418,10 +420,10 @@ def kissen():
             if oben < 0:
                 q.flip()
         teile.append(o)
-    fertig(verbinde(teile), 'kissen', 700, [], 43, 0)
+    fertig(verbinde(teile), name, dreiecke, [], 43, 0)
 
 
-def vorhang():
+def vorhang(name='vorhang', dreiecke=3000, faden=2.6, fransen=.75):
     """Halber Vorhang, zur Seite geschoben, unten ausgerissen. Ursprung: Mitte der Stange."""
     leere()
     lang = 1.40
@@ -435,10 +437,10 @@ def vorhang():
         kurz = 1 - .16 * max(0, min(1, (-.22 - u) / .05)) - .05 * max(0, min(1, (u - .38) / .04)) - .10 * abs(noise.noise(Vector((u * 13, 2, 5)))) - .05 * abs(noise.noise(Vector((u * 31, 7, 5))))
         return (lage * weit + .03 * v * v, -.035 + tief, -.012 - v * lang * kurz)
     o = bahn(1.3, lang, .0165, form, 47)
-    fertig(o, 'vorhang', 3000, [fleck(o, (.07, -.05, -.95), .13, .22, 0, .1)], 47, 1, faden=2.6)
+    fertig(o, name, dreiecke, [fleck(o, (.07, -.05, -.95), .13, .22, 0, .1)] if fransen > .5 else [], 47, fransen, faden=faden)
 
 
-def mantel():
+def mantel(name='mantel', dreiecke=2600):
     """Mantel am Kragen über einem Haken. Wand bei y = +.055, Raum bei −y; der freie Ärmel hängt bei −x. Ursprung: Haken."""
     leere()
     lang = 1.04
@@ -480,7 +482,52 @@ def mantel():
         spitz = .07 * max(0, math.cos(w + 1.3)) + .03 * math.sin(3 * w)
         return (r * 1.06 * math.sin(w) - .012 * v, min(.048, -.035 - .075 * weich(0, .8, v) - r * math.cos(w)), .012 - (.25 + spitz) * max(0, v) ** 1.25 + .012 * weich(.9, 1, v))
     o = verbinde([bahn(1.5, lang, .0185, rumpf, 53, True), aermel(-1, 54), aermel(1, 55), bahn(.86, .30, .0165, kragen, 56, True)])
-    fertig(o, 'mantel', 2600, [fleck(o, (-.27, -.15, -.52), .13, .15)], 53, .06)
+    fertig(o, name, dreiecke, [fleck(o, (-.27, -.15, -.52), .13, .15)], 53, .06)
+
+
+def jacke():
+    """D1801. Jacke, aufs Bett geworfen: Rumpf und Ärmel liegen flach aufeinander, der Kragen steht noch. Kragen bei −x. Ursprung: Unterseite, Mitte des Rumpfs."""
+    leere()
+    koerper('sack', (0, 0, -.05), (1.8, 1.4, .1), rund=.02)
+    koerper('wulst', (.12, .10, .0), (.30, .16, .07), (0, 0, .7), .03)
+
+    def rumpf(x, y):
+        # Unten offen, an den Schultern schmaler; schon beim Werfen gestaucht.
+        w, v = x / 1.12 * 2 * math.pi * 1.04, y / .70 + .5
+        a = .235 + .045 * v + .012 * math.sin(9 * v)
+        z = .085 + (.052 + .016 * math.sin(5 * w + 7 * v)) * math.sin(w) + .045 * math.sin(8.5 * v + 2.2 * math.cos(w)) + .03 * noise.noise(Vector((v * 5, math.cos(w) * 3, 4)))
+        return ((v - .5) * .60, a * math.cos(w) + .05 * math.sin(3 * v), max(.012, z))
+
+    def aermel(seite, saat):
+        def form(x, y):
+            w, v = x / .40 * 2 * math.pi, y / .60 + .5
+            r = .064 - .014 * v
+            knick = .022 * math.sin(16 * v + saat)
+            weg = Vector((-.20 + (.50 if seite > 0 else .30) * v, seite * (.215 + (.15 if seite > 0 else .30) * v - (.10 * v * v if seite > 0 else .16 * v * v)), .10 + knick + .05 * (1 - v)))
+            quer = Vector((-.5 if seite < 0 else -.2, 1, 0)).normalized()
+            return weg + quer * (r * math.cos(w)) + Vector((0, 0, r * .75 * math.sin(w)))
+        return bahn(.40, .60, .0175, form, saat, True)
+
+    def kragen(x, y):
+        w, v = x / .52 * 2 * 2.7, y / .13 + .5
+        r = .075 + .055 * v
+        return (-.285 - .02 * v + .55 * r * math.cos(w), r * 1.25 * math.sin(w), .10 + .035 * math.cos(w) + .05 * (1 - v))
+    o = verbinde([bahn(1.12, .70, .0175, rumpf, 71, True), aermel(-1, 72), aermel(1, 73), bahn(.52, .13, .0165, kragen, 74, True)])
+    falle(o, 40, biegung=4, masse=.5)
+    runzeln(o, .008, 71, wolle=True)
+    fertig(o, 'jacke', 1300, [], 71, .05, 16)
+
+
+def laken():
+    """D1801. Glattes Laken auf dem gemachten Bett, an den Seiten über den Strohsack geschlagen. Ursprung wie `bett`."""
+    leere()
+    bett(False)
+
+    def form(x, y):
+        return (x * .995, y * .985, .53 + .012 * math.sin(5 * x + 3 * y) + .010 * noise.noise(Vector((x * 4, y * 4, 2))) - .5 * max(0, abs(y) - .33))
+    o = bahn(1.74, .86, .0185, form, 77, heil=True)
+    falle(o, 50, biegung=1.2, masse=.4)
+    fertig(o, 'laken', 520, [], 77, 0, 3)
 
 
 def wischtuch():
@@ -517,6 +564,10 @@ def wischtuch():
     fertig(o, 'wischtuch', 3600, [], 61, .05, 8, .35)
 
 
-STUECKE = {'wischtuch': wischtuch, 'schlitten': schlitten, 'lappen': lappen, 'decke-hang': decke_hang, 'decke-wirr': decke_wirr, 'gefaltet': gefaltet, 'kissen': kissen, 'vorhang': vorhang, 'mantel': mantel}
+STUECKE = {'wischtuch': wischtuch, 'schlitten': schlitten, 'lappen': lappen, 'decke-hang': decke_hang, 'decke-wirr': decke_wirr, 'gefaltet': gefaltet, 'kissen': kissen, 'vorhang': vorhang, 'mantel': mantel,
+           # D1801: Der lange Saal zeigt zwanzig Betten. Was weiter hinten steht, kommt aus derselben Rechnung mit weniger Dreiecken.
+           'jacke': jacke, 'laken': laken, 'decke-mittel': lambda: decke_wirr('decke-mittel', 760, 38, .75, .12), 'decke-fern': lambda: decke_wirr('decke-fern', 190, 39, .55, 0),
+           'decke-fern-b': lambda: decke_wirr('decke-fern-b', 190, 41, .55, 0), 'kissen-fern': lambda: kissen('kissen-fern', 110), 'mantel-leicht': lambda: mantel('mantel-leicht', 1250),
+           'vorhang-leicht': lambda: vorhang('vorhang-leicht', 520, 1.6, .15)}
 for n in wahl or STUECKE:
     STUECKE[n]()

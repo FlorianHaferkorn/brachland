@@ -97,3 +97,23 @@ test('D750: Traufstreifen färbt nur den Boden an der Wand und nur im feinen Ras
     assert.ok(hell > 0 && (lod > 0 || dunkel > 0));
   }
 });
+
+test('D1806: Die flach abgelegten Wände und Wege liefern Bit für Bit die einfache Rechnung', () => {
+  let s = 7; const w = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const ringe = Array.from({ length: 14 }, () => { const x = w() * 90 - 45, z = w() * 90 - 45, n = 3 + Math.floor(w() * 6);
+    const ring = Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * 6.28) * (3 + w() * 6), z + Math.sin(i / n * 6.28) * (3 + w() * 6)] as [number, number]); return eintrag([...ring, ring[0]]); });
+  const wege = Array.from({ length: 9 }, () => ({ punkte: Array.from({ length: 4 }, () => [w() * 120 - 60, w() * 120 - 60] as [number, number]), halb: .5 + w() * 3 }));
+  const p = baueHausplanum(ringe, hang, frei), weg = baueWegabstand(wege); let nah = 0, amWeg = 0;
+  for (let k = 0; k < 6000; k++) {
+    // Jeder vierte Punkt liegt genau auf einer Ecke, dort kippen Vergleiche zuerst.
+    const ecke = ringe[k % 14].ring[k % 3], x = k % 4 ? w() * 140 - 70 : ecke[0], z = k % 4 ? w() * 140 - 70 : ecke[1];
+    const d = Math.min(...ringe.map(r => abstandZumRing(x, z, r.ring))), wand = p.wandabstand(x, z);
+    // Weiter weg als der Streifen um das Haus fehlen Häuser im Suchfeld, das war schon immer so.
+    if (d < 3) { nah++; assert.ok(Object.is(wand, d), `Wand bei ${x}, ${z}: ${wand} statt ${d}`); }
+    let f = Infinity;
+    for (const { punkte, halb } of wege) for (let i = 0; i < 3; i++) { const [ax, az] = punkte[i], dx = punkte[i + 1][0] - ax, dz = punkte[i + 1][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      f = Math.min(f, Math.max(0, Math.hypot(x - ax - dx * t, z - az - dz * t) - halb)); }
+    const g = weg(x, z); if (g < Infinity) { amWeg++; assert.ok(Object.is(g, f), `Weg bei ${x}, ${z}: ${g} statt ${f}`); } else assert.ok(f > 5);
+  }
+  assert.ok(nah > 1000 && amWeg > 1000, `${nah} Punkte am Haus, ${amWeg} am Weg`);
+});
