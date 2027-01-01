@@ -477,7 +477,7 @@ def vorhang(name='vorhang', dreiecke=3000, faden=2.6, fransen=.75):
     fertig(o, name, dreiecke, [fleck(o, (.07, -.05, -.95), .13, .22, 0, .1)] if fransen > .5 else [], 47, fransen, faden=faden)
 
 
-def mantel(name='mantel', dreiecke=3700):
+def mantel(name='mantel', dreiecke=2650):
     """Mantel, der an der Kapuze an einem Punkt hängt (1,30 m lang wie auf raum-saal-lang): Vom Haken laufen tiefe, ungleiche Röhrenfalten nach unten, keine
     Schulterlinie. Der rechte Ärmel hängt leer und geknickt vorn, mit umgeschlagener Manschette, der linke liegt an der Seite. So breit, wie er hängt:
     Im Saal hängen vier mit 17,5 cm Abstand. Wand bei y = +.055, Raum bei −y. Ursprung: Haken."""
@@ -546,9 +546,9 @@ def mantel(name='mantel', dreiecke=3700):
         # Eigener Ort im Fadenmaß je Teil, sonst sitzt der Flicken auf allen Teilen zugleich.
         for l in o.data.uv_layers.active.data:
             l.uv.x += 2 * n
-    sitz = [fleck(teile[0], (-.095, -.13, -.80), .12, .16, .07, .1)] if dreiecke > 3000 else []
+    sitz = [fleck(teile[0], (-.095, -.13, -.80), .12, .16, .07, .1)] if dreiecke > 2000 else []
     o = verbinde(teile)
-    fertig(o, name, dreiecke, sitz, 53, .06, stiche=dreiecke > 3000)
+    fertig(o, name, dreiecke, sitz, 53, .06, stiche=dreiecke > 2000)
 
 
 def jacke():
@@ -633,7 +633,7 @@ def wischtuch():
 STUECKE = {'wischtuch': wischtuch, 'schlitten': schlitten, 'lappen': lappen, 'decke-hang': decke_hang, 'decke-wirr': decke_wirr, 'gefaltet': gefaltet, 'kissen': kissen, 'vorhang': vorhang, 'mantel': mantel,
            # D1801: Der lange Saal zeigt zwanzig Betten. Was weiter hinten steht, kommt aus derselben Rechnung mit weniger Dreiecken.
            'jacke': jacke, 'laken': laken, 'decke-mittel': lambda: decke_wirr('decke-mittel', 760, 38, .75, .12), 'decke-fern': lambda: decke_wirr('decke-fern', 190, 39, .55, 0),
-           'decke-fern-b': lambda: decke_wirr('decke-fern-b', 190, 41, .55, 0), 'kissen-fern': lambda: kissen('kissen-fern', 110), 'mantel-leicht': lambda: mantel('mantel-leicht', 2500),
+           'decke-fern-b': lambda: decke_wirr('decke-fern-b', 190, 41, .55, 0), 'kissen-fern': lambda: kissen('kissen-fern', 110), 'mantel-leicht': lambda: mantel('mantel-leicht', 1500),
            'vorhang-leicht': lambda: vorhang('vorhang-leicht', 520, 1.6, .15)}
 for n in wahl or STUECKE:
     STUECKE[n]()
