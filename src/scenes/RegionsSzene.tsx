@@ -2721,6 +2721,8 @@ const VORLAUF_JE_BILD = 12, VORLAUF_RUHE_MS = 500, VORLAUF_FRIST_MS = 15000;
  * als Ruckler unterwegs. Die Frist zählt deshalb ab dem letzten Fortschritt, insgesamt höchstens so lange.
  */
 const VORLAUF_HOECHSTENS_MS = 120000;
+/** D1806: Steht alles außer den Programmen, wartet das Ladebild mit `?programmwache=1` nur noch so lange. Der Rest kommt nebenher, die Wache blendet ihn bis dahin aus. */
+const VORLAUF_NACHLAUF_MS = 10000;
 /**
  * D733. Die Dateien der Bauwerke kamen oft erst nach dem Vorlauf an und standen dann beim ersten Blick 0,15 bis 0,4 s. Der
  * Vorlauf wartet deshalb, bis alle Teile im Umkreis des Starts stehen (längstens VORLAUF_FRIST_MS). `?bauvorlauf=0` = alt.
@@ -2738,7 +2740,7 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
   const kamera = useThree(s => s.camera), szene = useThree(s => s.scene);
   const [chunks, setChunks] = useState<PropChunk[] | null>(null);
   const gruppe = useRef<THREE.Group>(null);
-  const stand = useRef({ frist: 0, ende: 0, fortschritt: 0, neu: 0, bilder: 0, fertig: false, gesehen: new Set<string>(), zurueck: [] as (() => void)[] });
+  const stand = useRef({ frist: 0, ende: 0, ruhig: false, fortschritt: 0, neu: 0, bilder: 0, fertig: false, gesehen: new Set<string>(), zurueck: [] as (() => void)[] });
   // Dasselbe Programm wie die Kreaturen: Windmaterial, Eckpunktfarben, keine Instanzen.
   const dreieck = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -2784,11 +2786,13 @@ function WeltProgrammVorlauf({ wind, farnWind, baumWind, baumTiefe, baumWindNade
     };
     pruefe(szene);
     if (anzahl) s.neu = jetzt;
-    const fortschritt = programmwache.erledigt + bauteile.da;
+    const fortschritt = programmwache.fortschritt + bauteile.da;
     if ((PROGRAMMWACHE_AN || programmwache.bedienbar) && fortschritt !== s.fortschritt) { s.fortschritt = fortschritt; s.frist = Math.min(s.ende, jetzt + VORLAUF_FRIST_MS); }
     // Die Suspense-Grenze liefert die Netze erst, wenn alle Dateien da sind; vier Bilder decken Haupt- und Schattenpass.
     if (gruppe.current && gruppe.current.children.length > VORLAUF_ARTEN.length) s.bilder++;
-    if ((s.bilder < 4 || bauteile.da < bauteile.erwartet || tiervorlauf.offen > 0 || programmwache.offen > 0 || jetzt - s.neu < VORLAUF_RUHE_MS) && jetzt < s.frist) return;
+    const baut = s.bilder < 4 || bauteile.da < bauteile.erwartet || tiervorlauf.offen > 0 || jetzt - s.neu < VORLAUF_RUHE_MS;
+    if (PROGRAMMWACHE_AN && !baut && !s.ruhig) { s.ruhig = true; s.ende = Math.min(s.ende, jetzt + VORLAUF_NACHLAUF_MS); s.frist = Math.min(s.frist, s.ende); }
+    if ((baut || programmwache.wartend > 0) && jetzt < s.frist) return;
     s.fertig = true;
     setChunks([]);
     meldeFertig('weltprogramme');
