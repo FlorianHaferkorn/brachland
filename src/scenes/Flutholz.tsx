@@ -53,7 +53,7 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
       const teile = holz.filter(h => h.art === art), geo = formen[art].geometrie.clone().translate(0, -MITTE[art], 0), netz = new THREE.InstancedMesh(geo, formen[art].material, Math.max(1, teile.length));
       netz.count = teile.length; netz.castShadow = art === 'bruch' || art === 'moder' || art === 'wurzel'; netz.receiveShadow = true; netz.frustumCulled = false; netz.name = `Flutholz ${art}`;
       // Kein Baum gleicht dem anderen: Entrindetes ist grau, frisch Gerissenes warm.
-      const ton = new THREE.Color(); teile.forEach((h, i) => { const k = (h.rolle * 7.3) % 1, nass = h.bricht ? .58 : 1; /* D1788: In den Feldern läuft Wasser über das Holz. */ netz.setColorAt(i, ton.setRGB(.82 + .3 * k, .80 + .25 * k, (h.bricht ? .86 : .78) + .2 * k).multiplyScalar(nass)); });
+      const ton = new THREE.Color(); teile.forEach((h, i) => { const k = (h.rolle * 7.3) % 1, nass = h.bricht ? .58 : 1; /* D1788: In den Feldern läuft Wasser über das Holz. */ netz.setColorAt(i, ton.setRGB(.82 + .3 * k, .80 + .25 * k, (h.bricht ? .86 : .78) + .2 * k).multiplyScalar(nass * (h.ton ?? 1))); });
       geos.push(geo); gruppe.add(netz); return { art, teile, netz, fall: null as null | { grund: [number, number]; senkbar: [number, number] }[] };
     });
     return { gruppe, netze, geos };

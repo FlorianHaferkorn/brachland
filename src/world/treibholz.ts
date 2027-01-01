@@ -15,6 +15,8 @@ export type Punkt3 = [x: number, y: number, z: number];
 /** `bruch` und `moder`: Stamm; `wurzel`: Wurzelteller am dicken Ende `a`; `ast`: Geäst; `stab`: dünner Zweig. */
 export type Holzart = 'bruch' | 'moder' | 'wurzel' | 'ast' | 'stab';
 export interface Treibstamm {
+  /** D1788: Helligkeit gegenüber trockenem Holz (nur Bild). */
+  ton?: number;
   art: Holzart; /** Dickes Ende. */ a: Punkt3; b: Punkt3; r: number; /** Drehung um die Längsachse. */ rolle: number;
   /** So hoch über dem Grund kommen die Enden zu liegen, wenn das Wasser weg ist. */ ruht: [number, number];
   /** Er liegt im Wasser und wiegt sich. */ schwimmt: boolean;
