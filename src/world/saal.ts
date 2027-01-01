@@ -99,6 +99,8 @@ function kalkton(o: THREE.Mesh) {
   const ton = new THREE.Color().fromArray(o.position.x < -X + .1 ? SAALTON.links : o.position.x > X - .1 ? SAALTON.rechts : [1, 1, 1]);
   const rechts = new THREE.Color(...SAALTON.tuerRechts);
   for (let i = 0; i < p.count; i++) {
+    // Hinter Liste, Haken und Schild frischer gekalkt (örtlich −x = zum Eingang), ausgeblendet bis zum ersten Fenster. Setzung nach raum-saal-lang.
+    if (o.position.x < -X + .1) ton.fromArray(SAALTON.links).multiplyScalar(1 + .28 * THREE.MathUtils.smoothstep(-p.getX(i), 2.9, 4.1));
     if (o.position.z > Z - .1) ton.fromArray(SAALTON.tuerLinks).lerp(rechts, THREE.MathUtils.smoothstep(p.getX(i), -TUER.breit / 2, TUER.breit / 2));
     ton.toArray(farben, i * 3);
   }

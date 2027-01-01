@@ -457,10 +457,10 @@ export function mantel(b: Stubenbau, x: number, y: number, lang: number, farbe: 
 }
 /** Nagel in der Wand bei z = 0. */
 export const nagel = (b: Stubenbau, x: number, y: number, lang = .04) => { b.walze(b.eisen, x, y, lang / 2 + .002, .004, .004, lang, 8).rotation.x = Math.PI / 2; };
-/** Hakenleiste, Rückseite an der Wand bei z = 0. `gross`: geschmiedete Kleiderhaken in S-Form, 9 cm vor der Leiste, 14 cm hoch. */
+/** Hakenleiste, Rückseite an der Wand bei z = 0. `gross`: geschmiedete Kleiderhaken in S-Form, 9 cm vor der Leiste, 14 cm hoch, von Hand gebogen und etwas zur Seite gedreht, damit das S auch von vorn zu sehen ist. */
 export function haken(b: Stubenbau, von: number, bis: number, y: number, n: number, { gross = false, farbe = 0x8f7b63 }: { gross?: boolean; farbe?: number } = {}) {
   b.kasten(b.holz, (von + bis) / 2, y, .012, bis - von, gross ? .15 : .09, .024, .004, farbe);
-  for (let i = 0; i < n; i++) { const x = von + (i + .5) * (bis - von) / n; if (gross) { const schwarz = lack(b, 0x1c1714, .55, .5); bogen(b, schwarz, .0065, [[x, y + .02, .028], [x, y - .025, .034], [x, y - .035, .052], [x, y - .012, .066], [x, y + .03, .062], [x, y + .062, .072], [x, y + .085, .096], [x, y + .108, .112]], false, 5); b.teil(schwarz, new THREE.SphereGeometry(.0115, 9, 7), x, y + .111, .114); b.kasten(schwarz, x, y + .01, .027, .026, .07, .006, .002); continue; } bogen(b, b.eisen, .006, [[x, y + .01, .024], [x, y + .005, .07], [x, y + .04, .085]]); }
+  for (let i = 0; i < n; i++) { const x = von + (i + .5) * (bis - von) / n; if (gross) { const s = [-.34, .22, -.26, .3][i % 4]!, schwarz = lack(b, 0x1c1714, .55, .5); bogen(b, schwarz, .0065, ([[.02, .028], [-.028, .034], [-.034, .060], [-.004, .080], [.036, .054], [.064, .058], [.084, .094], [.110, .107]] as const).map(([h, t]): [number, number, number] => [x + s * (t - .03), y + h, t]), false, 5); b.teil(schwarz, new THREE.SphereGeometry(.0115, 9, 7), x + s * .077, y + .114, .108); b.kasten(schwarz, x, y + .01, .027, .026, .07, .006, .002); continue; } bogen(b, b.eisen, .006, [[x, y + .01, .024], [x, y + .005, .07], [x, y + .04, .085]]); }
 }
 /** Aufgeschossenes Seil am Haken. */
 export function seil(b: Stubenbau, x: number, y: number, r = .13, { windungen = 5, farbe = 0xa08a62 }: { windungen?: number; farbe?: number } = {}) {
