@@ -35,9 +35,9 @@ export function stelleSaalkamera(cam: THREE.PerspectiveCamera, bildformat: numbe
 }
 /** Täfer bis hier, darüber Putz. */
 const TAEFER = 1;
-/** Der achte Balken sitzt 60 cm näher an der Tür als im Raster: An ihm hängt die vordere Laterne, die sonst im Bild zu klein wäre.
- * Balken: Unterkante 2,56 m. 24 cm hoch bei 5,2 m Spannweite und 1,33 m Abstand; mit 20 cm wie im kurzen Saal böge er sich sichtbar durch. */
-export const BALKEN = { hoch: .24, breit: .18, orte: Array.from({ length: 9 }, (_, i) => i === 7 ? 4.59 : +(-5.32 + 1.33 * i).toFixed(2)) } as const;
+/** Balken: Unterkante 2,56 m. 24 cm hoch bei 5,2 m Spannweite und 1,33 m Abstand; mit 20 cm wie im kurzen Saal böge er sich sichtbar durch.
+ * Acht Stück, das Raster liegt zur Tür hin: Die vordere Laterne hängt so groß genug im Bild. Zu den Stirnwänden bleiben 1,3 und 1,4 m. */
+export const BALKEN = { hoch: .24, breit: .18, orte: Array.from({ length: 8 }, (_, i) => +(-4.72 + 1.33 * i).toFixed(2)) } as const;
 /** Fenster in der linken Längswand: Mitten in z. Im Haus sitzen sie alle 3,3 m, das Bild zeigt vier hinter Mänteln und Schild; darum enger. */
 export const FENSTER = { orte: [2.95, .35, -2.25, -4.85], breit: 1, unten: 1.06, oben: 2.21, tief: .16 } as const;
 /** Bett: 1,907 × 0,766 m, Kopf an der Wand, Fuß zum Gang. */
@@ -48,7 +48,7 @@ export const REIHEN = { links: reihe(3.78), rechts: reihe(4.42) } as const;
 /** Das einzige freie Bett: rechts vorn, gemacht, die Decke gefaltet. */
 export const FREI = { seite: 'rechts', nummer: 0 } as const;
 /** Laternen in einer Reihe, jede an einem Balken: Ort und Lichtstärke. Nur die vordere wirft Schatten. */
-export const LATERNEN = [[-1.13, 4.6], [-.86, 1.34], [-.76, -1.32]] as const;
+export const LATERNEN = [[-1.13, 4.6], [-.86, 1.94], [-.76, -.72]] as const;
 
 // ---------------------------------------------------------------- Hülle
 
@@ -112,7 +112,7 @@ function bretterhimmel(b: Stubenbau, w: () => number) {
     for (const [von, bis] of [[-Z, stoss - .002], [stoss + .002, Z]] as const) { const n = b.teil(b.holz, brett(bis - von, d, w() * 90, { teile: Math.ceil((bis - von) / 1.4) }), x, SAAL.h + .003 + .005 * w(), (von + bis) / 2); n.rotation.set(Math.PI + (w() - .5) * .03, Math.PI / 2, 0, 'YXZ'); n.userData.ton = ton(b, TON.decke, .6); n.userData.deckenbrett = true; }
   }
   b.teil(b.holz, new THREE.PlaneGeometry(SAAL.b, SAAL.t, 4, 10).rotateX(Math.PI / 2), 0, SAAL.h + .022, 0).userData.ton = 0x1c1510;
-  for (const [i, z] of BALKEN.orte.entries()) { const n = b.teil(b.holz, balken(SAAL.b + .04, BALKEN.hoch, BALKEN.breit + .02 * w(), i + 1), 0, SAAL.h - BALKEN.hoch / 2, z); n.rotation.y = (w() - .5) * .008; n.userData.ton = ton(b, TON.balken, .5); if (i === BALKEN.orte.length - 2) n.userData.vornhell = true; n.userData.balken = true; }
+  for (const [i, z] of BALKEN.orte.entries()) { const n = b.teil(b.holz, balken(SAAL.b + .04, BALKEN.hoch, BALKEN.breit + .02 * w(), i + 1), 0, SAAL.h - BALKEN.hoch / 2, z); n.rotation.y = (w() - .5) * .008; n.userData.ton = ton(b, TON.balken, .5); if (i === BALKEN.orte.length - 1) n.userData.vornhell = true; n.userData.balken = true; }
 }
 
 /** Länge nach oben, Oberseite in den Raum. */
@@ -254,7 +254,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   for (const o of b.gruppe.children) if (o instanceof THREE.Mesh && (o.material === b.stoff || o.material.userData.gewebe)) fadenlauf(o.geometry);
   naegel(b, b.gruppe.userData.naegel ?? [], SAAT);
   verlegeBretter(b, SAAT, [2, 2, 2]);
-  // Der vorderste Balken im Bild hängt vor allen Laternen. Damit seine Maserung zu sehen ist, ist nur seine Stirnseite heller getönt. Benannte Abweichung nach dem Zielbild, kein Licht.
+  // Die Stirnseite des vordersten Balkens beleuchtet keine Laterne. Damit seine Maserung zu sehen ist, ist nur seine Stirnseite heller getönt. Benannte Abweichung nach dem Zielbild, kein Licht.
   for (const o of b.gruppe.children) if (o instanceof THREE.Mesh && o.userData.vornhell) {
     const p = o.geometry.attributes.position!, n = o.geometry.attributes.normal!, t = o.userData.ton as THREE.Color, f = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) { const hell = n.getZ(i) > .5 ? [5.2, 5.8, 6.8] : [1, 1, 1]; f.set([t.r * hell[0]!, t.g * hell[1]!, t.b * hell[2]!], i * 3); }
