@@ -50,6 +50,8 @@ import { spielerschritte } from '../ton/umwelt.js';
 import { spieleTritt } from '../ton/kampfton.js';
 import { fusslagen, modelltritte, UNTERGRUND_AN } from '../spiel/fussspuren.js';
 import { Bachsteg, Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
+import { Schieberschluessel } from './Schieberschluessel.js';
+import { SCHIEBERHAUS, SCHIEBERHAUS_AN } from '../spiel/schieberhaus.js';
 import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
@@ -141,26 +143,35 @@ import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial }
 import { PALETTE } from '../world/palette.js';
 import { HOFDUNST } from '../world/volumennebel.js';
 import type { NebelKasten } from './Kontur.js';
-import { BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
+import { anWeidenplatz, BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, WEIDENPLATZ, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
 import { haengeAgxLookEin, LOOK_MILDE } from './tonwert.js';
 import { begrenzeSonnenwerfer, dreheSchattenmuster, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
 import { haengeNebelEin } from './nebel.js';
 import { baueRoehricht } from '../world/roehricht.js';
 import { baueWehrsaum } from '../world/wehrsaum.js';
-import { baueSteinsaum } from '../world/lesesteine.js';
-import { baueUferholz } from '../world/uferholz.js';
-import { holzkontakt, treibholz, treibholzSperren, treibschritt, type Treibstamm } from '../world/treibholz.js';
+import { baueSteinsaum, trittsteine } from '../world/lesesteine.js';
+import { baueUferholz, inWehrmauer } from '../world/uferholz.js';
+import { holzkontakt, treibholz, treibholzSperren, treibschritt, weidentreibgut, type Treibstamm } from '../world/treibholz.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
+import { durchlassstrom } from '../world/durchlass.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueWehr } from '../world/wehrbau.js';
 import { baueWehrziel } from '../world/wehrziel.js';
+import { hangfest, ohneSchub, soganteil, sturzschub, zieheWasser } from '../world/wehrsturz.js';
+import { LAUF } from '../world/durchfluss.js';
+import { Wehrsturz } from './Wehrsturz.js';
+import { setzeWehrsonne, setzeWehrstimmung, WEHRSTIMMUNG } from '../world/wehrstimmung.js';
+import { baueWehrlicht } from '../world/wehrlicht.js';
+import { sonnenbahn } from '../world/sonnenlauf.js';
+import { kiesanteil, schlammabstand, wehrbestand } from '../world/wehrumgebung.js';
 import { Wehrbild } from './Wehrbau.js';
 import { Wehrhuettenbild } from './Wehrhuette.js';
 import { baueWehrhuette, huettenplatz, raeumeHuette } from '../world/wehrhuette.js';
 import { meldungen, wehrtexte } from '../world/wehrschilder.js';
 import { Welslang } from './Welslang.js';
 import { leibsperren, WELSFELD, welslager } from '../world/welslang.js';
+import { rueckentafel, type Ruecktafel } from '../world/welsruecken.js';
 import { baueMoorgrabensaum } from '../world/moorgraben.js';
 import { lageDerKlause, baueKammer, type Klause } from '../world/biberklause.js';
 import { felsoberflaeche, entsorgeFelsoberflaeche } from '../world/felsoberflaeche.js';
@@ -204,7 +215,7 @@ import { ordne, schreibeKarten, schreibePflanzen, wildbild } from './wildpuffer.
 import { propsWieSzene } from '../world/szenenprops.js';
 import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad, propTon,
          VARIANTEN, type PropArt, type PropChunk, type PropInstanz, blenderBaum, hausTest, wegTest } from '../world/props.js';
-import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
+import { baueLaubkarten, kuerzeWeidenaeste, weidenholz, weidenholzteil, WEIDENRUTEN_AN, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
 import { richteHofPropEin } from '../world/hofmaterial.js';
 import { indexiereHausGeometrie, trenneFeinteile } from '../world/hausindex.js';
 import { FEINTEILE, FesteNetzgruppe, nutzeHausbereiche, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel, verlangeKachelgeometrie } from '../world/kachelgruppen.js';
@@ -266,7 +277,7 @@ import { Baumdeckung } from '../spiel/wetterschutz.js';
 import { WETTER } from '../spiel/wetter.js';
 import { WETTERWERTE, erholungImFreien, trittBeiNaesse } from '../engine/wetter.js';
 import { WETTER_AN, REGENBILD_AN } from '../spiel/region.js';
-import { baueRegenlicht } from '../world/regenlicht.js';
+import { baueRegenlicht, REGENDECKE } from '../world/regenlicht.js';
 import { mitRegenfilm, setzeRegenmaterial, PFUETZENPROBE, SPIEGELMATERIAL } from '../world/regenmaterial.js';
 import { Regenschutz } from '../world/regenschutz.js';
 import { Regenfall } from './Regenfall.js';
@@ -1088,6 +1099,10 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
       ? (w: Weltdaten['wege'][number]) => istLoserFeldweg(w, ausgebaut)
       : undefined;
     const weg = wegTest(welt, feld, undefined, undefined, randbewuchs, HANGWIESE_AN || moor || talflur, undefined, feldweg);
+    // D1788: Auf dem Kiesbett unter dem Wehr wächst keine Wiese. Dieselbe Sperre gilt für Halme, Kraut und Rispen.
+    const kies = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
+    // Am Südufer ist die Strassendecke ausgewaschen. Gesperrt bleibt dort nur der getretene Weg, daneben wächst Gras.
+    if (kies) return Object.assign((x: number, z: number) => { const d = schlammabstand(kies, x, z); return (d < 3.4 ? d < kies.schlammweg.breit : weg(x, z)) || kiesanteil(kies, x, z) > .5; }, { zurWegkante: weg.zurWegkante, zumFeldrain: weg.zumFeldrain });
     return moor ? mitMoorhuettenboden(weg, welt, feld) : weg;
   }, [welt, feld, randbewuchs, moor, talflur, strassen]);
   const bodenSperre = useMemo(() => {
@@ -3779,6 +3794,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
 
 export type OrtsArt = 'zuflucht' | 'bewohner';
 export interface Ortsmarke {
+  /** D1786: eigene Reichweite in m und kein Zeichen in der Welt, für eine Tür, die am Bauwerk selbst zu sehen ist. */
+  ab?: number; stumm?: boolean;
   tuer?: [number, number, number];
   id: string; art: OrtsArt; position: [number, number, number];
   /** D864: Bewohner mit eigenem Tagesablauf. */
@@ -4402,6 +4419,8 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
 }) {
   const hoeheAn = feld.hoehe;
   const { scene, parser } = useGLTF(bauwerkPfad(bauwerk, teil));
+  /** D1817: Die Ruten der Wehrweiden setzen am Astholz an, das in der anderen Datei liegt. Sonst dieselbe Datei, damit der Hook immer läuft. */
+  const holzszene = useGLTF(bauwerkPfad(bauwerk, weidenholzteil(bauwerk.name, teil))).scene;
   const hauptkamera = useThree(zustand => zustand.camera);
   const spielszene = useThree(zustand => zustand.scene);
   const ortlicht = useOrtlicht(bauwerk, bauwerkHoehe(bauwerk, hoeheAn));
@@ -4422,6 +4441,13 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
      */
     const materialien: { w: ReturnType<typeof baueWindMaterial>; anteil: number }[] = [];
     // Vertikalschnitt (`?stamm=1`, D262): Weltlage jedes Netzes für Rindenmass und Stammfuss.
+    if (bauwerk.name === 'stauwehr' && WEIDENPLATZ) for (const art of ['Krone', 'Holz']) {
+      const o = klon.getObjectByName(WEIDENPLATZ.name + '_' + art), u = bauwerk.ursprung;
+      if (!o) continue;
+      const [x, z] = anWeidenplatz(o.position.x + u.x, o.position.z + u.z);
+      o.position.set(x - u.x, o.position.y + WEIDENPLATZ.hoch, z - u.z);
+      o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), WEIDENPLATZ.dreh * Math.PI / 180));
+    }
     klon.updateMatrixWorld(true);
     const skalaVon = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldScale(v); return Math.cbrt(Math.abs(v.x * v.y * v.z)) || 1; };
     const alt = feld.wehrbett && bauwerk.name==='stauwehr' && teil==='gruen'
@@ -4435,6 +4461,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
         const kopie = betteWehrblockEin(o, bauwerk, aufsatzboden(feld));
         if (kopie) { o.geometry = kopie; kerne.push(kopie); }
       }
+      if (WEIDENRUTEN_AN && WEIDENKARTEN_AN && bauwerk.name === 'stauwehr' && /^Weide\d_Holz$/.test(o.name)) { o.geometry = kuerzeWeidenaeste(o.geometry); kerne.push(o.geometry); }
       if (HANGSICHT && bauwerk.name==='stauwehr' && (teil==='bauten' || /^Weide\d+_Holz$/.test(o.name))
         && !(o instanceof THREE.InstancedMesh) && !(o instanceof THREE.SkinnedMesh)) begrenzeBauwerk(o);
       // D450: In der Zielbild-Szene werfen nur grosse Körper Schatten — Streu, Kiesel, Moos und Schutt sind 2 Mio. Dreiecke
@@ -4525,7 +4552,10 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
     if (fussEcken) console.info(`[stamm] ${bauwerk.name}/${teil}: ${fussEcken} Ecken an Stammfüssen`);
     huellen.forEach(({ o, art, w }, i) => {
       const skala = skalaVon(o);
-      const k = baueLaubkarten(o.geometry as THREE.BufferGeometry, art, i + 1, 1, skala);
+      const k = baueLaubkarten(o.geometry as THREE.BufferGeometry, art, i + 1, 1, skala, undefined, (() => {
+        const holz = WEIDENRUTEN_AN && art === 'weide' ? holzszene.getObjectByName(o.name.replace('_Krone', '_Holz')) : undefined, krone = scene.getObjectByName(o.name);
+        return holz instanceof THREE.Mesh && krone ? weidenholz(holz, krone, skala) : undefined;
+      })());
       o.geometry = schrumpfeHuelle(o.geometry as THREE.BufferGeometry, 0.4, skala);
       /**
        * D266: Der Kern bekommt ein eigenes, mattes Material. Mit dem Laubmaterial behielt er Saum,
@@ -4560,7 +4590,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
     });
     gibKampfsicht(klon);
     return { objekt: klon, materialien, karten, kerne, rohr };
-  }, [scene, bauwerk, teil, ortlicht, feld, hauptkamera, ziel]);
+  }, [scene, holzszene, bauwerk, teil, ortlicht, feld, hauptkamera, ziel]);
   useEffect(() => {
     if (teil !== 'gruen' || bauwerk.name !== 'stauwehr') return;
     let aktiv = true;
@@ -4744,7 +4774,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick, sich
       if (f && f.zu) continue;
       const [ox, oz] = f ? [f.x, f.z] : lage.current.get(o.id) ?? [o.position[0], o.position[2]];
       const d = Math.hypot(ox - p.x, oz - p.z);
-      if (d < beste && (!sicht || !auge || o.art !== 'bewohner' 
+      if (d < Math.min(beste, o.ab ?? ORT_AB) && (!sicht || !auge || o.art !== 'bewohner' 
         || nachsicht(o.id, ansprechbar({ kollision: sicht.kollision, boden: hoeheAn }, auge, { x: ox, z: oz }), gemeldet.current, dt))) { beste = d; naechster = o.id; }
     }
     // Nur bei Wechsel melden: sonst ein setState je Bild, solange man dasteht.
@@ -4753,7 +4783,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick, sich
 
   return (
     <>
-      {orte.map(o => (
+      {orte.map(o => o.stumm ? null : (
         <group key={o.id} position={o.position}>
           {o.art === 'zuflucht' ? (
             <>
@@ -4832,7 +4862,7 @@ function FlutholzScans({ feld, holz }: { feld: HoehenFeld; holz: readonly Treibs
 }
 
 function Uferholz({feld,baeche}: { feld: HoehenFeld; baeche: Bandsatz['baeche'] }) {
-  const holz = useMemo(()=>baueUferholz(feld,baeche,WEHRZIEL_AN ? huettenplatz(feld) : undefined),[feld,baeche]);
+  const holz = useMemo(()=>baueUferholz(feld,baeche,WEHRZIEL_AN ? huettenplatz(feld) : undefined,WEHRZIEL_AN ? inWehrmauer(feld) : undefined),[feld,baeche]);
   useEffect(()=>()=>holz.entsorge(),[holz]);
   useFrame(({camera})=>holz.aktualisiere(camera.position.x,camera.position.z),.75);
   return <primitive object={holz.netz} />;
@@ -4843,6 +4873,7 @@ function Steinsaum({ props,feld,ziel,baeche }: {
 }) {
   const material = useMemo(() => felsoberflaeche('lesestein'), []);
   const saum = useMemo(() => baueSteinsaum(props,feld,material,baeche), [props,feld,material,baeche]);
+  useLayoutEffect(() => { if (!WEHRZIEL_AN) return; const tritt = trittsteine(feld), ab = trittflaeche(feld).anmelden(tritt, true); return () => { ab(); for (const g of tritt) g.dispose(); }; }, [feld]);
   useEffect(() => () => saum.entsorge(), [saum]);
   useEffect(() => () => entsorgeFelsoberflaeche(material), [material]);
   useFrame(({camera,gl}) => { const p=ziel.current?.position; if (p) saum.aktualisiere(p.x,p.z,camera,gl.domElement.height); },.75);
@@ -4985,7 +5016,7 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+function Regentenort({ ort, lang, tafel, freigeben, gerastet, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
   kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
@@ -4993,6 +5024,10 @@ function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0,
   lang?: [number, number, number] | null;
   /** D1789: Öffnet die Sperren des langen Leibs, sobald er zerfallen ist. */
   freigeben?: () => void;
+  /** D1812: Schütztafel, an der der Rücken des langen Flussvaters liegt. */
+  tafel?: Ruecktafel | null;
+  /** D1812: Seit dem Sieg wurde gerastet. */
+  gerastet?: boolean;
   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
   lager?: number;
   /** D1028: So weit liegt er von weitem tiefer, wenn das Wasser unter ihm reicht. */
@@ -5089,7 +5124,7 @@ function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0,
   });
 
   return (<>
-    {lang && <Suspense fallback={null}><Welslang ort={lang} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} ziel={ziel} hoeheAn={hoeheAn} freigeben={freigeben} /></Suspense>}
+    {lang && <Suspense fallback={null}><Welslang ort={lang} tafel={tafel} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} ziel={ziel} hoeheAn={hoeheAn} freigeben={freigeben} gerastet={gerastet} /></Suspense>}
     <group ref={gruppe} position={darstellung}>
       {!lang && gestalt && (MIT_MODELL.has(kreatur)
         ? (
@@ -5175,6 +5210,8 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     atmosphaere: s.atmosphaere,
   }, ortsfoto), [s, ortsfoto]);
   const regenlicht = useMemo(() => REGENBILD_AN ? { setze: baueRegenlicht(), zuletzt: 0 } : null, []);
+  const wehrlicht = useMemo(() => WEHRZIEL_AN ? baueWehrlicht() : null, []);
+  useEffect(() => () => wehrlicht?.loese(), [wehrlicht]);
   useLayoutEffect(() => {
     SPIEGELMATERIAL.add(himmel.material as THREE.Material);
   }, [himmel]);
@@ -5222,6 +5259,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     const l = sonne.current;
     if (PCF_SPAR_AN && l && !l.shadow.map) legePcfKarteAn(l, gl);
     if (!p || !l) return;
+    wehrlicht?.loese();
     const amHof = hofgiebel ? (1 - THREE.MathUtils.smoothstep(
       Math.hypot(p.x - hofgiebel.ort[0], p.z - hofgiebel.ort[2]), 55, 135))
       * THREE.MathUtils.smoothstep(s.sonneStaerke, .85, 1.8) : 0;
@@ -5296,6 +5334,11 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       const dt = clock.elapsedTime - regenlicht.zuletzt;
       regenlicht.zuletzt = clock.elapsedTime;
       regenlicht.setze(dt, himmel, fernMaterial, l, halbkugel.current, scene.fog, !!lichtbasis && !s.kalender, s, direktlicht);
+      if (wehrlicht) {
+        setzeWehrstimmung(camera.position.x, camera.position.z, REGENDECKE.value);
+        const bahn = sonnenbahn(tageszeit);
+        setzeWehrsonne(bahn, wehrlicht.setze(WEHRSTIMMUNG[0]!, bahn.hoehe, halbkugel.current, scene.fog, fernMaterial.uniforms));
+      }
     }
   });
 
@@ -5622,6 +5665,9 @@ type Laufschritt = {
   haende: Handlage;
 };
 
+/** D1821: Tempo des Wassers am Ort der Figur, je Bild überschrieben. */
+const SOG: [number, number] = [0, 0];
+
 /** Dasselbe Lot für Bewegung und Sohlen. */
 function nahwasserAn(feld: HoehenFeld, wehrwasser?: Wehrwasser, beckenStufe?: Beckenstufe, beckenRahmen?: BeckenRahmen) {
   return (x: number, z: number, boden: number, probe?: Wasserprobe) => {
@@ -5637,7 +5683,9 @@ function nahwasserAn(feld: HoehenFeld, wehrwasser?: Wehrwasser, beckenStufe?: Be
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
 function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
-                   gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
+                   gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser, durchlass = null }: {
+  /** D1821: Mitte des mittleren Durchlasses am Wehr; dort reisst der Abfluss mit. */
+  durchlass?: readonly [number, number, number] | null;
   gurt?: Gurt;
   lernbogen?: Lernbogen;
   lastKg: number;
@@ -5708,6 +5756,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
   /** Senkrechte Geschwindigkeit in m/s. Positiv heißt aufwärts. */
   const steigen = useRef(0);
   const drift = useRef({ x: 0, z: 0 });
+  const sog = useRef({ x: 0, z: 0 });
   const natur = PHYSIK_AKTIV && !imKampf;
   /** Klettert der Spieler gerade? Nur für die Anzeige und die Zehrung. */
   const klettert = useRef(false);
@@ -5751,7 +5800,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       if (sb !== undefined) gier.current = sb;
       p.set(sx, trittflaeche(feld).hoehe(sx, sz), sz);
       steigen.current = 0; fall.current = neuerFall(p.y);
-      drift.current.x = drift.current.z = 0;
+      drift.current.x = drift.current.z = 0; sog.current.x = sog.current.z = 0;
       kaelte.current = neueKaelte(); kaelteStufe.current = 0;
       tauchgang.current = neuerTauchgang(tauchluft?.current ?? tauchgang.current.luft);
       erstmalsImWasser.current = true;
@@ -5962,11 +6011,36 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     // Bodenkontakt — in der Luft steuert man frei, und bergab rutscht man eben.
     const zuSteil = amBoden && !klettert.current && steigung > grenze;
 
+    // D1821: Im Durchlass reisst der Abfluss die Figur mit, bis das Wasser sie stehen lässt. Gegen ihn kommt sie nur watend oder schwimmend an.
+    let sogX = 0, sogZ = 0, schubX = 0, schubZ = 0, eigenX = 0, eigenZ = 0;
+    if (WEHRZIEL_AN) {
+      // D1788: Sog und Sturzbach sind ein Wasser. Am Ende des Durchlasses gehen sie weich ineinander über, der Schwung bleibt.
+      const ab = durchlass ? p.x - durchlass[0] : 0, frei = !sperre && !imKampf;
+      const g = durchlass && frei && durchlassstrom(Math.min(ab, LAUF.bis), p.y - durchlass[1], p.z - durchlass[2], tiefe, SOG) ? soganteil(ab, LAUF.bis) : 0;
+      const schub = FLUTPEGEL[1] > 0 ? sturzschub(p.x, p.z, p.y) : null;
+      if (!frei || (!g && (schwimmt || imTauchgang))) {
+        sog.current.x = sog.current.z = 0;
+        if (schub) { eigenX = dx / dt; eigenZ = dz / dt; schubX = schub[0]; schubZ = schub[1]; dx += schub[0] * dt; dz += schub[1] * dt; }
+      } else {
+        zieheWasser(sog.current, g, SOG, schub, dt, amBoden && !klettert.current && !schwimmt && tiefe < .05);
+        if (amBoden && !klettert.current && !schwimmt) hangfest(sog.current, trittflaeche(feld).hoehe, p.x, p.z, TAST_WEITE, grenze);
+        sogX = sog.current.x * dt; sogZ = sog.current.z * dt;
+        // Die Watbremse des Durchlasses läuft mit demselben Anteil aus.
+        const eigen = Math.hypot(dx, dz), hoechstens = (tempo + ((schwimmt ? SCHWIMMEN_TEMPO : WATEN_TEMPO) - tempo) * g) * dt;
+        if (g && eigen > hoechstens) { dx *= hoechstens / eigen; dz *= hoechstens / eigen; }
+        eigenX = dx / dt; eigenZ = dz / dt; schubX = sog.current.x; schubZ = sog.current.z;
+      }
+    } else if (durchlass && !sperre && !imKampf && durchlassstrom(p.x - durchlass[0], p.y - durchlass[1], p.z - durchlass[2], tiefe, SOG)) {
+      driftSchritt(sog.current, SOG, dt); sogX = sog.current.x * dt; sogZ = sog.current.z * dt;
+      const eigen = Math.hypot(dx, dz), hoechstens = (schwimmt ? SCHWIMMEN_TEMPO : WATEN_TEMPO) * dt; if (eigen > hoechstens) { dx *= hoechstens / eigen; dz *= hoechstens / eigen; }
+      eigenX = dx / dt; eigenZ = dz / dt; schubX = sogX / dt; schubZ = sogZ / dt;
+    } else sog.current.x = sog.current.z = 0;
+
     const startX = p.x, startZ = p.z;
     let tauchgrenze: ReturnType<typeof tauchschrittGrenze> = null;
     // Ein treibender Stamm erreicht auch eine reglos schwimmende Figur.
     const holz = natur && schwimmt ? treiber : undefined;
-    if (((dx !== 0 || dz !== 0) && !zuSteil) || holz) {
+    if (((dx !== 0 || dz !== 0) && !zuSteil) || holz || sogX || sogZ) {
       /**
        * Der Regionsrand.
        *
@@ -5992,7 +6066,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       const RAND = 1.5;
       const halbB = feld.breiteMeter / 2 - RAND;
       const halbT = feld.tiefeMeter / 2 - RAND;
-      let [kx, kz] = kollision.schiebeRaus(p.x + (zuSteil ? 0 : dx), p.z + (zuSteil ? 0 : dz), p.y, ducken && sw.ducken===1);
+      let [kx, kz] = kollision.schiebeRaus(p.x + (zuSteil ? 0 : dx) + sogX, p.z + (zuSteil ? 0 : dz) + sogZ, p.y, ducken && sw.ducken===1);
       if (holz) [kx, kz] = holzkontakt(holz, kx, kz, p.y, p.y + GROESSE.spieler, SPIELER_RADIUS,
         BEWEGUNG.tragtier.reiterLast + lastKg, drift.current, FLUTPEGEL[1] > 0 ? feld : undefined);
       const gx = Math.max(-halbB, Math.min(halbB, kx));
@@ -6139,8 +6213,9 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     const strecke = klettert.current ? 0 : Math.hypot(p.x - startX, p.z - startZ);
     if (dt > 0) {
       // Bei freiem Flug das Endtempo mitnehmen. Der Weg pro Bild ist nur das Mittel.
-      lauf.x = schirm && p.x === startX + dx ? schirm.vx : (p.x - startX) / dt;
-      lauf.z = schirm && p.z === startZ + dz ? schirm.vz : (p.z - startZ) / dt;
+      // Was Wasser geschoben hat, ist kein eigener Schwung.
+      lauf.x = schirm && p.x === startX + dx ? schirm.vx : ohneSchub((p.x - startX) / dt, schubX, eigenX);
+      lauf.z = schirm && p.z === startZ + dz ? schirm.vz : ohneSchub((p.z - startZ) / dt, schubZ, eigenZ);
     }
     sw.tempo = dt > 0 ? strecke / dt : 0;
     if (strecke > 1e-4) sw.bahn = Math.atan2(startX - p.x, startZ - p.z);
@@ -7948,6 +8023,8 @@ export interface RegionsSzeneProps {
   onKoerper?: (art: 'sturz' | 'kaelte', leben: number) => void;
   /** Fundstellen in Weltkoordinaten (x, z) — die Szene kennt keine Texte. */
   fundstellen?: { id: string; ort: [number, number]; leseabstandAmBauwerk?: number }[];
+  /** D1786: Schlüssel Nummer 3 liegt beim Fund am Stauwehr. */
+  schluesselLiegt?: boolean; onSchluessel?: () => void;
   gelesen?: ReadonlySet<string>;
   onFund?: (id: string) => void;
   /** Zufluchten und Bewohner in Weltkoordinaten (x, z). */
@@ -8067,7 +8144,7 @@ const KEINE_LIEGENDEN: readonly Liegender[] = [];
 export function RegionsSzene({
   welt: rohWelt, musterbau, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, liegende = KEINE_LIEGENDEN, onBegegnung, naehe,
-  regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
+  regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, schluesselLiegt, onSchluessel, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false, stubenbild = false,
   fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, kampfErloesen, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, gurt, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, kampfstellen, lagerstellen,
 }: RegionsSzeneProps) {
@@ -8344,14 +8421,17 @@ export function RegionsSzene({
     ? wildstart(regionsinhalt, welt, feld, altbestand, grundvorkommen, strassenwuchs,
       (x,z) => !!klause?.freihalten(x,z) || !!strassenmaske?.enthaelt(x,z), kampfstellen, bodenkarte)
     : undefined, [bodenkarte, regionsinhalt, welt, feld, altbestand, grundvorkommen, strassenwuchs, klause, strassenmaske, kampfstellen]);
-  const props = saat?.bestand ?? altbestand;
+  const props = useMemo(() => { const alle = saat?.bestand ?? altbestand, plan = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined; return plan ? wehrbestand(plan, alle, (x, z) => hoeheAufFlaeche(feld, x, z)) : alle; }, [saat, altbestand, feld]);   // D1788: freier Blick auf das Wehr, Blöcke im Kies
   /** D1781: Der lange Flussvater steckt im mittleren Durchlass. */
+  /** D1789: Schlüssel Nummer 3 ist erst zu sehen, wenn der lange Leib zerfallen ist. Die Tür ist trotzdem ab dem Sieg offen. */
+  const [leibWeg, setLeibWeg] = useState(false);
   const langort = useMemo(() => (WELSLANG_AN && regent?.kreatur === 'flussvater' ? welslager(feld) : null), [feld, regent?.kreatur]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
-  const flutholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, WELSFELD, true)) : treibholz(feld, langort ? WELSFELD : undefined)), [feld, langort]);
+  const flutholz = useMemo(() => { const holz = WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, WELSFELD, true)) : treibholz(feld, langort ? WELSFELD : undefined); return [...holz, ...weidentreibgut(feld, holz)]; }, [feld, langort]);
   /** D1786: Das neue Bild ändert keinen Trefferkörper; gesperrt bleibt, was der Verhau ohne den Schalter sperrt, ausser vor der Tür der Hütte. */
   const sperrholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, langort ? WELSFELD : undefined)) : flutholz), [feld, langort, flutholz]);
   /** D1780: Betonwehr am Riegel der Flut. */
+  const wehrtafel = useMemo(() => (langort ? rueckentafel(feld, WEHRZIEL_AN) : null), [feld, langort]);
   const wehrbau = useMemo(() => (WEHRZIEL_AN ? baueWehrziel(feld) : baueWehr(feld)), [feld]);
   /** D1786, Flo 31.12.2026: kleine Hütte statt des amtlichen Schieberhauses, mit eigenem Trefferkörper. */
   const wehrhuette = useMemo(() => (WEHRZIEL_AN ? baueWehrhuette(feld) : undefined), [feld]);
@@ -8359,17 +8439,19 @@ export function RegionsSzene({
   const wehrschrift = useMemo(() => { const f = wehrhuette && FRAGMENTE.get('stauwehr'); return f ? wehrtexte(f.text) : undefined; }, [wehrhuette]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
-  const { kollision, siedlungsreste, leibkreise } = useMemo(() => {
+  const { kollision, siedlungsreste, leibkreise, feldkreise } = useMemo(() => {
     const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe),
       wehrhuette ? new Map([...(hausbestand?.koerper ?? []), [feld.staubecken!.plan.wehr!.ziel!.huette!.gebaeude, wehrhuette.koerper]]) : hausbestand?.koerper);
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);
     if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
-    if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, sperrholz));
+    // D1788: Was in einem Wehrfeld klemmt, sperrt nur, bis das Feld bricht.
+    const W = WEHRZIEL_AN ? feld.staubecken?.plan.wehr : undefined, feldkreise: { x: number }[][] = [[], [], []];
+    if (flutholz.length) for (const s of treibholzSperren(feld, sperrholz)) { const i = W && s[0] > feld.staubecken!.plan.damm.linie[0]![0] + .3 ? W.felder.findIndex(m => Math.abs(m - s[1]) < W.weite / 2) : -1, k = feldtest.ergaenze([s]); if (i >= 0) feldkreise[i]!.push(...k); }
     if (wehrbau) feldtest.ergaenze(wehrbau.sperren);
     const leibkreise = langort ? feldtest.ergaenze(leibsperren(langort)) : [];
-    return { kollision: feldtest, siedlungsreste: orte, leibkreise };
+    return { kollision: feldtest, siedlungsreste: orte, leibkreise, feldkreise };
   }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, sperrholz, wehrbau, wehrhuette, langort, feld, hausbestand]);
   const wild=useMemo(()=>saat && {...saat,anmelden:kollision.ergaenze},[saat,kollision]);
 
@@ -8405,7 +8487,7 @@ export function RegionsSzene({
   /** D1313: Im Staubecken ist die feine Fassung so gross wie im Zielbild. */
   /** D1314: unsichtbare Oberfläche des trüben Beckens, nur für die Bildtiefe; zuletzt gezeichnet, von unten nicht da. */
   const beckentiefe = useMemo(() => {
-    const g = baueBeckentiefe(feld); if (!g) return null;
+    const g = baueBeckentiefe(feld, WEHRZIEL_AN); if (!g) return null;
     const netz = new THREE.Mesh(senke ? senkePegel(g, senke) : g, flutfallMaterial(new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true })));
     netz.name = 'Beckentiefe'; netz.renderOrder = 6; netz.raycast = () => {}; return netz;
   }, [feld, senke]);
@@ -8490,12 +8572,14 @@ export function RegionsSzene({
   }, [welt, feld, regionsinhalt, lod2, bewohnt, moor, kollision]);
 
   const ortsmarken = useMemo<Ortsmarke[]>(
-    () => (orte ?? []).map(o => ({
+    () => [...(orte ?? []).map((o): Ortsmarke => ({
       id: o.id, art: o.art, figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends, abendweg: o.abendweg, tag: o.tag,
       tuer: hausbestand?.tueren.get(o.id),
       position: rastmarken?.get(o.id) ?? [o.ort[0], hoeheAufFlaeche(feld, o.ort[0], o.ort[1]), o.ort[1]],
     })),
-    [orte, feld, rastmarken, hausbestand],
+    // D1786: die Hüttentür am Wehr. Der Punkt liegt vor dem Blatt, sonst nähme die Wand die Sicht.
+    ...(SCHIEBERHAUS_AN && wehrhuette ? [{ id: SCHIEBERHAUS.id, art: 'bewohner' as const, ab: 2, stumm: true, position: [wehrhuette.tuer[0] - .25, wehrhuette.tuer[3], wehrhuette.tuer[1]] as [number, number, number] }] : [])],
+    [orte, feld, rastmarken, hausbestand, wehrhuette],
   );
 
   const start = useMemo<[number, number, number]>(() => {
@@ -8606,7 +8690,7 @@ export function RegionsSzene({
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
                anzug={anzugRef} tauchluft={tauchluft} tauchlage={tauchlage} onKoerper={onKoerper} landung={landung} luft={luft}
                meldeRand={meldeRand} stoecke={stoecke} kampfSperre={kampfSperre} kampfZielt={kampfZielt} kampfFigur={kampfFigur} imKampf={!!kampfplatz}
-               sprung={spielerSprung} freieKampfBewegung={freieKampfBewegung} rollenzustand={rollenzustand} />
+               sprung={spielerSprung} freieKampfBewegung={freieKampfBewegung} rollenzustand={rollenzustand} durchlass={langort} />
       {kampfplatz ? (
         // Unter `Suspense`: Der Keiler lädt sein Modell. Ohne Grenze hielte das die ganze Szene an.
         <Suspense fallback={null}>
@@ -8633,7 +8717,8 @@ export function RegionsSzene({
       {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}
         hoeheAn={trittflaeche(feld).hoehe} />}
       {funde.length > 0 && (
-        <Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={AKTIONSBLICK_AN ? undefined : onFund} />
+        <><Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={AKTIONSBLICK_AN ? undefined : onFund} />
+          {schluesselLiegt && (!langort || leibWeg) && <Schieberschluessel ort={funde.find(f => f.id === SCHIEBERHAUS.fund)?.position} hoehe={(x, z) => hoeheAufFlaeche(feld, x, z)} ziel={ref} gelesen={!!gelesen?.has(SCHIEBERHAUS.fund)} nimm={onSchluessel} />}</>
       )}
       {(ortsmarken.length > 0 || AKTIONSBLICK_AN) && (
         <Orte orte={ortsmarken} ziel={ref} onNah={onOrtNah}
@@ -8648,11 +8733,12 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {flutholz.length > 0 && <Flutgang feld={feld} offen={ausgelaufen} />}
+      {WEHRZIEL_AN && wehrbau && flutholz.length > 0 && <Wehrsturz feld={feld} sperren={feldkreise} />}
       {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} achse={feld.staubecken!.plan.damm.linie[0]![0]} huette={wehrhuette} />}
       {wehrhuette && wehrschrift && <Wehrhuettenbild huette={wehrhuette} spiegel={feld.staubecken!.spiegel} traufe={feld.staubecken!.spiegel + feld.staubecken!.plan.wehr!.ziel!.huette!.traufe} texte={wehrschrift} zeilen={wehrmeldung} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lang={langort} freigeben={() => { /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+        <Regentenort ort={regentOrt} lang={langort} tafel={wehrtafel} freigeben={() => { setLeibWeg(true); /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} gerastet={talwandelBestaetigt === true} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />

@@ -141,7 +141,7 @@ function profil() {
     });
     const geladen = await ladePlatz(ablage, bindung.aktiverPlatz(), ergaenzeStand);
     ok(geladen.art === 'geladen');
-    const AppProbe = runInNewContext(baueApp(), { STUECK: null,
+    const AppProbe = runInNewContext(baueApp(), { STUECK: null, SCHIEBERORT: null,
       useState, useRef, useCallback, useLayoutEffect, neueRastschreibung, neueTauchluft, BEWEGUNG,
       seitennavigation, wechsleSpielplatz: bindung.wechsle, speicherproblem: () => problem, fremderStand: () => false,
       schreibeBestaetigt: async (stand: Spielstand) => (await bindung.schreibe(async platz => {

@@ -30,7 +30,7 @@ export interface Beckenplan {
   /** D1366: Woher das Wasser kommt, wenn kein Arm mehr sichtbar einläuft; dorthin zeigt der Kopf. */
   einlass?: Ort;
   /** Riegel: Kronenlinie von Süden nach Norden, Höhe über dem Spiegel, Scharten je Arm. */
-  damm: { linie: readonly Ort[]; krone: number; halb: number; vorn: number; hinten: number; /** So viele Meter unter die Krone reicht der Riegel, sonst 3. */ fuss?: number; scharten: readonly { ort: Ort; nord: boolean; halb: number; tiefe: number }[] };
+  damm: { linie: readonly Ort[]; krone: number; halb: number; vorn: number; hinten: number; /** So viele Meter unter die Krone reicht der Riegel, sonst 3. */ fuss?: number; /** Ohne `nord` gehört die Scharte zu keinem Arm (D1813: der Durchlass, in dem der Flussvater steckt). */ scharten: readonly { ort: Ort; nord?: boolean; halb: number; tiefe: number }[]; /** D1788: Betonsohlen der Wehrfelder statt der Scharten. */ schwellen?: readonly { z: number; halb: number; tiefe: number }[] };
   /** Achse der Rinne; `bank` nennt die Seite der Kiesbank (+1: rechts, von `von` nach `bis` gesehen, −1: links). */
   rinne: { von: Ort; bis: Ort; tiefe: number; sohle: number; hang: number; kante: number; /** Ausschlag in Metern, um den Rinne und Bank quer mäandern. */ welle?: number };
   bank: { seite: 1 | -1; breit: number; tief: number; flach: number; vor: number; hinter: number; /** D1368: Die Bank ist eine Anlandung: rundum fällt sie um 1 m auf so viele Meter, statt mit einer Wand zu enden. */ boesch?: number };
@@ -43,9 +43,10 @@ export interface Beckenplan {
 }
 
 /** Mit Wehr liegt der Erdriegel schmal in der Mauer und der Verhau davor; ohne fällt der Eintrag weg. */
-export function mitWehr(plan: Beckenplan, an: boolean): Beckenplan {
+export function mitWehr(plan: Beckenplan, an: boolean, ziel = false): Beckenplan {
   const { wehr, ...rest } = plan; if (!wehr || !an) return rest;
-  return { ...rest, wehr, damm: { ...plan.damm, ...wehr.damm }, ...(plan.verhau && { verhau: { ...plan.verhau, ...wehr.verhau } }) };
+  const schwellen = ziel ? wehr.ziel?.schwellen?.map(s => ({ ...s, halb: wehr.weite / 2 })) : undefined;
+  return { ...rest, wehr, damm: { ...plan.damm, ...wehr.damm, ...(schwellen && { schwellen }) }, ...(plan.verhau && { verhau: { ...plan.verhau, ...wehr.verhau } }) };
 }
 
 const weich = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -89,7 +90,8 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
     if (fall > (D.fuss ?? 3)) return;
     // Die Scharte folgt dem Bett ihres Arms den Hang hinab, sonst liefe das Wasser am Fuss gegen Holz.
     let scharte = 0, sohle = 0; const p = D.scharten.length ? arm(x, z) : undefined;
-    for (const s of D.scharten) { const g = 1 - weich(s.halb, s.halb + .9, p && p.nord === s.nord ? Math.abs(p.u - p.mitte) : Math.hypot(z - s.ort[1], Math.min(0, x - s.ort[0]))); if (g > scharte) { scharte = g; sohle = s.tiefe; } }
+    for (const s of D.scharten) { const g = 1 - weich(s.halb, s.halb + .9, p && s.nord !== undefined && p.nord === s.nord ? Math.abs(p.u - p.mitte) : Math.hypot(z - s.ort[1], Math.min(0, x - s.ort[0]))); if (g > scharte) { scharte = g; sohle = s.tiefe; } }
+    const feld = D.schwellen?.find(s => Math.abs(z - s.z) < s.halb); if (feld) return { ab: Math.sign(ab) * best, hoch: S - feld.tiefe - fall, scharte: 1 };
     // Gestapeltes Holz liegt nie gleich hoch.
     const krone = D.krone + .10 * Math.sin(laengs * 1.7 + .6) + .06 * Math.sin(laengs * 4.1), rau = .05 * Math.sin(3.3 * x + 1.2 * z) * Math.sin(2.1 * z - .8 * x);
     return { ab: Math.sign(ab) * best, hoch: S + mix(krone, -sohle, scharte) - fall + rau * (1 - scharte * .7), scharte };
@@ -199,7 +201,8 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   function senkbar(x: number, z: number): number {
     if (!inRahmen(x, z)) return 0;
     if (innen(x, z) > 0) { const t = altTiefe?.(x, z) ?? 0; return t > .02 ? Math.max(0, S - grund(x, z) - t) : 99; }
-    const p = arm(x, z); return p ? Math.max(0, armspiegel(x, z, p).pegel - p.pegel) : 0;
+    // D1821: Auf der Schwelle im Durchlass steht dasselbe Wasser wie davor; es blieb sonst als Säule stehen, wenn der See leer war.
+    const p = arm(x, z); return p ? Math.max(0, armspiegel(x, z, p).pegel - p.pegel) : riegel(x, z) ? 99 : 0;
   }
 
   return {
@@ -241,7 +244,7 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   function drift(x: number, z: number): Ort {
     if (PHYSIK_AKTIV && plan.verhau) return [PHYSIK.flutOst, -PHYSIK.flutNord];
     let vx = .045, vz = -.02;
-    for (const s of D.scharten) { const dx = s.ort[0] - x, dz = s.ort[1] - z, w = Math.hypot(dx, dz) + .4, k = .42 * Math.exp(-w / 2.2) / w; vx += dx * k; vz += dz * k; }
+    for (const s of D.scharten) { if (s.nord === undefined) continue; const dx = s.ort[0] - x, dz = s.ort[1] - z, w = Math.hypot(dx, dz) + .4, k = .42 * Math.exp(-w / 2.2) / w; vx += dx * k; vz += dz * k; }
     const [e] = R.von; if (x < e) vx += .16 * Math.exp((PHYSIK_AKTIV ? Math.min(0,plan.zulauf.sued - x) : plan.zulauf.sued - x) / 2.5);
     return [vx, vz];
   }

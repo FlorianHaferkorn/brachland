@@ -1,3 +1,5 @@
+import { WEHRZIEL_AN } from './echt.js';
+import { STIMMUNGSORT } from './wehrstimmung.js';
 import * as THREE from 'three';
 import { ladeBild } from './bildspeicher.js';
 
@@ -57,7 +59,17 @@ export function felsoberflaeche(art: 'nagelfluh' | 'felsband' | 'lesestein', fer
       #include <project_vertex>`,
       );
     };
-    m.customProgramCacheKey = () => 'lesesteine-fern';
+    if (WEHRZIEL_AN) {
+      // D1788: Was der Fluss am Wehr umlagert, trägt keine Flechten: grauer und brauner Kalk mit der Zeichnung der Karte.
+      const fern = m.onBeforeCompile;
+      m.onBeforeCompile = (shader, renderer) => {
+        fern.call(m, shader, renderer);
+        shader.vertexShader = 'varying vec2 vWehrkies;\n' + shader.vertexShader.replace('vec3 fuss=instanceMatrix[3].xyz;', `vec3 fuss=instanceMatrix[3].xyz; vWehrkies=vec2(1.-smoothstep(32.,42.,distance(fuss.xz,vec2(${STIMMUNGSORT.x.toFixed(1)}+10.,${STIMMUNGSORT.z.toFixed(1)}))),fract(sin(dot(fuss.xz,vec2(12.99,78.23)))*4375.85));`);
+        shader.fragmentShader = 'varying vec2 vWehrkies;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float kieston=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.25,.245,.23),vec3(.34,.30,.24),vWehrkies.y)*(.72+.75*sqrt(kieston)),vWehrkies.x);`);
+      };
+    }
+    m.customProgramCacheKey = () => WEHRZIEL_AN ? 'lesesteine-fern-wehr' : 'lesesteine-fern';
   }
   return m;
 }

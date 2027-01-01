@@ -18,7 +18,8 @@ const A = new Vector3(), B = new Vector3(), E = new Vector3(), Z = new Vector3()
 const qp = new Quaternion(), qa = new Quaternion(), qb = new Quaternion(), qe = new Quaternion(), r1 = new Quaternion(), r2 = new Quaternion(), inv = new Quaternion();
 const lage = (o: Object3D, ziel: Quaternion) => { ziel.identity(); for (let e: Object3D | null = o; e; e = e.parent) ziel.premultiply(e.quaternion); return ziel; };
 
-export function bauePfotenhalt(objekt: Object3D, laeufe: readonly Lauf[]) {
+/** D1815 `weich`: Hebt der Clip eine Pfote mitten im Nachsetzen ab, geht sie vom erreichten Ort weiter. Ohne das sprang sie in einem Bild zum alten Standort zurück, im Bogen bis 29 cm. */
+export function bauePfotenhalt(objekt: Object3D, laeufe: readonly Lauf[], weich = false) {
   const hole = (n: string) => { const o = objekt.getObjectByName(n); if (!o) throw new Error('Gelenk fehlt: ' + n); return o; };
   const P = laeufe.map(l => { const k = l.gelenke.map(hole), fuss = hole(l.fuss); return { k, fuss, pfote: hole(l.pfote), art: 'neu' as 'neu' | 'fest' | 'frei' | 'nach', ort: new Vector3(), ab: new Vector3(), u: 0, ruhe: k.map(o => o.quaternion.clone()), fussort: fuss.position.clone(), veraendert: false, ende: new Vector3(), lang: 0 }; });
   // Der Knochen über der Pfote, gemessen in der Ruhelage: Richtung im Gelenk und Länge.
@@ -209,8 +210,9 @@ export function bauePfotenhalt(objekt: Object3D, laeufe: readonly Lauf[]) {
           // K7-Probe: Hebt der Clip beim Nachsetzen ab, ist der alte
           // Standpunkt längst verlassen. Vom erreichten Versatz aus lösen,
           // sonst springt die Pfote in der Luft zum alten Anker zurück.
-          if (p.art !== 'nach' || !schritt || schritt.stuetze[i]) p.ab.copy(p.ort).sub(o);
-          p.ab.y = 0;
+          const erreicht = weich && p.art === 'nach';
+          if (!erreicht && (p.art !== 'nach' || !schritt || schritt.stuetze[i])) p.ab.copy(p.ort).sub(o);
+          if (!erreicht) p.ab.y = 0;
           p.art = 'frei';
         }
         if (p.art === 'fest') { p.ab.copy(p.ort).sub(o); p.ab.y = 0; if (p.ab.length() > grenze && (unterwegs === 0 || p.ab.length() > grenze + .12 * skala)) { p.art = 'nach'; p.u = 0; unterwegs++; } }

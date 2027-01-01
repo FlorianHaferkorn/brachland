@@ -22,6 +22,8 @@ import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { BACHFEIN, bachstand } from '../spiel/bachfein.js';
 import { WILDBACH_AN, BERGWIESE_AN, GRASFERN_AN, BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
 import { WIESE_UNVERAENDERT } from './bergwiese.js';
+import { WEHRZIEL_AN } from './echt.js';
+import { schlammwegGlsl } from './wehrstimmung.js';
 import { BLATT_GLSL, BLATTFREI, WIESENBILD_GLSL } from './grasfluss.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
@@ -1240,6 +1242,12 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + (hofTeil ? '-kontaktatlas' : kontakt ? '-milbingerkontakt' : '-milbingerdetail')
       + (substrat ? '-substrat' : '');
+  }
+  // D1788: Der getretene Weg am Südufer des Wehrs liegt im Boden, nicht als Band darüber.
+  if (WEHRZIEL_AN && !moor) {
+    const vorher = material.onBeforeCompile, basis = material.customProgramCacheKey;
+    material.onBeforeCompile = (shader, r) => { vorher(shader, r); shader.fragmentShader = schlammwegGlsl(shader.fragmentShader, grasfern); };
+    material.customProgramCacheKey = () => basis() + '-schlammweg';
   }
   // D1551: Nach dem Scan, vor der Beleuchtung. Ohne Karte bleibt der Shadertext unverändert.
   if (spuren) mitSpurrelief(material, spuren, true);

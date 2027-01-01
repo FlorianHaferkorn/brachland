@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { Reihenblatt, Vorlagerand, Hausvorlage } from '../src/data/schema.js';
+import { Hausrand, Reihenblatt, Vorlagerand, Hausvorlage } from '../src/data/schema.js';
 import { strauchHoehe, STRAUCH_BEGINN } from '../src/world/straucharten.js';
 import { hauslage, pruefeHausdaten, stufenanteil } from '../src/world/hauslage.js';
 import { hausanschluss } from '../src/world/hausanschluss.js';
@@ -421,4 +421,27 @@ test('Vorlagenlaub · gleiche Standorte, eigene Stoffe, alle Shaderstellen vorha
       for(const s of [sh,schatten]) assert(s.fragmentShader.includes('triebFarbe.a < 0.415'));
     }
   }
+});
+
+// Mit `?flut=1` plant die Szene dasselbe Haus zweimal, ehe der erste Garten steht. Der fand dann seine Halmkacheln nicht, und die ganze Welt blieb leer.
+test('Hausrand · ein Garten, zweimal geplant: Der erste behält seine Halme',async t=>{
+  const {b,welt,feld,l,lader}=vorbereiten(t);
+  const rand=Hausrand.parse(JSON.parse(readFileSync('content/hausblaetter/zuschnitte/hausrand-1683.json','utf8')));
+  const garten=await ladeVorlagerand(lader,1683,rand.rand,true,{...rand.wiese!,halme:400});
+  const zweite={...l,b,koerper:[...l.koerper]};
+  garten.staemme(l,welt,feld);
+  garten.staemme(zweite,welt,feld);
+  const boden=hausanschluss(welt,feld,[l]);
+  const g=globalThis as {document?:unknown};
+  g.document={createElementNS:()=>({addEventListener(){},removeEventListener(){}})};
+  try {
+    for(const lage of [l,zweite]) {
+      const bau=garten.baue(lage,boden,{value:0},true,()=>{},krautMaterial);
+      const halme=bau.gruppe.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh && o.name==='halm');
+      assert(halme.length>0);
+      for(const n of halme) assert([...n.geometry.getAttribute('aKachel').array].every(Number.isFinite));
+      bau.entsorge();
+    }
+  } finally { delete g.document; }
+  garten.entsorge();
 });

@@ -237,7 +237,7 @@ function probe(anfang = vorDemWehr, streng = true) {
       reviereBeiRast, ergaenzeStand, schreibePlatz, AKTUELLE_VERSION, erkenneVersion, ladePlatz, schluessel, verpacke, SpielstandDaten, LEERER_STAND,
       REVIERWELT: welt, REVIERREGELN: regeln, AKTIVE_REGION: region.id, REGENT_ID: region.regent,
       ORTE: new Map([[saal.id, saal], [torfstadel.id, torfstadel], [hinterauer.id, hinterauer]]),
-      STUECK: null, holeAb, AUFTRAEGE: [torfkern], GEGENSTAENDE: new Map(), HIESIGE_WANDERFIGUREN: [],
+      STUECK: null, SCHIEBERORT: null, holeAb, AUFTRAEGE: [torfkern], GEGENSTAENDE: new Map(), HIESIGE_WANDERFIGUREN: [],
       adresseFuer, lehrankunft, stationVon, unberuehrtAnteilVon, sollSichern,
       ...dom, setInterval, clearInterval, location, URLSearchParams, sessionStorage, aktiverPlatz: () => 1,
       REGENTEN: new Map([[flussvater.id, flussvater], [brutmutter.id, brutmutter]]),

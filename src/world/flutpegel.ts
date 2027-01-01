@@ -14,6 +14,8 @@ export const FELDOFFEN = new Float32Array(3);
 export const FELDSTROM = new Float32Array(3);
 /** D1813: Sekunden seit dem Fallen des Flussvaters, von seiner eigenen Szene geführt; −1: niemand führt sie. Wasser und Leib laufen so nach einer Uhr. */
 export const WEHRUHR = new Float32Array([-1]);
+/** D1813: 1, solange im mittleren Durchlass der geschlossene Wasserkörper läuft (`durchfluss.ts`); der flache Seespiegel setzt dort so lange aus. */
+export const LOCHWASSER = new Float32Array(1);
 
 /** D1813: Werte in `content/staubecken.json`. */
 export interface Auslauf {

@@ -24,6 +24,7 @@ export const MOLCH_SCHWIMMT = { clip: 'Schwimmen', weite: .85, ab: .34, tiefgang
 export const MOLCH_FEIN: Gelenkart = { ...MOLCH_ALT, datei: '/creatures/myzelmolch-fein.glb', stoff: v => molchStoff(v),
   gaenge: { krank: [{ ...SCHLEPPEN, ab: 0 }], gesund: [{ ...SCHREITEN, ab: 0 }, { ...SCHREITEN, ab: .2 }], rueck: { clip: 'Rueckwaerts', ab: 0, weite: .30 } },
   // Ein Salamander hat einen kurzen, steifen Hals: Zum Umsehen biegt sich die Brust mit.
+  biegt: { becken: 'Becken', ruecken: ['Rumpf1', 'Rumpf2', 'Brust'], hals: ['Hals', 'Kopf'], schwanz: [1, 2, 3, 4, 5].map(i => 'Schwanz' + i), vorn: ['Fuss_vl', 'Fuss_vr'], hinten: ['Fuss_hl', 'Fuss_hr'] },
   schwimmt: MOLCH_SCHWIMMT, lauer: 'Lauern', erwacht: 'Schuetteln', hals: ['Brust', 'Hals', 'Kopf'],
   laeufe: ['vl', 'vr', 'hl', 'hr'].map(b => ({ gelenke: ['Ober_' + b, 'Unter_' + b], fuss: 'Fuss_' + b, pfote: 'Fuss_' + b })) };
 /** Hängt einen Eingriff an das Programm eines Materials an; frühere Eingriffe laufen zuerst, der Schlüssel trägt alle Namen. */

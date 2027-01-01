@@ -22,7 +22,7 @@ const arg = (n, v) => +(process.argv.find(a => a.startsWith(n + '='))?.slice(n.l
 let saat = 1781; const wuerfel = () => { saat = (saat + 0x6d2b79f5) | 0; let t = Math.imul(saat ^ (saat >>> 15), 1 | saat); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, zwischen = (a, b) => misch(a, b, wuerfel());
 
 // ---- Lage: x nach Osten, z nach Süden ab Mitte des mittleren Durchlasses, y über dem Spiegel.
-const BAHN = [[-16.1, .34, 10.6], [-13.2, .24, 8.2], [-10.33, .14, 5.77], [-7.6, .14, 3.75], [-5, .28, 1.95], [-2.4, .28, .7], [0, .0, 0], [1.7, -.42, -.12], [3.2, -1.42, -.05], [4.7, -2.56, .25], [6.4, -3.16, .9], [8.6, -3.48, 1.85], [11, -4.34, 2.5], [13.2, -4.22, 2.5]];
+const BAHN = [[-16.1, .34, 10.6], [-13.2, .24, 8.2], [-10.33, .14, 5.77], [-7.6, .14, 3.75], [-5, .28, 1.95], [-2.4, .28, .7], [0, .0, 0], [1.7, -.42, -.12], [3.2, -1.42, -.06], [4.75, -2.58, -.02], [6.4, -3.08, -.62], [7.7, -2.96, -1.85], [8.2, -2.74, -3.45], [7.85, -2.78, -5], [7.0, -3.34, -6.25]];
 const KURVE = new CatmullRomCurve3(BAHN.map(p => new Vector3(...p)), false, 'centripetal'); KURVE.arcLengthDivisions = 800; const LANG = KURVE.getLength();
 let VORN = 0; { let nah = 9; for (let i = 0; i <= 800; i++) { const p = KURVE.getPointAt(i / 800), d = Math.hypot(p.x, p.z); if (d < nah) { nah = d; VORN = i / 800 * LANG; } } }
 const Z0 = -VORN, Z1 = LANG - VORN;
@@ -32,17 +32,18 @@ function rahmen(z) { const s = z - Z0, u = klemme(s / LANG), p = KURVE.getPointA
 // ---- Gelenke
 const KETTE = [['Leib_0', 0], ['Leib_1', -2.6], ['Leib_2', -5.6], ['Leib_3', -8.8], ['Nacken', -12.0], ['Kopf', -15.2]], HECK = [['Schwanz_1', 1.6], ['Schwanz_2', 3.1], ['Schwanz_3', 4.6], ['Schwanz_4', 6.3], ['Schwanz_5', 8.3], ['Schwanz_6', 10.4], ['Schwanz_7', 12.4]];
 const GELENK = [['Wurzel', null, [0, 0, 0]]]; for (const L of [KETTE, HECK]) L.forEach(([n, z], i) => GELENK.push([n, i ? L[i - 1][0] : L === KETTE ? 'Wurzel' : 'Leib_0', [0, 0, z]]));
-GELENK.push(['Kiefer', 'Kopf', [0, -.30, Z0 + 3.3]]);
+GELENK.push(['Kiefer', 'Kopf', [0, -.38, Z0 + 2.2]]);
 for (const [f, L] of [[-1, 'L'], [1, 'R']]) GELENK.push(['Kiemendeckel_' + L, 'Kopf', [1.75 * f, 0, Z0 + 3.9]], ['Brustflosse_' + L, 'Nacken', [1.62 * f, -.55, Z0 + 5.75]], ['Bartel_' + L, 'Kopf', [1.50 * f, .20, Z0 + .85]], ['Bartelmitte_' + L, 'Bartel_' + L, [2.75 * f, .45, Z0 + .78]], ['Bartelspitze_' + L, 'Bartelmitte_' + L, [4.2 * f, .22, Z0 + 2.4]]);
 const NR = Object.fromEntries(GELENK.map((g, i) => [g[0], i])), G = l => normiere(l.map(([n, w]) => [NR[n], w])), ACHSE = [...KETTE].reverse().concat(HECK);
 /** Kette längs der Achse, weich von Gelenk zu Gelenk. */
 const kette = z => { let i = 0; while (i < ACHSE.length - 2 && z > ACHSE[i + 1][1]) i++; const t = glatt(ACHSE[i][1], ACHSE[i + 1][1], z); return [[ACHSE[i][0], 1 - t], [ACHSE[i + 1][0], t]]; };
 
 // ---- Form. s ab Maulspitze: halbe Breite, Rücken, Bauch.
-const PROFIL = [[0, .95, .26, .32], [.22, 1.38, .36, .47], [.7, 1.74, .47, .62], [1.7, 1.98, .60, .82], [3.4, 2.05, .88, 1.05], [5.2, 1.98, 1.24, 1.22], [7.4, 1.78, 1.56, 1.38], [10, 1.68, 1.70, 1.52], [13.5, 1.66, 1.62, 1.50], [16.5, 1.98, 1.36, 1.56], [19.4, 2.48, 1.12, 1.76], [21.4, 2.44, 1.50, 1.72], [23.4, 2.10, 1.50, 1.52], [25.6, 1.66, 1.32, 1.26], [28, 1.16, 1.02, .96], [30.5, .66, .70, .64], [32.6, .24, .38, .32], [LANG - .4, .11, .28, .20], [LANG, .05, .2, .12]];
+const PROFIL = [[0, 1.30, .30, .46], [.22, 1.66, .40, .64], [.7, 1.92, .50, .84], [1.7, 2.06, .66, 1.02], [3.4, 2.06, .95, 1.14], [5.2, 1.98, 1.24, 1.22], [7.4, 1.78, 1.56, 1.38], [10, 1.68, 1.70, 1.52], [13.5, 1.66, 1.62, 1.50], [16.5, 1.98, 1.36, 1.56], [19.4, 2.48, 1.50, 1.76], [21.4, 2.44, 2.20, 1.72], [23.4, 2.10, 2.12, 1.52], [25.6, 1.66, 1.78, 1.26], [28, 1.16, 1.28, .96], [30.5, .66, .70, .64], [32.6, .24, .38, .32], [LANG - .4, .11, .28, .20], [LANG, .05, .2, .12]];
 function masse(s) { let i = 0; while (i < PROFIL.length - 2 && PROFIL[i + 1][0] < s) i++; const a = PROFIL[i], b = PROFIL[i + 1], q = PROFIL[Math.max(0, i - 1)], e = PROFIL[Math.min(PROFIL.length - 1, i + 2)], h = b[0] - a[0], t = klemme((s - a[0]) / h);
   return [1, 2, 3].map(k => { const ma = i ? (b[k] - q[k]) / (b[0] - q[0]) * h : (b[k] - a[k]), mb = (e[k] - a[k]) / (e[0] - a[0] || 1) * h, t2 = t * t, t3 = t2 * t; return Math.max(.03, (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * ma + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * mb); }); }
-const MAUL = { ecke: 2.7, y: -.10 }, maulhoehe = s => MAUL.y - .16 * glatt(.4, MAUL.ecke, s);
+/** D1812, nach den Fotos von vorn und von der Seite: Der Mundwinkel liegt kurz vor dem Auge, die Spalte ist breiter als tief, der Unterkiefer dick und steht vor. */
+const MAUL = { ecke: 1.5, y: -.10, vor: .16 }, maulhoehe = s => MAUL.y - .16 * glatt(.4, MAUL.ecke, s);
 /** Risse in der Flanke, in denen Stäbe und Treibgut stecken: Mitte, Halbmesser. Links liegt die Kiesbank, dort klafft der grosse. */
 const RISSE = [[[-1.60, .44, -5.3], [1.02, .92, 2.45]], [[-1.72, -.02, -9.25], [.52, .42, .85]], [[1.62, .30, -5.6], [.74, .56, 1.20]], [[-2.42, .30, 2.05], [.42, .34, .62]]];
 /** Rechenstäbe des Wehrs, von oben innen nach unten aussen durch das Fleisch. */
@@ -52,7 +53,7 @@ const STRAENGE = []; for (const f of [-1, 1]) for (let i = 0; i < 11; i++) { con
 /** Die Stränge weichen den Rissen aus: Seite, Winkel, Mitte z, Länge, Weg. */
 const UMWEG = [[-1, .27, -5.3, 2.2, .52], [-1, .0, -9.25, .8, .26], [1, .20, -5.6, 1.1, .34]];
 // Falten hinter dem Mundwinkel laufen am Hals aus.
-for (const f of [-1, 1]) for (const [a, r, v, h] of [[-.55, .20, Z0 + 2.5, Z0 + 9], [-.28, .17, Z0 + 2.9, Z0 + 8], [-.86, .19, Z0 + 2.7, Z0 + 8.5], [-.02, .13, Z0 + 3.3, Z0 + 7]]) STRAENGE.push({ f, a, r, v, h, w: .04, l: 3.1, p: a * 9, dreh: 0 });
+for (const f of [-1, 1]) for (const [a, r, v, h] of [[-.55, .20, Z0 + 1.8, Z0 + 9], [-.28, .17, Z0 + 2.2, Z0 + 8], [-.86, .19, Z0 + 2.1, Z0 + 8.5], [-.02, .13, Z0 + 2.8, Z0 + 7]]) STRAENGE.push({ f, a, r, v, h, w: .04, l: 3.1, p: a * 9, dreh: 0 });
 /** Haut, die über die Kästen gewachsen ist: ein Wulst um den Rumpf jedes Kastens. */
 const KRAGEN = [[[.74, 1.22, -2.55], [.62, .42, .80]], [[1.70, .56, 2.30], [.52, .56, .70]]];
 const HALT = {}; /** Mitten und Halbmesser aller Stränge im Schnitt bei z. */
@@ -67,23 +68,27 @@ function straenge(z) { const k = Math.round(z * 2000); if (HALT.k === k) return 
 /** Falten im Kleinen, längs; stark um die Verwachsung. */
 const falten = (x, y, z, s) => { const w = Math.atan2(y, x), cx = Math.cos(w), cy = Math.sin(w), stark = .085 * glatt(-10, -3, z) * glatt(4.5, .8, z) + .06 * glatt(2.6, 4.2, s) * glatt(9.5, 6, s) * glatt(.5, -.35, y) + .02, n = rausch(cx * 2.6 + 3, cy * 2.6, z * .22 + 5), m = rausch(cx * 6, cy * 6 + 3, z * .4 + 1.2 * rausch(cx, cy, z * .3)), grat = v => 1 - Math.abs(2 * v - 1) * 1.6; return stark * (.55 * grat(n) + .45 * grat(m) - .38); };
 const abStab = (x, y, z) => { let m = 9; for (const [A, B] of STAEBE) { if (Math.abs(z - A[2]) > 1 && Math.abs(z - B[2]) > 1) continue; const d0 = B[0] - A[0], d1 = B[1] - A[1], d2 = B[2] - A[2], t = klemme(((x - A[0]) * d0 + (y - A[1]) * d1 + (z - A[2]) * d2) / (d0 * d0 + d1 * d1 + d2 * d2)); m = Math.min(m, Math.hypot(x - A[0] - d0 * t, y - A[1] - d1 * t, z - A[2] - d2 * t)); } return m; };
+/** Mundhöhle hinter den Lippen. */
+const mundraum = (x, y, z) => ell(x, y, z, [0, maulhoehe(1.45) - .09, Z0 + 1.45], [1.52, .40, 1.25]);
 /** Leib ohne Risse und Stränge; damit weiss der Stoff, wie tief eine Stelle liegt. */
 function leib(x, y, z) {
-  const s = z - Z0, sk = klemme(s, 0, LANG); let [w, o, u] = masse(sk), e = misch(2.5, 2, glatt(4, 9, sk));
+  const s = z - Z0 + MAUL.vor * glatt(.02, -.12, y - MAUL.y) * glatt(2.6, 1.1, z - Z0), sk = klemme(s, 0, LANG); let [w, o, u] = masse(sk), e = misch(2.5, 2, glatt(4, 9, sk));
   // Der Leib füllt den Durchlass von Pfeiler zu Pfeiler; die Tafel darüber hängt schief, links tief, rechts hoch.
-  const an = Math.exp(-(((z - .1) / 1.45) ** 2)); if (an > .004) { w = misch(w, 2.60, an); o = misch(o, .84, an); u = misch(u, 1.75, an); e = misch(e, 3.2, an); y -= .16 * x * an * glatt(-.4, .4, y); }
+  /* Ohne den Abzug bliebe am Ende eine Stufe von 4 mm: ein dunkler Strich quer über den Rücken (D1837). */ const an = Math.exp(-(((z - .1) / 1.45) ** 2)) * 1.004 - .004; if (an > 0) { w = misch(w, 2.60, an); o = misch(o, .84, an); u = misch(u, 1.75, an); e = misch(e, 3.2, an); y -= .16 * x * an * glatt(-.4, .4, y); }
   // Auf dem Kies liegt er mit seinem Gewicht: unten flach, dafür breiter.
-  const liegt = glatt(4.6, 6.6, z) * glatt(LANG - 1, LANG - 4, sk); if (liegt > .004) { w *= 1 + .10 * liegt; if (y < 0) y -= .55 * liegt * Math.max(0, -y - .62 * u) * (y < -.62 * u ? 1 : 0); }
+  const liegt = glatt(4.6, 6.6, z) * glatt(LANG - 1, LANG - 4, sk); if (liegt > 0) { w *= 1 + .10 * liegt; if (y < 0) y -= .55 * liegt * Math.max(0, -y - .62 * u) * (y < -.62 * u ? 1 : 0); }
   const h = y > 0 ? o : u, ax = Math.abs(x) / w, ay = Math.abs(y) / h, k = (ax ** e + ay ** e) ** (1 / e), kopf = Math.max(0, -s, s - LANG);
-  const d = (k - 1) * Math.min(w, h) * misch(1, Math.max(w, h) / Math.min(w, h), klemme(ax / (ax + ay + 1e-6)) * (w > h ? 1 : 0) + klemme(ay / (ax + ay + 1e-6)) * (h > w ? 1 : 0)) * .8; return Math.hypot(Math.max(d, 0), kopf) + Math.min(d, 0);
+  const d = (k - 1) * Math.min(w, h) * misch(1, Math.max(w, h) / Math.min(w, h), klemme(ax / (ax + ay + 1e-6)) * (w > h ? 1 : 0) + klemme(ay / (ax + ay + 1e-6)) * (h > w ? 1 : 0)) * .8; /* Stirnseite stumpf statt spitz */ return Math.hypot(Math.max(d, 0), kopf) + (kopf > 0 && d < 0 ? -.17 * (1 - Math.exp(d / .17)) : Math.min(d, 0));
 }
 const rissmass = (x, y, z) => { let m = 9; for (const [M, R] of RISSE) if (Math.abs(z - M[2]) < R[2] + .8) m = Math.min(m, ell(x, y, z, M, R.map((v, i) => v * (1 + .16 * (rausch(x * 1.7 + i, y * 1.7, z * 1.3) - .5) * 2)))); return m; };
 function haut(x, y, z) {
   const s = z - Z0; let d = leib(x, y, z); if (Math.abs(d) > 1.6) return d;
   if (s < 4.2) { // Maul: breite Spalte rund um die Schnauze, Lippenwülste, dahinter die Mundhöhle; der Unterkiefer steht vor.
-    const my = maulhoehe(s), q = y - my, da = glatt(MAUL.ecke + .5, MAUL.ecke - .5, s), aussen = d;
+    const my = maulhoehe(s), q = y - my, da = glatt(MAUL.ecke + .4, MAUL.ecke - .35, s), aussen = d;
     d -= da * (.13 * Math.exp(-(((q - .17) / .13) ** 2)) + .17 * Math.exp(-(((q + .18) / .14) ** 2)));
-    const innen = glatt(-.22, -.75, aussen); d = Math.max(d, -Math.max(Math.abs(q) - (.040 + .14 * innen * glatt(.6, 1.3, s)) * da, Math.min(-(d + misch(.30, 1.5, glatt(.45, 1.3, s)) * da), s - .8), s - MAUL.ecke - .5 * innen));
+    const innen = glatt(-.22, -.75, aussen); d = Math.max(d, -Math.max(Math.abs(q) - (.055 + .10 * innen * glatt(.62, 1.15, s)) * da, s - MAUL.ecke - .5 * innen));
+    // Dahinter eine gewölbte Mundhöhle: Offen zeigt sie Gaumen, Zungengrund und Schlund statt einer gestreckten Wand.
+    d = Math.max(d, -mundraum(x, y, z));
     for (const f of [-1, 1]) { d = vereine(d, ell(x, y, z, [1.66 * f, .36, Z0 + 1.75], [.24, .17, .28]), .22); d = vereine(d, ell(x, y, z, [.62 * f, .42, Z0 + .55], [.10, .10, .13]), .12); d = vereine(d, ell(x, y, z, [1.50 * f, .18, Z0 + .84], [.17, .14, .17]), .12); }
   }
   if (z > -10.5 && z < 3.4) { const r = rissmass(x, y, z); d = vereine(d, 9, .1); d = -vereine(-d, r, .16); d -= .07 * Math.exp(-(((r - .16) / .11) ** 2)); }
@@ -95,7 +100,7 @@ function haut(x, y, z) {
 }
 /** Gewichte: Kette, dazu Unterkiefer und Kiemendeckel. */
 function gewicht(x, y, z) {
-  const s = z - Z0, l = kette(z), f = x < 0 ? 'L' : 'R', kf = s < 4.2 ? glatt(.02, -.05, y - maulhoehe(s)) * glatt(4.2, 2.6, s) : 0, kd = s - 5.5 + .55 * (y + .1) ** 2 - .25 * Math.abs(x), kg = s > 3.6 && y < .8 ? glatt(3.9, 5.2, s) * glatt(.05, -.05, kd) * glatt(.5, 1.3, Math.abs(x)) * glatt(.8, .4, y) * .9 : 0, r = 1 - Math.min(1, kf + kg);
+  const s = z - Z0, l = kette(z), f = x < 0 ? 'L' : 'R', kf = s < 4.2 ? glatt(1, -1, (y - maulhoehe(s)) / misch(.02, .30, glatt(1.3, 2.3, s))) * glatt(3.0, 1.5, s) : 0, kd = s - 5.5 + .55 * (y + .1) ** 2 - .25 * Math.abs(x), kg = s > 3.6 && y < .8 ? glatt(3.9, 5.2, s) * glatt(.05, -.05, kd) * glatt(.5, 1.3, Math.abs(x)) * glatt(.8, .4, y) * .9 : 0, r = 1 - Math.min(1, kf + kg);
   return G([...l.map(([n, w]) => [n, w * r]), ['Kiefer', kf], ['Kiemendeckel_' + f, Math.min(kg, 1 - kf)]]);
 }
 
@@ -121,7 +126,7 @@ function stoff([x, y, z], n) {
   if (s < 4.0) {
     const my = maulhoehe(s), q = y - my, da = glatt(MAUL.ecke + .45, MAUL.ecke - .3, s), oben = q > 0, l = da * (oben ? glatt(.42, .16, q + .10 * mittel + .06 * klein) : glatt(-.60, -.30, q + .10 * mittel)), pig = glatt(-.02, .34, .50 * klein + .45 * rau3(x * 14, y * 14, z * 14) + .22 * mittel);
     f = mischF(f, mischF(TON.lippe, oben ? [.085, .046, .020] : [.150, .082, .038], pig * (oben ? .82 : .6)), l * .92); r = misch(r, .16, l); h += l * (.004 * korn - .010 * glatt(.10, 0, Math.abs(rau3(x * 7, 3, z * 7))));
-    const in2 = glatt(-.05, -.17, tief) * glatt(.26, .16, Math.abs(q)) * da; f = mischF(f, mischF([.085, .030, .026], TON.tiefe, glatt(-.35, -.95, tief)), in2);
+    const in2 = Math.max(glatt(-.05, -.17, tief) * glatt(.26, .16, Math.abs(q)) * da, glatt(.12, .02, mundraum(x, y, z)) * glatt(-.05, -.2, tief)); f = mischF(f, mischF([.120, .042, .036], TON.tiefe, glatt(1.2, 2.5, s) * .85), in2);
     const biss = glatt(-.12, -.18, tief) * glatt(-.42, -.34, tief) * glatt(.15, .08, Math.abs(q)) * da * glatt(-.2, .25, rau3(x * 45, y * 40, z * 45)); f = mischF(f, [.36, .28, .20], biss * .8);
   }
   return { f: f.map(v => klemme(v)), r, h };
@@ -130,7 +135,7 @@ const flossenbild = (u, v) => { const n = 26, q = Math.abs((u * n) % 1 - .5) * 2
 const bartelbild = (u, v) => { const a = rauP(u * 27, v * 2, 27, 2, 5), b = rauP(u * 74, v * 5, 74, 5, 15), k = rauP(u * 90, v * 8, 90, 8, 1), ring = Math.abs(rauP(u * 64, .5, 64, 3, 8)); return { f: mischF([.250, .185, .135], [.120, .080, .056], glatt(-.25, .45, a + .6 * b) * .75).map(q => q * (1 + .14 * k)), r: .24, h: k - .6 * glatt(.08, 0, ring) }; };
 
 // ---- Haut bauen
-const flaeche = oberflaeche(haut, [-3.1, -2.6, Z0 - .5], [6.2, 5.0, LANG + 1], ZELLE), roh = flaeche.dreiecke.length / 3;
+const flaeche = oberflaeche(haut, [-3.1, -2.6, Z0 - .9], [6.2, 5.0, LANG + 1.4], ZELLE), roh = flaeche.dreiecke.length / 3;
 const koerper = verringere(flaeche, haut, (x, y, z) => [glatt(.2, -.5, y), z - Z0 < 5 ? 1 : 0, abStab(x, y, z) < .3 ? 1 : 0], gewicht, SOLL);
 console.log(`Länge ${LANG.toFixed(1)} m, vor dem Durchlass ${VORN.toFixed(1)}; ${roh} → ${koerper.idx.length / 3} Dreiecke, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 const atlas = abwickeln(koerper, KARTE, { teil: p => { const s = p[2] - Z0; return s < 4.4 ? [1, 1.7] : p[2] < -9.5 ? [2, .95] : p[2] < 1.5 ? [3, 1.25] : [4, .75]; }, rand: 4, ab: 5 });
@@ -152,7 +157,7 @@ for (const [f, L] of [[-1, 'L'], [1, 'R']]) {
   feld(12, 4, (t, q) => { const w = misch(-.1, 1.1, t), l = q * .95; return [f * (.62 + Math.cos(w) * l * .7), -1.42 - .25 * l, Z0 + 13.2 + Math.sin(w) * l + l * .4]; }, amLeib, .5);
   const B = kurve([[1.46 * f, .18, Z0 + .86], [2.1 * f, .44, Z0 + .5], [2.9 * f, .46, Z0 + .8], [3.8 * f, .30, Z0 + 1.7], [4.6 * f, .16, Z0 + 3.1], [5.0 * f, .20, Z0 + 5.0]], 36), hell = q => { const v = misch(.6, 1, glatt(0, .15, q)); return [v, v, v]; };
   seil(N, B, t => .018 + .088 * (1 - t) ** .8 + .03 * Math.exp(-t / .05), t => { const q = typeof t === 'number' ? t : .5; return G([['Bartel_' + L, glatt(.36, .16, q)], ['Bartelmitte_' + L, glatt(.16, .36, q) * glatt(.72, .48, q)], ['Bartelspitze_' + L, glatt(.48, .72, q)]]); }, { seiten: 8, streifen: BA, meter: 2.4, farbe: hell, beule: .06, saat: f });
-  for (const [P, r] of [[[[.75, -.62, 1.3], [.9, -1.0, 1.2], [1.0, -1.5, 1.6], [1.05, -1.9, 2.2]], .05], [[[.35, -.60, .95], [.42, -.95, .8], [.45, -1.35, 1.1], [.5, -1.7, 1.6]], .045]]) seil(N, kurve(P.map(([a, b, c]) => [a * f, b, Z0 + c]), 12), t => r * (1 - .7 * t), G([['Kiefer', 1]]), { seiten: 5, streifen: BA, meter: 1.6, farbe: hell, beule: .08, saat: f * 3 });
+  for (const [P, r] of [[[[.75, -.84, 1.15], [.9, -1.16, 1.0], [1.0, -1.62, 1.4], [1.05, -2.0, 2.0]], .05], [[[.35, -.82, .70], [.42, -1.12, .5], [.45, -1.48, .8], [.5, -1.82, 1.3]], .045]]) seil(N, kurve(P.map(([a, b, c]) => [a * f, b, Z0 + c]), 12), t => r * (1 - .7 * t), G([['Kiefer', 1]]), { seiten: 5, streifen: BA, meter: 1.6, farbe: hell, beule: .08, saat: f * 3 });
 }
 const hautbild = await bilder(e2.felder, { farbeQ: 78, normalQ: 58, normalB: KARTE, rauB: 512, rauQ: 46 });
 console.log(`Haut: ${N.idx.length / 3} Dreiecke, Karten ${Object.values(hautbild).map(b => (b.length / 1024).toFixed(0)).join(' + ')} KB, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
@@ -204,7 +209,7 @@ const maul = (S, t) => ({ Kiefer: [-spurwert(S.map(([a, w, v]) => [a, [w, 0, 0],
 const bart = (hoch, zug = 0) => Object.fromEntries([['R', 1], ['L', -1]].flatMap(([L, f]) => [['Bartel_' + L, [0, zug * .5, .42 * f * hoch]], ['Bartelmitte_' + L, [.10 * hoch, zug, .20 * f * hoch]], ['Bartelspitze_' + L, [.18 * hoch, zug * 1.3, .10 * f * hoch]]])), brust = w => ({ Brustflosse_R: [0, 0, w], Brustflosse_L: [0, 0, -w] });
 { // Ruhe, 24 s: acht Atemzüge (rund zwanzig je Minute beim Menschenwels, die Szene verlangsamt nach Masse); Maul saugt, die Deckel folgen. Der Schwanz schwingt aus.
   const T = 24, w = t => t / T * 2 * Math.PI; clip('Ruhe', T, t => { const o = {}, zug = (t / T * 8) % 1, auf = Math.max(0, Math.sin(zug * 2 * Math.PI)) ** 1.5, raus = Math.max(0, Math.sin((zug - .30) * 2 * Math.PI)) ** 1.5; VORNE.forEach((n, i) => { o[n] = [.004 * Math.sin(w(t) * 2 - i * .8), .010 * Math.sin(w(t) * 2 - i * .7), .006 * Math.sin(w(t) * 3 + i)]; });
-    HINTEN.forEach((n, i) => { if (i > 3) o[n] = [0, .020 * (i - 3) * Math.sin(w(t) * 3 - i * .9), 0]; }); /* Gebaut ist das Maul einen Spalt offen, damit es aufgehen kann; in Ruhe liegt der Unterkiefer an. */ o.Kiefer = [.026 - .045 * auf, 0, 0]; o.Kiemendeckel_R = [0, .10 * raus, 0]; o.Kiemendeckel_L = [0, -.10 * raus, 0]; Object.assign(o, brust(.10 * Math.sin(w(t) * 4)));
+    HINTEN.forEach((n, i) => { if (i > 3) o[n] = [0, .020 * (i - 3) * Math.sin(w(t) * 3 - i * .9), 0]; }); /* Gebaut ist das Maul einen Spalt offen, damit es aufgehen kann; in Ruhe liegt der Unterkiefer an. */ o.Kiefer = [.048 - .062 * auf, 0, 0]; o.Kiemendeckel_R = [0, .10 * raus, 0]; o.Kiemendeckel_L = [0, -.10 * raus, 0]; Object.assign(o, brust(.10 * Math.sin(w(t) * 4)));
     for (const [L, f, p] of [['R', 1, 0], ['L', -1, 1.9]]) { o['Bartel_' + L] = [0, .07 * Math.sin(w(t) * 3 + p), .05 * f * Math.sin(w(t) * 2 + p)]; o['Bartelmitte_' + L] = [.03 * Math.sin(w(t) * 3 + p), .10 * Math.sin(w(t) * 3 + p - .8), 0]; o['Bartelspitze_' + L] = [.05 * Math.sin(w(t) * 3 + p - 1), .14 * Math.sin(w(t) * 3 + p - 1.6), 0]; } return o; }, 5); }
 const angriff = (name, zeiten, stelle) => { const T = zeiten.reduce((a, b) => a + b, 0); kampf[name] = zeiten; clip(name, T, t => { const o = stelle(t), aus = glatt(T, T - .3, t) * glatt(0, .12, t); return Object.fromEntries(Object.entries(o).map(([n, v]) => [n, v.map(x => x * aus)])); }, 20, [zeiten[0]]); };
 for (const [L, f] of [['L', 1], ['R', -1]]) { // Seitlicher Schlag: Der Vorderleib krümmt sich zur Gegenseite, dann schnellt er herum und klatscht auf.

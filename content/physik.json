@@ -24,6 +24,6 @@
     "bezugsdruck": 9, "haarspitze": 0.003, "wolkenfaktor": 3, "moorfaktor": 0.1
   },
   "laterne": { "masse": 0.85, "widerstandsflaeche": 0.035, "daempfung": 0.55 },
-  "weg": { "stufenhoehe": 0.22, "ebeneArbeit": 3.6, "eimermasse": 1.1, "stromflaeche": 0.45 },
+  "weg": { "stufenhoehe": 0.22, "ebeneArbeit": 3.6, "eimermasse": 1.1, "stromflaeche": 0.45, "bodenreibung": 0.5 },
   "quelle": "D1528–D1534, docs/PHYSIK.md. g gerundet, Luft ISA Meereshöhe, Süßwasser gerundet, Schall bei 20 °C. Rest sind Orts- und Modellannahmen in SI."
 }

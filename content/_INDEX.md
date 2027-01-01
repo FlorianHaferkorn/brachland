@@ -63,7 +63,7 @@ owns: *.json
 | `wildwuchs.json` | D1722–D1724 · Pflegezonen, sieben Gesellschaften, Ereignisse, Freiflächen und Bildmarken für den Œntaler Haussaum. |
 | `wildbach.json` | D1636 · Œntaler Kartenlinien, Stufen, Abfluss, Ufer und Ton. |
 | `stauwehr-stroemung.json` | Lage und Ausdehnung der beiden angeströmten Wasserblöcke, Bachrichtungen am Stauwehr. |
-| `stauwehr-baeume.json` | D745: Baumstandorte (Ost, Süd, Höhe des alten Holzes in Metern), gelichtete Stämme und Farnhorste am Stauwehr. Seit D749 die einzige Quelle, der alte Blender-Wald ist aus der GLB entfernt. |
+| `stauwehr-baeume.json` | D745: Baumstandorte (Ost, Süd, Höhe des alten Holzes in Metern), gelichtete Stämme und Farnhorste am Stauwehr. Seit D749 die einzige Quelle, der alte Blender-Wald ist aus der GLB entfernt. D1817: `weide` versetzt die vordere Weide (alter und neuer Ort, Drehung, Höhe), nur mit `?wehrziel=1`. |
 | `stauwehr-wald.json` | D531: Gruppen aus Findlingen, Totholz und Farn am Stauwehr, jeweils mit Spielkoordinate, Modellvariante, Drehung und Maßstab. |
 | `staubecken.json` | D1028: Masse des Staubeckens am Stauwehr in Spielmetern: Umriss, Zuläufe, Riegel mit Scharten, Rinne, Kiesbank und Wendekolk. Der Pegel steht nicht hier, er kommt aus `flutlinie` in `regions/oental.json`; nur die Überschwemmung (`flut`, D1366) hat ihren eigenen. `flut.auslauf` (D1367) sagt, wie tief und wie schnell er nach dem Sieg fällt. |
 | `milbinger-substanz.json` | D347: Gartensäume entlang der im DOP20 erkennbaren Pflanzstreifen und örtliche Verfallsstufen der LoD2-Häuser. Dachschäden und Relikte gehören zur Spielwelt. |
@@ -96,6 +96,7 @@ owns: *.json
 | `erloesen-saetze.json` | D1802: Sätze, die erst mit `?erloesen=1` gelten: Datei, alter Satz, neuer Satz. Auswahl in `../src/spiel/saetze.ts`, Prüfung in `../tools/satzliste.ts`. |
 | `regentenlohn.json` | D1803: wer den Gleiter trägt und welche Freigabe ein Regent gibt. Regeln in `../src/spiel/regentenlohn.ts`, nur mit `?regentenlohn=1`. |
 | `fussspuren.json` | D1550 · Lastwechsel, Trittformen und Massen aus D1450, Bodenwiderstand, Feuchte, Verdeckung, Lebensdauer und Reichweite als Setzungen. |
+| `tierbiegung.json` | D1815: Wie weit sich Wolf, Keiler und Molch in die Kurve biegen, je Art Obergrenzen, Rumpflänge und Schwung des Schwanzes; Herkunft der Werte steht darin. Regel in `../src/world/tierbogen.ts`. |
 | `tiergang.json` | D1057: Wie schnell frei laufende Tiere wenden, je Grösse, ruhig und erschreckt; welche Arten durch Wasser gehen. Regel in `../src/world/tierkurs.ts`. |
 | `regenbild.json` | D1666 · Stoffreaktion, Schutz, Radlauf, Wasserfilm und Tropfen für `wetter=1&regenbild=1`, Schema `Regenbilddaten`. |
 | `wetter.json` | D1596–D1600 · Saat, Häufigkeiten, Wetterprofile, Wasserhaushalt, Wirkungen und Schutzorte. Schema `Wetterdaten`, Annahmen in `../docs/PHYSIK.md`. |

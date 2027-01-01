@@ -573,7 +573,16 @@
         "Anzahl und Orte",
         "Garn"
       ],
-      "alt": [{"wo": "tools/schneiderei/besatz.py#knopfloch", "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."}, {"wo": "tools/schneiderei/weste.py#knopfloch", "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."}],
+      "alt": [
+        {
+          "wo": "tools/schneiderei/besatz.py#knopfloch",
+          "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/schneiderei/weste.py#knopfloch",
+          "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."
+        }
+      ],
       "fremd": []
     },
     {
@@ -600,7 +609,8 @@
       "fremd": [
         "tools/schneiderei/halskragen.mjs#halskragen",
         "tools/schneiderei/schnitt.py#_kragen",
-        "tools/schneiderei/tragbar.py#kragen_innen", "tools/stubenstoffe.py#kragen"
+        "tools/schneiderei/tragbar.py#kragen_innen",
+        "tools/stubenstoffe.py#kragen"
       ]
     },
     {
@@ -1964,6 +1974,55 @@
       "varianten": [
         "Zeilen",
         "Alterung über die Saat"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "stahltuer",
+      "auch": [
+        "kammertuer"
+      ],
+      "stamm": "src/world/wehrkammer.ts#stahltuer",
+      "varianten": [
+        "Öffnungswinkel"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "leitpult",
+      "auch": [
+        "bedienpult"
+      ],
+      "stamm": "src/world/wehrkammer.ts#leitpult",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "netzschrank",
+      "auch": [
+        "serverschrank"
+      ],
+      "stamm": "src/world/wehrkammer.ts#netzschrank",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "netzstuhl",
+      "auch": [
+        "drehstuhl",
+        "buerostuhl"
+      ],
+      "stamm": "src/world/wehrkammer.ts#netzstuhl",
+      "varianten": [
+        "Lage"
       ],
       "alt": [],
       "fremd": []

@@ -10,6 +10,8 @@ import { SCHWIMMEN_AB } from '../spieler/tempo.js';
 import type { Wehrwasser } from '../world/wehrwasser.js';
 import { istKiesfeldweg } from '../world/feldwegrelief.js';
 import { aufSteg } from '../world/bachsteg.js';
+import { WEHRZIEL_AN } from '../world/echt.js';
+import { schlammabstand } from '../world/wehrumgebung.js';
 import { wegoberflaeche } from '../world/baender.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import type { Biom, Weltdaten } from '../world/osm.js';
@@ -39,6 +41,7 @@ export function baueSpuren(welt: Weltdaten, feld: HoehenFeld, wasser: HoehenFeld
   const decken = new Set<Spurauflage>();
   const tropfen = klang && baueTrittspritzer(w.relief.saat);
   const wegAn = klang && wegTest(welt, feld, false, undefined, undefined, false, undefined, undefined, true).wegAn;
+  const ufer = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
   const hart = bild && wegTest({ ...welt, wege: welt.wege.filter(weg =>
     weg.quelle?.oberflaeche === 'grass' || wegoberflaeche(weg).franse < .3) }, feld, false);
   const tritt = trittflaeche(feld).hoehe;
@@ -67,7 +70,9 @@ export function baueSpuren(welt: Weltdaten, feld: HoehenFeld, wasser: HoehenFeld
         const stand = tritt(x, z, auflage);
         // Über der Decke zählen nur die obersten Dreiecke. Ein Weg unter
         // dem Torf erzeugt dort weder Kiesklang noch einen zweiten Abdruck.
-        boden.belag = auflage.belag ?? (steg ? 'holz' : oben ? undefined : wegbelag(wegAn?.(x, z)));
+        // D1788: Am Wehr ist die kartierte Strasse ausgewaschen und als Schlammweg gemalt; er klingt wie er aussieht.
+        const schlammweg = !!ufer && schlammabstand(ufer, x, z) < ufer.schlammweg.breit;
+        boden.belag = auflage.belag ?? (steg ? 'holz' : oben ? undefined : schlammweg ? 'schlamm' : wegbelag(wegAn?.(x, z)));
         erhoeht = stand > y + .001;
         boden.befestigt = boden.belag === 'stein' || boden.belag === 'holz';
         const lot = ton.lot?.(x, z, stand, probe);

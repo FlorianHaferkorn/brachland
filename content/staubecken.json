@@ -46,13 +46,29 @@
     "wehr": {
       "grundlage": "D1780. Erfundenes Hochwasserwehr am Riegel der Flut. Felder: aussen die beiden Bacharme (z 866 und 852), in der Mitte der Durchlass, in dem der Flussvater steckt. Bauteile nach Foto Mühlbachwehr Berchtesgaden, Masse geschätzt. `damm` und `verhau` ersetzen die gleichnamigen Werte der Flut: Der Erdriegel verschwindet in der Mauer, das Holz liegt nur noch davor.",
       "sued": 878.6, "nord": 819, "felder": [866, 859, 852], "weite": 5.4, "pfeiler": 1.6, "krone": 0.4, "steg": 2.75, "dick": 1.3, "anlauf": 0.18,
-      "damm": { "krone": 0.08, "halb": 0.35, "vorn": 0.12, "hinten": 0.12, "scharten": [{ "ort": [1087, 866], "nord": false, "halb": 1.9, "tiefe": 0.2 }, { "ort": [1087, 852], "nord": true, "halb": 1.9, "tiefe": 0.2 }] },
+      "damm": { "krone": 0.08, "halb": 0.35, "vorn": 0.12, "hinten": 0.12, "scharten": [{ "ort": [1087, 866], "nord": false, "halb": 1.9, "tiefe": 0.2 }, { "ort": [1087, 859], "halb": 2.1, "tiefe": 3.35 }, { "ort": [1087, 852], "nord": true, "halb": 1.9, "tiefe": 0.2 }] },
       "verhau": { "hoch": 1.1, "lagen": 4, "vor": 1.1 },
       "ziel": {
         "grundlage": "D1786, nur mit `?wehrziel=1`. Aussehen nach ort-wehr.jpg und ort-wehr-hinten.jpg (D1785). `unten` über dem Spiegel, `hoch` Blech, `kipp` Schieflage über die Feldweite, alles Meter. Mittlere Tafel (Vorgabe der Leitung, 31.12.2026): Unterkante im Mittel 2,0 m über dem Spiegel und leicht verkantet, weil der Flussvater sie hochgedrückt hat. Gekürzt, damit sie unter der Oberkante des Stegs bleibt; auf ihr sitzt die Winde, der Steg ist darum herum gebrochen. Bruchkante und Bewehrung hängen nicht tiefer als die Tafel.",
-        "tafel": { "unten": 0.62, "hoch": 1.95, "kipp": 0.3 },
-        "tafelmitte": { "unten": 2.0, "hoch": 0.85, "kipp": 0.2 },
+        "schwellen": [{ "z": 866, "tiefe": 3.35 }, { "z": 852, "tiefe": 3.35 }],
+        "steg": 3.5,
+        "tafel": { "unten": 0.62, "hoch": 2.7, "kipp": 0.3 },
+        "tafelmitte": { "unten": 2.0, "hoch": 1.6, "kipp": 0.2 },
+        "seitenmauer": { "grundlage": "D1788, Leitung 01.01.2027: `steg` ersetzt den Wert oben, beide Tafeln wachsen mit. Die Mauer am Südende reicht wie in ort-wehr.jpg bis zum Steg und läuft als Treppe zum Hang aus. Sie endet, wo die alte Mauer endet: Dahinter führt der Weg vom Tal zum Südufer vorbei. Nur Form, am Fuss hängt eine Kette.", "fuss": 1.35, "stufen": 13, "auftritt": 0.29 },
         "bruch": { "tief": 0.8, "winde": 0.04, "kipp": 6 },
+        "umgebung": {
+          "grundlage": "D1788, Leitung 31.12.2026 nach Bildern vom M1. Talseite nach ort-wehr-hinten.jpg: Kies, Blöcke, Treibholz statt Wiese. Die Fläche endet vor der Straße (OSM, z 868 bis 872) und dem Zufahrtsweg (x 1107 bis 1115) und liegt südlich der Hütte. `lichten`: Stammfüsse aus stauwehr-baeume.json, die in einem der zwei Blicke vor dem Bauwerk stehen oder dahinter die Krone füllen.",
+          "kiesbett": { "umriss": [[1087.4, 849.2], [1091, 848.3], [1096, 847.4], [1102, 847.6], [1106.6, 849.5], [1108.4, 854], [1108.8, 860], [1106.5, 863.4], [1101, 865.6], [1095, 867.6], [1087.4, 868.8]], "saum": 1.3, "nass": 0.86 },
+          "steine": { "zahl": 520, "von": 0.09, "bis": 0.62 },
+          "wassersteine": { "zahl": 190, "ueber": 0.24, "gross": 5 }, "feldsteine": { "zahl": 70, "von": 0.1, "bis": 0.72 },
+          "bloecke": [[1091.6, 855.6, 0, 0.8], [1093.9, 862.6, 1, 0.62], [1096.8, 855.2, 0, 1.05], [1098.6, 862.2, 0, 0.9], [1101.4, 853.9, 1, 0.7], [1104.3, 860.6, 0, 0.75], [1090.3, 849.9, 1, 0.55], [1105.9, 852.6, 0, 0.8]],
+          "holz": [[1096.2, 864.6, 0, 0.5, 1.5], [1099.3, 856.6, 2, 2.2, 1.3], [1092.8, 851.2, 6, 4.1, 0.7], [1103.0, 862.4, 0, 2.7, 1.2]],
+          "pfosten": { "grundlage": "D1788, nach ort-wehr.jpg: Reste eines Weidezauns zwischen See und kartiertem Weg am Südufer. Ort, Höhe über dem Boden, Neigung nach Osten und Süden je Meter. Die Weide des Welt-Chats (D1817, x 1067, z 852) bleibt frei.", "stehend": [[1064.5, 881.5, 1.3, 0.06, -0.10], [1068, 879.8, 1.35, -0.05, -0.16], [1071.6, 879, 1.28, 0.14, -0.22], [1076, 873.2, 1.08, -0.08, -0.06], [1079, 871.2, 0.55, 0.05, 0.10], [1083, 869.8, 1.02, 0.18, -0.14]] },
+          "ufergras": { "linie": [[1060, 883.3], [1066, 880], [1072, 877.3], [1075, 872.5], [1079, 870.6], [1084, 869.5]], "breit": 3.4, "hoch": 0.86 },
+          "schlammweg": { "grundlage": "D1788, nach ort-wehr.jpg. Mittellinie der kartierten Strasse OSM 188944020 am Südufer. Ihr Belag ist hier ausgewaschen und wird nicht gezeichnet, weil der Rand im Bachbett liegt; geblieben ist ein getretener Weg.", "linie": [[1049, 895.7], [1055, 891.3], [1061.2, 887.3], [1067.3, 883.6], [1073.5, 879.9]], "breit": 1.15 },
+          "treibgut": { "grundlage": "D1788: Im Zielbild ort-wehr.jpg treibt vorn kein Stamm. Was hier schwimmt, entfällt samt Trefferkörper.", "ort": [1069.5, 862.6], "radius": 2.6 },
+          "lichten": [[1098, 865.5], [1069.64, 876.35], [1115.06, 851.49], [1122.99, 859]]
+        },
         "fuss": { "tief": 0.36, "hoch": 2.1 },
         "huette": {
           "grundlage": "Flo 31.12.2026: kleine Hütte wie auf dem Zielbild. Ersetzt mit `?wehrziel=1` das amtliche Haus. z in Spielmetern, `vorn`/`hinten`/`ab` stromab der Achse, Höhen über dem Spiegel.",

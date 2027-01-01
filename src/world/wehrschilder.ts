@@ -10,7 +10,7 @@ type Stift = CanvasRenderingContext2D;
 export interface Wehrtexte { tafel: string[]; zaehlung: string[] }
 /** Tafel und Zählung aus dem Fundtext: jeder Satz der Tafel eine Zeile, jede Zählung eine Zeile. */
 export function wehrtexte(text: string): Wehrtexte {
-  const tafel = /Tafel: (.+?) Darunter die Fischzählung/.exec(text)?.[1], zaehlung = /Fischzählung: ((?:[\d.]+ Stück, [\d.]+ kg\. ?)+)/.exec(text)?.[1];
+  const tafel = /Tafel: (.+?) \S+ die Fischzählung/.exec(text)?.[1], zaehlung = /Fischzählung: ((?:[\d.]+ Stück, [\d.]+ kg\. ?)+)/.exec(text)?.[1];
   if (!tafel || !zaehlung) throw new Error('Stauwehr: Tafel oder Fischzählung fehlt im Fundtext');
   return { tafel: tafel.split(/(?<=\.) /), zaehlung: zaehlung.trim().split(/(?<=kg)\. ?/).filter(Boolean) };
 }

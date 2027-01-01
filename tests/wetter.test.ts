@@ -7,7 +7,7 @@ import { erholungImFreien, speicherMm, trittBeiNaesse, wasserstand, wetterBei, W
 import { PHYSIK } from '../src/engine/physik.js';
 import { WETTER_AN, vorgabeAn } from '../src/spiel/region.js';
 import { Wetterlauf } from '../src/spiel/wetter.js';
-import { wettersatz } from '../src/ui/Witterung.js';
+import { wetterhinweisFrei, wettersatz } from '../src/ui/Witterung.js';
 import { entdeckungsabstand, wahrnehmung } from '../src/spiel/schleichen.js';
 import { Kleidernaesse, regenlast } from '../src/spiel/kleidung.js';
 import { istStartsuche, spielstartAdresse } from '../src/spieler/controller.js';
@@ -40,6 +40,13 @@ test('Beim Wetterwechsel ein kurzer Satz, keine Messwerte und keine Wiederholung
   assert.equal(wettersatz(l('landregen'), l('landregen', true)), 'Der Boden ist rutschig.');
   assert.equal(wettersatz(l('landregen', true), l('trocken', true)), 'Der Regen hört auf.');
   assert.equal(wettersatz(l('trocken'), l('bedeckt')), '');
+});
+
+test('Der Wetterhinweis erscheint erst, wenn das Ladebild ausgeblendet ist', () => {
+  assert.equal(wetterhinweisFrei(true, null, 90000), false);
+  assert.equal(wetterhinweisFrei(true, 1000, 1799), false);
+  assert.equal(wetterhinweisFrei(true, 1000, 1800), true);
+  assert.equal(wetterhinweisFrei(false, null, 0), true);
 });
 
 test('Lehrweg samt Zwischenstück und feste Kämpfe setzen alle Verbraucher zurück', () => {
