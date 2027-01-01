@@ -96,6 +96,7 @@ owns: *.json
 | `erloesen-saetze.json` | D1802: Sätze, die erst mit `?erloesen=1` gelten: Datei, alter Satz, neuer Satz. Auswahl in `../src/spiel/saetze.ts`, Prüfung in `../tools/satzliste.ts`. |
 | `regentenlohn.json` | D1803: wer den Gleiter trägt und welche Freigabe ein Regent gibt. Regeln in `../src/spiel/regentenlohn.ts`, nur mit `?regentenlohn=1`. |
 | `fussspuren.json` | D1550 · Lastwechsel, Trittformen und Massen aus D1450, Bodenwiderstand, Feuchte, Verdeckung, Lebensdauer und Reichweite als Setzungen. |
+| `tierbiegung.json` | D1815: Wie weit sich Wolf, Keiler und Molch in die Kurve biegen, je Art Obergrenzen, Rumpflänge und Schwung des Schwanzes; Herkunft der Werte steht darin. Regel in `../src/world/tierbogen.ts`. |
 | `tiergang.json` | D1057: Wie schnell frei laufende Tiere wenden, je Grösse, ruhig und erschreckt; welche Arten durch Wasser gehen. Regel in `../src/world/tierkurs.ts`. |
 | `regenbild.json` | D1666 · Stoffreaktion, Schutz, Radlauf, Wasserfilm und Tropfen für `wetter=1&regenbild=1`, Schema `Regenbilddaten`. |
 | `wetter.json` | D1596–D1600 · Saat, Häufigkeiten, Wetterprofile, Wasserhaushalt, Wirkungen und Schutzorte. Schema `Wetterdaten`, Annahmen in `../docs/PHYSIK.md`. |

@@ -74,7 +74,7 @@ vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(i
 /** D1786: Wasser zwischen den Stämmen, nur auf der trockenen Seite. Fällt der See unter den Austritt, versiegt der Strahl. Ein Aufruf für alle Strahlen samt Gischt. */
 /** `tief`: zweiter Durchgang nur für die Tiefe. Ohne ihn verdunkelt der Schattenpass das Wasser nach dem Holz dahinter und lässt dessen Kanten als helle Punktreihen stehen (D1788). */
 function strahlstoff(spiegel: number, feldgrenzen: readonly [number, number], tief = false) {
-  const uhr = { value: 0 }, m = new THREE.MeshStandardMaterial({ color: '#dfe4e2', roughness: .45, transparent: true, depthWrite: tief, colorWrite: !tief, side: THREE.DoubleSide });
+  const uhr = { value: 0 }, m = new THREE.MeshStandardMaterial({ color: '#dfe4e2', roughness: .45, transparent: true, depthWrite: tief, colorWrite: !tief, side: THREE.DoubleSide, forceSinglePass: true });
   m.onBeforeCompile = s => {
     s.uniforms.wehrUhr = uhr; s.uniforms.wehrTiefe = { value: tief ? 1 : 0 }; s.uniforms.wehrPegel = { value: FLUTPEGEL }; s.uniforms.wehrOffen = { value: FELDOFFEN };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lauf; attribute vec4 zug; varying vec3 vLauf; varying vec2 vStrahl; varying float vFeldZ; varying float vBreit;').replace('#include <begin_vertex>', `#include <begin_vertex>

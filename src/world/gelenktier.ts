@@ -9,11 +9,18 @@ import { beschmutze, type Schmutzmass } from './fellschmutz.js';
 import { ziehHaare } from './haarzug.js';
 import { fusswechsel, type Auftritt } from '../spiel/fussspuren.js';
 import { bauePfotenhalt, type Lauf } from './pfotenhalt.js';
+import tierbiegung from '../../content/tierbiegung.json' with { type: 'json' };
+import { baueBiegung, type Biegewerte } from './tierbogen.js';
+import { legeBiegung, type Biegeknochen } from './tierbiegung.js';
 import { baueGangprobe, KRALLENFREI, type Gangprobe } from './gangprobe.js';
 import type { baueWolfkontakt } from './wolfkontakt.js';
 import { baueUmsehen } from './tierblick.js';
 import type { Spiegel } from './tierwasser.js';
 
+/** D1815: Biegen in die Kurve und eigene Bodenhöhe je Fuß, Vorgabe aus. */
+export const TIERGANG_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tiergang') === '1';
+/** D1815: So weit darf ein Fuß über oder unter der gemittelten Fläche stehen, in Metern bei Skala 1. */
+const STUFE = .22;
 /** D840: `?tierfein=1` zeigt die Tiere mit gebackenen Karten (`tools/tiere/*fein.mjs`). Vorgabe wird das erst nach Bildabnahme. */
 export const TIERFEIN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tierfein') === '1';
 
@@ -50,6 +57,10 @@ export interface Gelenkart {
   hals?: readonly string[];
   /** D845: Läufe, deren Pfoten am Boden ihren Ort halten. */
   laeufe?: readonly Lauf[];
+  /** D1815: Gelenke, die sich in die Kurve biegen. Werte je Art in `content/tierbiegung.json`. */
+  biegt?: Biegeknochen;
+  /** D1815: Die Datei hat nur Stehen und Gehen; im Kampf führt `Kampfplatz.tsx` die Art selbst. */
+  ohneKampf?: true;
   /** D1005: Eingriff in die Stoffe der geladenen Datei, einmal vor dem ersten Bild. */
   stoff?: (vorlage: Object3D) => void;
   /** D1052: Schlamm am befallenen Tier; beim Reinigen fällt er mit dem Befall ab. */
@@ -114,7 +125,7 @@ export function teileSkelett(wurzel: Object3D) {
   return eins.length;
 }
 
-export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: number, z: number) => number, befallen = true) {
+export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: number, z: number) => number, befallen = true, tiergangAn = TIERGANG_AN) {
   ziehHaare(vorlage.scene); art.stoff?.(vorlage.scene);
   const objekt = new Group(), modell = klonSkelett(vorlage.scene);
   objekt.name = art.name; objekt.rotation.order = 'YXZ'; objekt.add(modell); teileSkelett(modell);
@@ -143,13 +154,14 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
   }
   const einfach: Gangart[] = [{ clip: 'Walk', ab: 0, weite: art.schritt }, ...(art.lauf ? [art.lauf] : [])], G = art.gaenge ?? { krank: einfach, gesund: einfach, rueck: null };
   const gangclips = new Set([...G.krank, ...G.gesund, ...(G.rueck ? [G.rueck] : []), ...(art.schwimmt ? [{ ...art.schwimmt, ab: 0 } as Gangart] : [])].flatMap(g => (g.streck ? [g.clip, g.streck.clip] : [g.clip])));
-  for (const n of ['Idle', 'Attack', 'Idle_HitReact_Left', 'Idle_HitReact_Right', 'Death', ...gangclips, ...[art.lauer, art.scheu, art.erwacht, art.spur?.geht, art.spur?.steht, art.sitz?.clip].filter(n => n !== undefined)]) if (!aktionen.has(n)) throw new Error(`Clip fehlt (${art.name}): ${n}`);
+  for (const n of ['Idle', ...(art.ohneKampf ? [] : ['Attack', 'Idle_HitReact_Left', 'Idle_HitReact_Right', 'Death']), ...gangclips, ...[art.lauer, art.scheu, art.erwacht, art.spur?.geht, art.spur?.steht, art.sitz?.clip].filter(n => n !== undefined)]) if (!aktionen.has(n)) throw new Error(`Clip fehlt (${art.name}): ${n}`);
   let phase = 0, uhr = 0, tempo = 0, stufe = 0, scheu = false, rueckwaerts = false, nick = 0, roll = 0, neu = true, zuletzt = '';
   // Stehclip von aussen (`AmWasser`), Blickziel, Verwandlung nach der Reinigung.
   let stand: string | null = null, standAb = 0, ort: { x: number; y?: number; z: number } | null = null, wandel = -1, schwund: ReturnType<typeof befallSchwund> | null = null;
   let spiegelAn: Spiegel | null = null, schwimmt = false, pegel = 0, nass = false, trag = 0, pegelAb = 0;
   const hals = (art.hals ?? []).map(n => { const o = modell.getObjectByName(n); if (!o) throw new Error(`Gelenk fehlt (${art.name}): ${n}`); return { o, ruhe: o.quaternion.clone() }; });
-  const pfoten = art.laeufe ? bauePfotenhalt(objekt, art.laeufe) : null;
+  const pfoten = art.laeufe ? bauePfotenhalt(objekt, art.laeufe, tiergangAn) : null;
+  const biegewerte = (tierbiegung.arten as Record<string, Biegewerte>)[art.name], bogen = tiergangAn && art.biegt && biegewerte ? baueBiegung(biegewerte) : null, biegung = bogen ? legeBiegung(modell, art.biegt!) : null; let fuehrt = 1; const fusshoehe = [0, 0, 0, 0];
   const umsehen = baueUmsehen(Math.imul(++zaehler, 0x9e3779b1)), kopf = { gier: 0, nick: 0, nase: 0 };
   const zielwert = new Map<string, number>();
   /** Dreht den Hals im Raum des Tiers: erst nicken, dann gieren, verteilt auf alle Halsgelenke. */
@@ -213,6 +225,7 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     setzeAbstand(d: number) { const f = istFern(d, fern, art.fernAb); if (f !== fern) { fern = f; zeige(); } },
     /** `tat` mit `zeit` in Anteilen des Clips führt der Kampf; ohne Angabe entscheidet der Weg zwischen Stehen und Gehen. */
     zeichne(l: Readonly<Tierlage>, dt: number, tat?: string, zeit = 0, skala = 1, spur?: (geht: boolean, kurs: number, skala: number) => void) {
+      if (tat && !aktionen.has(tat)) tat = undefined;
       const weg = neu ? 0 : Math.hypot(l.x - zuvor.x, l.z - zuvor.z), sprung = weg > Math.max(.5, SPRUNGTEMPO * dt);
       // D844: Geht es gegen seine Blickrichtung, laufen die Läufe rückwärts.
       const zurueck = (l.x - zuvor.x) * Math.sin(l.kurs) + (l.z - zuvor.z) * Math.cos(l.kurs) > weg * .5;
@@ -273,8 +286,8 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
         else if (name === 'Idle' || name === art.lauer || name === art.scheu) a.time = uhr % dauer;
       }
       // Der Mischer schreibt nur, was sich geändert hat: Den Hals erst auf seinen Stand ohne Blick zurücksetzen.
+      pfoten?.zuruck(); biegung?.zuruck();
       for (const g of hals) g.o.quaternion.copy(g.ruhe);
-      pfoten?.zuruck();
       mixer.update(0);
       if (hals.length) {
         for (const g of hals) g.ruhe.copy(g.o.quaternion);
@@ -288,6 +301,11 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
         const folge = (ist: number, soll: number, rate: number) => (neu ? soll : krank ? ist + klemme(soll - ist, -1.6 * dt, 1.6 * dt) : ist + klemme((soll - ist) * Math.min(1, dt * rate), -4 * dt, 4 * dt));
         kopf.gier = folge(kopf.gier, gier, 6); kopf.nick = folge(kopf.nick, neig, 6); kopf.nase = folge(kopf.nase, nase, 3.2);
         if (Math.abs(kopf.gier) + Math.abs(kopf.nick) + kopf.nase > .002) drehe();
+      }
+      if (bogen) {
+        // Im Angriff, beim Aufschrecken und im Tod führt der Clip den ganzen Leib.
+        if (neu || sprung) bogen.ruhe(); fuehrt = neu ? 1 : klemme(fuehrt + (tat ? -dt : dt) / .2, 0, 1);
+        biegung!.biege(bogen.schritt(l.kurs, (zurueck ? -weg : weg) / skala, dt), fuehrt * fuehrt * (3 - 2 * fuehrt));
       }
       const s = Math.sin(l.kurs), c = Math.cos(l.kurs), h = (v: number, r: number) => {
         // Am Ufer watet er, bis ihn das Wasser hebt.
@@ -308,6 +326,12 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
         ? sohlen.cliphub() : undefined;
       pfoten?.halte(dt, geht, halten, skala, halten, rigprobe && kontakt && stuetze
         ? { stuetze, phase, antritt, start: kontakt.start, stand: kontakt.stand } : undefined);
+      // D1815: Der Leib liegt auf der gemittelten Fläche, jeder Fuß auf seinem eigenen Boden. Ein stehender Fuß liegt genau auf, ein fliegender gleitet zur nächsten Höhe.
+      if (bogen && pfoten && halten) art.laeufe!.forEach((lauf, i) => {
+        objekt.getObjectByName(lauf.pfote)!.getWorldPosition(achse); const boden = hoeheAn(achse.x, achse.z); objekt.worldToLocal(achse); achse.y = 0; objekt.localToWorld(achse);
+        const soll = klemme(boden - achse.y, -STUFE * skala, STUFE * skala); fusshoehe[i] += (soll - fusshoehe[i]) * (neu ? 1 : 1 - Math.exp(-dt * (pfoten.steht(i) ? 30 : 12)));
+        if (Math.abs(fusshoehe[i]) > .002) pfoten.setzeHoehe(i, fusshoehe[i]);
+      });
       // Auch die Rückblende vom Walk bis in Idle prüfen. Keine Übernahme
       // eines Kontaktpunkts über Fernstufe, Sprung oder Gangwechsel.
       const netz = sohlen && pfoten && messen && (ziel === 'Walk' || ziel === 'Idle')

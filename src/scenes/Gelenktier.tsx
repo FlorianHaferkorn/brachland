@@ -7,16 +7,17 @@ import { GANGPROBE } from '../world/gangprobe.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mitFreigabe } from '../world/bildspeicher.js';
-import { baueGelenktier, type Gelenkart, type Tierlage } from '../world/gelenktier.js';
+import { baueGelenktier, TIERFEIN, TIERGANG_AN, type Gelenkart, type Tierlage } from '../world/gelenktier.js';
 import { ziehHaareSanft } from '../world/haarzug.js';
 import { baueZurueckweichen, WOLF_WEICHT } from '../world/zurueckweichen.js';
+import { KEILER_FEIN } from '../world/keiler-bewegung.js';
 import { MOLCH } from '../world/molch-bewegung.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import type { Spiegel } from '../world/tierwasser.js';
 import { mitVideoclips } from '../spieler/videoclips.js';
 
 /** Arten, die in der Welt mit Gelenken laufen. */
-export const GELENKARTEN: Readonly<Record<string, Gelenkart>> = { myzelmolch: MOLCH, 'k7-wolf': WOLF_IM_SPIEL };
+export const GELENKARTEN: Readonly<Record<string, Gelenkart>> = { myzelmolch: MOLCH, 'k7-wolf': WOLF_IM_SPIEL, ...(TIERFEIN && TIERGANG_AN ? { wurzelkeiler: KEILER_FEIN } : {}) };
 const vorlagen = new Map<string, Promise<GLTF>>();
 function ladeVorlage({ datei, clips }: Gelenkart) {
   let v = vorlagen.get(datei);
