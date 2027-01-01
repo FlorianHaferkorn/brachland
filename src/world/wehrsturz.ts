@@ -38,8 +38,8 @@ export function zieheSturz(s: Sturzstand, p: Sturzplan, strom: ArrayLike<number>
 /** Tempo (m/s, talab) und Tiefe, die eine Figur `ab` Meter hinter der Achse spürt; `quer` ist ihr Abstand zur nächsten Feldmitte. 0 heisst: hier läuft nur der Bach. */
 export function sturzdruck(p: Sturzplan, strom: ArrayLike<number>, stand: Sturzstand, ab: number, naechstes: 0 | 1 | 2, quer: number, weite: number, spiegel: number, grund: number): { tempo: number; tiefe: number } {
   const k = anteil(p, strom[naechstes]!), summe = strom[0]! + strom[1]! + strom[2]!, vorn = Math.max(...stand.welle); if (ab < -1 || ab > vorn) return { tempo: 0, tiefe: 0 };
-  const f = feldsturz(strom[naechstes]!, weite, spiegel - p.sohle - p.bett), t = taltiefe(p, summe) * anteil(p, Math.max(strom[0]!, strom[1]!, strom[2]!)), nah = Math.min(1, Math.max(0, 1 - (ab - 5) / 12)) * (quer < weite / 2 + ab * .25 ? 1 : 0) * k;
-  const hoehe = p.bett - p.gefaelle * Math.max(0, ab) + Math.max(t, f.fuss * nah), tiefe = Math.max(0, hoehe - grund), tal = t > 0 ? summe / (p.breit * t) : 0;
+  const f = feldsturz(strom[naechstes]!, weite, spiegel - p.sohle - p.bett), voll = taltiefe(p, summe), t = voll * anteil(p, Math.max(strom[0]!, strom[1]!, strom[2]!)), nah = Math.min(1, Math.max(0, 1 - (ab - 5) / 12)) * (quer < weite / 2 + ab * .25 ? 1 : 0) * k;
+  const hoehe = p.bett - p.gefaelle * Math.max(0, ab) + Math.max(t, f.fuss * nah), tiefe = Math.max(0, hoehe - grund), /* Tempo aus der vollen Tiefe: Mit der ausgeblendeten würde das Wasser beim Ausklingen immer schneller. */ tal = voll > 0 ? summe / (p.breit * voll) : 0;
   return tiefe < .05 ? { tempo: 0, tiefe: 0 } : { tempo: Math.max(tal, f.fusstempo * nah), tiefe };
 }
 /** Wo ein losgerissener Stamm `seit` Sekunden nach dem Bruch ist: Er kippt aus dem Feld, schiesst mit dem Wasser hinaus und wird im breiteren Bett langsamer. */

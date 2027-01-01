@@ -38,3 +38,12 @@ test('Reissend, solange der Durchlass gesperrt ist (Tiefe mal Tempo ab 1 m²/s),
     if (q >= 1) assert(k > .8, `bei ${t.toFixed(0)} s noch gesperrt, aber nur ${k.toFixed(2)}`); else { frei ||= t; if (t > frei + 30) assert(k < .05, `bei ${t.toFixed(0)} s frei, aber noch ${k.toFixed(2)}`); } }
   assert(frei > 150 && frei < 200, `frei nach ${frei}`);
 });
+test('Beim Ausklingen wird der Sturzbach nie schneller: Tal-Tempo und Schub fallen mit der Menge', t => {
+  const L = STURZLAGE, merke = { ...L }; t.after(() => Object.assign(L, merke)); const stand = sturzstand(); stand.welle.fill(400); const alt = [Infinity, Infinity, Infinity];
+  for (let summe = 150; summe >= -1e-9; summe -= .1) {
+    const q = Math.max(0, summe) / 3, strom = [q, q, q];
+    Object.assign(L, { an: true, achse: 1087, spiegel: 46.5, weite: WEITE, felder: [866, 859, 852], strom, stand });
+    const jetzt = [sturzdruck(P, strom, stand, 24, 1, 0, WEITE, 46.5, 41.9).tempo, Math.hypot(...(sturzschub(1096.5, 859, 42) ?? [0, 0])), Math.hypot(...(sturzschub(1099, 859, 41.9) ?? [0, 0]))];
+    jetzt.forEach((v, i) => { assert(v <= alt[i]! + 1e-6, `${['Tal', 'x 9,5', 'x 12'][i]} bei ${summe.toFixed(1)} m³/s: ${alt[i]!.toFixed(2)} -> ${v.toFixed(2)}`); alt[i] = v; });
+  }
+});
