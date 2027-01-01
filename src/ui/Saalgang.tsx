@@ -13,19 +13,19 @@ import { FIGUR } from '../figur/werte.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
 import { NEIGUNG_MAX, NEIGUNG_MIN } from '../spieler/blickneigung.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
-import { HELD_CLIPS, STANDARD_HELD, bereiteSkelett, gestaltPfad, legeGestaltAn, useHeldWahl, type HeldWahl } from '../spieler/held.js';
-import { Kamerafahrt } from '../spieler/kamerafrei.js';
+import { HELD_CLIPS, STANDARD_HELD, bereiteSkelett, gestaltPfad, legeGestaltAn, nutzeSchattenhuelle, useHeldWahl, type HeldWahl } from '../spieler/held.js';
 import { haltungFuer } from '../spieler/koerpermass.js';
+import { SCHATTENHUELLEN_EBENE } from '../scenes/sichtweiten.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { benutzeSteuerung } from '../spieler/steuerung.js';
 import { RENNEN } from '../spieler/tempo.js';
-import { bildzeiten, gehSchritt, KAMERAFELD, lenkeSaalweg, neuerGang, neuerSaalweg, saalprobeAn, saalwegAn, START } from '../world/saalgang.js';
+import { bildzeiten, gehSchritt, KAMERA, kameraSchritt, lenkeSaalweg, neuerGang, neuerSaalweg, saalprobeAn, saalwegAn, START, type Kamerastand } from '../world/saalgang.js';
 import { loeseVorschau, useVorschauBereit } from './Figurenbilder.js';
 
-/** Kamera: Brusthöhe, Arm und kürzester Arm in m, Bildwinkel in Grad, Blick beim Eintreten leicht von oben. */
-const BRUST = 1.3, ARM = 1.8, ARM_MIN = .6, WINKEL = 60, NEIGUNG_START = .12;
 const boden = () => 0;
+/** Der Schatten wird neu gerechnet, wenn sich die Figur um so viel bewegt, dreht oder den Kopf wendet (m, rad), und so lange danach noch (s). */
+const SCHATTEN = { weg: .004, dreh: .015, kopf: .03, nach: .5 } as const;
 /** Messweg: So lange steht die sichtbare Figur, bevor er beginnt; so zählt ihr erstes Zeichnen nicht als Gehen. */
 const WARTE_S = 1;
 
@@ -52,10 +52,12 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     const fein: FeinEingabe = { steht: true, gier: START.gier, tempo: 0, rennen: RENNEN, straff: 0, fokus: null, hoeheAn: boden, fuesse: true, halten: true, staerke: 1, weite: 1 };
     return {
       mixer, stand, schritt, gehen, fein, zyklus: 0, weg: saalwegAn(location.search) ? neuerSaalweg() : null, gewartet: 0, zeiten: [] as number[], gemeldet: false,
-      gang: neuerGang(), gier: START.gier as number, neigung: NEIGUNG_START, richtung: START.gier as number,
+      gang: neuerGang(), gier: START.gier as number, neigung: KAMERA.neigung as number, richtung: START.gier as number,
       feinwerk: new Koerperfein(figur, RIG_MENSCH), pose: new PosenTraegheit(sammleKnochen(figur)),
       lid: baueLidschlag(figur), sohle: baueSohlenkontakt(figur),
-      kamera: new Kamerafahrt(KAMERAFELD, boden), brust: new THREE.Vector3(), wunsch: new THREE.Vector3(),
+      kamera: null as Kamerastand | null, verdeckt: false,
+      koerper: [] as THREE.Mesh[], kopf: figur.getObjectByName(RIG_MENSCH.kopf!), blick: new THREE.Quaternion(),
+      schatten: { x: NaN, z: 0, richtung: 0, rest: 0, kopf: new THREE.Quaternion() },
     };
   }, [bank, figur, wahl.koerper]);
 
@@ -65,8 +67,12 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     legeGestaltAn(figur, wahl, wahl.kleid === 'waldlaeufer' ? 'oberflaeche' : false);
     if (GELENKE_AN) bereiteGelenke(figur);
     figur.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    // Die einfache Hülle wirft den Schatten, wo das Modell eine hat: ein Bruchteil der Dreiecke.
+    nutzeSchattenhuelle(figur, SCHATTENHUELLEN_EBENE);
+    const koerper: THREE.Mesh[] = []; figur.traverse(o => { if (o instanceof THREE.Mesh && !o.userData.schattenhuelle) koerper.push(o); });
+    spiel.koerper = koerper; spiel.verdeckt = false; for (const o of koerper) o.layers.set(0);
     return () => { if (GELENKE_AN) stelleGelenke(figur, fern); };
-  }, [figur, wahl]);
+  }, [figur, wahl, spiel]);
   useLayoutEffect(() => {
     spiel.stand.play(); spiel.schritt.play(); spiel.schritt.setEffectiveWeight(0); spiel.schritt.timeScale = 0;
     spiel.stand.setEffectiveWeight(1); spiel.mixer.update(0);
@@ -78,8 +84,8 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     const w = window as unknown as { __saalgang?: object };
     w.__saalgang = {
       gl, szene: holen().scene,
-      lage: () => ({ x: spiel.gang.x, z: spiel.gang.z, v: Math.hypot(spiel.gang.vx, spiel.gang.vz), gier: spiel.gier, neigung: spiel.neigung, sichtbar: figur.visible, zyklus: spiel.zyklus }),
-      stelle: (x: number, z: number, gier: number) => { Object.assign(spiel.gang, { x, z, vx: 0, vz: 0 }); spiel.gier = gier; spiel.richtung = gier; },
+      lage: () => ({ arm: spiel.kamera?.arm ?? 0, verdeckt: spiel.verdeckt, x: spiel.gang.x, z: spiel.gang.z, v: Math.hypot(spiel.gang.vx, spiel.gang.vz), gier: spiel.gier, neigung: spiel.neigung, sichtbar: figur.visible, zyklus: spiel.zyklus }),
+      stelle: (x: number, z: number, gier: number) => { Object.assign(spiel.gang, { x, z, vx: 0, vz: 0 }); spiel.gier = gier; spiel.richtung = gier; spiel.kamera = null; spiel.schatten.x = NaN; },
     };
     return () => { delete w.__saalgang; };
   }, [gl, holen, spiel, figur]);
@@ -136,16 +142,22 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     if (GELENKE_AN) stelleGelenke(figur, camera.position);
     s.pose.ende();
 
-    // Kamera hinter der Schulter. Wände, Decke, Balken und Laternen halten sie auf, über Betten darf sie schweben.
+    // Kamera hinter der Schulter: Blickrichtung aus der Hand, vor Wänden, Balken und Laternen wird der Arm nur kürzer.
     const c = camera as THREE.PerspectiveCamera;
-    if (c.fov !== WINKEL || c.filmOffset !== 0) { c.fov = WINKEL; c.filmOffset = 0; c.updateProjectionMatrix(); }
-    const flach = Math.cos(s.neigung) * ARM;
-    s.brust.set(g.x, BRUST, g.z);
-    s.wunsch.set(g.x + Math.sin(s.gier) * flach, BRUST + Math.sin(s.neigung) * ARM, g.z + Math.cos(s.gier) * flach);
-    c.position.copy(s.kamera.schritt(s.brust, s.wunsch, Math.min(delta, .1), ARM_MIN) as THREE.Vector3);
-    c.lookAt(s.brust);
-    // Der Saal rechnet seinen Schatten sonst nur neu, wenn die Zahl der Werfer wechselt. Mit der Figur darin in jedem Bild.
-    if (figur.visible) szene.traverseVisible(o => { if (o instanceof THREE.PointLight && o.castShadow) o.shadow.needsUpdate = true; });
+    if (c.fov !== KAMERA.winkel || c.filmOffset !== 0) { c.fov = KAMERA.winkel; c.filmOffset = 0; c.updateProjectionMatrix(); }
+    const k = s.kamera = kameraSchritt(s.kamera, g.x, g.z, s.gier, s.neigung, Math.min(delta, .1));
+    c.position.set(k.x, k.y, k.z); c.rotation.set(-s.neigung, s.gier, 0, 'YXZ');
+    // Ganz nah stünde die Figur vor dem Auge. Sie bleibt auf der Schattenebene, die nur die Lampen sehen.
+    const verdeckt = s.verdeckt ? k.arm < KAMERA.zeigen : k.arm < KAMERA.ausblenden;
+    if (verdeckt !== s.verdeckt) { s.verdeckt = verdeckt; for (const o of s.koerper) o.layers.set(verdeckt ? SCHATTENHUELLEN_EBENE : 0); }
+    // Der Saal rechnet seinen Schatten sonst nur neu, wenn die Zahl der Werfer wechselt. Hier nur, wenn die Figur sich bewegt oder umsieht.
+    if (!figur.visible) return;
+    const alt = s.schatten; s.kopf?.getWorldQuaternion(s.blick);
+    if (Number.isNaN(alt.x) || Math.hypot(g.x - alt.x, g.z - alt.z) > SCHATTEN.weg || Math.abs(s.richtung - alt.richtung) > SCHATTEN.dreh || s.blick.angleTo(alt.kopf) > SCHATTEN.kopf) {
+      alt.x = g.x; alt.z = g.z; alt.richtung = s.richtung; alt.kopf.copy(s.blick); alt.rest = SCHATTEN.nach;
+    } else if (alt.rest <= 0) return;
+    alt.rest -= Math.min(delta, .1);
+    szene.traverseVisible(o => { if (o instanceof THREE.PointLight && o.castShadow) { o.shadow.camera.layers.enable(SCHATTENHUELLEN_EBENE); o.shadow.needsUpdate = true; } });
   });
   return <group ref={huelle} name="saalfigur"><primitive object={figur} /></group>;
 }

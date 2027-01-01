@@ -6,7 +6,7 @@ const s: any = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimiti
 (globalThis as any).document ??= { createElement: () => ({ getContext: () => s }) };
 const THREE = await import('three');
 const { raumteile, LANGSAAL } = await import('../tools/mess/stubenstuecke.js'), { baueLangenSaal } = await import('../src/world/saal.js');
-const { gehSchritt, HINDERNISSE, KAMERAFELD, neuerGang, RADIUS, saalgangAn, saalprobeAn, START, bildzeiten, BODEN, lenkeSaalweg, neuerSaalweg, saalwegAn, TEMPO, WEG } = await import('../src/world/saalgang.js');
+const { gehSchritt, schiebe, HINDERNISSE, KAMERAFELD, neuerGang, RADIUS, saalgangAn, saalprobeAn, START, bildzeiten, BODEN, lenkeSaalweg, neuerSaalweg, saalwegAn, TEMPO, WEG, KAMERA, freierArm, kameraSchritt } = await import('../src/world/saalgang.js');
 const { BALKEN, LATERNEN, SAAL } = await import('../src/world/saalmass.js');
 const { SPIELER_RADIUS: R } = await import('../src/spieler/kollision.js'), { GEHEN } = await import('../src/spieler/tempo.js'), { Bewegung } = await import('../src/data/schema.js');
 
@@ -38,7 +38,7 @@ test('die Hindernisse decken, was im gebauten Saal steht', async () => {
   e.bau.loese();
 });
 
-test('die Figur steht in der Tür frei und geht durch den Gang bis nach hinten', () => {
+test('die Figur steht am Start frei und geht durch den Gang bis nach hinten', () => {
   frei(START.x, START.z, 'Start');
   const g = gehe(1, 0, START.gier, 12);
   assert.ok(g.z < -4.5, `nur bis z ${g.z.toFixed(2)}`);
@@ -72,13 +72,42 @@ test('die Kamera kommt nicht durch Wand, Decke, Balken oder Laterne, darf aber �
   for (const [x, z] of LATERNEN) assert.equal(trifft(x, 2.0, z), true, 'Laterne');
 });
 
+test('am Start passt der volle Arm vor die Tür', () => {
+  const k = kameraSchritt(null, START.x, START.z, START.gier, KAMERA.neigung, 0);
+  assert.equal(START.z, 3.9); assert.ok(Math.abs(k.arm - KAMERA.arm) < 1e-6, `Arm ${k.arm}`); assert.equal(k.h, KAMERA.brust);
+});
+
+test('die Kamera weicht nie seitlich aus: im ganzen Gang und in acht Richtungen hinter der Blickrichtung, frei und nur kürzer', () => {
+  let orte = 0, kurz = 0;
+  for (let x = -2.25; x <= 2.251; x += .25) for (let z = -5.5; z <= 5.501; z += .25) {
+    const [sx, sz] = schiebe(x, z); if (Math.hypot(sx - x, sz - z) > 1e-3) continue; orte++;
+    for (let i = 0; i < 8; i++) for (const n of [-.3, KAMERA.neigung, 1.05]) {
+      const gier = i * Math.PI / 4, k = kameraSchritt(null, x, z, gier, n, 0), wo = `${x} / ${z}, Blick ${i * 45}°, Neigung ${n}`;
+      assert.ok(k.arm >= 0 && k.arm <= KAMERA.arm + 1e-9, wo); assert.ok(k.h >= KAMERA.brust && k.h <= KAMERA.hoch, wo);
+      const dx = k.x - x, dz = k.z - z, flach = Math.hypot(dx, dz);
+      if (flach > 1e-3) { const ab = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - gier), Math.cos(Math.atan2(dx, dz) - gier))); assert.ok(ab < 5 * Math.PI / 180, `${wo}: ${ab}`); }
+      if (k.arm > 1e-3) assert.equal(KAMERAFELD.trifftKugel(k.x, k.y, k.z, KAMERA.radius), false, `${wo}: Kamera steckt`);
+      if (k.arm < KAMERA.ausblenden) kurz++;
+    }
+  }
+  assert.ok(orte > 200, `${orte} Orte`); assert.ok(kurz < orte * 24 * .25, `${kurz} Lagen ohne sichtbare Figur`);
+});
+
+test('die Kamera wird sofort kürzer und nur allmählich wieder länger', () => {
+  const lang = kameraSchritt(null, 0, 3.9, 0, KAMERA.neigung, 0), kurz = kameraSchritt(lang, 0, 5.4, 0, KAMERA.neigung, 1 / 60);
+  assert.ok(kurz.arm < .5 && Math.abs(kurz.arm - freierArm(0, kurz.h, 5.4, 0, KAMERA.neigung)) < 1e-6, `${kurz.arm}`);
+  const wieder = kameraSchritt(kurz, 0, 3.9, 0, KAMERA.neigung, 1 / 60);
+  assert.ok(wieder.arm <= kurz.arm + KAMERA.folge / 60 + 1e-9, `${wieder.arm}`);
+});
+
 test('der Messweg geht bis z −5, wendet und kommt bis z 5 zurück', () => {
   assert.equal(saalwegAn('?saal=1&saalgang=1&saalweg=1'), true); assert.equal(saalprobeAn('?saal=1&saalgang=1&saalprobe=1'), true); assert.equal(saalprobeAn('?saalprobe=1'), false); assert.equal(saalwegAn('?saal=1&saalweg=1'), false);
   const w = neuerSaalweg(), g = neuerGang(); let tiefstes = 9, sekunden = 0;
   for (; w.teil !== 'fertig' && sekunden < 40; sekunden += 1 / 60) { const l = lenkeSaalweg(w, g, 1 / 60); gehSchritt(g, l.vor, 0, l.gier, 1 / 60); frei(g.x, g.z, 'Messweg'); tiefstes = Math.min(tiefstes, g.z); }
   assert.equal(w.teil, 'fertig'); assert.ok(Math.abs(tiefstes - WEG.hinten) < .08, `hinten nur z ${tiefstes.toFixed(2)}`);
   for (let i = 0; i < 30; i++) gehSchritt(g, 0, 0, Math.PI, 1 / 60);
-  assert.ok(Math.abs(g.z - WEG.vorn) < .08, `zurück nur z ${g.z.toFixed(2)}`); assert.ok(sekunden > 13 && sekunden < 16, `${sekunden.toFixed(1)} s`);
+  assert.ok(Math.abs(g.z - WEG.vorn) < .08, `zurück nur z ${g.z.toFixed(2)}`); // Seit dem Urteil zu Paket 1 beginnt der Weg bei z 3,9 statt 5,35: 1,45 m und rund 0,9 s kürzer.
+  assert.ok(sekunden > 12 && sekunden < 15, `${sekunden.toFixed(1)} s`);
 });
 
 test('Bildzeiten: Mittel, p95, längstes', () => {

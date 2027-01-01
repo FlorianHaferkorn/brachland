@@ -1,5 +1,6 @@
 /** D1832, Versuch „begehbar“ (Flo, 01.01.2027): Hindernisse, Schritt, Messweg und Kamerawände des langen Saals, ohne three.js.
  * Alles in Saalkoordinaten. Nichts davon gehört in die Weltposition oder den Spielstand. */
+import K from '../../content/kamerafrei.json';
 import { BEWEGUNG, lenkeSprint } from '../spieler/tempo.js';
 import { BALKEN, BANK, BETT, LATERNE, LATERNEN, REIHEN, SAAL, STUEHLE, TISCH } from './saalmass.js';
 
@@ -8,8 +9,8 @@ export const saalgangAn = (suche: string) => { const p = new URLSearchParams(suc
 
 /** Wie `SPIELER_RADIUS` in `spieler/kollision.ts`. Von dort geholt, käme three.js mit; der Test hält beide gleich. */
 export const RADIUS = .35;
-/** In der Tür, sie sitzt in der Mitte; Blick in den Saal (nach −z). */
-export const START = { x: 0, z: 5.35, gier: 0 } as const;
+/** Zwei Meter vor der Tür, sie sitzt in der Mitte; Blick in den Saal (nach −z). So passt der volle Kameraarm davor (Urteil zu Paket 1). */
+export const START = { x: 0, z: 3.9, gier: 0 } as const;
 /** Für den Schrittklang: Im Saal liegen überall Dielen. */
 export const BODEN = 'holz';
 export const TEMPO = BEWEGUNG.innen.gehen;
@@ -99,3 +100,36 @@ export const KAMERAFELD = {
     return HINDERNISSE.some(k => abstand(x, y, z, k.x0, k.x1, 0, k.hoch, k.z0, k.z1) < r);
   },
 };
+/** Kamera im Saal (Urteil zu Paket 1): Die Blickrichtung gehört der Spielerhand. Die Kamera weicht nie seitlich aus, sie wird nur kürzer.
+ * Unter `gleiten[0]` Arm wandert der Blickpunkt von der Brust nach oben, unter `ausblenden` verschwindet die Figur (ihr Schatten bleibt).
+ * `radius` und `boden` wie draußen (`content/kamerafrei.json`, D789). Längen in m, `folge` in m/s, Blick beim Eintreten leicht von oben. */
+export const KAMERA = { brust: 1.3, hoch: 1.6, arm: 1.8, gleiten: [.9, .5], ausblenden: .5, zeigen: .58, radius: K.radius, boden: .45, folge: 1.5, neigung: .12, winkel: 60 } as const;
+const versperrt = (x: number, y: number, z: number) => y < KAMERA.boden || KAMERAFELD.trifftKugel(x, y, z, KAMERA.radius);
+/** Wohin der Arm zeigt: `neigung` positiv hebt die Kamera. */
+const richtung = (gier: number, neigung: number) => [Math.sin(gier) * Math.cos(neigung), Math.sin(neigung), Math.cos(gier) * Math.cos(neigung)] as const;
+/** So weit ist der Weg vom Blickpunkt in Blickrichtung zurück frei, höchstens der volle Arm. */
+export function freierArm(x: number, h: number, z: number, gier: number, neigung: number): number {
+  const [dx, dy, dz] = richtung(gier, neigung), trifft = (t: number) => versperrt(x + dx * t, h + dy * t, z + dz * t);
+  if (trifft(0)) return 0;
+  for (let gut = 0; ;) {
+    let bis = Math.min(KAMERA.arm, gut + .05);
+    if (trifft(bis)) { for (let i = 0; i < 6; i++) { const t = (gut + bis) / 2; if (trifft(t)) bis = t; else gut = t; } return gut; }
+    if (bis === KAMERA.arm) return bis;
+    gut = bis;
+  }
+}
+/** Blickpunkthöhe zu diesem Ort: Wird der Arm kurz, sieht man über die Schulter. Hängt dort oben etwas, bleibt er auf Brusthöhe. */
+export function blickhoehe(x: number, z: number, gier: number, neigung: number): number {
+  const arm = freierArm(x, KAMERA.brust, z, gier, neigung), [von, bis] = KAMERA.gleiten;
+  const h = KAMERA.brust + (KAMERA.hoch - KAMERA.brust) * klemm((von - arm) / (von - bis), 0, 1);
+  return versperrt(x, h, z) ? KAMERA.brust : h;
+}
+export interface Kamerastand { x: number; y: number; z: number; h: number; arm: number }
+/** Ein Bild Kamera. Kürzer wird der Arm sofort, länger nur mit `folge`; nie länger als gerade frei ist. Ohne `vor` gleich am Ziel. */
+export function kameraSchritt(vor: Kamerastand | null, x: number, z: number, gier: number, neigung: number, dt: number): Kamerastand {
+  const ziel = blickhoehe(x, z, gier, neigung), weg = KAMERA.folge * dt;
+  let h = vor ? vor.h + klemm(ziel - vor.h, -weg, weg) : ziel;
+  if (versperrt(x, h, z)) h = ziel;
+  const frei = freierArm(x, h, z, gier, neigung), arm = vor ? Math.min(frei, vor.arm + weg) : frei, [dx, dy, dz] = richtung(gier, neigung);
+  return { x: x + dx * arm, y: h + dy * arm, z: z + dz * arm, h, arm };
+}
