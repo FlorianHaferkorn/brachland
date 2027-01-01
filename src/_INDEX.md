@@ -164,6 +164,8 @@ owns: *.ts, *.tsx
 | `scenes/Altwels.tsx` | D1789: der alte Wels, der vom Flussvater bleibt; liegt nach dem Lot des Ufers und tritt hervor, während der Riese zerfällt |
 | `world/fuchslaeufe.ts` | D1054 · Hält beim ausgelieferten Fuchs den Ellbogen in jedem Schlüsselbild hinten, einmal je geladenem Clip. |
 | `world/heimatplatz.ts` | D1280 · Heimatplätze aus Häusern, Wasser und von Steilhängen auf die nächste freie Stelle. |
+| `world/tierbogen.ts` | D1815 (`?tiergang=1`): Winkel von Hals, Brust, Becken und Schwanz im Bogen, aus dem gegangenen Weg. Ohne Szene. |
+| `world/tierbiegung.ts` | D1815: legt diese Winkel auf das Skelett, nach dem Clip und vor dem Pfotenhalt |
 | `world/tierkurs.ts` | D1057 · Frei laufende Tiere drehen im Bogen, bei versperrtem Bogen auf der Stelle. Tempo je Grösse aus `../content/tiergang.json`. |
 | `world/tierwasser.ts` | D1310 · Höhe des gezeichneten Wassers unter einem Tier, an Land `undefined`. |
 | `world/spuerfuchs-bewegung.ts` | G-150 · Schrittlänge, Standwende, Pfotenauflage und Schnappen des Endwirts. |

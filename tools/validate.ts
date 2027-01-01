@@ -13,7 +13,7 @@ import { Bewohner, Gespraech, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Physik, Wildboden, Wildwuchsplan, Wildbachplan, Wetterdaten, Regenbilddaten, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraetewerte, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Dorfheute,
+import { Tierbiegung, AufgabeDaten, Bewegung, Physik, Wildboden, Wildwuchsplan, Wildbachplan, Wetterdaten, Regenbilddaten, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraetewerte, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Dorfheute,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -1055,6 +1055,7 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   for (const art of Object.keys(spuren.arten)) {
     if (art !== 'spieler' && !existsSync(`content/creatures/${art}.json`)) meldeL(`fussspuren.json: '${art}' gibt es nicht`);
   }
+  Tierbiegung.parse(JSON.parse(readFileSync('content/tierbiegung.json', 'utf8')));   // D1815
   { const gang = Tiergang.parse(JSON.parse(readFileSync('content/tiergang.json', 'utf8')));   // D1057
     for (const art of [...Object.keys(gang.arten), ...gang.imWasser]) if (!existsSync(`content/creatures/${art}.json`)) meldeL(`tiergang.json: '${art}' gibt es nicht`); }
   const kleintiere = Kleintiere.parse(JSON.parse(readFileSync('content/kleintiere.json', 'utf8')));

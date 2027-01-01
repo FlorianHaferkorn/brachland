@@ -1,0 +1,8 @@
+{
+  "grundlage": "D1815. Der Winkel im Bogen folgt aus dem gegangenen Weg (Rumpflänge durch Halbmesser); hier stehen nur Obergrenzen und Trägheit. Schwein gemessen: Wilke u. a. 2011, Eur Spine J, Tabelle 3, seitliche Biegung je Wirbelpaar 4,3 bis 6,5 Grad über beide Seiten, T1 bis L6 zusammen rund 103, je Seite 51; Hals C2 bis T1 42, je Seite 21. Für Wolf und Schwanzlurch ist kein Messwert belegt: Der Wolf bekommt am Rumpf den Wert des Schweins, Hals und Schwanz aller Arten sowie Vorlauf und Schwingung sind geschätzt und am bewegten Bild zu prüfen.",
+  "arten": {
+    "K7-Wolf": { "rumpf": 50, "hals": 40, "schwanz": 45, "lang": 0.62, "voraus": 0.3, "schwung": { "hz": 1.3, "daempfung": 0.45 } },
+    "Wurzelkeiler": { "rumpf": 50, "hals": 21, "schwanz": 25, "lang": 0.56, "voraus": 0.22, "schwung": { "hz": 2.2, "daempfung": 0.35 } },
+    "Myzelmolch": { "rumpf": 70, "hals": 18, "schwanz": 70, "lang": 0.67, "voraus": 0.25, "schwung": { "hz": 0.9, "daempfung": 0.7 } }
+  }
+}

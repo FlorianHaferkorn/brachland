@@ -2739,6 +2739,17 @@ export const Tiergang = z.object({
   bogen: z.object({ wasserM: z.number().positive().describe('tiefer geht keins hinein'), steigung: z.number().positive().describe('Höhe je Meter Weg'), voraus: z.number().positive().describe('Meter hinter der Drehung') }).strict(),
 }).strict();
 
+/** D1815: Wie weit sich ein Tier in die Kurve biegt (`content/tierbiegung.json`, Regel in `src/world/tierbogen.ts`). Winkel in Grad je Seite. */
+export const Tierbiegung = z.object({
+  grundlage: z.string().min(1),
+  arten: z.record(z.string().min(1).describe('Name der Gelenkart'), z.object({
+    rumpf: z.number().positive().max(120), hals: z.number().positive().max(90), schwanz: z.number().positive().max(120),
+    lang: z.number().positive().describe('Meter vom Becken bis zur Brust bei Skala 1'),
+    voraus: z.number().min(0).max(1).describe('Sekunden, die der Kopf der Brust vorausschaut'),
+    schwung: z.object({ hz: z.number().positive(), daempfung: z.number().positive().max(2) }).strict(),
+  }).strict()),
+}).strict();
+
 /** D901: Kleintiere, die die Marke ohne Kampf annehmen (`content/kleintiere.json`). */
 export const Kleintiere = z.object({
   arten: z.array(Kennung).min(1).describe('Kreatur-IDs'),

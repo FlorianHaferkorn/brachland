@@ -31,7 +31,8 @@ export const WOLF_K7_FEIN: Gelenkart = { ...WOLF_K7, datei: '/creatures/k7-wolf-
     gesund: [{ clip: 'Walk', ab: 0, weite: 1.04 }, { clip: 'Trab', ab: 1.9, weite: 1.6 }, GALOPP],
     rueck: { clip: 'Rueckwaerts', ab: 0, weite: .3 },
   },
-  scheu: 'Scheu', erwacht: 'Schuetteln', spur: { geht: 'Spur', steht: 'AmWasser', mitte: 5 }, sitz: { clip: 'Sitzen', ab: 1.4 }, hals: ['Neck1', 'Neck2', 'Neck3'] };
+  scheu: 'Scheu', erwacht: 'Schuetteln', spur: { geht: 'Spur', steht: 'AmWasser', mitte: 5 }, sitz: { clip: 'Sitzen', ab: 1.4 }, hals: ['Neck1', 'Neck2', 'Neck3'],
+  biegt: { becken: 'Body', sitz: 'Back', ruecken: ['Torso', 'Torso2', 'Torso3'], hals: ['Neck1', 'Neck2', 'Neck3'], schwanz: [1, 2, 3, 4, 5, 6, 7, 8].map(i => 'Tail' + i), vorn: ['IKFrontLegL', 'IKFrontLegR'], hinten: ['IKBackLegL', 'IKBackLegR'] } };
 /** Vergleich am feinen K7. Der Befall bleibt sichtbar, aber auch im Schritt arbeiten Brust, Hals und Rute mit. */
 export const WOLFWILD = TIERFEIN && VIDEOCLIPS && new URLSearchParams(location.search).get('wolfwild') === '1';
 export function wolfImSpiel(fein: boolean, wild: boolean): Gelenkart {
