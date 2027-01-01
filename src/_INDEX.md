@@ -547,6 +547,7 @@ owns: *.ts, *.tsx
 | `world/welsbruch.ts` | D1813: zerlegt den toten Flussvater im Durchlass in geschlossene Bruchstücke mit Fleisch an den Bruchflächen |
 | `world/welsruecken.ts` | D1812: legt den Rücken des langen Flussvaters beim Laden an die Unterkante der Schütztafel, je Wehr verschieden |
 | `world/durchfluss.ts` | D1813: geschlossener Wasserkörper im mittleren Durchlass nach dem Durchbruch, Höhe und Tempo aus Pegel und Abfluss; endet nach 14 m im Bach |
+| `world/durchlass.ts` | D1821: trägt die Strömung im mittleren Durchlass die Figur mit? Begehbar, sobald Tiefe mal Tempo unter 1 m²/s liegt; ohne eigenen Zustand |
 | `world/wasserwurf.ts` | D1813: Wasserwand, Tropfen und Gischt beim Aufschlag, Strahlen am Leib vorbei und der Durchbruch am Wehr |
 | `world/uferwelle.ts` | D1813: Welle, die vom Aufschlag des Flussvaters über den See bis ans Ufer läuft |
 | `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. D1366: Schwemmsaum der Überschwemmung; der Verhau steht seit D1367 in `world/treibholz.ts`. |

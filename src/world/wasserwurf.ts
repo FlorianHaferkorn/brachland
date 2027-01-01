@@ -51,7 +51,7 @@ export function wasserwurf(zahl = 3200, name = 'Wasserwurf') {
   const g = new InstancedBufferGeometry(), start = new InstancedBufferAttribute(new Float32Array(zahl * 4), 4), wurf = new InstancedBufferAttribute(new Float32Array(zahl * 4).fill(-99), 4), art = new InstancedBufferAttribute(new Float32Array(zahl * 3), 3), uhr = { value: 0 }, see = { value: 0 }; let naechster = 0, letzte = -99;
   g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 1, 3, 2]);
   g.setAttribute('start', start); g.setAttribute('wurf', wurf); g.setAttribute('art', art); g.instanceCount = zahl; g.boundingSphere = new Sphere(new Vector3(), 60);
-  const m = new MeshLambertMaterial({ color: '#bcbeb6', transparent: true, depthWrite: false, side: DoubleSide }); m.customProgramCacheKey = () => 'wasserwurf';
+  const m = new MeshLambertMaterial({ color: '#bcbeb6', transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true }); m.customProgramCacheKey = () => 'wasserwurf';
   m.onBeforeCompile = sh => { sh.uniforms.uhr = uhr; sh.uniforms.see = see;
     sh.vertexShader = 'uniform float uhr, see; attribute vec4 start, wurf; attribute vec3 art; varying vec4 vWurf; varying float vAlt, vUeber;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
       // wurf.w ist die Geburt, art = Sorte, Saat, Höhe des Wassers darunter.

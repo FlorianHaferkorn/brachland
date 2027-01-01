@@ -103,7 +103,7 @@ export function welswasser(haut: SkinnedMesh, daten: Wasserdaten, mass = 1, /** 
   const ort = new BufferAttribute(new Float32Array(N * 2 * R * 3), 3), kraft = new BufferAttribute(new Float32Array(N * 2 * R), 1), lauf = new BufferAttribute(new Float32Array(N * 2 * R * 2), 2), oben = new BufferAttribute(new Float32Array(N * 2 * R * 3), 3), index: number[] = [];
   for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) for (let r = 0; r < R; r++) { const e = (s * N + i) * R + r; lauf.setXY(e, spanten[i][0], RINGE[r][0] + s * 7); oben.setXYZ(e, 0, 1, 0); if (i < N - 1 && r < R - 1) { const [a, b] = s ? [e + 1, e] : [e, e + 1]; index.push(a, b, a + R, b, b + R, a + R); } }
   const sg = new BufferGeometry(); sg.setAttribute('position', ort); sg.setAttribute('normal', oben); sg.setAttribute('kraft', kraft); sg.setAttribute('lauf', lauf); sg.setIndex(index);
-  const sm = new MeshStandardMaterial({ color: '#cdd3cf', roughness: .72, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const sm = new MeshStandardMaterial({ color: '#cdd3cf', roughness: .72, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   sm.onBeforeCompile = sh => {
     sh.uniforms.uhr = uhr; sh.uniforms.unruhe = unruhe;
     sh.vertexShader = 'attribute float kraft; attribute vec2 lauf; varying float vKraft; varying vec2 vLauf;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKraft = kraft; vLauf = lauf;');
@@ -119,7 +119,7 @@ export function welswasser(haut: SkinnedMesh, daten: Wasserdaten, mass = 1, /** 
   const ab = new InstancedBufferAttribute(new Float32Array(faeden.length * 4), 4), art = new InstancedBufferAttribute(new Float32Array(faeden.length * 3), 3); faeden.forEach((f, i) => art.setXYZ(i, (i * .618034) % 1, .55 + .45 * ((i * .7548777) % 1), f[5]));
   fg.setAttribute('position', new BufferAttribute(Float32Array.from(p0), 3)); fg.setAttribute('normal', new BufferAttribute(Float32Array.from(p0, (_, i) => (i % 3 === 1 ? 1 : 0)), 3)); fg.setAttribute('ab', ab); fg.setAttribute('art', art); fg.setIndex(fi); fg.instanceCount = faeden.length;
   /** Zerrissenes Wasser streut nach allen Seiten. Im Becken steht davon mehr im Bild, dort reicht das billigere Lichtmodell ohne Glanz. */
-  const streuend = (color: string, roughness: number) => { const o = { color, transparent: true, depthWrite: false, side: DoubleSide } as const; return gross ? new MeshLambertMaterial(o) : new MeshStandardMaterial({ ...o, roughness, metalness: 0 }); };
+  const streuend = (color: string, roughness: number) => { const o = { color, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true } as const; return gross ? new MeshLambertMaterial(o) : new MeshStandardMaterial({ ...o, roughness, metalness: 0 }); };
   const fm = streuend(gross ? '#bcbab0' : '#76827f', .42);
   fm.customProgramCacheKey = () => 'welsfaden' + gross; fm.onBeforeCompile = sh => {
     sh.uniforms.uhr = uhr; sh.uniforms.nass = nass;
@@ -149,7 +149,7 @@ ${gross ? '\n      diffuseColor.rgb *= .62; diffuseColor.a *= 1. - smoothstep(.7
   // ---- Spritzer: Wo ein Faden aufkommt, springen Tropfen hoch und fallen zurück; je Faden `SP` Stück mit eigenem Takt
   const SP = 5, hg = new InstancedBufferGeometry(), fuss = new InstancedBufferAttribute(new Float32Array(faeden.length * SP * 4), 4), saat = new InstancedBufferAttribute(new Float32Array(faeden.length * SP * 3), 3); for (let i = 0; i < saat.count; i++) saat.setXYZ(i, (i * .618034 + .13) % 1, (i * .7548777 + .41) % 1, (i * .5698403 + .77) % 1);
   hg.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); hg.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); hg.setIndex([0, 1, 2, 1, 3, 2]); hg.setAttribute('fuss', fuss); hg.setAttribute('saat', saat); hg.instanceCount = saat.count;
-  const hm = new MeshStandardMaterial({ color: '#c9d0cd', roughness: .35, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide });
+  const hm = new MeshStandardMaterial({ color: '#c9d0cd', roughness: .35, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   hm.onBeforeCompile = sh => {
     sh.uniforms.uhr = uhr; sh.uniforms.nass = nass;
     sh.vertexShader = 'uniform float uhr; uniform float nass; attribute vec4 fuss; attribute vec3 saat; varying vec4 vTropf;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
@@ -165,7 +165,7 @@ ${gross ? '\n      diffuseColor.rgb *= .62; diffuseColor.a *= 1. - smoothstep(.7
   // ---- Schwall: Tropfen auf Wurfbahnen, längs zur Flugrichtung gestreckt
   const wg = new InstancedBufferGeometry(), start = new InstancedBufferAttribute(new Float32Array(fluten * 4), 4), wurf = new InstancedBufferAttribute(new Float32Array(fluten * 4), 4), flug = { value: 9 };
   wg.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); wg.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); wg.setIndex([0, 1, 2, 1, 3, 2]); wg.setAttribute('start', start); wg.setAttribute('wurf', wurf); wg.instanceCount = fluten;
-  const wm = new MeshStandardMaterial({ color: '#c3cbc8', roughness: .3, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide });
+  const wm = new MeshStandardMaterial({ color: '#c3cbc8', roughness: .3, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   wm.onBeforeCompile = sh => {
     sh.uniforms.flug = flug; sh.uniforms.spiegelhoehe = spiegelhoehe;
     sh.vertexShader = 'uniform float flug; uniform float spiegelhoehe; attribute vec4 start; attribute vec4 wurf; varying vec4 vTropf;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
@@ -188,7 +188,7 @@ ${zerrissen ? `      // Der Schleier ist fein zerstäubtes Wasser: weich, durchs
   const bugform = (j: number) => Math.exp(-((j < N ? N - 1 - j : j - N) / (N * .22)) * 1.1) + .16;
   for (let j = 0; j < K; j++) for (let q = 0; q < FR; q++) { const e = j * FR + q, w = ((j + 1) % K) * FR + q; feldoben.setXYZ(e, 0, 1, 0); feldwelle.setXYZ(e, F[q][0], bugform(j), 0); if (q < FR - 1) fx.push(e, w, e + 1, w, w + 1, e + 1); }
   const lg = new BufferGeometry(); lg.setAttribute('position', feldort); lg.setAttribute('normal', feldoben); lg.setAttribute('kraft', feldkraft); if (gross) lg.setAttribute('welle', feldwelle); lg.setIndex(fx); lg.boundingSphere = WELSKUGEL;
-  const lm = new MeshStandardMaterial({ color: zerrissen ? '#bfcac8' : gross ? '#cbc8bc' : '#c4cbc4', roughness: .8, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const lm = new MeshStandardMaterial({ color: zerrissen ? '#bfcac8' : gross ? '#cbc8bc' : '#c4cbc4', roughness: .8, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   lm.customProgramCacheKey = () => 'welsfeld' + gross + zerrissen; lm.onBeforeCompile = sh => {
     sh.uniforms.uhr = uhr; sh.uniforms.unruhe = unruhe;
     sh.vertexShader = 'attribute float kraft; varying float vKraft; varying vec2 vOrt;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKraft = kraft; vOrt = position.xz;');

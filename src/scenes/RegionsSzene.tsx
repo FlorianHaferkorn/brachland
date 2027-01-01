@@ -150,6 +150,7 @@ import { baueSteinsaum } from '../world/lesesteine.js';
 import { baueUferholz } from '../world/uferholz.js';
 import { holzkontakt, treibholz, treibholzSperren, treibschritt, type Treibstamm } from '../world/treibholz.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
+import { durchlassstrom } from '../world/durchlass.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueWehr } from '../world/wehrbau.js';
 import { baueWehrziel } from '../world/wehrziel.js';
@@ -5606,9 +5607,14 @@ type Laufschritt = {
   haende: Handlage;
 };
 
+/** D1821: Tempo des Wassers am Ort der Figur, je Bild überschrieben. */
+const SOG: [number, number] = [0, 0];
+
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
 function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
-                   gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
+                   gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser, durchlass = null }: {
+  /** D1821: Mitte des mittleren Durchlasses am Wehr; dort reisst der Abfluss mit. */
+  durchlass?: readonly [number, number, number] | null;
   gurt?: Gurt;
   lernbogen?: Lernbogen;
   lastKg: number;
@@ -5679,6 +5685,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
   /** Senkrechte Geschwindigkeit in m/s. Positiv heißt aufwärts. */
   const steigen = useRef(0);
   const drift = useRef({ x: 0, z: 0 });
+  const sog = useRef({ x: 0, z: 0 });
   const natur = PHYSIK_AKTIV && !imKampf;
   /** Klettert der Spieler gerade? Nur für die Anzeige und die Zehrung. */
   const klettert = useRef(false);
@@ -5941,11 +5948,18 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     // Bodenkontakt — in der Luft steuert man frei, und bergab rutscht man eben.
     const zuSteil = amBoden && !klettert.current && steigung > grenze;
 
+    // D1821: Im Durchlass reisst der Abfluss die Figur mit, bis das Wasser sie stehen lässt. Gegen ihn kommt sie nur watend oder schwimmend an.
+    let sogX = 0, sogZ = 0;
+    if (durchlass && !sperre && !imKampf && durchlassstrom(p.x - durchlass[0], p.y - durchlass[1], p.z - durchlass[2], tiefe, SOG)) {
+      driftSchritt(sog.current, SOG, dt); sogX = sog.current.x * dt; sogZ = sog.current.z * dt;
+      const eigen = Math.hypot(dx, dz), hoechstens = (schwimmt ? SCHWIMMEN_TEMPO : WATEN_TEMPO) * dt; if (eigen > hoechstens) { dx *= hoechstens / eigen; dz *= hoechstens / eigen; }
+    } else sog.current.x = sog.current.z = 0;
+
     const startX = p.x, startZ = p.z;
     let tauchgrenze: ReturnType<typeof tauchschrittGrenze> = null;
     // Ein treibender Stamm erreicht auch eine reglos schwimmende Figur.
     const holz = natur && schwimmt ? treiber : undefined;
-    if (((dx !== 0 || dz !== 0) && !zuSteil) || holz) {
+    if (((dx !== 0 || dz !== 0) && !zuSteil) || holz || sogX || sogZ) {
       /**
        * Der Regionsrand.
        *
@@ -5971,7 +5985,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       const RAND = 1.5;
       const halbB = feld.breiteMeter / 2 - RAND;
       const halbT = feld.tiefeMeter / 2 - RAND;
-      let [kx, kz] = kollision.schiebeRaus(p.x + (zuSteil ? 0 : dx), p.z + (zuSteil ? 0 : dz), p.y, ducken && sw.ducken===1);
+      let [kx, kz] = kollision.schiebeRaus(p.x + (zuSteil ? 0 : dx) + sogX, p.z + (zuSteil ? 0 : dz) + sogZ, p.y, ducken && sw.ducken===1);
       if (holz) [kx, kz] = holzkontakt(holz, kx, kz, p.y, p.y + GROESSE.spieler, SPIELER_RADIUS,
         BEWEGUNG.tragtier.reiterLast + lastKg, drift.current, FLUTPEGEL[1] > 0 ? feld : undefined);
       const gx = Math.max(-halbB, Math.min(halbB, kx));
@@ -8572,7 +8586,7 @@ export function RegionsSzene({
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
                anzug={anzugRef} tauchluft={tauchluft} tauchlage={tauchlage} onKoerper={onKoerper} landung={landung} luft={luft}
                meldeRand={meldeRand} stoecke={stoecke} kampfSperre={kampfSperre} kampfZielt={kampfZielt} kampfFigur={kampfFigur} imKampf={!!kampfplatz}
-               sprung={spielerSprung} freieKampfBewegung={freieKampfBewegung} rollenzustand={rollenzustand} />
+               sprung={spielerSprung} freieKampfBewegung={freieKampfBewegung} rollenzustand={rollenzustand} durchlass={langort} />
       {kampfplatz ? (
         // Unter `Suspense`: Der Keiler lädt sein Modell. Ohne Grenze hielte das die ganze Szene an.
         <Suspense fallback={null}>

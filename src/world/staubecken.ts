@@ -199,7 +199,8 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   function senkbar(x: number, z: number): number {
     if (!inRahmen(x, z)) return 0;
     if (innen(x, z) > 0) { const t = altTiefe?.(x, z) ?? 0; return t > .02 ? Math.max(0, S - grund(x, z) - t) : 99; }
-    const p = arm(x, z); return p ? Math.max(0, armspiegel(x, z, p).pegel - p.pegel) : 0;
+    // D1821: Auf der Schwelle im Durchlass steht dasselbe Wasser wie davor; es blieb sonst als Säule stehen, wenn der See leer war.
+    const p = arm(x, z); return p ? Math.max(0, armspiegel(x, z, p).pegel - p.pegel) : riegel(x, z) ? 99 : 0;
   }
 
   return {
