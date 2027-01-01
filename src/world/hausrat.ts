@@ -986,10 +986,12 @@ export function umriss(b: Stubenbau, x: number, y: number, art: 'saege' | 'beil'
   bogen(b, lack(b, 0xc9c3b2, 1), .0035, form.map(([a, c]): [number, number, number] => [x + a!, y + c!, .004]), true);
   b.walze(b.eisen, x, y + .13, .024, .004, .004, .05, 6).rotation.x = Math.PI / 2;
 }
-/** Brettertür, aufrecht um den Ursprung, Leisten zum Raum (+z). `schrift`: Pfeil und „heim“ ins Türblatt geritzt. */
-export function brettertuer(b: Stubenbau, breit: number, hoch: number, farbe: number, schrift = false) {
+/** Brettertür, aufrecht um den Ursprung, Leisten zum Raum (+z). `schrift`: Pfeil und „heim“ ins Türblatt geritzt.
+ * `nurBlatt`: nur die Bretter, Leisten und Beschlag setzt der Ort selbst; die Töne kommen aus der übergebenen Folge, damit sich im Raum sonst nichts verschiebt. */
+export function brettertuer(b: Stubenbau, breit: number, hoch: number, farbe: number, schrift = false, nurBlatt?: () => number) {
   const n = Math.round(breit / .17), w = breit / n;
-  for (let i = 0; i < n; i++) b.kasten(b.holz, -breit / 2 + (i + .5) * w, hoch / 2, 0, w - .003, hoch, .028, .002, ton(b, farbe, .8));
+  for (let i = 0; i < n; i++) b.kasten(b.holz, -breit / 2 + (i + .5) * w, hoch / 2, 0, w - .003, hoch, .028, .002, nurBlatt ? new THREE.Color(farbe).multiplyScalar(.8 + .2 * nurBlatt()).getHex() : ton(b, farbe, .8));
+  if (nurBlatt) return;
   for (const y of [.26, hoch - .3]) b.kasten(b.holz, 0, y, .026, breit - .04, .12, .024, .003, ton(b, farbe, .7));
   if (!schrift) { const l = Math.hypot(breit - .2, hoch - .68); b.kasten(b.holz, 0, (hoch - .04) / 2, .026, .11, l, .022, .003, ton(b, farbe, .7)).rotation.z = -Math.atan((breit - .2) / (hoch - .68)); }
   for (const y of [.26, hoch - .3]) { b.kasten(b.eisen, -breit / 2 + .19, y, .04, .34, .035, .005, .002); b.walze(b.eisen, -breit / 2 + .01, y, .04, .012, .012, .07, 10); }

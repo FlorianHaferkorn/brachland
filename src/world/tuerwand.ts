@@ -1,7 +1,7 @@
 /** D1832, D1833: Teile der Türwand im langen Saal, Zielbild `docs/bilder/zielbild/raum-saal-tuerwand.jpg`, auch für andere Räume brauchbar.
  * Alles im Wandmaß: die Wand steht bei z = 0, der Raum bei +z, x nach rechts, wie man davorsteht, y hoch. Maße in m. */
 import * as THREE from 'three';
-import { bahn, bogen, gardinenstange, lack, lehne, reisigbesen, tuch } from './hausrat.js';
+import { bahn, bogen, brettertuer, gardinenstange, lack, stelle, tuch } from './hausrat.js';
 import type { Stubenbau } from './stubenbau.js';
 
 /** Lichte Öffnung 1,00 × 2,05 m, Zarge 12 cm breit und 5 cm vor der Wand. */
@@ -21,18 +21,14 @@ export function tuerklinke(b: Stubenbau, x: number, y: number, z: number) {
   for (const dy of [-.105, .105]) nagelkopf(b, x, y + dy, z + .008);
 }
 
-/** Brettertür mit Zarge: fünf Bretter, Flicken oben links, drei aufgesetzte Bretter unten mit Nägeln, Klinke rechts, Bänder links. */
-export function brettertuer(b: Stubenbau, w: () => number) {
+/** Zarge um das Blatt der Brettertür (Stammstück, D1771), darauf Flicken oben links, drei aufgesetzte Bretter unten mit Nägeln, Klinke rechts, Bänder links. */
+export function zargeMitBlatt(b: Stubenbau, w: () => number) {
   const { breit: B, hoch: H, zarge: Zb, vor } = TUER;
   // Unter dem Täferrand läge hinter den Fugen sonst nichts.
   b.teil(b.holz, new THREE.PlaneGeometry(B, 1.02), 0, .51, .001).userData.ton = 0x1c1510;
   for (const s of [-1, 1]) b.kasten(b.holz, s * (B + Zb) / 2, (H + Zb) / 2, vor / 2, Zb, H + Zb, vor, .006, ZARGE);
   b.kasten(b.holz, 0, H + Zb / 2, vor / 2 + .001, B + 2 * Zb, Zb, vor + .002, .006, ZARGE);
-  const n = 5, breite = B / n;
-  for (let i = 0; i < n; i++) {
-    const dick = .022 + .003 * (i % 3), hell = .86 + .14 * w();
-    b.kasten(b.holz, -B / 2 + (i + .5) * breite, .006 + (H - .006) / 2, .004 + dick / 2, breite - .006, H - .006, dick, .004, new THREE.Color(HOLZ).multiplyScalar(hell).getHex());
-  }
+  stelle(b, [0, 0, .016], 0, () => brettertuer(b, B, H, HOLZ, false, w));
   const blatt = .032;
   const flicken = b.kasten(b.holz, -.34, 1.5, blatt + .005, .24, .34, .012, .004, FLICKEN); flicken.rotation.z = .035;
   for (const [dx, dy] of [[-.09, -.14], [.09, -.14], [-.09, .14], [.09, .14]] as const) nagelkopf(b, -.34 + dx, 1.5 + dy, blatt + .013);
@@ -65,14 +61,6 @@ export function zinkeimer(b: Stubenbau, x: number, z: number) {
   b.teil(zink, new THREE.CircleGeometry(.105, 22).rotateX(-Math.PI / 2), x, .008, z);
   for (const [y, r, d] of [[HOCH, .141, .007], [.2, .129, .004], [.012, .108, .006]] as const) b.teil(zink, new THREE.TorusGeometry(r, d, 6, 24).rotateX(Math.PI / 2), x, y, z);
   bogen(b, lack(b, 0x6b706e, .5, .7), .0038, Array.from({ length: 9 }, (_, i): [number, number, number] => { const a = Math.PI * i / 8; return [x + .145 * Math.cos(a), HOCH - .02 - .11 * Math.sin(a), z + .148 * Math.sin(a)]; }));
-}
-
-/** Reisigbesen, 1,7 m, mit dem Stiel an die Wand gelehnt; `weg`: Abstand der Rutenspitzen von der Wand. */
-export function angelehnterBesen(b: Stubenbau, x: number, weg = .22) {
-  lehne(b, x, weg, 1.7, () => {
-    const ab = b.gruppe.children.length; reisigbesen(b);
-    for (const o of b.gruppe.children.slice(ab)) { o.position.multiplyScalar(.85); o.scale.multiplyScalar(.85); }
-  });
 }
 
 const glatt = (t: number) => { const s = Math.min(1, Math.max(0, t)); return s * s * (3 - 2 * s); };

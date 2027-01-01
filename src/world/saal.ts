@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import {
   aushang, blechschild, bleistift, brettertisch, brotlaib, buecher, emailschale, gardinenstange, geschirrtuch, haengelaterne, haken, holzbank, holzpferd,
-  fotos, kehricht, lagen, lichtbild, nagel, raumspiegel, stelle, ton, topf, tuch, type Gewebe,
+  fotos, kehricht, lagen, lehne, lichtbild, nagel, raumspiegel, reisigbesen, stelle, ton, topf, tuch, type Gewebe,
 } from './hausrat.js';
 import { altere, fadenlauf, nagelschritte, naegel, neigung, verlegeBretter, verzugsschritte, verzugsfeld, type Alterart, type Feld, type Raumlage } from './gebrauch.js';
 import { ladeKarte, ladeModell, type Stellplatz } from './stubenbild.js';
@@ -21,7 +21,7 @@ import { ladeEinrichtung, platzlage, type Einrichtung, type Platz, type Tuchwahl
 import { ladeTalaufnahme, blaueStunde, daemmere, stubenlicht, talbild } from './stubental.js';
 import { Stubenbau } from './stubenbau.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
-import { angelehnterBesen, bindevorhang, brettertuer, fussmatte, TUER, zinkeimer } from './tuerwand.js';
+import { bindevorhang, fussmatte, TUER, zargeMitBlatt, zinkeimer } from './tuerwand.js';
 import { KAMERA, kameraSchritt, START, TUERSTUECKE } from './saalgang.js';
 import { BALKEN, BANK, BETT, FREI, LATERNE, LATERNEN, REIHEN, SAAL, TISCH } from './saalmass.js';
 // Die Maße stehen in `saalmass.ts`, damit das Gehen (`saalgang.ts`) dieselben liest, ohne three.js mitzuladen.
@@ -159,8 +159,12 @@ function tuerseite(b: Stubenbau, hoch: number) {
   stelle(b, [0, 0, Z], Math.PI, () => {
     putzfeld(b, [-X, TAEFER, X, hoch], [], .2, 9, TON.putzHinten);
     taefer(b, w, -X, -rand, .15); taefer(b, w, rand, X, .15);
-    brettertuer(b, w); bindevorhang(b); fussmatte(b, .36);
-    for (const [name, tu] of [['Besen', () => angelehnterBesen(b, -TUERSTUECKE.besen.x, TUERSTUECKE.besen.weg)], ['Eimer', () => zinkeimer(b, -TUERSTUECKE.eimer.x, TUERSTUECKE.eimer.weg)]] as const) {
+    zargeMitBlatt(b, w); bindevorhang(b); fussmatte(b, .36);
+    // Der Besen ist das Stammstück, auf 85 % (rund 1,7 m) und mit dem Stiel an die Wand gelehnt.
+    for (const [name, tu] of [['Besen', () => lehne(b, -TUERSTUECKE.besen.x, TUERSTUECKE.besen.weg, 1.7, () => {
+      const von = b.gruppe.children.length; reisigbesen(b);
+      for (const o of b.gruppe.children.slice(von)) { o.position.multiplyScalar(.85); o.scale.multiplyScalar(.85); }
+    })], ['Eimer', () => zinkeimer(b, -TUERSTUECKE.eimer.x, TUERSTUECKE.eimer.weg)]] as const) {
       const von = b.gruppe.children.length; tu(); for (const o of b.gruppe.children.slice(von)) o.userData.steht = name;
     }
   });
