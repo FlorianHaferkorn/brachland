@@ -87,8 +87,9 @@ function strahlstoff(spiegel: number, feldgrenzen: readonly [number, number], ti
           // Schleier (Art 0,25) lösen sich breit und dünn vom Holz, haben Löcher und lassen die Stämme durchscheinen.
           float w = vLauf.z, schl = step(.2,vLauf.y), rinn = step(.06,vLauf.y)*(1.-schl), t = vStrahl.y-wehrUhr, riss = wehrN(vec2(vStrahl.x*(1.+7.*vBreit)+vLauf.x*9.,t*2.3))*.6+wehrN(vec2(vStrahl.x*(3.+16.*vBreit)-vLauf.x*5.,t*5.7))*.4, faden = wehrN(vec2(vStrahl.x*(2.+11.*vBreit)+vStrahl.y*.1,t*4.))*.5+wehrN(vec2(vStrahl.x*(5.+30.*vBreit),t*9.))*.5;
           // Strahl (Art 0): oben schmal und klar, ab einem Drittel fasert er auf, unten breit, weiss und halb durchsichtig mit Lücken.
-          float auf = mix(smoothstep(.22,.62,w+.16*(riss-.5)),w,schl);
-          a = smoothstep(mix(.02,.42,auf),mix(.38,.84,auf),faden+.16*(1.-quer))*(1.-smoothstep(.45,1.,quer+.55*(faden-.5)))*smoothstep(0.,mix(.16,.24,schl),w+.18*(faden-.35))*(1.-smoothstep(.80,1.,w+.3*(faden-.5)))*smoothstep(mix(-.3,.34,auf)+.08*schl,mix(.0,.54,auf)+.14*schl,riss)*mix(mix(.58,.95,auf),.66,schl);
+          // D1788: Nur der kräftige Strahl bleibt bis zum Boden dicht; Schleier (schl) und Rinnsal (rinn) behalten die alten Schwellen.
+          float auf = mix(smoothstep(.22,.62,w+.16*(riss-.5)),w,schl), voll = (1.-schl)*(1.-rinn);
+          a = smoothstep(mix(.02,mix(.42,.30,voll),auf),mix(.38,mix(.84,.70,voll),auf),faden+.16*(1.-quer))*(1.-smoothstep(.45,1.,quer+.55*(faden-.5)))*smoothstep(0.,mix(.16,.24,schl),w+.18*(faden-.35))*(1.-smoothstep(mix(.80,.94,voll),mix(1.,1.08,voll),w+.3*(faden-.5)))*smoothstep(mix(-.3,mix(.34,.20,voll),auf)+.08*schl,mix(.0,mix(.54,.42,voll),auf)+.14*schl,riss)*mix(mix(.58,.95,auf),.66,schl);
           // Rinnsal (Art 0,12): dünner Faden, der in Tropfen zerreisst.
           a *= 1.-rinn*(1.-.62*smoothstep(.34,.60,wehrN(vec2(vLauf.x*13.,t*11.))*.6+.4*riss));
           diffuseColor.rgb = mix(vec3(.30,.34,.34), vec3(.94), smoothstep(.36,.72,faden)*mix(mix(.10,1.,auf),.72*w+.12,schl)); }
@@ -100,7 +101,7 @@ function strahlstoff(spiegel: number, feldgrenzen: readonly [number, number], ti
       // Weisses Wasser streut das Licht vielfach und leuchtet deshalb auch auf der abgewandten Seite so hell wie der Himmel darüber.
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n #if NUM_HEMI_LIGHTS > 0\n totalEmissiveRadiance += diffuseColor.rgb*hemisphereLights[0].skyColor*.15;\n #endif');
   };
-  m.customProgramCacheKey = () => 'wehr-strahl-1788'; return { m, uhr };
+  m.customProgramCacheKey = () => 'wehr-strahl-1788-boden'; return { m, uhr };
 }
 function stahlstoff(ziel = false, tuer?: Wehrhuette['tuer']): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: karte('rusty_metal_shutter-Diffuse', true), roughness: .82, metalness: .15, color: '#8b8074' });
