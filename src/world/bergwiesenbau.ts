@@ -1,4 +1,5 @@
 /** Netze der Bergwiese (D1461): Rispengras, umgelegtes Altgras und fünf Wiesenblumen in natürlichem Maß. `quer` trägt Richtung und halbe Breite des Halms, damit er als Band zum Blick steht und fern einen Bildpunkt breit bleibt. */
+import { mitLiegegras } from '../world/grasfluss.js';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { WIND_GLSL, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
@@ -163,6 +164,6 @@ ${narbe ? '  transformed *= 1. - smoothstep(9., 16., distance(fuss.xz, cameraPos
   };
   m.customProgramCacheKey = () => narbe ? 'hofnarbe-1635' : fluss ? 'bergwiese-1536' : 'bergwiese-1461';
   mitKameralaub(m);
-  return mitRegenfilm(m, 'wiese');
+  return mitLiegegras(mitRegenfilm(m, 'wiese'), 'staude', narbe ? .003 : .015);
 }
 

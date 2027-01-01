@@ -4,10 +4,11 @@
  * Gezeichnet wird das Tier mit derselben Puppe und demselben letzten Bild wie im Kampf, damit beim Kampfende nichts springt.
  * Arten ohne Kampfgestalt (Kleintiere) liegen als Weltmodell auf der Seite. Ist alles genommen, bleibt es, bis niemand hinsieht.
  */
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
 import type { HoehenFeld } from '../world/lod.js';
+import { LIEGEGRAS } from '../world/grasfluss.js';
 import type { Liegender } from '../spiel/liegende.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
 import { useSpielbild } from '../scenes/spielbild.js';
@@ -23,6 +24,7 @@ const richtung = new THREE.Vector3(), weg = new THREE.Vector3();
 const mitAlten = (liste: readonly Liegender[], alt: readonly Liegender[]) => [...liste, ...alt.filter(a => !liste.some(l => l.id === a.id))];
 
 export function Liegende({ liste, feld }: { liste: readonly Liegender[]; feld: HoehenFeld }) {
+  useLayoutEffect(() => () => LIEGEGRAS.leere(), []);
   const [da, setDa] = useState(liste);
   useEffect(() => setDa(alt => mitAlten(liste, alt)), [liste]);
   useSpielbild(({ camera }) => {
@@ -54,6 +56,13 @@ function Figur({ tier, feld, rig }: { tier: Liegender; feld: HoehenFeld; rig: { 
   const { scene } = useGLTF(`/creatures/${tier.kreatur}.glb`);
   const { id, kreatur, x, z, blick } = tier;
   const koerper = useMemo(() => baueLiegenden({ id, kreatur, x, z, blick }, scene, rig, feld), [id, kreatur, x, z, blick, scene, rig, feld]);
+  // Auch das geleerte Tier belastet den Boden bis zu seinem letzten Bild.
+  useLayoutEffect(() => {
+    if (!koerper?.mulde) return;
+    const { id, stelle } = koerper.mulde;
+    LIEGEGRAS.belege(id, stelle);
+    return () => LIEGEGRAS.gibFrei(id, stelle);
+  }, [koerper]);
   useEffect(() => () => koerper?.loese(), [koerper]);
   useSpielbild(({ camera }) => koerper?.abstand(camera.position));
   return koerper && (kreatur === 'myzelmolch' ? <Molch tier={koerper.kaempfer} feld={feld} ersatz={koerper.gruppe} />

@@ -43,7 +43,7 @@ import { einfahrtwuchs } from './hofzufahrt.js';
 import wildplan from '../../content/wildwuchs.json';
 import { altgras } from './ortsgehoelz.js';
 import { graslicht } from './wildwuchs.js';
-import { grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
+import { mitLiegegras, grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
 import { ORTSWIESE } from './milbingerlicht.js';
 import { FOERSTERVORLAGE_AN, ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
@@ -916,6 +916,7 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
 
   mitKameralaub(material);
   mitRegenfilm(material, 'gras');
+  mitLiegegras(material, 'teppich', wiesengras ? .014 : 0);
 
   // D272: Halmkarten mit Alpha-Test; mit MSAA (Kontur) weiche Kanten über alphaToCoverage.
   if (foto || wiesengras) { material.alphaTest = HORST_SCHWELLE; material.alphaToCoverage = true; }

@@ -2795,6 +2795,11 @@ export const Kleintiere = z.object({
  * `getoetet` wie getötet. Läuterung und Mönche hängen nicht daran, sie haben eigene Felder.
  */
 export const Erloesen = z.object({
+  liegegras: z.object({
+    auflageM: z.tuple([z.number().positive(), z.number().max(.08)]).refine(([a, b]) => a <= b),
+    randM: z.tuple([z.number().positive(), z.number().positive()]).refine(([a, b]) => a <= b),
+    aufrichtenS: z.number().positive(),
+  }).strict(),
   abBefallstufe: z.number().int().min(2).max(3).describe('Creature-Bible §2: Stufe I bis III; ab hier rettet die Marke ein befallenes Tier nicht mehr'),
   ausgenommen: z.array(Ursprung).describe('Bei Zuchtlinien sind die Stufen Baustände, kein Befall'),
   zaehltAls: z.enum(['eigen', 'gereinigt', 'getoetet']),
