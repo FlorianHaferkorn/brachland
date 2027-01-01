@@ -17,6 +17,7 @@ import type { Gegenstand } from '../data/schema.js';
 import { WEHRZIEL_AN } from '../world/echt.js';
 import { nimmFunde } from './funde.js';
 import { freigaben, LOHN, LOHN_AN } from './regentenlohn.js';
+import { satzfassung } from './saetze.js';
 import type { Spielstand } from './spielstand.js';
 
 const Schritt = z.object({ knopf: z.string().min(1).max(24), zurueck: z.string().min(1).max(24) }).strict();
@@ -24,7 +25,7 @@ export const SCHIEBERHAUS = z.object({
   id: z.string(), region: z.string(), name: z.string().max(40), fund: z.string(), schluessel: z.string(), freigabe: z.enum(['wasser']),
   zu: z.object({ text: z.string().max(240), knopf: z.string().min(1).max(24) }).strict(),
   huette: Schritt, vorraum: Schritt, kammer: Schritt,
-}).strict().parse(ROH);
+}).strict().parse(satzfassung('content/orte/schieberhaus/tuer.json', ROH));
 
 export const schieberhausAn = (lohn: boolean, wehr: boolean): boolean => lohn && wehr;
 export const SCHIEBERHAUS_AN = schieberhausAn(LOHN_AN, WEHRZIEL_AN);
