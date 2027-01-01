@@ -171,7 +171,7 @@ export function treibbahn(weg: NonNullable<Treibstamm['weg']>, dx: number, dz: n
 }
 
 /** D1817: Kein treibender Stamm fährt durch die Weide. Nur der Anfang des Wegs rückt quer, gerade so weit, dass auf dem ganzen Weg 5 cm Luft bleiben;
- * Ziel, Dauer und Versatz bleiben. Gibt es keinen freien Weg, entfällt er: Der Stamm liegt dann angeschwemmt an seiner Ruhelage. `dx`, `dz`: halber Stamm. `frei` prüft den neuen Weg wie beim Erzeugen. */
+ * Ziel, Dauer und Versatz bleiben. Gibt es keinen freien Weg, fällt der Stamm weg (an seiner Ruhelage steckte er in drei anderen). `dx`, `dz`: halber Stamm. `frei` prüft den neuen Weg wie beim Erzeugen. */
 function umDieWeide(weg: NonNullable<Treibstamm['weg']>, dx: number, dz: number, r: number, frei: (vx: number, vz: number) => boolean): Treibstamm['weg'] {
   const W = WEIDENPLATZ!.stamm, [mx, mz] = W.mitte, [nx, nz] = weg.nach;
   const luft = (vx: number, vz: number) => { let kurz = Infinity; for (const [ax, az, bx, bz] of treibbahn({ ...weg, von: [vx, vz] }, dx, dz)) kurz = Math.min(kurz, zurStrecke(mx, mz, ax, az, bx, bz)); return kurz - r - W.r; };
@@ -227,7 +227,7 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
     const wandert = n % 3 === 0, vorn = ax - V.tief - 1, x = wandert ? vorn - 5 * zuf() : ax - (ax - x0) * zuf() ** 2.6 - 2, z = z0 + (z1 - z0) * zuf(), r = .13 + .2 * zuf() ** 1.5, l = 3.4 + 14 * (r - .13) + 2.5 * zuf(), w = wandert ? Math.PI / 2 + (zuf() - .5) * 1.2 : zuf() * 6.28, dx = Math.cos(w) * l / 2, dz = Math.sin(w) * l / 2;
     const tiefgang = r * tiefgangJeRadius, zielTiefe = Math.max(.5, tiefgang), mindesttiefe = Math.max(.45, tiefgang);
     if ([-1, -.5, 0, .5, 1].some(t => !tief(x + dx * t, z + dz * t, zielTiefe, 1.4))) continue;
-    let weg: Treibstamm['weg'];
+    let weg: Treibstamm['weg'], faellt = false;
     /** Auf ganzer Länge Wasser unter dem Stamm, und nicht über das Tier. */
     const fahrbar = (vx: number, vz: number): boolean => {
       let gut = true;
@@ -247,11 +247,14 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
         if (gut && tempo > 0) weg = { von: [vx, vz], nach: [x, z], dauer: f / tempo, versatz: zuf() };
       }
       if (!weg) continue;
-      if (WEIDENPLATZ) weg = umDieWeide(weg, dx, dz, r, fahrbar);
+      if (WEIDENPLATZ) { const um = umDieWeide(weg, dx, dz, r, fahrbar); faellt = !um; weg = um ?? weg; }
     }
     n++;
     // Ohne Physikprobe liegt das Wurzelende tiefer.
+    const vorher = aus.length;
     baum([x - dx, S - r * .34, z - dz], [x + dx, S - r * .16, z + dz], r, zuf() < .42, true, weg);
+    // D1817: Ein Stamm ohne freien Weg wird trotzdem gewürfelt und dann samt Wurzel und Geäst verworfen, damit alles andere gleich bleibt.
+    if (faellt) aus.length = vorher;
   }
   // D1780: Verklausung. In jedem Durchlass klemmen Stämme zwischen den Pfeilern übereinander; sie bleiben auch ohne Wasser stehen.
   const W = becken.plan.wehr, wurf = mulberry(172_602), vorher = aus.length;

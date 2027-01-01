@@ -218,11 +218,16 @@ test('D1817: Der Bruchstamm liegt westlich an der versetzten Weide, kein treiben
       const xs = q.map(e => e[0]), zs = q.map(e => e[1]);
       ring = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2, r: (Math.max(...xs) - Math.min(...xs)) / 2 };
     }
-    const kahl = l => JSON.stringify(l.map(h => [h.art, h.a, h.b, h.r, h.rolle, h.ruht, h.schwimmt]));
+    const kahl = l => l.map(h => JSON.stringify([h.art, h.a, h.b, h.r, h.rolle, h.ruht, h.schwimmt]));
     process.stdout.write('\\n' + JSON.stringify({ stamm: w?.stamm ?? null, ring, holz: [kahl(t.treibholz(feld)), kahl(t.treibholz(feld, WELSFELD)), kahl(holz)], bahnen, fahrten: holz.map(h => (h.weg ? JSON.stringify([h.weg.nach, h.weg.dauer, h.weg.versatz]) : null)), liegend: holz.filter(h => !h.weg && h.schwimmt && (h.art === 'bruch' || h.art === 'moder')).map(h => [h.a, h.b, h.r]), gut: t.weidentreibgut(feld, holz).map(h => [h.a, h.b]), ohne: t.weidentreibgut(feld, []).length }));
   `], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').at(-1)!);
   const neu = stand(''), alt = stand('&weidenplatz=0');
-  deepStrictEqual(neu.holz, alt.holz);
+  // Gewürfelt wird alles wie ohne Weide; es fehlen nur die Teile des einen Stamms.
+  (alt.holz as string[][]).forEach((stuecke, k) => {
+    const weg = stuecke.filter(x => !(neu.holz as string[][])[k]!.includes(x));
+    ok(weg.length <= 3 && (k < 2 || weg.length > 0), `fehlende Teile ${weg.length}`);
+    deepStrictEqual((neu.holz as string[][])[k], stuecke.filter(x => !weg.includes(x)));
+  });
   const { mitte: [mx, mz], r } = neu.stamm;
   ok(Math.abs(neu.ring.x - mx) < .04 && Math.abs(neu.ring.z - mz) < .04 && Math.abs(neu.ring.r - r) < .04, 'Stamm am Wasser: ' + JSON.stringify(neu.ring));
   const strecke = (x: number, z: number, ax: number, az: number, bx: number, bz: number) => { const lx = bx - ax, lz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * lx + (z - az) * lz) / (lx * lx + lz * lz || 1))); return Math.hypot(ax + lx * t - x, az + lz * t - z); };
@@ -230,15 +235,10 @@ test('D1817: Der Bruchstamm liegt westlich an der versetzten Weide, kein treiben
   ok(am.luft >= 0 && am.luft <= .08, 'Luft am Bruchstamm ' + am.luft.toFixed(3));
   const achse = (z: number) => am.a[0]! + (am.b[0]! - am.a[0]!) * (z - am.a[2]!) / (am.b[2]! - am.a[2]!);
   ok(achse(mz) < mx - r, 'Der Stamm liegt westlich, wo die Strömung ihn hält');
-  // Ein Stamm aus Westen findet keinen freien Weg und liegt angeschwemmt; alle anderen Fahrten behalten Ziel, Dauer und Versatz.
-  const liegt = (alt.fahrten as (string | null)[]).flatMap((f, i) => (f && !neu.fahrten[i] ? [i] : []));
-  // Stamm, Wurzelteller und Aeste teilen sich einen Weg.
-  equal(new Set(liegt.map(i => alt.fahrten[i])).size, 1);
-  deepStrictEqual(neu.fahrten.map((f: string | null, i: number) => (liegt.includes(i) ? alt.fahrten[i] : f)), alt.fahrten);
-  const [ruhe] = (alt.bahnen as { nach: number[] }[]).filter(h => !(neu.bahnen as { nach: number[] }[]).some(n => n.nach[0] === h.nach[0] && n.nach[1] === h.nach[1]));
-  ok(Math.hypot(ruhe!.nach[0]! - 1080.4, ruhe!.nach[1]! - 851.4) < .1);
-  const stamm = (neu.liegend as [number[], number[], number][]).find(([a, b]) => Math.hypot((a[0]! + b[0]!) / 2 - ruhe!.nach[0]!, (a[2]! + b[2]!) / 2 - ruhe!.nach[1]!) < .01)!;
-  ok(stamm, 'liegt an der Ruhelage');
+  // Ein Stamm aus Westen findet keinen freien Weg und fällt samt Wurzel und Geäst weg; alle anderen Fahrten behalten Ziel, Dauer und Versatz.
+  const fehlt = new Set((alt.fahrten as (string | null)[]).filter(f => f && !(neu.fahrten as (string | null)[]).includes(f)));
+  equal(fehlt.size, 1);
+  deepStrictEqual(neu.fahrten, (alt.fahrten as (string | null)[]).filter(f => !fehlt.has(f)));
   let geaendert = 0;
   for (const h of neu.bahnen as { r: number; von: number[]; nach: number[]; bahn: number[][] }[]) {
     const luft = Math.min(...h.bahn.map(([a, b, c, d]) => strecke(mx, mz, a!, b!, c!, d!))) - h.r - r;
