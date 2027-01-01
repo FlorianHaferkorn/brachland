@@ -684,6 +684,18 @@ export const Dorfheute = z.object({
     blockSiebziger: anteilDorf, steilAbGrad: massDorf.max(90), steilUnterM2: massDorf, steilNachkrieg: anteilDorf,
     nachkriegBis: anteilDorf, siebzigerBis: anteilDorf,
   }).strict().refine(w => w.nachkriegBis < w.siebzigerBis && w.hofNeigungGrad < w.steilAbGrad),
+  dachfein: z.object({
+    quelle: z.string().min(1), haeuser: z.array(z.number().int().nonnegative()).nonempty(),
+    spalten: z.number().int().positive(), reihen: z.number().int().positive(),
+    profilM: z.array(z.tuple([anteilDorf,massDorf])).length(5),
+    naseM: massDorf, versatzM: massDorf, ton: z.array(Hex).length(5), moos: Hex,
+    streulicht: z.tuple([massDorf,massDorf,massDorf]),
+    streuung: anteilDorf, auslaufM: spanneDorf.refine(([nah,fern])=>nah<fern),
+    altton: Hex, bewuchs: z.array(z.string().regex(/^[.+#]{32}$/)).length(10),
+    wirtskamin: z.tuple([z.number(),z.number(),massDorf,massDorf]),
+    moosrand: Hex, mooslicht: z.tuple([massDorf,massDorf,massDorf]),
+    randlicht: z.tuple([massDorf,massDorf,massDorf]),
+  }).strict(),
   pfanne: z.object({ breiteM: massDorf.min(.2), schrittM: massDorf.min(.25), uebergriffM: massDorf.max(.10) }).strict(),
   materiallager: z.object({ zugangAbM: massDorf, einzugM: massDorf, abstandM: massDorf }).strict(),
   wohnblock: z.object({ flaecheAbM2: massDorf, abstandAbM: massDorf, wandAbM: massDorf }).strict(),
@@ -2312,15 +2324,26 @@ export type Figurgegner = z.infer<typeof Figurgegner>;
 export const KAMPFTON_BAENDER = ['schwung-leicht', 'schwung-schwer', 'treffer-fell', 'treffer-rinde', 'treffer-stoff',
   'treffer-metall', 'block', 'parade', 'rolle', 'schritt', 'griff'] as const;
 export const KAMPFTON_OBERFLAECHEN = ['fell', 'rinde', 'stoff', 'metall'] as const;
+const Klangband = z.object({
+  dateien: z.array(z.string().regex(/^[a-z0-9-]+\.ogg$/)).min(1),
+  pegel: z.number().min(0).max(1).describe('Grundpegel des Bands, 0…1 vor Masse und Bus'),
+  streuPegel: z.number().min(0).max(0.5).describe('± Anteil zufällig je Anschlag'),
+  streuHalbton: z.number().min(0).max(4).describe('± Halbtöne zufällig je Anschlag'),
+}).strict();
+export const TRITTARTEN = ['wiese', 'wald', 'kies', 'stein', 'holz', 'schlamm', 'wasser'] as const;
+export type Trittart = typeof TRITTARTEN[number];
+const Trittband = Klangband.extend({
+  dateien: Klangband.shape.dateien.min(2).refine(a => new Set(a).size === a.length),
+  leise: z.number().positive().max(1),
+  laut: z.number().min(1),
+});
 export const Kampfton = z.object({
   stand: z.string(),
   ordner: z.string().regex(/^[a-z0-9/-]+$/).describe('unter public/, ohne Schrägstrich vorn und hinten'),
-  baender: z.record(z.enum(KAMPFTON_BAENDER), z.object({
-    dateien: z.array(z.string().regex(/^[a-z0-9-]+\.ogg$/)).min(1),
-    pegel: z.number().min(0).max(1).describe('Grundpegel des Bands, 0…1 vor Masse und Bus'),
-    streuPegel: z.number().min(0).max(0.5).describe('± Anteil zufällig je Anschlag'),
-    streuHalbton: z.number().min(0).max(4).describe('± Halbtöne zufällig je Anschlag'),
-  }).strict()),
+  baender: z.object(Object.fromEntries(KAMPFTON_BAENDER.map(k => [k, Klangband])) as
+    Record<typeof KAMPFTON_BAENDER[number], typeof Klangband>).strict(),
+  trittquelle: z.string().min(1),
+  untergrund: z.object(Object.fromEntries(TRITTARTEN.map(k => [k, Trittband])) as Record<Trittart, typeof Trittband>).strict(),
   /** Was ein Treffer der Spielerin am Getroffenen trifft — Bauplan des Gegners (`content/gegner/<id>.json`). */
   oberflaechen: z.object({
     standard: z.enum(KAMPFTON_OBERFLAECHEN),

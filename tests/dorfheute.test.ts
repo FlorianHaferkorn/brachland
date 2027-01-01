@@ -167,9 +167,239 @@ async function bestand(an: boolean) {
   return { anzahl,tueren,putzhaeuser,gesperrt,fenster,haustueren,niedrig };
 }
 
-if (process.argv.includes('--vorher')) {
+// Isoperimetrischer Quotient der zusammenhängenden Felder. Ein Kreis
+// hat 1, sein Treppenrand im Pfannenraster näherungsweise 16/π².
+// Auch bei geschlossenen Ellipsen mit Achsen 2:1 bleibt er unter 2.
+function moosumrisse(maske:boolean[],m:number) {
+  const offen=new Set(maske.flatMap((belegt,i)=>belegt?[i]:[]));
+  const felder:{flaeche:number; umfang:number}[]=[];
+  while(offen.size) {
+    const start=offen.values().next().value!;
+    const stapel=[start];
+    offen.delete(start);
+    let flaeche=0,umfang=0;
+    while(stapel.length) {
+      const i=stapel.pop()!;
+      flaeche++;
+      for(const j of [i-1,i+1,i-m,i+m]) {
+        if(!maske[j] || Math.abs(j-i)===1 && Math.floor(i/m)!==Math.floor(j/m)) umfang++;
+        else if(offen.delete(j)) stapel.push(j);
+      }
+    }
+    felder.push({flaeche,umfang});
+  }
+  return felder.sort((a,b)=>b.flaeche-a.flaeche);
+}
+
+/** D1828: dieselben Kacheln mit der Vorgabe, explizit aus und mit dem Versuch. */
+async function dachprobe(schalter:string) {
+  const spiel = await ladeSpielwelt('oental',schalter);
+  const {DACHFEIN_AN}=await import('../src/world/dorfheute.js');
+  const {Color,Vector3}=await import('three');
+  const {pfannenraster,deckeFeld,zeichneDeckung,dachaufbau,dachkarte}=await import('../src/world/dorfdeckung.js');
+  const {pfannensatz}=await import('../src/scenes/Dorfpfannen.js');
+  const an=schalter==='dachfein=1';
+  assert.equal(DACHFEIN_AN,an);
+  const auswahl=[358,1679,1697,1716,1719,1724,1725];
+  assert.deepEqual(dorf.dachfein.haeuser,auswahl);
+  let felder=0,dreiecke=0,zusatzBeiSchatten=0;
+  const patina=new Map<number,number>();
+  const haeuser:string[]=[], frei:string[]=[];
+  for(const i of [...auswahl,1018,1683,1709,1684]) {
+    const gruppen:Dorfgruppe[]=[];
+    const geo=spiel.baueHauskachel([i],undefined,{gruppen});
+    assert.ok(geo);
+    (auswahl.includes(i) ? haeuser : frei).push(hausSumme(geo,gruppen));
+    const {raumUv,position,rolle}=geo.attributes;
+    dreiecke+=position.count/3;
+    const markiert=an && auswahl.includes(i);
+    assert.equal(raumUv.array.some((wert,j)=>j%3===2 && wert<-.5 && rolle.getX((j-2)/3)===2),markiert);
+    for(const f of gruppen.flatMap(g=>g.deckung??[])) {
+      assert.equal(!!f.fein,markiert);
+      if(!f.fein) continue;
+      felder++;
+      const {b,t,m,n,c}=pfannenraster(f);
+      assert.ok(Math.abs(b-3/16)<=b/(2*n-1) && Math.abs(t-3/10)<=t/(2*m-1),'Ganze Reihen im Scanmaß');
+      const teile=deckeFeld(f);
+      const wetter=f.fein.wetter;
+      assert.ok(wetter);
+      const ton=teile[0].alter!;
+      assert.ok(ton>=.5 && ton<=1);
+      assert.equal(patina.get(i)??ton,ton,'Alle Flügel altern im Hausfarbton');
+      patina.set(i,ton);
+      const {data,width}=dachkarte().image;
+      assert.ok(data);
+      // Spalte und Reihe aus dem Ort zurückrechnen. Im Bruch fehlen
+      // Instanzen, der Index im Puffer zählt dort die Lücke nicht mit.
+      teile.forEach(p=>{
+        const [px,py,pz]=p.ort;
+        const x=Math.floor(((px-f.first[0])*f.ux+(pz-f.first[2])*f.uz)/b);
+        const y=m-1-Math.floor((f.first[1]-py)*m/f.fall);
+        const k:number=4*((wetter.zeile+y)*width+(f.seite>0 ? x : n-1-x));
+        assert.equal(p.moos,data[k]/255,'Dasselbe Moosfeld auf Nahpfanne und Fernhaut');
+        assert.equal(p.ablauf,data[k+1]/255);
+        assert.equal(p.brand===4,data[k+2]===255);
+        assert.equal(p.alter,data[k+3]/255);
+      });
+      if(i===1724) {
+        assert.ok(teile.some(p=>p.moos!>0) && teile.some(p=>p.ablauf!>0),'Auch am Bruch altern alle acht Felder');
+        assert.ok(teile.every(p=>p.brand!==4),'Keine neue Reparatur am verlassenen Haus');
+      }
+      if(i===1716 && f.ux*f.seite>0) {
+        const belegt=teile.filter(p=>(p.moos??0)>0);
+        const unterBaum=deckeFeld({...f,fein:{...f.fein,licht:()=>0}});
+        assert.ok(unterBaum.filter(p=>(p.moos??0)>=.35).length>teile.filter(p=>(p.moos??0)>=.35).length,
+          'Mehr dichte Polster im Kronenschatten');
+        assert.ok(unterBaum.some(p=>p.moos===0),'Keine flächige Begrünung');
+        if(n===240) {
+          assert.ok(belegt.length>teile.length*.2 && belegt.length<teile.length*.32,'Etwa ein Viertel wie in der Fernvorlage');
+          assert.ok(teile.some((p,j)=>p.brand===4 && teile[j+m]?.brand===4),'Geflickte Nachbarpfannen');
+          assert.ok(teile.some((p,j)=>(p.ablauf??0)>.5 && (teile[j+1]?.ablauf??0)>.4),'Ablauf in der Falllinie');
+          const gezackt=({umfang,flaeche}:{umfang:number;flaeche:number})=>umfang**2/(4*Math.PI*flaeche)>2.25;
+          const kreis=Array.from({length:32*32},(_,j)=>Math.hypot(j%32-16,Math.floor(j/32)-16)<=10);
+          assert.ok(!gezackt(moosumrisse(kreis,32)[0]),'Kontrollkreis wird erkannt');
+          for(const schwelle of [.1,.35,.5]) {
+            const gross=moosumrisse(teile.map(p=>(p.moos??0)>=schwelle),m).slice(0,3);
+            assert.ok(gross.length===3 && gross.every(gezackt),'Keine drei glatten Inseln, auch im dichten Kern');
+          }
+        }
+      }
+      assert.ok(teile.length*16<=deckeFeld({...f,fein:undefined}).length*32,'Dreiecke je gesamter Dachfläche');
+      // Auch bei geschlossenem Kronendach bleibt die Zahl der Polster begrenzt.
+      const polster=(d:typeof f)=>{
+        let zahl=0;
+        dachaufbau(d,(_a,_b,_c,_d,farbe)=>{
+          if('#'+farbe.getHexString()===dorf.dachfein.moos) zahl+=_d===_a || _d===_c ? 1 : 2;
+        },new Color(),()=>{});
+        return zahl;
+      };
+      const frei=polster(f);
+      if(frei) {
+        for(const z of [-1,-2]) assert.ok(raumUv.array.some((wert,j)=>j%3===2 && wert===z &&
+          rolle.getX((j-2)/3)===4),'Saum und Schulter im Hausnetz');
+      }
+      zusatzBeiSchatten+=polster({...f,fein:{...f.fein,licht:()=>0}})-frei;
+      if(i===1716 && f.ux*f.seite<0) assert.ok(frei>0,'Echte Moospolster im Norden');
+      if(i===1716 && f.ux*f.seite>0 && n===240) assert.ok(frei>0,'Echte Moospolster in den Südmulden');
+      if(f.luecke) {
+        assert.equal(i,1724);
+        const loch=f.luecke;
+        const spalte=Math.floor(loch.von/b);
+        const latten=new Set<number>(), kanten=new Set<number>();
+        const quer=(p:number[])=>(p[0]-f.first[0])*f.ux+(p[2]-f.first[2])*f.uz;
+        const lauf=(p:number[])=>f.seite*((p[2]-f.first[2])*f.ux-(p[0]-f.first[0])*f.uz);
+        const imSchnitt=(u:number,v:number)=>u>loch.von && u<loch.bis && v>loch.nah && v<loch.fern;
+        // Ganze Pfannen im alten Rechteck müssen im selben Puffer liegen wie die Nachbarn.
+        const nah=pfannensatz(m=>m,true), farbprobe=new Color();
+        nah.setze([{x:0,z:0,teile:[],deckung:[f]}],new Vector3(...f.first).addScaledVector(
+          new Vector3(f.ux,0,f.uz),f.laenge/2));
+        assert.equal(nah.netz.count,teile.length);
+        let innen=0;
+        teile.forEach(({ort,brand,alter,ablauf,moos},j)=>{
+          if(!imSchnitt(quer(ort),lauf(ort))) return;
+          innen++;
+          nah.netz.getColorAt(j,farbprobe);
+          const toene=dorf.dachfein.ton;
+          const soll=new Color(toene[0]).lerp(new Color(dorf.dachfein.altton),alter!);
+          const abweichung=new Color(toene[brand!]), grund=new Color(toene[0]);
+          soll.r+=(abweichung.r-grund.r)*.5;
+          soll.g+=(abweichung.g-grund.g)*.5;
+          soll.b+=(abweichung.b-grund.b)*.5;
+          soll.multiplyScalar(1-.17*ablauf!);
+          assert.equal(nah.netz.geometry.getAttribute('aDachmoos').getX(j),moos);
+          assert.ok(soll.toArray().every((w,k)=>Math.abs(w-farbprobe.toArray()[k])<1e-6));
+        });
+        assert.equal(innen,204,'Ganze Pfannen bis zur gestaffelten Bruchkante');
+        nah.netz.geometry.dispose();nah.netz.material.dispose();nah.netz.dispose();
+        let haut=0;
+        const start=Math.abs(f.saat)%Math.max(1,n-dorf.dachfein.spalten);
+        for(let j=0;j<position.count;j+=3) {
+          if(rolle.getX(j)!==2 || raumUv.getZ(j)>=-.5) continue;
+          const p=new Vector3();
+          for(let k=j;k<j+3;k++) p.add(new Vector3().fromBufferAttribute(position,k));
+          const mitte=p.divideScalar(3).toArray();
+          if(!imSchnitt(quer(mitte),lauf(mitte))) continue;
+          haut++;
+          for(let k=j;k<j+3;k++) {
+            const ort=new Vector3().fromBufferAttribute(position,k).toArray();
+            assert.ok(Math.abs(raumUv.getX(k)-(quer(ort)/b-start))<.002,'Durchgehende Spalten');
+            assert.ok(Math.abs(raumUv.getY(k)-(m-lauf(ort)/(c*t)))<.002,'Durchgehende Reihen');
+          }
+        }
+        assert.equal(haut,72,'Derselbe Dachstoff auf beiden Seiten der 18 angeschnittenen Reihen');
+        dachaufbau(f,(a,b,c,d,farbe)=>{
+          const normal=new Vector3(...b).sub(new Vector3(...a)).cross(new Vector3(...c).sub(new Vector3(...a)));
+          assert.ok(normal.lengthSq()>1e-14);
+          if(farbe.getHexString()==='6d5b49' && Math.abs(quer(a)-quer(c))<.001)
+            kanten.add(Math.round(100*quer(a)));
+        },new Color(),(a,b)=>latten.add(Math.round(100*Math.abs(quer(b)-quer(a)))));
+        assert.ok(kanten.size>5 && latten.size>5,'Gestaffelte Schalung und freie Lattenenden');
+        let anzahl=0;
+        zeichneDeckung([f],0,[],[],[],(a,b,c,d)=>{
+          const dreieck=(p:number[],q:number[])=>{
+            const x=new Vector3(...a);
+            const kreuz=new Vector3(...p).sub(x).cross(new Vector3(...q).sub(x));
+            assert.ok(kreuz.lengthSq()>1e-14,'Keine entartete Bruchkante oder Firstkappe');
+            anzahl++;
+          };
+          dreieck(b,c);
+          if(d!==a && d!==c) dreieck(c,d); // quadNach, terrain.ts
+          for(const [x,,z] of [a,b,c,d]) {
+            const v=Math.abs((z-f.first[2])*f.ux-(x-f.first[0])*f.uz);
+            assert.ok(v<loch.nah || v>loch.fern,'First- und Traufbruch lassen das Dachloch offen');
+          }
+        },new Color());
+        assert.equal(anzahl,42+16*Math.round(f.laenge/.37));
+        const satz=pfannensatz(m=>m);
+        const bestand={...f,fein:undefined};
+        const alt=deckeFeld(bestand);
+        const reserviert=satz.setze([{x:0,z:0,teile:[],deckung:[f,bestand]}],
+          new Vector3(...f.first).addScaledVector(new Vector3(f.ux,0,f.uz),f.laenge/2),false,false,alt.length+1);
+        assert.equal(reserviert,alt.length);
+        assert.equal(satz.netz.count,1,'Letzter Platz des Folgedachs bleibt erhalten');
+        satz.netz.geometry.dispose();satz.netz.material.dispose();satz.netz.dispose();
+        const u=(p:typeof teile[number])=>(p.ort[0]-f.first[0])*f.ux+(p.ort[2]-f.first[2])*f.uz;
+        const reihe=teile.filter(p=>Math.floor(u(p)/b)===spalte);
+        assert.ok(reihe.every(p=>p.ort[1]<f.first[1]-f.fall/m && p.ort[1]>f.first[1]-f.fall+f.fall/m),
+          'Die beiden Bruchstücke bleiben frei von ganzen Pfannen');
+      }
+    }
+    geo.dispose();
+  }
+  assert.equal(felder,an ? 36 : 0);
+  if(an) assert.equal(new Set(patina.values()).size,7);
+  const {netz}=pfannensatz(m=>m,an);
+  assert.equal(netz.geometry.index!.count/3,an ? 16 : 32);
+  if(an) {
+    const p=netz.geometry.attributes.position;
+    assert.ok(Math.abs(p.getY(5)-p.getY(13)-.054)<1e-6,'WELLE, Mulde 54 mm unter dem Wulst');
+    for(let i=0;i<5;i++) assert.ok(Math.abs(p.getY(4*i+1)-p.getY(4*i)-.026)<1e-6,'Nase über der unteren Reihe');
+    assert.ok(dorf.dachfein.versatzM*2<dorf.pfanne.uebergriffM,'Überdeckung auch bei Durchhang und losem Ziegel');
+    const normals=netz.geometry.attributes.normal;
+    assert.ok(normals.getY(1)>.75 && Math.abs(normals.getY(2))<.001,'Getrennte Rücken- und Tropfnasennormalen');
+  }
+  netz.geometry.dispose(); netz.material.dispose(); netz.dispose();
+  return {haeuser,frei,dreiecke,zusatzBeiSchatten};
+}
+
+if (process.argv.includes('--dachprobe')) {
+  console.log(JSON.stringify(await dachprobe(process.argv.at(-1)!)));
+} else if (process.argv.includes('--vorher')) {
   console.log(JSON.stringify(await festGerechnet(() => bestand(false))));
 } else {
+  const dach=(wert:string):Awaited<ReturnType<typeof dachprobe>>=>JSON.parse(execFileSync(process.execPath,
+    ['--import','tsx',fileURLToPath(import.meta.url),'--dachprobe',wert],{ encoding:'utf8' }).trim().split('\n').at(-1)!);
+  const vorgabe=dach(''), fein=dach('dachfein=1');
+  assert.deepEqual(vorgabe,dach('dachfein=0'));
+  assert.deepEqual(vorgabe.frei,fein.frei,'Freigegebene Häuser, Halle und Block bleiben gleich');
+  assert.ok(fein.haeuser.every((summe,i)=>summe!==vorgabe.haeuser[i]));
+  assert.ok(fein.dreiecke>vorgabe.dreiecke && fein.dreiecke-vorgabe.dreiecke<60000);
+  assert.ok(fein.dreiecke-vorgabe.dreiecke+fein.zusatzBeiSchatten<60000);
+  // 86 084 Dreiecke im identischen Kachelsatz der dritten Tafel ohne Kronen.
+  assert.ok(fein.dreiecke+fein.zusatzBeiSchatten<=86084+20000);
+  // 98 852 Dreiecke im Kachelsatz der vierten Runde ohne Kronen.
+  assert.ok(fein.dreiecke+fein.zusatzBeiSchatten<=98852+6000);
+  console.log('Dachfelder 36, zusätzliche Dreiecke im Hausnetz',fein.dreiecke-vorgabe.dreiecke);
   const vorher: Awaited<ReturnType<typeof bestand>> = JSON.parse(execFileSync(process.execPath,
     ['--import','tsx',fileURLToPath(import.meta.url),'--vorher'],{ encoding:'utf8' }).trim().split('\n').at(-1)!);
   const nachher = await festGerechnet(() => bestand(true));

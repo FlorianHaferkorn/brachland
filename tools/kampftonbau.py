@@ -4,10 +4,10 @@ assets/HERKUNFT.md, Abschnitt „Kampfton (D427)“) → public/ton/kampf/*.ogg.
 Je Datei: Stille vorn weg (5 ms Vorlauf), Ende nach der Hüllkurve (2 % der Spitze + 30 ms, höchstens
 `laengste`), 25 ms Abblende, 2 ms Einblende, Spitze auf −1 dBFS, mono 48 kHz, Opus 48 kbit/s in Ogg.
 
-Aufruf: python3 -I tools/kampftonbau.py <roh-ordner> public/ton/kampf
+Aufruf: python3 -I tools/kampftonbau.py <roh-ordner> public/ton/kampf [nur Ziele mit diesem Anfang]
 <roh-ordner> enthält die entpackten Pakete (Namen wie unten, `x_<Paket>/…`): swoshes.7z, qubodupImpact.7z,
 qubodupPunch.7z, „melee sounds.zip“, sfx_breaking_and_falling.zip, impact_-_starninjas.zip,
-sword_clash_-_starninjas_0.zip, RPGsounds_Kenney.zip — alle von opengameart.org/sites/default/files/.
+sword_clash_-_starninjas_0.zip, RPGsounds_Kenney.zip, [kdd]DifferentSteps_0.zip, Fantozzi-footsteps.7z — alle von opengameart.org/sites/default/files/.
 Braucht ffmpeg (libopus) und numpy."""
 import os, subprocess, sys
 import numpy as np
@@ -47,6 +47,27 @@ AUSWAHL = [
     ('schritt-3', 'x_RPGsounds_Kenney/OGG/footstep06.ogg', 0.3),
     ('griff-1', 'x_RPGsounds_Kenney/OGG/cloth4.ogg', 0.4),
     ('griff-2', 'x_RPGsounds_Kenney/OGG/handleSmallLeather.ogg', 0.4),
+    # D1831: Schritte nach Untergrund. Viertes und fünftes Feld: Ausschnitt in s, wo eine Datei zwei Schritte enthält.
+    ('schritt-wiese-1', 'x_Fantozzi/flac/Fantozzi-SandL1.flac', 0.45),
+    ('schritt-wiese-2', 'x_Fantozzi/flac/Fantozzi-SandR1.flac', 0.45),
+    ('schritt-wiese-3', 'x_Fantozzi/flac/Fantozzi-SandL2.flac', 0.45),
+    ('schritt-wiese-4', 'x_Fantozzi/flac/Fantozzi-SandR2.flac', 0.45),
+    ('schritt-wiese-5', 'x_Fantozzi/flac/Fantozzi-SandL3.flac', 0.45),
+    ('schritt-wiese-6', 'x_Fantozzi/flac/Fantozzi-SandR3.flac', 0.45),
+    ('schritt-stein-1', 'x_Fantozzi/flac/Fantozzi-StoneL1.flac', 0.4),
+    ('schritt-stein-2', 'x_Fantozzi/flac/Fantozzi-StoneR1.flac', 0.4),
+    ('schritt-stein-3', 'x_Fantozzi/flac/Fantozzi-StoneL2.flac', 0.4),
+    ('schritt-stein-4', 'x_Fantozzi/flac/Fantozzi-StoneR2.flac', 0.4),
+    ('schritt-stein-5', 'x_Fantozzi/flac/Fantozzi-StoneL3.flac', 0.4),
+    ('schritt-stein-6', 'x_Fantozzi/flac/Fantozzi-StoneR3.flac', 0.4),
+    ('schritt-holz-1', 'x_DifferentSteps/wood01.ogg', 0.32),
+    ('schritt-holz-2', 'x_DifferentSteps/wood02.ogg', 0.32),
+    ('schritt-holz-3', 'x_DifferentSteps/wood03.ogg', 0.32),
+    ('schritt-laub-1', 'x_DifferentSteps/leaves01.ogg', 0.45),
+    ('schritt-laub-2', 'x_DifferentSteps/leaves02.ogg', 0.45),
+    ('schritt-kies-1', 'x_DifferentSteps/gravel.ogg', 0.35, 0, .355),
+    ('schritt-kies-2', 'x_DifferentSteps/gravel.ogg', 0.35, .355, .70),
+    ('schritt-schlamm-1', 'x_DifferentSteps/mud02.ogg', 0.3),
 ]
 
 def lade(p):
@@ -56,8 +77,11 @@ def lade(p):
 
 os.makedirs(ZIEL, exist_ok=True)
 bericht = []
-for ziel, quelle, laengste in AUSWAHL:
+NUR = sys.argv[3] if len(sys.argv) > 3 else ''
+for ziel, quelle, laengste, *schnitt in AUSWAHL:
+    if not ziel.startswith(NUR): continue
     x = lade(os.path.join(ROH, quelle))
+    if schnitt: x = x[int(schnitt[0] * SR):int(schnitt[1] * SR)]
     a = np.abs(x); w = int(SR * 0.01)
     env = np.convolve(a, np.ones(w) / w, 'same')
     on = max(0, int(np.argmax(env > env.max() * 0.05)) - int(SR * 0.005))

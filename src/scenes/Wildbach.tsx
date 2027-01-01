@@ -1,4 +1,5 @@
 /** D1636. Die Wasserfläche selbst bleibt im gemeinsamen Kachelband und Wasserlot. */
+import { UNTERGRUND_AN } from '../spiel/fussspuren.js';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
@@ -261,7 +262,11 @@ function Ufer({ feld, bach }: { feld: HoehenFeld; bach: Lauf }) {
         o.scale.set(radius, v.length(), radius);
         o.quaternion.setFromUnitVectors(auf, v.normalize()); o.updateMatrix();
         holz.setMatrixAt(i, o.matrix);
-        if (tragend) tritt.push(trittnetz(form, o.matrix));
+        if (tragend) {
+          const boden = trittnetz(form, o.matrix);
+          if (UNTERGRUND_AN) boden.userData.holz = true;
+          tritt.push(boden);
+        }
       });
       holz.castShadow = holz.receiveShadow = true;
       gruppe.add(holz); instanzen.push(holz);
@@ -277,7 +282,8 @@ function Ufer({ feld, bach }: { feld: HoehenFeld; bach: Lauf }) {
       }
     };
   }, [feld, bach, quellen]);
-  useLayoutEffect(() => trittflaeche(feld).anmelden(bau.tritt, true), [feld, bau]);
+  useLayoutEffect(() => trittflaeche(feld).anmelden(bau.tritt, true,
+    UNTERGRUND_AN ? g => g.userData.holz ? 'holz' : 'stein' : undefined), [feld, bau]);
   useEffect(() => () => bau.entsorge(), [bau]);
   useSpielbild((_, dt) => { bau.zeit.value += dt; });
   return <><primitive object={bau.gruppe} /><Suspense fallback={null}><Bewuchs lagen={bau.lagen} zeit={bau.zeit} feld={feld} /></Suspense></>;

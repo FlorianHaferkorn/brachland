@@ -42,6 +42,7 @@ import {
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, schlingeAnlegen, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
 } from './echtzeit.js';
 import { kameraErlitten, reaktion, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
+import { spielerschritte } from '../ton/umwelt.js';
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
 import { neuerStueckKampf, taktStueckKlang } from '../ton/stueckton.js';
 import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './markengriff.js';
@@ -1581,7 +1582,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
     if (s.phase === 'rolle' && tz.phase !== 'rolle') {
       spieleKampfton({ art: 'rolle' });
-      spieleKampfton({ art: 'schritt' }, s.werte.rolle.dauer * KAMPFTON.schrittNachRolle);
+      if (!spielerschritte.mitSohle()) spieleKampfton({ art: 'schritt' }, s.werte.rolle.dauer * KAMPFTON.schrittNachRolle);
     }
     tz.phase = s.phase;
     // D957: Ausholen und Schwung bewaffneter Gegner sind zu hören; der Wolf hat seine eigene Stimme.

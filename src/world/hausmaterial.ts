@@ -16,7 +16,9 @@
 import * as THREE from 'three';
 import { ABFLUSS_KORN, ABFLUSS_WAND, ABFLUSS_WAND_VERTEX } from './hausabfluss.js';
 import { kalkvorrat, KALK_PARS, KALK_FARBE, KALK_VERTEX } from '../scenes/Dorfputz.js';
-import { DORFHEUTE_AN, DORF_TIEFE, DORFPUTZ_AN, dorfmessAus } from './dorfheute.js';
+import { DACHFLECHTEN, dachmoosGlsl, dachkarte, pfannensteigung } from './dorfdeckung.js';
+import dorfwerte from '../../content/dorfheute.json';
+import { DACHFEIN_AN, DORFHEUTE_AN, DORF_TIEFE, DORFPUTZ_AN, dorfmessAus } from './dorfheute.js';
 import { WILDWUCHS_AN } from './wildwuchs.js';
 import { AUSBAU_FARBE, AUSBAU_RAUSCHEN } from './hausausbau.js';
 import { HAUSAUSBAU_AN, BAUWELT_AN, WELTVERFALL_AN, WELTLOOK_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
@@ -249,6 +251,68 @@ const DACH_DECKUNG = /* glsl */ `
       .074 - .77*stirn);
   }
 `;
+
+// D1828: Der Pfannensatz läuft zum gleichen Raster ab der Traufe aus.
+// Nur die im Generator markierten Deckfelder benutzen die lokalen Koordinaten.
+// Der Scan enthält die Fugen bereits. Kein zweiter Halbversatz darüber.
+function dachdeckung(fein:boolean) {
+  if(!fein) return DACH_DECKUNG;
+  const {spalten,reihen,profilM,naseM,versatzM}=dorfwerte.dachfein;
+  const flanken=profilM.slice(1).map(([x],j)=>
+    `steigung += ${(pfannensteigung(j+1)-pfannensteigung(j)).toFixed(6)} * clamp((falz-${profilM[j][0].toFixed(3)})/${(x-profilM[j][0]).toFixed(3)},0.,1.);`).join('\n    ');
+  return /* glsl */ `
+  if (scanR==2. && floor(vRaumUv.z + .5)<0.) {
+    vec2 pfanne = vRaumUv.xy;
+    float senke=sin(3.141593*(floor(pfanne.x)+.5)/32.);
+    pfanne.y += (.047+${versatzM}*senke*senke)/.30;
+    // Erste Fuge des Scans etwa 8 px von links und 24 px von unten.
+    scanP = pfanne/vec2(${spalten}.,${reihen}.)+vec2(8.,24.)/512.;
+    scanT = normalize(cross(vec3(0.,1.,0.),scanN));
+    scanB = cross(scanN,scanT);
+    float sicht = 1.-smoothstep(.048,.139,verfallPixel);
+    float falz = fract(pfanne.x);
+    float kante = abs(fract(pfanne.y+.5)-.5);
+    float schatten = 1.-smoothstep(.0,.10+verfallPixel,kante);
+    // Dieselben Tangenten wie am Netz. scanB weist bergauf.
+    float steigung = ${pfannensteigung(0).toFixed(6)};
+    ${flanken}
+    ziegelScan = 1.;
+    ziegelFlanke = sicht*vec2(-steigung/.1875,${naseM}/.362);
+    ziegelTasche = sicht*schatten;
+    ziegelLicht = 1.-.49*ziegelTasche;
+  } else `+DACH_DECKUNG;
+}
+
+function dachmoos() {
+  const farbe=(hex:string)=>'vec3('+new THREE.Color(hex).toArray().map(w=>w.toFixed(6)).join(',')+')';
+  const [ton,rot,alt,dunkel,neu]=dorfwerte.dachfein.ton.map(farbe);
+  const {auslaufM,streuung,altton}=dorfwerte.dachfein;
+  return /* glsl */ `
+      if (floor(vRaumUv.z + .5)<0.) {
+        vec2 lage=vec2(mod(vRaumUv.x,32.),vRaumUv.y);
+        float reihe=floor(lage.y+(.047+${dorfwerte.dachfein.versatzM}*pow(abs(sin(3.141593*(floor(lage.x)+.5)/32.)),2.))/.30);
+        float k=mod(floor(lage.x)*(13.+2.*mod(reihe,5.))+7.*reihe,32.);
+        vec3 brand=k<.5 ? ${ton} : k<1.5 ? ${dunkel} : k<6. ? ${alt} : k<14. ? ${rot} : ${ton};
+        float einzeln=1.-smoothstep(${auslaufM[0].toFixed(1)},${auslaufM[1].toFixed(1)},length(vViewPosition));
+        float adresse=floor(.5-vRaumUv.z);
+        // Eine ganze Pfanne je Texel, vom Ortgang und der Traufe aus.
+        ivec2 feldOrt=ivec2(floor(vRaumUv.x)+mod(adresse,256.),floor(adresse/256.)-1.+reihe);
+        vec4 wetter=texelFetch(uDachkarte,feldOrt,0);
+        float dachMoos=wetter.r, nass=wetter.g;
+        brand=mix(${ton},brand,${streuung}*einzeln);
+        brand+=(${farbe(altton)}-${ton})*wetter.a;
+        if(wetter.b>.5) brand=mix(${ton},${neu},${streuung});
+        brand*=1.-.17*nass;
+        diffuseColor.rgb = brand*(.81+.19*fract(lage.y+.16))*(.92+.16*n2);
+        // Feuchte Laufbahn unter dem Polster in der Falllinie.
+        float lauf=(1.-smoothstep(.05,.46,abs(fract(vRaumUv.x)-.59)))*nass;
+        diffuseColor.rgb *= 1.-.17*lauf*(1.-smoothstep(0.,4.,vRaumUv.y));
+        vec2 ziegelOrt=vHausPos.xz;
+        ${DACHFLECHTEN}
+        moos=0.; // Feld bereits unabhängig von der Hausstufe aufgetragen
+      }
+`;
+}
 
 // Das Spiel bündelt Holzfaser und Schalbeton in einem Datenatlas. Nur ein
 // Abruf liefert Helligkeit, beide Normalenkomponenten und lokale Rauheit.
@@ -941,6 +1005,7 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
   const scans = SCAN_TEXTUREN ?? (moor ? (moorScans ??= ladeHausScans(false)) : null);
   const pom = HAUS_POM_AN && !!scans?.hoehe;
   const deckziegel = WELTLOOK_AN && BAUWELT_AN;
+  const dachfein = DACHFEIN_AN && deckziegel && dorf;
   const putzbruch = deckziegel && WELTVERFALL_AN;
   const nahrelief = WELTLOOK_AN && !pom && !!scans?.hoehe;
   // D1700. Das Zwei-Proben-Relief verschiebt nur scanP. Der Dorfputz
@@ -976,6 +1041,8 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
       // An den Milbinger Putzwänden bilden die räumlichen Ranken die Blattdeckung.
       if (vZustand.x < 24.0 && zielHaus < .5) mass *= 1.0 - milbingerHausGewicht(vHausPos.xz);
       if (mass > 0.01`) : VERFALL_FARBE;
+  const mooszeile = 'diffuseColor.rgb = mix(diffuseColor.rgb, moosFarbe,';
+  const hausverfall = dachfein ? verfall.replace(mooszeile,dachmoos()+mooszeile) : verfall;
   // D365: POM verschiebt die Weltlage in der Wandebene. D387: Die Wandnormale kommt aus dem Eckenattribut und
   // hängt damit nicht mehr an der (verschobenen oder unverschobenen) Lage.
   const scanPars = pom ? SCAN_PARS.replace('varying vec3 vHausPos;', 'varying vec3 vHausPos;' + pomPars(HOF_AN, HOF_ZIEL_AN, dorf, putztiefe))
@@ -999,6 +1066,7 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
         shader.fragmentShader=KALK_PARS+shader.fragmentShader;
       }
       shader.uniforms.uScanFarbe = { value: scans.farbe };
+      if (dachfein) shader.uniforms.uDachkarte = { value: dachkarte() };
       if (deckziegel) shader.uniforms.uWerkstoff = { value: WERKSTOFFE };
       shader.uniforms.uScanNormal = { value: scans.normal };
       if (nahrelief) shader.uniforms.uBaustoffHoehe = { value: scans.hoehe };
@@ -1025,7 +1093,7 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
         if (HOF_ZIEL_AN) shader.uniforms.uPomZiel = { value: hofTextur('ziel-hoehe') };
       }
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + scanPars + (deckziegel ? '\nuniform sampler2D uWerkstoff;\n' : '') + (nahrelief ? '\nuniform sampler2D uBaustoffHoehe;\n' : '') + (zustand ? VERFALL_PARS + (HAUSAUSBAU_AN ? AUSBAU_RAUSCHEN : '') : '') + (HAUSFRONT_AN || dorf ? HAUSFRONT_PARS : '') + (HOF_AN ? HOF_HAUS_PARS : '')
+        .replace('#include <common>', '#include <common>\n' + scanPars + (deckziegel ? '\nuniform sampler2D uWerkstoff;\n' : '') + (nahrelief ? '\nuniform sampler2D uBaustoffHoehe;\n' : '') + (dachfein ? '\nuniform sampler2D uDachkarte;\n'+dachmoosGlsl() : '') + (zustand ? VERFALL_PARS + (HAUSAUSBAU_AN || dachfein ? AUSBAU_RAUSCHEN : '') : '') + (HAUSFRONT_AN || dorf ? HAUSFRONT_PARS : '') + (HOF_AN ? HOF_HAUS_PARS : '')
           + (HOF_ZIEL_AN ? /* glsl */ `
 uniform sampler2D uHofZielFarbe, uHofZielNormal;
 float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.18 : .82; }
@@ -1050,7 +1118,7 @@ float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.
   if (scanR < 3.5) {
     scanP = scanUv(scanR);
     ${WELTLOOK_AN && BAUWELT_AN ? 'if (blockwand) scanP = vec2(-scanP.y,scanP.x);' : ''}
-    ${deckziegel ? DACH_DECKUNG : ''}
+    ${deckziegel ? dachdeckung(dachfein) : ''}
     ${BAUWELT_AN ? `if (scanR < .5 && abs(vZustand.x-.25)<.001) {
       vec2 wand = vec2(dot(vHausPos,scanT),vHausPos.y);
       // Kontinuierliche Verschiebung statt eines harten Zellwechsels. Der Grundputz
@@ -1086,7 +1154,7 @@ float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.
   ${HAUSAUSBAU_AN ? `// Der Putzscan wiederholt sich alle paar Meter; seine Flecken treten zurück, die großen Lagen kommen aus AUSBAU_FARBE.
   if (scanR < .5) diffuseColor.rgb = mix(vColor.rgb, diffuseColor.rgb, .14);` : ''}
 ${nahrelief ? `diffuseColor.rgb *= 1.0 - fugenschatten*${HAUSAUSBAU_AN ? '(scanR < .5 ? .06 : .39)' : '.39'};` : ''}
-${BAUWELT_AN ? dorf ? verfall.replace('if (mass > 0.01', 'if (scanR<1.5 && abs(vRaumUv.z-6.)<.1) mass=0.;\n      if (mass > 0.01') : verfall : ''}
+${BAUWELT_AN ? dorf ? hausverfall.replace('if (mass > 0.01', 'if (scanR<1.5 && abs(vRaumUv.z-6.)<.1) mass=0.;\n      if (mass > 0.01') : verfall : ''}
 ${moor ? MOOR_HUETTEN_FARBE : ''}
 ${deckziegel ? 'diffuseColor.rgb *= ziegelLicht;' : ''}
 ${HAUSFRONT_AN ? frontPass : ''}
@@ -1134,7 +1202,9 @@ ${WELTLOOK_AN && BAUWELT_AN ? /* glsl */ `
 ${HAUSAUSBAU_AN && BAUWELT_AN ? AUSBAU_FARBE : ''}
 ${deckziegel ? WERKSTOFF_FARBE : ''}
 ${pom ? POM_FUGE : ''}
-${dorf ? DORFFARBE : ''}`)
+${dorf ? DORFFARBE : ''}${dachfein ? `
+  if(scanR==4. && floor(vRaumUv.z + .5)<0.) dachpolster(diffuseColor.rgb,clamp(-1.-vRaumUv.z,0.,1.),1.);
+` : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   if (scanR < 3.5${HAUS_SHADER_SPAR_AN ? ' && !hofVoll' : ''}${WESTDETAIL_AN ? ' && !westMaterial' : ''}${ohneGrundputz}) {
     vec3 sn = ${HAUS_SHADER_SPAR_AN ? 'scanLiesGrad(uScanNormal, scanP, scanR, scanGradX, scanGradY)' : 'scanLies(uScanNormal, scanP, scanR)'}.xyz * 2.0 - 1.0;
@@ -1188,7 +1258,9 @@ ${HOF_ZIELTREUE_AN ? /* glsl */ `
     reflectedLight.indirectDiffuse *= 1.0 - .42 * ueberdeckt * blattSaum;
   }
 ` : ''}
-${dorf ? DORFLICHT : ''}`)
+${dachfein ? `if((scanR==2. || scanR==4.) && floor(vRaumUv.z + .5)<0.) {
+    reflectedLight.indirectDiffuse *= dachLicht;
+  } else ` : ''}${dorf ? DORFLICHT : ''}`)
         .replace('#include <lights_fragment_end>', `
   // D295: Vor RE_IndirectSpecular skalieren; danach wird radiance nicht mehr gelesen.
   if (scanR > 4.5) radiance *= ${HOF_VERFALL_AN ? 'mix(1.6, 0.18, hofSchaden)' : '1.6'};
@@ -1242,7 +1314,7 @@ ${dorf ? DORFLICHT : ''}`)
   totalEmissiveRadiance += uGlutFarbe * (vGlut * uGlut);
 `);
   };
-  material.customProgramCacheKey = () => 'brachland-haus-glut-v2-laibung' + (DORFHEUTE_AN ? '-dorf' : '') + (HAUSAUSBAU_AN ? '-ausbau2' : '') + (moor ? '-moor' : '') + (abfluss ? '-rohr' : '') + (scans ? '-scans' : '') + (pom && scans ? '-pom' : nahrelief ? '-nahrelief' : '') + (BAUWELT_AN ? '-verfall' : '') + (WELTVERFALL_AN ? '-weltverfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
+  material.customProgramCacheKey = () => 'brachland-haus-glut-v2-laibung' + (dachfein ? '-dachfein' : '') + (DORFHEUTE_AN ? '-dorf' : '') + (HAUSAUSBAU_AN ? '-ausbau2' : '') + (moor ? '-moor' : '') + (abfluss ? '-rohr' : '') + (scans ? '-scans' : '') + (pom && scans ? '-pom' : nahrelief ? '-nahrelief' : '') + (BAUWELT_AN ? '-verfall' : '') + (WELTVERFALL_AN ? '-weltverfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
   if (milbinger) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-milbingerdetail' + (substrat ? '-substrat' : '');

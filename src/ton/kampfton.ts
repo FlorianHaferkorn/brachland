@@ -22,7 +22,8 @@ import { ORTS_BILDTAKT_AN } from '../world/echt.js';
 import ROH from '../../content/kampfton.json';
 import type { Kampfton as KampftonDaten } from '../data/schema.js';
 import { GEWICHT, toene } from '../kampf/gewicht.js';
-import type { Gewicht } from '../data/schema.js';
+import { UNTERGRUND_AN } from '../spiel/fussspuren.js';
+import type { Gewicht, Trittart } from '../data/schema.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { tonStumm } from '../spiel/spielphase.js';
 
@@ -107,6 +108,11 @@ export function planeKlang(e: KampfEreignis, zufall: () => number = Math.random,
   if (!b) throw new Error(`Kampfton: Band '${band}' fehlt in content/kampfton.json`);
   const i = waehle(b.dateien.length, zuletzt[band], zufall);
   zuletzt[band] = i;
+  return anschlag(band, b, i, masse, hoehe, zufall, d);
+}
+
+function anschlag(band: Band, b: KampftonDaten['baender'][Band], i: number, masse: number,
+  hoehe: number, zufall: () => number, d: KampftonDaten): Klangplan {
   const streuP = 1 + (zufall() * 2 - 1) * b.streuPegel;
   const streuH = Math.pow(2, ((zufall() * 2 - 1) * b.streuHalbton) / 12);
   return {
@@ -114,6 +120,17 @@ export function planeKlang(e: KampfEreignis, zufall: () => number = Math.random,
     pegel: begrenze(b.pegel * masse * streuP, 0, 1),
     rate: begrenze(hoehe * streuH, d.rate.min, d.rate.max),
   };
+}
+
+/** D1831. Die vorige Datei gilt auch über einen Bodenwechsel hinweg,
+ * selbst wenn die Reihenfolge der Aufnahmen in zwei Bändern abweicht. */
+export function planeTritt(art: Trittart | undefined, anteil: number, vorher?: string,
+  zufall = Math.random, d = KAMPFTON) {
+  const boden = art && d.untergrund[art];
+  const b = boden ?? d.baender.schritt;
+  const i = waehle(b.dateien.length, vorher ? b.dateien.indexOf(vorher) : undefined, zufall);
+  const faktor = boden ? boden.leise + (boden.laut - boden.leise) * anteil : 1;
+  return { ...anschlag('schritt', b, i, faktor, 1, zufall, d), art };
 }
 
 // ---------------------------------------------------------------- WebAudio (nur im Browser)
@@ -181,7 +198,19 @@ export function spieleKampfton(e: KampfEreignis, verzoegerung = 0): void {
   else if (e.art === 'erlitten') meldeUntertitel('Treffer — du wirst getroffen', 4);
   const c = kontext();
   if (!c || !bus || c.state !== 'running') return;
-  const plan = planeKlang(e, Math.random, zuletzt);
+  if (UNTERGRUND_AN && e.art === 'schritt') return spieleTritt(undefined, 0, verzoegerung);
+  spielePlan(c, bus, planeKlang(e, Math.random, zuletzt), verzoegerung);
+}
+
+let letzteDatei: string | undefined;
+export function spieleTritt(art: Trittart | undefined, anteil: number, verzoegerung = 0) {
+  const c = kontext();
+  if (!c || !bus || c.state !== 'running') return;
+  const plan = planeTritt(art, anteil, letzteDatei);
+  if (spielePlan(c, bus, plan, verzoegerung)) letzteDatei = plan.datei;
+}
+
+function spielePlan(c: AudioContext, bus: GainNode, plan: Klangplan, verzoegerung: number) {
   const p = puffer.get(plan.datei);
   if (!(p instanceof AudioBuffer)) { lade(plan.datei); return; }
   const q = c.createBufferSource(); q.buffer = p; q.playbackRate.value = plan.rate;
@@ -189,6 +218,7 @@ export function spieleKampfton(e: KampfEreignis, verzoegerung = 0): void {
   q.connect(v).connect(bus);
   q.onended = () => { q.disconnect(); v.disconnect(); };
   q.start(c.currentTime + Math.max(0, verzoegerung));
+  return true;
 }
 
 if (typeof window !== 'undefined') {
@@ -196,6 +226,11 @@ if (typeof window !== 'undefined') {
     // Der erste Schritt darf nicht auf das Öffnen des Audiogeräts warten.
     if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(kontext, { timeout: 1500 });
     else window.setTimeout(kontext, 0);
+  }
+  if (UNTERGRUND_AN) {
+    for (const b of [KAMPFTON.baender.schritt, ...Object.values(KAMPFTON.untergrund)]) {
+      for (const datei of b.dateien) lade(datei);
+    }
   }
   // Entsperren in der Eingabegeste (Autoplay-Regel); der Bus folgt den Reglern und dem Tab.
   const an = () => {

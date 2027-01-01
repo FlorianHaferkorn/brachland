@@ -46,7 +46,9 @@ import { mitRegionslicht } from '../world/regionslicht.js';
 import { uferlicht } from '../world/uferlicht.js';
 import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
 import { baueSpuren, Spurkontext, Spurzeichnung } from './Fussspuren.js';
-import { fusslagen, modelltritte } from '../spiel/fussspuren.js';
+import { spielerschritte } from '../ton/umwelt.js';
+import { spieleTritt } from '../ton/kampfton.js';
+import { fusslagen, modelltritte, UNTERGRUND_AN } from '../spiel/fussspuren.js';
 import { Bachsteg, Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
 import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
@@ -115,7 +117,7 @@ import { haengeDeckungEin } from '../world/kantenglaettung.js';
 import { haengeFigurschattenEin } from '../world/figurschatten.js';
 import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
-import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
+import { baumRaster, kronenlicht, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
 import { Blocksaum, Hofkraut } from './Hofkraut.js';
 import { rasenzugaenge } from '../world/dorfrasen.js';
 import { DORFWIESE_AN } from '../world/dorfwiese.js';
@@ -169,7 +171,7 @@ import dorfheute from '../../content/dorfheute.json';
 import { hofbirke } from '../world/dorfwuchs.js';
 import { Dorfteile } from './Dorfteile.js';
 import { blendeFerne } from './Dorfpfannen.js';
-import { DORFHEUTE_AN, DORF_NACHLAUF, DORF_SICHT, DORF_STUFEN, mitDorfumrissen } from '../world/dorfheute.js';
+import { DACHFEIN_AN, DORFHEUTE_AN, DORF_NACHLAUF, DORF_SICHT, DORF_STUFEN, mitDorfumrissen } from '../world/dorfheute.js';
 import { merkeTraufen } from '../world/winkeldach.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
@@ -224,7 +226,8 @@ import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, HANGWIESE_AN, KRONENLICHT
 import { MILBINGERHOF_AN, TORFNEBEL_AN, TORFSTADEL_AN, WIRTSHOF_AN, HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { setzeStammfuss } from '../world/stammfuss.js';
+import { baueWurzelsohle } from '../world/halmsohle.js';
+import { passeBaumfussAn, setzeStammfuss, WURZELFEIN_AN } from '../world/stammfuss.js';
 import { baueGrasteppich, mitMoorhuettenboden, NAH_HALB, NAH_ZELLE, NAH_HALB_ECHT, NAH_ZELLE_ECHT, NAH_ZELLE_FEIN, TEPPICH_HALB, TEPPICH_ZELLE_FEIN, FERN_ZELLE, TEPPICH_FRIST_MS } from '../world/grasteppich.js';
 import { istLoserFeldweg } from '../world/feldwegrelief.js';
 import { GRAS_ECHT, GRAS_FEIN, WEIHER_AN, GEWAESSER_ECHT } from '../world/echt.js';
@@ -291,7 +294,7 @@ import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, bere
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
-import { trittflaeche, trittnetz } from '../world/trittflaeche.js';
+import { trittflaeche, trittnetz, type Wasserprobe } from '../world/trittflaeche.js';
 import { baueNahwasser, type Wehrwasser } from '../world/wehrwasser.js';
 import { loeseFuesse, setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
 import { findeLiegende, legeAufBoden } from '../figur/niederlage.js';
@@ -1129,7 +1132,10 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
    */
   // D364: Rinde je Art (Scan-Albedo, Normale, Rauheit, Moos) — Buche und Fichte darum immer zwei Materialien.
   // D367: `ueberblend` gibt die Mittelstufe im Band vor der Impostor-Grenze nach einem Raster ab.
+  const wurzelsohle = useMemo(() => WURZELFEIN_AN ? baueWurzelsohle(feld, wild ? null : kronen) : undefined, [feld, wild, kronen]);
+  useEffect(() => () => wurzelsohle?.karte.dispose(), [wurzelsohle]);
   const baumWerte = (triebkarte: THREE.Texture, rinde: RindenArt) => ({
+    wurzelsohle,
     wildbirke: WILDWUCHS_AN && rinde === 'buche',
     amplitude: 0.55, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke * 0.2,
     // Schaerfe 3 -> 10 (D160): Auf Blattmassen aus kleinen Kugeln ist `1 - |N·V|` fast ueberall hoch,
@@ -1142,12 +1148,12 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
   const baumBasis = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   // D283 (`?laub=2`): Buchen bekommen den Laub-, Fichten den Nadel-Büschelatlas — darum zwei Materialien.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const baumWind = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('buche'), 'buche'), baumBasis()), []);
+  const baumWind = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('buche'), 'buche'), baumBasis()), [wurzelsohle]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const baumWindNadel = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('fichte'), 'fichte'), baumBasis()), []);
+  const baumWindNadel = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('fichte'), 'fichte'), baumBasis()), [wurzelsohle]);
   // Unterste Bildzeile im CC0-Büschelatlas: die vier echten Tannentriebe.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const baumWindTanne = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('weisstanne'), 'fichte'), baumBasis()), []);
+  const baumWindTanne = useMemo(() => baueWindMaterial(baumWerte(waldtriebTextur('weisstanne'), 'fichte'), baumBasis()), [wurzelsohle]);
   useEffect(() => {
     wind.setzeRand(new THREE.Color(rand.farbe), rand.staerke);
     baumWind.setzeRand(new THREE.Color(rand.farbe), rand.staerke * 0.2);
@@ -1180,7 +1186,8 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
   }, [feld, klause]);
 
   const uhr = useRef(0);
-  useSpielbild((_, dt) => {
+  useSpielbild(({ camera }, dt) => {
+    wurzelsohle?.nachziehen(camera.position.x, camera.position.z);
     uhr.current += dt;
     for (const m of [wasserMaterial, fallMaterial]) {
       const z = m.userData.zeit as { value: number } | undefined;
@@ -1272,7 +1279,7 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
       {regenschutz && <Regenbild schutz={regenschutz} feld={feld} kronen={istAus('baeume') ? null : kronen} />}
       {hausbestand?.haeuser.map(haus => <hausbestand.Schicht key={haus.lage.b.spiel.name} haus={haus}
         feld={feld} regenschutz={regenschutz} kameradach={kameradach} fenster={fenster} />)}
-      <LodBaender zugaenge={zugaenge} regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
+      <LodBaender kronen={DACHFEIN_AN && !istAus('baeume') ? kronen : undefined} zugaenge={zugaenge} regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
                   fallMaterial={fallMaterial} hausMaterial={hausMaterial} feinMaterial={feinMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
@@ -1312,7 +1319,7 @@ function Strassenkulissen({ welt, feld, abschnitte, strassenwuchs }: {
   useLayoutEffect(() => {
     const oberseiten = kulissen.flatMap(k => k.gruppe.children.flatMap(o =>
       o instanceof THREE.Mesh && o.name === 'Vermessener Straßenkörper' ? [o.geometry] : []));
-    return trittflaeche(feld).anmelden(oberseiten, true);
+    return trittflaeche(feld).anmelden(oberseiten, true, UNTERGRUND_AN ? () => 'stein' : undefined);
   }, [kulissen, feld]);
   useEffect(() => () => { for (const s of kulissen) s.entsorge(); }, [kulissen]);
   useFrame(({ camera }) => {
@@ -1379,8 +1386,9 @@ function WeltStrassenmobiliar({ region, welt, feld, bewohnt, abschnitte }: {
  * auf einmal neu zu bauen kostet einen sichtbaren Ruckler, fehlende werden im
  * nächsten Bild nachgezogen.
  */
-function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
+function LodBaender({ kronen, zugaenge, regenschutz, kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
                      wegMaterial, wasserMaterial, fallMaterial, hausMaterial, feinMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
+  kronen?: BaumRaster | null;
   zugaenge?: ReturnType<typeof rasenzugaenge>;
   regenschutz?: Regenschutz;
   kameradach?: Kameradach;
@@ -1515,7 +1523,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     }), bewohnt, hofHaeuser ?? (REFERENZHAUS_AN && HOF_UNIFORM.bereit.value ? {
       mitte: HOF_UNIFORM.mitte.value.toArray(),
       vorne: [-HOF_UNIFORM.achse.value.y, HOF_UNIFORM.achse.value.x],
-    } : undefined), moor, undefined, gruppen && { gruppen, blockputz: true, eingang: zugaenge?.eingang,
+    } : undefined), moor, undefined, gruppen && { gruppen, lichtAmDach: kronen ? (x,z) => kronenlicht(kronen,x,z) : undefined, blockputz: true, eingang: zugaenge?.eingang,
       amWeg: (x,z) => !!imGebaeude?.(x,z) || (strassenwuchs?.probe(x,z,true)?.rand ?? Infinity) < .75 });
     if (gruppen) {
       dorfteile.current.je.set(`${k.ix}:${k.iz}`, gruppen);
@@ -1538,7 +1546,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     kameradach?.erfasse(geb, k.ix, k.iz);
     regenschutz?.erfasse(geb, `${k.ix}:${k.iz}`);
     return geb;
-  }, [kameradach, regenschutz, zugaenge, welt, boden, bewohnt, imGebaeude, strassenwuchs, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, muster, moor, lod2]);
+  }, [kronen, kameradach, regenschutz, zugaenge, welt, boden, bewohnt, imGebaeude, strassenwuchs, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, muster, moor, lod2]);
 
   /** Wasser mit gesunkenem Pegel (D241); der Zustand steht im Cache-Schlüssel. */
   const wasserKachel = useMemo(() => (
@@ -2675,6 +2683,10 @@ function useNormiertesPropMesh(art: PropArt, variante: number, stufe: PropStufe 
       const w = geo.getAttribute('_wind');
       if (w) geo.setAttribute('aWind', w);
       else if (eigen) windAusHoehe(geo, geo.boundingBox?.max.y ?? 20);
+      if (WURZELFEIN_AN && eigen && blender) {
+        if (!wild) passeBaumfussAn(geo, true);
+        else geo.setAttribute('aWurzel', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count), 1));
+      }
       speicher.set(scene, geo);
       // Die Höhe steht in VARIANTEN und ist bereits in die Datei eingerechnet.
       return geo;
@@ -5610,6 +5622,19 @@ type Laufschritt = {
   haende: Handlage;
 };
 
+/** Dasselbe Lot für Bewegung und Sohlen. */
+function nahwasserAn(feld: HoehenFeld, wehrwasser?: Wehrwasser, beckenStufe?: Beckenstufe, beckenRahmen?: BeckenRahmen) {
+  return (x: number, z: number, boden: number, probe?: Wasserprobe) => {
+    // Im gesamten Sonderbecken gilt die eigene Stufe. Fehlt im Nahwasser
+    // dagegen noch eine Quellkachel, bleibt ihr Zustand unbekannt.
+    if (!wehrwasser || (beckenStufe && beckenRahmen && x >= beckenRahmen[0] && z >= beckenRahmen[1]
+      && x <= beckenRahmen[2] && z <= beckenRahmen[3])) return null;
+    const lot = wehrwasser.messe(x, z, boden, probe), tiefer = feld.staubecken?.gefallen(x, z) ?? 0;
+    // D1367: Das Lot misst die gebaute Fläche; gezeichnet liegt sie nach dem Sieg tiefer.
+    return lot && tiefer > 0 ? { ...lot, pegelY: lot.pegelY === undefined ? undefined : lot.pegelY - tiefer, watTiefe: Math.max(0, lot.watTiefe - tiefer) } : lot;
+  };
+}
+
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
 function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
                    gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
@@ -5698,15 +5723,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
   const ortsblick = useRef(neuerOrtsblick());
   const erstmalsImWasser = useRef(true);
 
-  function nahwasser(x: number, z: number, boden: number) {
-    // Im gesamten Sonderbecken gilt die eigene Stufe. Fehlt im Nahwasser
-    // dagegen noch eine Quellkachel, bleibt ihr Zustand unbekannt.
-    if (!wehrwasser || (beckenStufe && beckenRahmen && x >= beckenRahmen[0] && z >= beckenRahmen[1]
-      && x <= beckenRahmen[2] && z <= beckenRahmen[3])) return null;
-    const lot = wehrwasser.messe(x, z, boden), tiefer = feld.staubecken?.gefallen(x, z) ?? 0;
-    // D1367: Das Lot misst die gebaute Fläche; gezeichnet liegt sie nach dem Sieg tiefer.
-    return lot && tiefer > 0 ? { ...lot, pegelY: lot.pegelY === undefined ? undefined : lot.pegelY - tiefer, watTiefe: Math.max(0, lot.watTiefe - tiefer) } : lot;
-  }
+  const nahwasser = nahwasserAn(feld, wehrwasser, beckenStufe, beckenRahmen);
 
   function lotAn(x: number, z: number, sohle: number, tiefe: number, pegelY?: number) {
     if (tiefe < SCHWIMMEN_AB) return null;
@@ -6828,6 +6845,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
   const spuren = useContext(Spurkontext);
   const schuh = useMemo(() => spuren?.fuer('spieler'), [spuren]);
   const wechsel = useMemo(() => spuren?.wechsel(), [sohle, spuren]);
+  useLayoutEffect(() => {
+    if (UNTERGRUND_AN && FUESSE_AN && sohle && schuh && hoeheAn) return spielerschritte.anmelden();
+  }, [sohle, schuh, !!hoeheAn]);
   const beine = useMemo(() => {
     const k = (n: string) => scene.getObjectByName(n.replace('.', '')) ?? scene.getObjectByName(n) ?? null;
     if (scene.getObjectByName('pelvis')) {
@@ -7237,7 +7257,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     const bodenkontakt = FUESSE_AN && fusskontaktErlaubt && hoeheAn && !reittier && sitz.current < .01 && !luft?.current.inLuft
       && (!k || k.phase === 'bereit');
     const duckung = SCHLEICHEN_AN && !k && !reittier ? schritt.current.ducken ?? 0 : 0;
-    if (bodenkontakt) sohle?.liesSchritt();
+    if (bodenkontakt) sohle?.liesSchritt(UNTERGRUND_AN ? dt : undefined);
     if (fein) {
       // D457: Körper über den Clips — Drehkette, Neigen, Blick, Atem, Trefferantwort, Füsse (`figur/laufzeit.ts`).
       const L = lz!, t0 = performance.now();
@@ -7303,10 +7323,16 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && schritt.current.kurve, (k ? KAMPFSCHRITTE : AUFNAHMEN) ? FIGUR.fuss.hang.becken : 0);
     else sohle?.loeseStand();
     if (wechsel && schuh) {
+      if (spuren?.tropfen?.netz.visible) spuren.tropfen.schritt(dt);
+      const ende = UNTERGRUND_AN && (art === 'stand' || art === 'hut' || art === 'landung');
       if (luft?.current.inLuft) wechsel.abgehoben();
-      else if (bodenkontakt && hoeheAn && (art === 'gang' || art === 'bremsen' || art === 'landung' || art === 'wende')) {
+      else if (UNTERGRUND_AN && art === 'rolle' && hoeheAn && FUESSE_AN && fusskontaktErlaubt && !reittier) {
+        sohle?.tritte(wechsel, schuh, laufblick, hoeheAn, false, undefined, 'rolle', 0, dt);
+      } else if (bodenkontakt && hoeheAn && (ende || art === 'gang' || art === 'bremsen' || art === 'landung' || art === 'wende')) {
         const kurs = art === 'wende' ? laufblick : schritt.current.bahn ?? laufblick;
-        sohle?.tritte(wechsel, schuh, kurs, hoeheAn, art === 'gang', fein ? lz.zyklus + lz.phase : undefined);
+        const falltempo = UNTERGRUND_AN && landNeu && landung ? Math.sqrt(2 * SCHWERKRAFT * landung.current.fallhoehe) : 0;
+        sohle?.tritte(wechsel, schuh, kurs, hoeheAn, art === 'gang', fein ? lz.zyklus + lz.phase : undefined,
+          ende ? 'auslauf' : undefined, falltempo);
       } else wechsel.loese();
     }
     // D1335: freie Hände geben im Gelenk nach (rechts nur ohne Waffe, links nie mit Eimer oder im Kampf).
@@ -8174,8 +8200,6 @@ export function RegionsSzene({
     ?? (beckenProbe?.phase ? beckenProbe.probe[beckenProbe.phase] : undefined);
   // Beide Live-Stufen haben dasselbe Gelände. Straßen, übrige Gewässer und Trittregister bleiben stabil.
   const feld = beckenLive && beckenProbe ? beckenProbe.probe.vorher.feld : beckenStufe?.feld ?? basisfeld;
-  const spuren = useMemo(() => ORTSPARAMETER.get('fussspuren') === '1'
-    ? baueSpuren(welt, feld, beckenStufe?.feld ?? feld, ref) : null, [welt, feld, beckenStufe?.feld, ref]);
   useMemo(() => { if (HOF_AN) waehleHof(welt, feld); }, [welt, feld]);
   const kacheln = useMemo(() => baueKachelraster(basisfeld), [basisfeld]);
   const pegellatte = useMemo(() => {
@@ -8189,6 +8213,11 @@ export function RegionsSzene({
   const wehrwasser = useMemo(() => WELTLOOK_AN && !WEIHER_AN && !istAus('wasser')
     && ORTSPARAMETER.get('wehrwasser') !== '0' ? baueNahwasser(regionsinhalt?.id, feld, kacheln) : undefined,
   [regionsinhalt?.id, feld, kacheln]);
+  const zeichneSpuren = ORTSPARAMETER.get('fussspuren') === '1';
+  const spuren = useMemo(() => zeichneSpuren || UNTERGRUND_AN
+    ? baueSpuren(welt, feld, beckenStufe?.feld ?? feld, ref, zeichneSpuren, UNTERGRUND_AN ? {
+      spiele: spieleTritt, lot: nahwasserAn(feld, wehrwasser, beckenStufe, beckenProbe?.rahmen),
+    } : undefined) : null, [welt, feld, beckenStufe, ref, zeichneSpuren, wehrwasser, beckenProbe?.rahmen]);
   const beckenAktiv = !!beckenStufe;
   const beckenLod0 = useMemo(() => beckenAktiv && beckenProbe && beckenNahkacheln(kacheln, beckenProbe.rahmen), [kacheln, beckenProbe, beckenAktiv]);
   // D560: Hofdunst des Zielbilds über der Felsmulden-Terrasse (Kasten aus dem Render, Höhen auf der Spielterrasse).
@@ -8255,7 +8284,8 @@ export function RegionsSzene({
   }, [moor,welt,feld]);
   useLayoutEffect(() => {
     if (!hochrunstBoden) return;
-    const abmelden = trittflaeche(feld).anmelden([hochrunstBoden],true);
+    const abmelden = trittflaeche(feld).anmelden([hochrunstBoden], true,
+      UNTERGRUND_AN ? (g, y) => y > g.getAttribute('position').getY(0) ? 'stein' : 'holz' : undefined);
     return () => { abmelden(); hochrunstBoden.dispose(); };
   }, [feld, hochrunstBoden]);
   const altbestand = useMemo(() => {
@@ -8325,7 +8355,7 @@ export function RegionsSzene({
   const wehrbau = useMemo(() => (WEHRZIEL_AN ? baueWehrziel(feld) : baueWehr(feld)), [feld]);
   /** D1786, Flo 31.12.2026: kleine Hütte statt des amtlichen Schieberhauses, mit eigenem Trefferkörper. */
   const wehrhuette = useMemo(() => (WEHRZIEL_AN ? baueWehrhuette(feld) : undefined), [feld]);
-  useLayoutEffect(() => wehrhuette && trittflaeche(feld).anmelden([wehrhuette.tritt], true), [wehrhuette, feld]);
+  useLayoutEffect(() => wehrhuette && trittflaeche(feld).anmelden([wehrhuette.tritt], true, UNTERGRUND_AN ? () => 'stein' : undefined), [wehrhuette, feld]);
   const wehrschrift = useMemo(() => { const f = wehrhuette && FRAGMENTE.get('stauwehr'); return f ? wehrtexte(f.text) : undefined; }, [wehrhuette]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);

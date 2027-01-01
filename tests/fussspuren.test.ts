@@ -1,7 +1,7 @@
 /** D1450: Regeln und Kontakte an den ausgelieferten Modellen, ohne Browser und Renderer. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AnimationMixer, Group, Mesh, Vector3 } from 'three';
+import { AnimationMixer, Group, LoopOnce, Mesh, Vector3 } from 'three';
 import ROH from '../content/fussspuren.json';
 import { Fussspuren } from '../src/data/schema.js';
 import { eindruck, fusslagen, modelltritte, schuhwechsel, spurfeuchte, type Spurauflage, type Spurgrund } from '../src/spiel/fussspuren.js';
@@ -148,6 +148,7 @@ async function torfweg() {
 }
 
 function tiefeBei(spur: Awaited<ReturnType<typeof torfweg>>['spur'], x: number, z: number) {
+  assert.ok(spur.uniformen);
   const feld = spur.uniformen.uSpurkarte.value.image.data;
   const i = Math.floor(x / RASTER_M) & (SEITE-1), j = Math.floor(z / RASTER_M) & (SEITE-1);
   return feld![4*(j*SEITE+i)+2] - 128;
@@ -291,4 +292,181 @@ test('Keine Lücke und kein vorzeitiger Tritt im Mischgang ' + koerper, async ()
     assert.ok(abstand > .5 * schritt && abstand < 1.5 * schritt, 'Abstand ' + [i, abstand]);
   }
   spur.entsorge(); torf.dispose();
+});
+
+test('D1831 · Auflage vor Biom, freies Wasser über dem Belag, Feuchte nur auf weichem Boden', async () => {
+  const { trittart, aufsetzanteil } = await import('../src/spiel/fussspuren.js');
+  const g: Spurgrund = { biom: 'wiese', befestigt: false, schlamm: false, nass: 0, wasser: 0, steigung: 0 };
+  const art = (teil: Partial<Spurgrund>, los = .5) => trittart({ ...g, ...teil }, los);
+  assert.equal(art({}), 'wiese');
+  assert.equal(art({ biom: 'wald' }), 'wald');
+  assert.equal(art({ biom: 'wald', nass: .75 }, .74), 'schlamm');
+  assert.equal(art({ biom: 'wald', nass: .75 }, .76), 'wald');
+  assert.equal(art({ biom: 'moor' }), 'schlamm');
+  assert.equal(art({ schlamm: true }), 'schlamm');
+  assert.equal(art({ biom: 'fels' }), 'stein');
+  assert.equal(art({ biom: 'unbekannt' }), undefined);
+  assert.equal(art({ biom: 'wasser', belag: 'holz', nass: 1 }), 'holz');
+  assert.equal(art({ biom: 'moor', belag: 'kies' }), 'kies');
+  assert.equal(art({ belag: 'stein', wasser: .01 }), 'wasser');
+  assert.ok(Math.abs(aufsetzanteil(w, Math.sqrt(2 * 9.81 * w.schritt.hubM) / 2) - .5) < 1e-10);
+});
+
+test('D1831 · Ein Auftritt fragt die Decke einmal ab, Ton allein zeichnet weder Spuren noch Tiertritte', async () => {
+  const { baueSpuren } = await import('../src/scenes/Fussspuren.js');
+  const feld = { ...welt.feld, biom: () => 'wiese' as const, wasserTiefe: () => 0, nass: () => 0 };
+  const [s, west, n, ost] = welt.welt.bbox;
+  for (const [oberflaeche, erwartet] of Object.entries({
+    wood: 'holz', gravel: 'kies', fine_gravel: 'kies', compacted: 'kies', asphalt: 'stein',
+    paving_stones: 'stein', grass: 'wiese', mud: 'schlamm',
+  })) {
+    const karte = { ...welt.welt, wege: [{ art: 'track', breite: 3, quelle: { osmId: 1, oberflaeche },
+      punkte: [[(s+n)/2, west], [(s+n)/2, ost]] as [number, number][] }] };
+    const folge: unknown[] = [];
+    let abfragen = 0;
+    const spuren = baueSpuren(karte, feld, feld, { current: new Group() }, false, {
+      spiele: art => folge.push(art),
+    });
+    spuren.decken.add(() => { abfragen++; return undefined; });
+    assert.equal(spuren.uniformen, undefined);
+    assert.equal(spuren.fuer('k7-wolf'), undefined);
+    spuren.fuer('spieler')!(0, 0, 0, 1, 1);
+    assert.equal(abfragen, 1);
+    assert.deepEqual(folge, [erwartet]);
+    assert.equal(spuren.tropfen?.netz.visible, false);
+    spuren.entsorge();
+  }
+});
+
+test('D1831 · Nur seichtes Wasser spritzt am Auftritt, ein Netz, Rückkehr zur Oberfläche unter g', async () => {
+  const { baueSpuren } = await import('../src/scenes/Fussspuren.js');
+  const { tropfenzahl, wasserfarbe } = await import('../src/kampf/spritzer.js');
+  const { WATEN_AB, SCHWIMMEN_AB } = await import('../src/spieler/tempo.js');
+  const folge: unknown[] = [];
+  let tiefe = WATEN_AB;
+  const spuren = baueSpuren(welt.welt, welt.feld, welt.feld, { current: new Group() }, false, {
+    spiele: (art, anteil) => folge.push([art, anteil]),
+    lot: (_x, _z, _h, probe) => {
+      if (probe) probe.kennung = 2;
+      return { tiefe, watTiefe: tiefe, pegelY: 1 };
+    },
+  });
+  const auftritt = spuren.fuer('spieler')!, tropfen = spuren.tropfen!;
+  assert.ok(tropfenzahl(tiefe, 1) > tropfenzahl(tiefe, .1));
+  assert.ok(tropfenzahl(tiefe, 1) > tropfenzahl(.01, 1));
+  assert.equal(tropfenzahl(0, 1), 0);
+  assert.equal(tropfenzahl(tiefe + .01, 1), 0);
+  auftritt(1, 2, 0, 1, 1, { lang: .3, breit: .1, aufsetztempo: 2 });
+  const mesh = tropfen.netz;
+  assert.ok(mesh.isInstancedMesh && mesh.visible && !mesh.children.length);
+  assert.equal(mesh.count, 3);
+  assert.ok(Math.abs(mesh.instanceColor!.getX(0) - wasserfarbe(2, tiefe, false).r) < 1e-6);
+  assert.deepEqual(Array.from(mesh.instanceMatrix.array.slice(12, 15)), [1, 1, 2]);
+  const dt = .03;
+  tropfen.schritt(dt);
+  const y1 = mesh.instanceMatrix.array[13];
+  tropfen.schritt(dt);
+  const y2 = mesh.instanceMatrix.array[13];
+  assert.ok(y1 > 1 && Math.abs((y2 - 2*y1 + 1) / dt**2 + 9.81) < .001);
+  tropfen.schritt(1);
+  assert.equal(mesh.visible, false);
+  assert.equal(mesh.count, 0);
+  tiefe = SCHWIMMEN_AB;
+  auftritt(1, 2, 0, 1, 1);
+  assert.deepEqual(folge, [['wasser', 1]]);
+  spuren.entsorge();
+});
+
+test('D1831 · Anhalten verbraucht nur den schwebenden Fuß, Lastwechsel im Stand bleiben still', () => {
+  const wechsel = schuhwechsel(w);
+  wechsel.auflage(0, .1, 0);
+  const stand = (i: number) => wechsel.auflage(i, 0, 1, true) && wechsel.aufgesetzt(i, 0, false);
+  assert.equal(stand(1), false);
+  assert.equal(stand(0), true);
+  wechsel.auflage(0, .1, 0, true);
+  assert.ok(!stand(0) && !stand(1));
+  wechsel.abgehoben();
+  assert.ok(stand(1) && stand(0));
+  assert.ok(!stand(1) && !stand(0));
+});
+
+for (const koerper of ['w', 'm'] as const) test('D1831 · Ein Wiederaufsetzen nach der Rolle am gepackten Modell ' + koerper, async () => {
+  const { scene } = await lade('../figuren/held/' + koerper + '-waldlaeufer-fein');
+  bereiteSkelett(scene, koerper);
+  const { animations } = await lade('../figuren/held/held-clips');
+  const clip = haltungFuer(animations, scene, koerper).find(c => c.name === FIGUR.landung.clipRolle)!;
+  new Group().add(scene);
+  const mixer = new AnimationMixer(scene), aktion = mixer.clipAction(clip).setLoop(LoopOnce, 1).play();
+  aktion.clampWhenFinished = true;
+  const sohle = baueSohlenkontakt(scene)!, wechsel = schuhwechsel(w);
+  const zeiten: number[] = [];
+  const boden = () => 0, dt = 1/60;
+  let frei = false, erstesAufsetzen = -1;
+  // Der männliche Stiefel bleibt im Clip knapp über dem Boden. Die
+  // Standkorrektur nach der Rolle muss den offenen Kontakt übernehmen.
+  for (let i = 0; i < 60; i++) {
+    scene.position.y = 0;
+    mixer.update(dt);
+    const rollt = i * dt < clip.duration;
+    if (!rollt) { sohle.liesSchritt(dt); sohle.setze(boden, dt, true); }
+    sohle.tritte(wechsel, () => zeiten.push(i), 0, boden, false, undefined, rollt ? 'rolle' : 'auslauf', 0, dt);
+    const spalt = sohle.bodenabstand(boden);
+    if (spalt > w.schritt.hubM) frei = true;
+    if (frei && spalt <= w.schritt.spaltM && erstesAufsetzen < 0) erstesAufsetzen = i;
+  }
+  assert.ok(erstesAufsetzen * dt > FIGUR.landung.rolleAb);
+  assert.deepEqual(zeiten, [erstesAufsetzen]);
+});
+
+for (const koerper of ['w', 'm'] as const) test('D1831 · Landung weich und hart, je Sohle genau ein Kontakt ' + koerper, async () => {
+  const { scene } = await lade('../figuren/held/' + koerper + '-waldlaeufer-fein');
+  bereiteSkelett(scene, koerper);
+  const { animations } = await lade('../figuren/held/held-clips');
+  const bank = haltungFuer(animations, scene, koerper);
+  new Group().add(scene);
+  for (const name of [FIGUR.landung.clipWeich, FIGUR.landung.clipHart]) {
+    const clip = bank.find(c => c.name === name)!;
+    const mixer = new AnimationMixer(scene), sohle = baueSohlenkontakt(scene)!, wechsel = schuhwechsel(w);
+    const aktion = mixer.clipAction(clip).setLoop(LoopOnce, 1).play();
+    aktion.clampWhenFinished = true;
+    const boden = () => 0, folge: number[] = [], dt = 1/60;
+    wechsel.abgehoben();
+    for (let i = 0; i < Math.ceil(clip.duration / dt) + 1; i++) {
+      scene.position.y = 0;
+      mixer.update(dt); sohle.liesSchritt(dt); sohle.setze(boden, dt);
+      sohle.tritte(wechsel, (_x,_z,_k,seite) => folge.push(seite), 0, boden, false, undefined, 'auslauf');
+    }
+    assert.deepEqual(folge.sort(), [-1, 1], name);
+    aktion.stop();
+  }
+});
+
+test('D1831 · Derselbe Sohlenkontakt trägt Klang und Abdruck, die obere Fläche entscheidet', async () => {
+  const { baueSpuren } = await import('../src/scenes/Fussspuren.js');
+  const { trittflaeche } = await import('../src/world/trittflaeche.js');
+  const { PlaneGeometry } = await import('three');
+  const feld = { ...welt.feld, hoehe: () => 0, biom: () => 'moor' as const, wasserTiefe: () => 0, nass: () => 1 };
+  const folge: unknown[] = [];
+  let lote = 0;
+  const spuren = baueSpuren({ ...welt.welt, wege: [] }, feld, feld, { current: new Group() }, true, {
+    spiele: art => folge.push(art),
+    lot: (_x,_z,stand) => {
+      lote++;
+      return { tiefe: .01, watTiefe: Math.max(0, .01 - stand), pegelY: .01 };
+    },
+  });
+  const tritt = spuren.fuer('spieler')!;
+  const diele = new PlaneGeometry(2, 2).rotateX(-Math.PI/2).translate(0, 1, 0);
+  const ab = trittflaeche(feld).anmelden([diele], true, () => 'holz');
+  tritt(0, 0, 0, 1, 1);
+  spuren.weiter(0);
+  assert.equal(tiefeBei(spuren, 0, .103), 0);
+  assert.equal(spuren.tropfen?.netz.visible, false);
+  ab();
+  tritt(0, 0, 0, 1, 1);
+  spuren.weiter(0);
+  assert.ok(tiefeBei(spuren, 0, .103) > 0);
+  assert.deepEqual(folge, ['holz', 'wasser']);
+  assert.equal(lote, 2);
+  diele.dispose(); spuren.entsorge();
 });
