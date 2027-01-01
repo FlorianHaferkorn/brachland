@@ -26,11 +26,15 @@ function bettreihe(seite: 'links' | 'rechts'): Klotz[] {
   }
   return aus;
 }
+/** Besen und Eimer an der Türwand: x im Raum, `weg` Abstand von der Wand. */
+export const TUERSTUECKE = { besen: { x: 1.22, weg: .22 }, eimer: { x: .82, weg: .17 } } as const;
 /** Was auf dem Boden steht. `hoch` reicht bis über Decken und Geschirr: Darüber darf die Kamera schweben. */
 export const HINDERNISSE: readonly Klotz[] = [
   ...bettreihe('links'), ...bettreihe('rechts'),
   um('Tisch', TISCH.x, TISCH.z, TISCH.breit, TISCH.lang, 1.05),
   um('Bank', BANK.x, BANK.z, BANK.breit, BANK.lang, BANK.hoch),
+  um('Besen', TUERSTUECKE.besen.x, SAAL.t / 2 - TUERSTUECKE.besen.weg, .5, .24, .6),
+  um('Eimer', TUERSTUECKE.eimer.x, SAAL.t / 2 - TUERSTUECKE.eimer.weg, .3, .3, .32),
   ...STUEHLE.map((s, i) => ({ name: `Stuhl ${i}`, ...s })),
 ];
 

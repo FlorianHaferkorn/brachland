@@ -501,6 +501,7 @@ owns: *.ts, *.tsx
 | `world/wirtsstube.ts` | D1782 · Die Wirtsstube nach dem Zielbild, nur `?wirtsstube=1`; Maße aus `tools/raum/dorf-wirt.json`. Wird erst mit dem Schalter geladen. |
 | `world/saalgang.ts` | D1832 · Gehen im langen Saal ohne three.js: Hindernisse aus den Saalmaßen, Schritt mit Gleiten an Kanten, Messweg, Kamerawände. |
 | `world/saalmass.ts` | D1801, D1832 · Maße des langen Saals ohne three.js; Bau und Gehen lesen dieselben Werte. |
+| `world/tuerwand.ts` | D1832, D1833: Brettertür mit Zarge, Drücker, Fußmatte, Zinkeimer, angelehnter Besen und gebundener Vorhang im Wandmaß. Baut die Türwand des langen Saals, nur mit `saalgang=1`. |
 | `world/saal.ts` | D1801 · Der lange Schlafsaal nach `raum-saal-lang.jpg`, zwanzig Betten, nur `?saal=1`: eigene schlanke Hülle mit Fenstern in der Längswand, gleiche Modelle als Instanzen, hinten leichte Fassungen; Kamera und Maße. Wird erst mit dem Schalter geladen. |
 | `world/stubeneinrichtung.ts` | D1745, D1762 · Möbel und Hausrat für Förster, Alte, Bursche, Magd, Tremmel und den Wart je nach Beruf und Leben, für die neun Zufluchten nach ihrem Ortstext; Bretterwände für Schuppen, Stadel und Blockhütte; nutzt Feldbett, Kiste, Stiefel und Modelle aus dem Bestand. |
 | `world/stubendatei.ts` | D1729 · Dateien des Stubenbilds holen, vorab bestellte einmal bereithalten. |

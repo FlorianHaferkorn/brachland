@@ -38,6 +38,21 @@ test('die Hindernisse decken, was im gebauten Saal steht', async () => {
   e.bau.loese();
 });
 
+test('die Türwand steht nur, wenn man gehen darf; Besen und Eimer sind Hindernisse', () => {
+  const ohne = baueLangenSaal(.79, 0, false), mit = baueLangenSaal(.79, 0, false, true);
+  assert.equal(ohne.bau.gruppe.children.filter(o => o.userData.steht || o.name === 'Bindevorhang').length, 0);
+  assert.equal(mit.bau.gruppe.children.filter(o => o.name === 'Bindevorhang').length, 1);
+  assert.ok(mit.bau.gruppe.children.length > ohne.bau.gruppe.children.length + 40);
+  mit.bau.gruppe.updateMatrixWorld(true);
+  for (const name of ['Besen', 'Eimer']) {
+    const b = new THREE.Box3(); for (const o of mit.bau.gruppe.children) if (o.userData.steht === name) b.expandByObject(o, true);
+    const k = HINDERNISSE.find(h => h.name === name)!;
+    assert.ok(!b.isEmpty() && b.min.x > k.x0 - .035 && b.max.x < k.x1 + .035 && b.min.z > k.z0 - .035 && b.max.z < SAAL.t / 2 + .001, `${name}: x ${b.min.x.toFixed(2)}…${b.max.x.toFixed(2)}, z ${b.min.z.toFixed(2)}…${b.max.z.toFixed(2)}`);
+    assert.ok(Math.abs(b.min.y) < .04, `${name} steht auf ${b.min.y.toFixed(3)}`);
+  }
+  ohne.bau.loese(); mit.bau.loese();
+});
+
 test('die Figur steht am Start frei und geht durch den Gang bis nach hinten', () => {
   frei(START.x, START.z, 'Start');
   const g = gehe(1, 0, START.gier, 12);

@@ -21,6 +21,8 @@ import { ladeEinrichtung, platzlage, type Einrichtung, type Platz, type Tuchwahl
 import { ladeTalaufnahme, blaueStunde, daemmere, stubenlicht, talbild } from './stubental.js';
 import { Stubenbau } from './stubenbau.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
+import { angelehnterBesen, bindevorhang, brettertuer, fussmatte, TUER, zinkeimer } from './tuerwand.js';
+import { KAMERA, kameraSchritt, START, TUERSTUECKE } from './saalgang.js';
 import { BALKEN, BANK, BETT, FREI, LATERNE, LATERNEN, REIHEN, SAAL, TISCH } from './saalmass.js';
 // Die Maße stehen in `saalmass.ts`, damit das Gehen (`saalgang.ts`) dieselben liest, ohne three.js mitzuladen.
 export { BALKEN, BETT, FREI, LATERNEN, REIHEN, SAAL };
@@ -30,7 +32,12 @@ const SAAT = 1801;
 const X = SAAL.b / 2, Z = SAAL.t / 2;
 /** Auge anderthalb Meter vor der nicht gebauten Stirnwand, damit Tisch, Gang und die rechte Bettreihe neben die Ortsspalte passen. `versatz` schiebt den Fluchtpunkt nach links (rund 40 % der Breite). */
 export const SAALBLICK = { ort: [-.43, 1.35, 7.5], ziel: [-.43, 1.03, -2.5], fov: 70, versatz: 8.8 } as const;
-export function stelleSaalkamera(cam: THREE.PerspectiveCamera, bildformat: number) {
+export function stelleSaalkamera(cam: THREE.PerspectiveCamera, bildformat: number, begehbar = false) {
+  // Wer gehen darf, sieht von Anfang an von innen: Von draußen stünde die Tür vor dem Bild.
+  if (begehbar) {
+    const k = kameraSchritt(null, START.x, START.z, START.gier, KAMERA.neigung, 0);
+    cam.position.set(k.x, k.y, k.z); cam.rotation.set(-KAMERA.neigung, START.gier, 0, 'YXZ'); cam.fov = KAMERA.winkel; cam.filmOffset = 0; cam.updateProjectionMatrix(); return;
+  }
   cam.position.set(...SAALBLICK.ort); cam.lookAt(...SAALBLICK.ziel); cam.fov = SAALBLICK.fov;
   // Der Fluchtpunkt bleibt in jedem Format beim selben Anteil der Breite.
   cam.filmOffset = SAALBLICK.versatz * bildformat / (16 / 9); cam.updateProjectionMatrix();
@@ -129,15 +136,35 @@ function fensterfeld(b: Stubenbau, laibung: THREE.Material, m: number) {
   for (const [y, d] of [[1 / 3, -.007], [2 / 3, .005]] as const) b.kasten(b.holz, m, unten + H * y, z, B - .1, .032, .046, 0, f).rotation.z = d;
 }
 
-function waende(b: Stubenbau, w: () => number, laibung: THREE.Material) {
-  const { breit: B, unten, oben } = FENSTER, putz = (feld: readonly [number, number, number, number], offen: readonly (readonly [number, number, number, number])[], raster: number, saat: number, farbe: number = TON.putz) => { const n = b.teil(b.putz, mauerflaeche(feld, offen, raster, saat), 0, 0, 0); n.userData.ton = farbe; n.name = 'Putz'; };
+function putzfeld(b: Stubenbau, feld: readonly [number, number, number, number], offen: readonly (readonly [number, number, number, number])[], raster: number, saat: number, farbe: number = TON.putz) {
+  const n = b.teil(b.putz, mauerflaeche(feld, offen, raster, saat), 0, 0, 0); n.userData.ton = farbe; n.name = 'Putz';
+}
+
+/** `hoch`: Oberkante des Putzes. */
+function waende(b: Stubenbau, w: () => number, laibung: THREE.Material, hoch: number) {
+  const { breit: B, unten, oben } = FENSTER, putz = (...a: [Parameters<typeof putzfeld>[1], Parameters<typeof putzfeld>[2], number, number, number?]) => putzfeld(b, ...a);
   // Links läuft das örtliche x nach hinten.
-  links(b, () => { putz([-Z, TAEFER, Z, SAAL.h], FENSTER.orte.map(z => [-z - B / 2, unten, -z + B / 2, oben] as const), .2, 3); taefer(b, w, -Z, Z, .15); for (const z of FENSTER.orte) fensterfeld(b, laibung, -z); });
-  rechts(b, () => { putz([-Z, TAEFER, Z, SAAL.h], [], .45, 5, TON.putzRechts); taefer(b, w, -Z, Z, .17); });
-  hinten(b, () => { putz([-X, TAEFER, X, SAAL.h], [], .2, 7, TON.putzHinten); taefer(b, w, -X, X, .15); });
+  links(b, () => { putz([-Z, TAEFER, Z, hoch], FENSTER.orte.map(z => [-z - B / 2, unten, -z + B / 2, oben] as const), .2, 3); taefer(b, w, -Z, Z, .15); for (const z of FENSTER.orte) fensterfeld(b, laibung, -z); });
+  rechts(b, () => { putz([-Z, TAEFER, Z, hoch], [], .45, 5, TON.putzRechts); taefer(b, w, -Z, Z, .17); });
+  hinten(b, () => { putz([-X, TAEFER, X, hoch], [], .2, 7, TON.putzHinten); taefer(b, w, -X, X, .15); });
   // Genagelt ist jedes Brett, gezeichnet sind die Köpfe, die man vom Eingang aus sieht.
   const orte = (b.gruppe.userData.naegel ??= []) as [number, number, number, number, number][];
   for (const n of b.gruppe.children) { const m = n.userData.brettmitte as number | undefined; if (m === undefined) continue; const p = n.position; if (p.x < -X + .1 && p.z > -1.5) orte.push([p.x + .002, .9, p.z, Math.PI / 2, 9]); else if (p.z < -Z + .1) orte.push([p.x, .9, p.z + .002, 0, 9]); }
+}
+
+/** D1832, D1833: Die Wand im Rücken, nur wer gehen darf, sieht sie. Tür in der Mitte, Vorhang und Klinke zum Tisch hin, Besen und Eimer zum freien Bett.
+ * Die Wand ist nach innen gedreht: Ihr örtliches x läuft gegen das des Raums. */
+function tuerseite(b: Stubenbau, hoch: number) {
+  const w = mulberry(SAAT ^ 0x7e1), ab = b.gruppe.children.length, rand = TUER.breit / 2 + TUER.zarge;
+  stelle(b, [0, 0, Z], Math.PI, () => {
+    putzfeld(b, [-X, TAEFER, X, hoch], [], .2, 9, TON.putzHinten);
+    taefer(b, w, -X, -rand, .15); taefer(b, w, rand, X, .15);
+    brettertuer(b, w); bindevorhang(b); fussmatte(b, .36);
+    for (const [name, tu] of [['Besen', () => angelehnterBesen(b, -TUERSTUECKE.besen.x, TUERSTUECKE.besen.weg)], ['Eimer', () => zinkeimer(b, -TUERSTUECKE.eimer.x, TUERSTUECKE.eimer.weg)]] as const) {
+      const von = b.gruppe.children.length; tu(); for (const o of b.gruppe.children.slice(von)) o.userData.steht = name;
+    }
+  });
+  for (const o of b.gruppe.children.slice(ab)) o.userData.schale = 'wand';
 }
 
 // ---------------------------------------------------------------- Betten
@@ -183,7 +210,9 @@ function teileWerkstoffe(b: Stubenbau) {
 export interface Langsaal extends Einrichtung { karte: THREE.CanvasTexture; nacht: number; laibung: THREE.MeshStandardMaterial; /** Boden und Decke: dasselbe Holz, anderer Glanz. */ hoelzer: THREE.MeshStandardMaterial[]; ausblick: THREE.MeshBasicMaterial; male: (schrift: string) => void }
 
 /** Baut den Raum in kurzen Schritten. Jeder Schritt gibt den Bau heraus, damit ein Abbruch ihn freigeben kann. */
-export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Generator<Stubenbau, Langsaal> {
+export function* bauschritte(zeit: number, tag: number, geheilt: boolean, begehbar = false): Generator<Stubenbau, Langsaal> {
+  // Wer geht, sieht die Fuge zwischen Wand und Decke: Dann reicht der Putz 3 cm hinein.
+  const putzhoch = SAAL.h + (begehbar ? .03 : 0);
   const b = new Stubenbau(SAAT), w = mulberry(SAAT ^ 0x2f), licht = stubenlicht(zeit, tag, geheilt);
   b.holz.color.set(0xf2dcc0); b.putz.color.set(0xe9e2d4); b.putz.userData.glatt = b.putz.userData.dunkelgrund = true;
   // Das Himmelslicht in der Laibung: Dort trifft es die Mauer fast streifend, als eigenes Licht wäre es teurer als alles andere im Raum.
@@ -191,7 +220,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   const laibung = new THREE.MeshStandardMaterial({ color: 0xcfc6b6, roughness: 1, emissive: himmel, emissiveIntensity: 0.0182 * helligkeit + 0.0208 * daemmer }); laibung.userData.art = 'putz' satisfies Alterart; laibung.userData.glatt = laibung.userData.dunkelgrund = true;
   boden(b, w); yield b;
   bretterhimmel(b, w); yield b;
-  waende(b, w, laibung); yield b;
+  waende(b, w, laibung, putzhoch); yield b;
   for (const o of b.gruppe.children) o.userData.schale = o.position.y < .02 ? 'boden' : 'wand';
 
   // --- Linke Wand vorn: Liste, Mäntel, Schild. Örtliches x ist −z.
@@ -240,6 +269,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   ];
   kehricht(b, SAAL.b, SAAL.t, 60, [0x6b5a42, 0x8a744e, 0x4f4030, 0x9a8a68]);
   yield b;
+  if (begehbar) { tuerseite(b, putzhoch); yield b; }
 
   for (const o of b.gruppe.children) if (o instanceof THREE.Mesh && (o.material === b.stoff || o.material.userData.gewebe)) fadenlauf(o.geometry);
   naegel(b, b.gruppe.userData.naegel ?? [], SAAT);
@@ -262,8 +292,13 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
 
   // --- Draußen: dieselbe Talaufnahme wie überall. Eine Tafel für alle vier Fenster, quer zum schrägen Blick aus der Tür.
   const karte = talbild(licht, false, undefined, true), ausblick = new THREE.MeshBasicMaterial({ map: karte, color: new THREE.Color(1 + .9 * daemmer, 1 + .9 * daemmer, 1 + 1.1 * daemmer), toneMapped: false, fog: false });
-  const tafel = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), ausblick), a = .33, q = -5.6; tafel.position.set(SAALBLICK.ort[0] - 20 * Math.sin(a) + q * Math.cos(a), 1.7, SAALBLICK.ort[2] - 20 * Math.cos(a) - q * Math.sin(a)); // Seitlich so, dass im vorderen Fenster die Berge stehen; die Bildwaage liegt auf Augenhöhe.
-  tafel.rotation.y = a; tafel.name = 'Ausblick'; b.gruppe.add(tafel);
+  let tafel: THREE.Mesh;
+  if (begehbar) tafel = talwand(karte, ausblick);
+  else {
+    tafel = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), ausblick); const a = .33, q = -5.6; tafel.position.set(SAALBLICK.ort[0] - 20 * Math.sin(a) + q * Math.cos(a), 1.7, SAALBLICK.ort[2] - 20 * Math.cos(a) - q * Math.sin(a)); // Seitlich so, dass im vorderen Fenster die Berge stehen; die Bildwaage liegt auf Augenhöhe.
+    tafel.rotation.y = a;
+  }
+  tafel.name = 'Ausblick'; b.gruppe.add(tafel);
 
   // --- Licht: Am Tag kommt es durch die Fenster, in der Dämmerung bleibt davon ein kühler Rest.
   { const l = new THREE.PointLight(himmel, 1.6 * helligkeit, 9, 2); l.position.set(-X + 1.3, 1.7, -.9); l.name = 'Fensterlicht'; b.gruppe.add(l); }
@@ -274,8 +309,19 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   const lage: Raumlage = { mass: [SAAL.b + .12, SAAL.t + .12, SAAL.h], fenster: [99, 0, .1, .1], russ: b.gruppe.userData.russ ?? [], stark: .9, tuer: 0 };
   return { bau: b, plaetze, stand: plaetze.map(([, x, y, z]) => neigung(feld, x, y, z)), fensterstand: new THREE.Matrix4(), lage, karte, nacht: licht.nacht, laibung, hoelzer: [dielen, deckenbrett], ausblick, male };
 }
+/** Wer geht, sieht aus jedem Winkel durch die Fenster: Die Tafel steht gleichlaufend 4 m hinter der Fensterwand und ist so groß, dass kein Blick
+ * durch eine Laibung an ihr vorbeigeht. Das Bild liegt in seinem Seitenverhältnis 9 × 4,5 m darauf, den Horizont auf Augenhöhe, längs der Wand
+ * gespiegelt wiederholt; darüber und darunter laufen seine Randzeilen weiter (benannte Vereinfachung). */
+function talwand(karte: THREE.Texture, stoff: THREE.Material): THREE.Mesh {
+  const ABSTAND = 4, BILD = [9, 4.5] as const, AUGE = 1.5, BREIT = 66, HOCH = 60, MITTE_Z = -1;
+  const g = new THREE.PlaneGeometry(BREIT, HOCH), p = g.attributes.position!, uv = g.attributes.uv!;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / BILD[0] + .5, p.getY(i) / BILD[1] + .5);
+  karte.wrapS = THREE.MirroredRepeatWrapping;
+  const m = new THREE.Mesh(g, stoff); m.position.set(-X - ABSTAND, AUGE, MITTE_Z); m.rotation.y = Math.PI / 2; return m;
+}
+
 /** In einem Zug, für Tests und Rechenproben. */
-export function baueLangenSaal(zeit = .8, tag = 0, geheilt = false): Langsaal { const s = bauschritte(zeit, tag, geheilt); let r = s.next(); while (!r.done) r = s.next(); return r.value; }
+export function baueLangenSaal(zeit = .8, tag = 0, geheilt = false, begehbar = false): Langsaal { const s = bauschritte(zeit, tag, geheilt, begehbar); let r = s.next(); while (!r.done) r = s.next(); return r.value; }
 
 /** Ablage auf den Betten: Ort im Bett (x zum Fuß, z nach vorn) und Höhe, nachgemessen mit `tests/saal.test.ts`. */
 export const ABLAGE = { buch: { ort: [.42, .1] as const, y: .553 }, pferd: { ort: [.64, 0] as const, y: .567 } };
