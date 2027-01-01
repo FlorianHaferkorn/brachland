@@ -545,7 +545,7 @@ owns: *.ts, *.tsx
 | `world/welslang.ts` | D1781: Ursprung des langen Flussvaters im mittleren Durchlass und Sperrkreise entlang seines Leibs |
 | `world/welspilz.ts` | D1789: leuchtende Pilzfäden in der Haut des langen Flussvaters, ihr Erlöschen im Tod, der Zerfall des Leibs und die treibenden Flocken; D1824: Fäden überall gleich breit, gehäuft an der Verwachsung |
 | `world/welsbruch.ts` | D1813: zerlegt den toten Flussvater im Durchlass in geschlossene Bruchstücke mit Fleisch an den Bruchflächen |
-| `world/welsruecken.ts` | D1812: legt den Rücken des langen Flussvaters beim Laden an die Unterkante der Schütztafel, je Wehr verschieden |
+| `world/welsruecken.ts` | D1812: legt den Rücken des langen Flussvaters beim Laden an die Unterkante der Schütztafel, je Wehr verschieden; gemessen auf den Flächen (D1837) |
 | `world/durchfluss.ts` | D1813: geschlossener Wasserkörper im mittleren Durchlass nach dem Durchbruch, Höhe und Tempo aus Pegel und Abfluss; endet nach 14 m im Bach |
 | `world/durchlass.ts` | D1821: trägt die Strömung im mittleren Durchlass die Figur mit? Begehbar, sobald Tiefe mal Tempo unter 1 m²/s liegt; ohne eigenen Zustand |
 | `world/wasserwurf.ts` | D1813: Wasserwand, Tropfen und Gischt beim Aufschlag, Strahlen am Leib vorbei und der Durchbruch am Wehr |

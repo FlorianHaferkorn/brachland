@@ -17,7 +17,11 @@ const vorher = netze.map(dreiecke), stuecke = zerlege(netze.map((quelle, i) => (
 test('Kein Dreieck geht verloren, und die Haltung des Todes wird genau übernommen', () => {
   assert.equal(glatt, vorher.reduce((a, b) => a + b)); assert.equal(new Set(Array.from({ length: 4000 }, (_, i) => stueckbei((i % 100) * .36, i * .7 - 3))).size, STUECKE);
   let bilder = 0; while (!uebernimm(stuecke, scene, 5000)) assert(++bilder < 20); const p = new Vector3(), q = new Vector3();
-  for (const s of stuecke) { s.gruppe.updateMatrix(); for (const t of s.teile) { const rand = new Set(t.rand), R = t.netz.geometry.getAttribute('position'), amRand = new Set([...rand].map(i => [R.getX(i), R.getY(i), R.getZ(i)].map(v => Math.round(v * 1e3)).join())); for (let i = 0; i < t.ecken.length; i += 41) { const frei = !amRand.has([R.getX(i), R.getY(i), R.getZ(i)].map(v => Math.round(v * 1e3)).join()); q.fromBufferAttribute(t.netz.geometry.getAttribute('position'), i).applyMatrix4(s.gruppe.matrix); t.quelle.getVertexPosition(t.ecken[i], p).applyMatrix4(t.quelle.matrixWorld); assert(p.distanceTo(q) < (frei ? 1e-3 : .6), `Stück ${s.nr}: ${p.distanceTo(q)}`); } } }
+  // Jede Ecke zählt. Abseits der Bruchkanten sitzt sie genau; am Rand verschiebt die Glättung gegen Zacken wenige Ecken, höchstens um rund einen Meter (D1837).
+  const ort = (P: { getX(i: number): number; getY(i: number): number; getZ(i: number): number }, i: number) => [P.getX(i), P.getY(i), P.getZ(i)].map(v => Math.round(v * 1e3)).join(); let alle = 0, weit = 0;
+  for (const s of stuecke) { s.gruppe.updateMatrix(); for (const t of s.teile) { const R = t.netz.geometry.getAttribute('position'), amRand = new Set(t.rand.map(i => ort(R, i)));
+    for (let i = 0; i < t.ecken.length; i++) { q.fromBufferAttribute(R, i).applyMatrix4(s.gruppe.matrix); t.quelle.getVertexPosition(t.ecken[i], p).applyMatrix4(t.quelle.matrixWorld); const ab = p.distanceTo(q); alle++; if (ab > .3) weit++; assert(ab < (amRand.has(ort(R, i)) ? 1.2 : 1e-3), `Stück ${s.nr}: ${ab}`); } } }
+  assert(weit < alle * .01, `${weit} von ${alle} Ecken sind um mehr als 30 cm verschoben`);
 });
 
 test('Jedes Stück der Haut ist an der Bruchfläche geschlossen', () => {

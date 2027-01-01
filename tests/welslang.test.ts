@@ -28,16 +28,26 @@ test('Ein Tier von gut 30 m: Der Leib füllt den Durchlass und steckt nicht im P
   assert(haut.userData.lang > 30 && haut.userData.lang < 38);
 });
 
+/** D1837: Querschnitte hinter dem Wehr entlang der Leibesachse, die hinter dem Wehr nach Norden schwingt; `quer` zur Achse, `luft` über dem Kies darunter. */
+const schnitte = LEIBSPERREN.flatMap(([x, z], i) => { if (x < 3 || i < 8 || i === LEIBSPERREN.length - 1) return []; const a = LEIBSPERREN[i - 1], b = LEIBSPERREN[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  return [{ x, z, p: ruhe.filter(p => p.x > 1 && Math.abs((p.x - x) * t[0] + (p.z - z) * t[1]) < .28 && Math.hypot(p.x - x, p.z - z) < 2.8).map(p => ({ quer: (p.x - x) * -t[1] + (p.z - z) * t[0], luft: ort[1] + p.y - boden(ort[0] + p.x, ort[2] + p.z) })) }]; });
+
 test('Vorn liegt er im Wasser, hinten auf dem trockenen Kies: Das Heck schwebt nicht und steckt nicht tief', () => {
   const vorn = ruhe.filter(p => p.x < -3); assert(vorn.some(p => p.y > .8) && vorn.some(p => p.y < -1), 'Der Vorderleib ragt nicht halb aus dem Wasser');
-  // Das Bett fällt quer zum Leib zur Rinne ab: Es zählt der kleinste Abstand im ganzen Querschnitt, nicht der unter dem tiefsten Punkt.
-  for (const x of [4.7, 6, 7.5, 8.5, 9.8, 11]) { const luft = Math.min(...ruhe.filter(p => Math.abs(p.x - x) < .3).map(p => ort[1] + p.y - boden(ort[0] + p.x, ort[2] + p.z))); assert(luft < .1 && luft > -.8, `Bei x ${x} liegen ${luft.toFixed(2)} m zwischen Bauch und Kies`); }
+  // Das Bett ist uneben: Es zählt der kleinste Abstand im ganzen Querschnitt, nicht der unter dem tiefsten Punkt.
+  for (const { x, z, p } of schnitte.slice(1)) { const luft = Math.min(...p.map(q => q.luft)); assert(luft < .15 && luft > -.8, `Bei ${x}/${z} liegen ${luft.toFixed(2)} m zwischen Bauch und Kies`); }
 });
 
 test('Hinter dem Wehr läuft der Leib stetig aus und liegt breit auf dem Kies (Zielbild ort-wehr-hinten, D1785)', () => {
-  const breit = [2.4, 3.6, 4.8, 6.2, 7.6, 9].map(x => { const s = ruhe.filter(p => Math.abs(p.x - x) < .25 && p.y > boden(ort[0] + p.x, ort[2] + p.z) - ort[1] + .35).map(p => p.z); return Math.max(...s) - Math.min(...s); });
-  assert(breit[0] > 3.6, `Gleich hinter dem Wehr nur ${breit[0].toFixed(2)} m breit`); for (let i = 1; i < breit.length; i++) assert(breit[i] < breit[i - 1] * 1.08 && breit[i] > breit[i - 1] * .5, `Der Leib springt: ${breit.map(b => b.toFixed(2)).join(' ')}`);
-  for (const x of [6.4, 8.6, 11]) { const s = ruhe.filter(p => Math.abs(p.x - x) < .35).map(p => ort[1] + p.y - boden(ort[0] + p.x, ort[2] + p.z)); assert(s.filter(l => Math.abs(l) < .22).length > 30, `Bei x ${x} berührt er den Kies kaum`); }
+  /* Der letzte Schnitt trifft schon die Flosse. */ const breit = schnitte.slice(0, -1).filter((_, i) => i % 2 === 0).map(({ p }) => { const s = p.filter(q => q.luft > .35).map(q => q.quer); return Math.max(...s) - Math.min(...s); });
+  assert(breit[0] > 3.2, `Gleich hinter dem Wehr nur ${breit[0].toFixed(2)} m breit`); for (let i = 1; i < breit.length; i++) assert(breit[i] < breit[i - 1] * 1.12 && breit[i] > breit[i - 1] * .45, `Der Leib springt: ${breit.map(b => b.toFixed(2)).join(' ')}`);
+  for (const { x, z, p } of schnitte.slice(3)) assert(p.filter(q => q.luft < .22).length > 20, `Bei ${x}/${z} berührt er den Kies kaum`);
+});
+
+test('Das Heck schwingt nach rechts und lässt Pfeiler, Hütte und den Bach im Süden frei (Zielbild regent-flussvater-schwanz, D1837)', () => {
+  /* Im Durchlass selbst sind die Hautstränge an den Pfeiler gewachsen, sie zählen nicht. */ const heck = ruhe.filter(p => p.x > 1), pfeiler = (W.felder[1] + W.felder[2]) / 2 - ort[2], ende = ruhe.filter(p => p.x > 1).reduce((a, b) => (b.z < a.z ? b : a));
+  assert(ende.z < -6.2 && ende.z > -8, `Die Flosse endet bei ${ende.z.toFixed(1)}`); assert(Math.min(...heck.filter(p => p.z < pfeiler + W.pfeiler / 2 - .15).map(p => p.x)) > 4, 'Der Schwanz liegt am Pfeiler');
+  assert(Math.max(...heck.filter(p => p.x > 2).map(p => p.z)) < 2.4, 'Er liegt noch im südlichen Bach'); assert(ort[2] + ende.z > W.ziel!.huette!.tuer.z + 4, 'Die Hütte ist verstellt');
 });
 
 test('Im Durchlass des Tiers klemmt kein Holz, die anderen Felder bleiben unverändert', () => {

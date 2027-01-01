@@ -17,7 +17,12 @@ export function legeRueckenAn(netze: readonly (Mesh | SkinnedMesh)[], haut: Skin
   const p = new Vector3(), n = new Vector3(), lage = (o: Mesh | SkinnedMesh, i: number, aus: Vector3) => { aus.fromBufferAttribute(o.geometry.getAttribute('position'), i); if ('isSkinnedMesh' in o && o.isSkinnedMesh) (o as SkinnedMesh).applyBoneTransform(i, aus); return aus.applyMatrix4(o.matrixWorld); };
   // Höhe des Rückens unter der Tafel, in Streifen quer zum Leib und über drei Streifen gemittelt.
   const N = 14, B = 5.6, hoch = new Float64Array(N).fill(-9), P = haut.geometry.getAttribute('position');
-  for (let i = 0; i < P.count; i++) { lage(haut, i, p); if (Math.abs(p.x - tafel) > ANLAGE.halb) continue; const k = Math.floor((p.z + B / 2) / B * N); if (k >= 0 && k < N) hoch[k] = Math.max(hoch[k], p.y); }
+  // Gemessen wird auf den Flächen, nicht an den Ecken: Grosse Dreiecke lassen oben ganze Streifen ohne Ecke, dann galt dort die Flanke als Rücken und das Fleisch stieg durchs Blech (D1837).
+  const I = haut.geometry.index!, orte = new Float32Array(P.count * 3), ecke = [new Vector3(), new Vector3(), new Vector3()], TEILE = 10; for (let i = 0; i < P.count; i++) lage(haut, i, p).toArray(orte, i * 3);
+  for (let t = 0; t < I.count; t += 3) {
+    ecke.forEach((e, k) => e.fromArray(orte, I.getX(t + k) * 3)); const [e0, e1, e2] = ecke; if (Math.min(e0.x, e1.x, e2.x) > tafel + ANLAGE.halb || Math.max(e0.x, e1.x, e2.x) < tafel - ANLAGE.halb) continue;
+    for (let u = 0; u <= TEILE; u++) for (let v = 0; v <= TEILE - u; v++) { p.copy(e0).multiplyScalar(1 - (u + v) / TEILE).addScaledVector(e1, u / TEILE).addScaledVector(e2, v / TEILE); if (Math.abs(p.x - tafel) > ANLAGE.halb) continue; const k = Math.floor((p.z + B / 2) / B * N); if (k >= 0 && k < N) hoch[k] = Math.max(hoch[k], p.y); }
+  }
   for (let k = 1; k < N; k++) if (hoch[k] < -8) hoch[k] = hoch[k - 1]; for (let k = N - 2; k >= 0; k--) if (hoch[k] < -8) hoch[k] = hoch[k + 1];
   const mittel = hoch.map((_, k) => (hoch[Math.max(0, k - 1)] + hoch[k] + hoch[Math.min(N - 1, k + 1)]) / 3), ruecken = (z: number) => { const f = Math.min(N - 1.001, Math.max(0, (z + B / 2) / B * N - .5)), k = Math.floor(f); return mittel[k] + (mittel[k + 1] - mittel[k]) * (f - k); };
   /** Hub an einer Stelle: über dem Bauch voll, darunter keiner; an den Flanken läuft er aus. */
