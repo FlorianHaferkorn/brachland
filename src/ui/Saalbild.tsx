@@ -34,8 +34,10 @@ export default function Saalbild({ tageszeit, kalendertag, geheilt, fertig }: { 
       const verborgen = (ja: boolean) => { e.bau.gruppe.userData.verborgen = ja; for (const o of e.bau.gruppe.children) if (!(o instanceof THREE.Light)) o.visible = !ja; };
       const zeichne = () => { werfer.current = -1; invalidate(); };
       verborgen(true); scene.add(e.bau.gruppe);
-      const geladen = m.richteSaalEin(e, aus, zeichne).catch(grund => console.warn('Saal unvollständig', grund));
-      await Promise.race([geladen, new Promise(ok => setTimeout(ok, LADEN_MS))]); if (aus.aborted) return;
+      let gebaut = () => {}; const zusammen = new Promise<void>(ok => { gebaut = ok; });
+      const geladen = m.richteSaalEin(e, aus, zeichne, gebaut).catch(grund => console.warn('Saal unvollständig', grund));
+      // Die Zeitgrenze gilt nur für Karten und Modelle. Übersetzt wird nie vor dem Ende des Zusammenfassens, sonst fehlen die Wände.
+      await Promise.race([geladen, new Promise(ok => setTimeout(ok, LADEN_MS))]); await Promise.race([zusammen, geladen]); if (aus.aborted) return;
       verborgen(false);
       await inHaeppchen(programmschritte(gl, scene, camera), aus); if (aus.aborted) return;
       await Promise.race([gl.compileAsync(scene, camera), new Promise(ok => setTimeout(ok, UEBERSETZEN_MS))]).catch(() => {}); if (aus.aborted) return;

@@ -365,11 +365,11 @@ async function stelleModelle({ bau, plaetze, stand, lage }: Langsaal, signal: Ab
 }
 
 const SCHRIFT = '"Brach Jost", "Futura", "Century Gothic", sans-serif';
-export async function richteSaalEin(e: Langsaal, signal: AbortSignal, zeichne: () => void): Promise<void> {
+export async function richteSaalEin(e: Langsaal, signal: AbortSignal, zeichne: () => void, gebaut?: () => void): Promise<void> {
   const schrift = document.fonts?.load(`600 40px "Brach Jost"`, 'VERIDIA').catch(() => []) ?? Promise.resolve([]);
   await Promise.all([
     ladeTalaufnahme(e.karte, e.nacht, signal).then(() => { if (!signal.aborted) daemmere(e.karte, e.nacht); }),
-    ladeEinrichtung({ ...e, plaetze: [], stand: [] }, signal).then(() => signal.aborted ? undefined : stelleModelle(e, signal)),
+    ladeEinrichtung({ ...e, plaetze: [], stand: [] }, signal, gebaut).then(() => signal.aborted ? undefined : stelleModelle(e, signal)),
     Promise.race([schrift, new Promise(ok => setTimeout(ok, 1500))]).then(() => { if (!signal.aborted) e.male(SCHRIFT); }),
   ]);
   if (signal.aborted) return;

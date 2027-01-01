@@ -157,3 +157,26 @@ test('Ortstasten: Wer geht, bekommt nur die Gehtasten, und nach dem Schließen h
   m.taste('keydown', 'KeyW', true); m.taste('keydown', 'KeyW', true);
   assert.equal(m.welt.length, 4, 'die noch gehaltene Taste geht die Welt nicht an');
 });
+
+test('Zusammenfassen meldet three.js die Eckfarben, und Teile bleiben verborgen, solange der Saal es ist', () => {
+  const e = baueLangenSaal(.79, 0, false, true), { gruppe, putz } = e.bau, vorher = putz.version;
+  gruppe.userData.verborgen = true; for (const o of gruppe.children) o.visible = false;
+  e.bau.buendeln();
+  assert.ok(putz.vertexColors);
+  assert.ok(putz.version > vorher, 'ohne needsUpdate bleibt ein schon übersetztes Programm ohne Eckfarben');
+  for (const o of gruppe.children) { assert.equal(o.visible, false, `sichtbar vor dem Aufdecken: ${o.name || o.type}`); if (o instanceof THREE.Mesh && o.material === putz) assert.ok(o.geometry.attributes.color); }
+  e.bau.loese();
+});
+
+test('übersetzt werden darf erst nach der Meldung: Dann ist zusammengefasst und gealtert', async () => {
+  const { ladeEinrichtung } = await import('../src/world/stubeneinrichtung.js');
+  const e = baueLangenSaal(.79, 0, false, true), { putz } = e.bau, halt = new AbortController(); let gemeldet = false;
+  // Beim Melden abbrechen: Karten und Modelle braucht der Nachweis nicht.
+  await ladeEinrichtung({ ...e, plaetze: [], stand: [] }, halt.signal, () => {
+    gemeldet = true; halt.abort();
+    assert.ok(putz.vertexColors && putz.userData.gealtert);
+    for (const o of e.bau.gruppe.children) if (o instanceof THREE.Mesh && o.material === putz) assert.ok(o.geometry.attributes.color);
+  });
+  assert.ok(gemeldet);
+  e.bau.loese();
+});
