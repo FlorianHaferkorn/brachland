@@ -4959,7 +4959,7 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+function Regentenort({ ort, lang, freigeben, gerastet, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
   kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
@@ -4967,6 +4967,8 @@ function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0,
   lang?: [number, number, number] | null;
   /** D1789: Öffnet die Sperren des langen Leibs, sobald er zerfallen ist. */
   freigeben?: () => void;
+  /** D1812: Seit dem Sieg wurde gerastet. */
+  gerastet?: boolean;
   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
   lager?: number;
   /** D1028: So weit liegt er von weitem tiefer, wenn das Wasser unter ihm reicht. */
@@ -5063,7 +5065,7 @@ function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0,
   });
 
   return (<>
-    {lang && <Suspense fallback={null}><Welslang ort={lang} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} ziel={ziel} hoeheAn={hoeheAn} freigeben={freigeben} /></Suspense>}
+    {lang && <Suspense fallback={null}><Welslang ort={lang} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} ziel={ziel} hoeheAn={hoeheAn} freigeben={freigeben} gerastet={gerastet} /></Suspense>}
     <group ref={gruppe} position={darstellung}>
       {!lang && gestalt && (MIT_MODELL.has(kreatur)
         ? (
@@ -8581,7 +8583,7 @@ export function RegionsSzene({
       {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lang={langort} freigeben={() => { /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+        <Regentenort ort={regentOrt} lang={langort} freigeben={() => { /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} gerastet={talwandelBestaetigt === true} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />

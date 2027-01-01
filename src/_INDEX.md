@@ -532,6 +532,9 @@ owns: *.ts, *.tsx
 | `world/wehrbau.ts` | D1780: Betonwehr am Riegel der Flut (`?flut=1`, `?wehr=0` ohne): Mauer, vier Pfeiler, drei Felder mit gehobenen Schützen, Steg, Winden, Geländer und Sperrkreise. Masse in `content/staubecken.json` `flut.wehr` |
 | `world/welslang.ts` | D1781: Ursprung des langen Flussvaters im mittleren Durchlass und Sperrkreise entlang seines Leibs |
 | `world/welspilz.ts` | D1789: leuchtende Pilzfäden in der Haut des langen Flussvaters, ihr Erlöschen im Tod, der Zerfall des Leibs und die treibenden Flocken |
+| `world/welsbruch.ts` | D1813: zerlegt den toten Flussvater im Durchlass in geschlossene Bruchstücke mit Fleisch an den Bruchflächen |
+| `world/wasserwurf.ts` | D1813: Wasserwand, Tropfen und Gischt beim Aufschlag, Strahlen am Leib vorbei und der Durchbruch am Wehr |
+| `world/uferwelle.ts` | D1813: Welle, die vom Aufschlag des Flussvaters über den See bis ans Ufer läuft |
 | `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. D1366: Schwemmsaum der Überschwemmung; der Verhau steht seit D1367 in `world/treibholz.ts`. |
 | `world/treibholz.ts` | D1367 (`?flut=1`): Lage der Stämme, Wurzelteller, Äste und Stäbe im Holzverhau und auf dem Hochwasser, mit Treibweg, Ruhelage nach dem Auslaufen und Sperrkreisen für die Kollision. D1530 ergänzt die gemeinsame Fahrt und den Kontakt beim Schwimmen. Ohne three.js. |
 | `world/flutpegel.ts` | D1367 (`?flut=1`): gemeinsamer Pegel der Überschwemmung und sein Fall nach dem Sieg; Wasser, Schlammrand und Deckel lesen denselben Wert. D1813: `FELDOFFEN` (0 bis 1 je Wehrfeld) und `FELDSTROM` (m³/s), der Pegel folgt nur daraus. Ohne three.js. |

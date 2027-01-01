@@ -50,7 +50,7 @@ export const SKELETT: ReadonlyMap<string, { kb: number; bilder: boolean; haar?: 
   ['myzelmolch-fein.glb', { kb: 930, bilder: true }],        // 920 KB, D842, D1308, wie oben
   ['wurzelkeiler-fein.glb', { kb: 1180, bilder: true }],     // 1.147 KB, D1369, wie oben
   ['flussvater-fein.glb', { kb: 1280, bilder: true }],       // 1.279 KB, D843, D1313, wie oben
-  ['flussvater-lang.glb', { kb: 1280, bilder: true }],       // 1.220 KB, D1781, lädt nur hinter `?flut=1&welslang=1`
+  ['flussvater-lang.glb', { kb: 1250, bilder: true }],       // 1.176 KB, D1812, lädt nur hinter `?flut=1&welslang=1`
   ['flussvater-wehr.glb', { kb: 1430, bilder: true }],       // 1.356 KB
   ['myzelmolch-gelenk.glb', { kb: 600, bilder: false }],     //   562 KB
   ['k7-wolf-gelenk.glb', { kb: 1110, bilder: false }],       // 1.051 KB

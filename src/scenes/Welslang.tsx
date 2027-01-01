@@ -4,11 +4,14 @@
  */
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGLTF } from '@react-three/drei';
-import { AnimationMixer, Mesh, Quaternion, SkinnedMesh, Sphere, Vector3, type Bone, type Group, type MeshStandardMaterial, type Object3D } from 'three';
-import { FLUTPEGEL, WEHRUHR } from '../world/flutpegel.js';
+import { AnimationMixer, BufferAttribute, BufferGeometry, Group as Gruppe, Mesh, MeshStandardMaterial as Stoff, Quaternion, SkinnedMesh, Sphere, Vector3, type Bone, type Group, type MeshStandardMaterial, type Object3D } from 'three';
+import { FELDOFFEN, FELDSTROM, FLUTPEGEL, WEHRUHR } from '../world/flutpegel.js';
 import { teileSkelett } from '../world/gelenktier.js';
-import { ALTWELS, AUFTRITT, auftrittsstand, fadenfront, ZERFALL, zerfallen, zieheAuftritt } from '../world/welslang.js';
+import { altwelsLiegt, ALTWELS, AUFTRITT, auftrittsstand, BRUCH, fadenfront, ZERFALL, zieheAuftritt } from '../world/welslang.js';
 import { pilzflocken, pilzleib, pilzwerte } from '../world/welspilz.js';
+import { bettmitte, treibeStuecke, uebernimm, zerlege } from '../world/welsbruch.js';
+import { gischtwolke, sogschaum, strahl, wasserwand, wasserwurf } from '../world/wasserwurf.js';
+import { uferwelle, wellentempo } from '../world/uferwelle.js';
 import { Altwels } from './Altwels.js';
 import { nasserGlanz, welswasser, type Wasserdaten, type Wurf } from '../world/welswasser.js';
 import { armzug, kampfclip, kampfzusatz, mischerstand, type Kampfzeiten, type Wehrkampf, type Wehrlage } from './Flussvater.js';
@@ -34,6 +37,14 @@ function achsen(scene: Object3D, name: string) {
 export const WASSERLAGE = { ort: [-7.25, 0, 3.15], dreh: 2.27 } as const;
 /** Hülle des Wassers in dieser Ebene. */
 const WASSERKUGEL = new Sphere(new Vector3(0, 0, -2), 20);
+/** D1813: Achse des Vorderleibs auf dem Wasser, vom Maul nach hinten [x, z]; längs davon steigt die Wand aus Wasser. Von der Mitte läuft die Welle ans Ufer. */
+export const AUFPRALL = { von: [-15.2, 8.6], bis: [-6.2, 3.4], mitte: [-11, 6.2] } as const;
+/** Wie viel Wasser ein Schlag hochwirft, 1 = der ganze Vorderleib fällt aus fünf Metern. */
+const WUCHT: Record<string, number> = { Aufbaeumen: 1, Sterben: 1.15, Stauwelle: .75, Wehrschlag_L: .42, Wehrschlag_R: .42, Wehrschlag_S: .42 };
+/** Wo Strahlen am Leib vorbeischiessen [x, y, z, Höhe]: an beiden Flanken, zuletzt über den Rücken. Nach dem Durchbruch das ganze Feld. */
+const RITZEN = [[1.3, -1.1, 2.5, 1.5], [1.3, -1.1, -2.65, 1.5], [1.1, 1.25, .2, .3], [1.1, .95, -1.3, .3]] as const, LOCH = [-2.1, -1.4, -.7, 0, .7, 1.4, 2.1].map(z => [-.5, -1.4, z, 2.6] as const);
+/** Sekunden nach dem Fallen, in denen er in die feste Haltung für den Bruch übernommen wird. */
+const FEST_AB = 17.2;
 /** Was ein Schlag aufwirft, in der Ebene des Wassers; der Trefferkörper des Kampfs sitzt bei z = −6,6. */
 export function langwurf(name: string): Wurf[] {
   const vorn = (w: number, weit: number): [number, number, number] => [-Math.sin(w) * weit, 0, -6.6 - Math.cos(w) * weit];
@@ -68,24 +79,30 @@ export function bartgriff(scene: Object3D, haut: SkinnedMesh, seite: 'L' | 'R') 
     } };
 }
 
-export function Welslang({ ort, lage, kampf, tot, ziel, hoeheAn, freigeben }: { ort: readonly [number, number, number]; lage: React.RefObject<Wehrlage>; kampf?: React.RefObject<Wehrkampf | null>; /** Besiegt oder gereinigt: Er stirbt (Flo, 31.12.2026), danach zerfällt sein Leib und der Durchlass ist frei (D1789). */ tot: boolean; /** Figur im Raum der Szene; sie sucht der Bartfaden. */ ziel?: React.RefObject<Object3D | null>; hoeheAn?: (x: number, z: number) => number; /** Öffnet die Sperrkreise des Leibs. */ freigeben?: () => void }): ReactNode {
-  const { scene, animations } = useGLTF(WELSLANG_MODELL), ebene = useRef<Group>(null);
+export function Welslang({ ort, lage, kampf, tot, gerastet = false, ziel, hoeheAn, freigeben }: { /** D1812: Seit dem Sieg wurde gerastet (`Spielstand.talwandel`); dann ist der alte Wels fort. */ gerastet?: boolean; ort: readonly [number, number, number]; lage: React.RefObject<Wehrlage>; kampf?: React.RefObject<Wehrkampf | null>; /** Besiegt oder gereinigt: Er stirbt (Flo, 31.12.2026), danach zerfällt sein Leib und der Durchlass ist frei (D1789). */ tot: boolean; /** Figur im Raum der Szene; sie sucht der Bartfaden. */ ziel?: React.RefObject<Object3D | null>; hoeheAn?: (x: number, z: number) => number; /** Öffnet die Sperrkreise des Leibs. */ freigeben?: () => void }): ReactNode {
+  const { scene, animations } = useGLTF(WELSLANG_MODELL), ebene = useRef<Group>(null), gelaende = useRef(hoeheAn);
   const spiel = useMemo(() => {
     teileSkelett(scene);
     const mixer = new AnimationMixer(scene), haut = scene.getObjectByName('Haut') as SkinnedMesh, { Sterben: [sterben, aufschlag], ...zeiten } = haut.userData.kampf as Kampfzeiten, clip = (n: string) => mixer.clipAction(animations.find(c => c.name === n)!);
     const lauf = new Map([...kampfzusatz(animations, zeiten)].map(([n, c]) => { const a = mixer.clipAction(c); a.paused = true; return [n, { a, w: 0 }]; }));
     // Tropfen und Uhr in wahrer Grösse, dazu das Wellenfeld der grossen Fassung: deshalb ein Massstab knapp über eins.
-    const wasser = welswasser(haut, { ...haut.userData.wasser as Wasserdaten, umriss: .9 }, 1.0001);
+    const wasser = welswasser(haut, { ...haut.userData.wasser as Wasserdaten, umriss: .9 }, 1.0001, true);
     const ruhe = clip('Ruhe'), ende = clip('Sterben'); ende.paused = true;
     const zielt = ZIELT.map(([n, w]) => ({ ...achsen(scene, n), w })), sinkt = [['Leib_0', 1], ['Nacken', -.7]].map(([n, w]) => ({ ...achsen(scene, n as string), w: w as number }));
     // Die Regendecke nimmt dem Tal das halbe Licht; die Farbkarte ist nach Fotos im Trockenen gemischt.
     const stoff = haut.material as MeshStandardMaterial; stoff.color.setScalar(2.6);
     // D1789: Fäden und Zerfall im Stoff, für alle Teile dieselben Werte.
     const pilz = pilzwerte(), mass = { vorn: haut.userData.vorn as number, lang: haut.userData.lang as number }, nass = nasserGlanz(stoff, true, .9, true); scene.traverse(o => { if (o instanceof SkinnedMesh) pilzleib(o.material as MeshStandardMaterial, pilz, mass, o === haut); });
+    // D1813: Für den Bruch liegt derselbe Leib in Stücken bereit, mit eigenem Stoff ohne Gelenke. `warm` zeichnet jeden neuen Stoff einmal beim Laden, sonst stockt das Bild im Tod.
+    const bruchnetze = ['Haut', 'Augen', 'Anlage'].map(n => { const quelle = scene.getObjectByName(n) as SkinnedMesh, neu = new Stoff().copy(quelle.material as MeshStandardMaterial); neu.userData = {}; if (n === 'Haut') nasserGlanz(neu, true, .9, true); return { quelle, bricht: n === 'Haut', stoff: pilzleib(neu, pilz, mass, n === 'Haut', true) }; });
+    const stuecke = zerlege(bruchnetze, mass.vorn), bruch = new Gruppe(), warm = new Gruppe(); bruch.name = 'Bruchstücke'; bruch.visible = false; for (const st of stuecke) bruch.add(st.gruppe);
+    for (const { stoff } of bruchnetze) { const g = new BufferGeometry(); for (const [n, w] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2], ['leib', 4], ['innen', 1]] as const) g.setAttribute(n, new BufferAttribute(new Float32Array(3 * w), w)); const n = new Mesh(g, stoff); n.frustumCulled = false; n.castShadow = n.receiveShadow = true; warm.add(n); }
+    const wurf = wasserwurf(), sog = wasserwurf(900, 'Sogschaum'), welle = uferwelle(AUFPRALL.mitte, (x, z) => (gelaende.current ? gelaende.current(ort[0] + x, ort[2] + z) - ort[1] : -9), -.6);
     const griff = { L: bartgriff(scene, haut, 'L'), R: bartgriff(scene, haut, 'R') };
     // Achse in Ruhe: Ort jedes Gelenks der Kette und seine Länge ab dem Maul (z der Bindung).
     scene.updateMatrixWorld(true); const pegel = { value: 0 }, achse = haut.skeleton.bones.flatMap((b, i) => (/^(Leib_|Schwanz_|Nacken|Kopf)/.test(b.name) ? [[mass.vorn - haut.skeleton.boneInverses[i].elements[14], ...b.getWorldPosition(new Vector3()).toArray()] as [number, number, number, number]] : [])).sort((a, b) => a[0] - b[0]), flocken = pilzflocken(achse, pilz, pegel);
-    return { flocken, pegel, pilz, mass, griff, auftritt: auftrittsstand(), arm: { seite: 'L' as 'L' | 'R', g: 0, rest: 9, wo: new Vector3() }, aufschlag, schluss: ZERFALL.ab + ZERFALL.dauer + 12, frei: false, mixer, zeiten, sterben, lauf, wasser, ruhe, ende, zielt, sinkt, roh: mischerstand([...new Set([...zielt, ...sinkt].map(g => g.o))]), stoffe: [nass], name: '', platsch: 0, krumm: { auf: 0, tempo: 0 }, tod: -1, lief: false };
+    return { bruchstoff: bruchnetze[0].stoff, stuecke, bruch, warm, bilder: 0, fest: false, wurf, sog, zieht: 0, dampft: 0, welle, rinnt: 0, wellenweg: 99, bricht: false, flocken, pegel, pilz, mass, griff, auftritt: auftrittsstand(), arm: { seite: 'L' as 'L' | 'R', g: 0, rest: 9, wo: new Vector3() }, aufschlag, schluss: ZERFALL.ab + ZERFALL.dauer + 12, frei: false, mixer, zeiten, sterben, lauf, wasser, ruhe, ende, zielt, sinkt, roh: mischerstand([...new Set([...zielt, ...sinkt].map(g => g.o))]), stoffe: [nass], name: '', platsch: 0, krumm: { auf: 0, tempo: 0 }, tod: -1, lief: false };
+    // Ort und Gelände liegen fest; ihre Funktion wird bei jedem Sieg neu gebildet und darf ihn nicht neu aufbauen, sonst gälte er als längst tot.
   }, [scene, animations]);
   useEffect(() => {
     scene.traverse(o => { if (!(o instanceof Mesh)) return; o.castShadow = o.receiveShadow = true; o.renderOrder = -600; if (o instanceof SkinnedMesh) o.boundingSphere = LANGKUGEL.clone(); });
@@ -93,16 +110,18 @@ export function Welslang({ ort, lage, kampf, tot, ziel, hoeheAn, freigeben }: { 
     spiel.ruhe.reset().play();
     return () => { spiel.mixer.stopAllAction(); WEHRUHR[0] = -1; };
   }, [scene, spiel]);
-  useEffect(() => () => spiel.wasser.loese(), [spiel]);
-  useWasserUmgebung(spiel.stoffe[0], true); useWasserUmgebung(spiel.wasser.feld.material, true);
+  useEffect(() => () => { spiel.wasser.loese(); spiel.wurf.loese(); spiel.sog.loese(); spiel.welle.loese(); for (const o of [spiel.bruch, spiel.warm]) o.traverse(n => { if (n instanceof Mesh) n.geometry.dispose(); }); }, [spiel]);
+  useWasserUmgebung(spiel.stoffe[0], true); useWasserUmgebung(spiel.bruchstoff, true); useWasserUmgebung(spiel.wasser.feld.material, true);
   const dreh = useMemo(() => new Quaternion(), []), bein = useMemo(() => new Vector3(), []), [erlebt, setErlebt] = useState(false);
   useSpielbild((_, bildzeit) => {
     const k = kampf?.current, dt = Math.min(k?.dt ?? bildzeit, .1), s = spiel, stirbt = tot || k?.phase === 'gefallen';
+    /** Wasser hochwerfen; `welle`: Der Leib schlägt auf, nicht nur ab. */
+    const schlage = (kraft: number, welle: boolean) => { s.wurf.wirf(wasserwand(AUFPRALL.von, AUFPRALL.bis, -FLUTPEGEL[1], kraft)); if (welle) { s.welle.los(kraft); s.wellenweg = 0; } };
     // Wer ihn schon tot antrifft, sieht das Ende, nicht das Sterben.
-    if (stirbt) { const vor = s.tod; s.tod = s.tod < 0 ? (s.lief ? 0 : s.schluss) : Math.min(s.schluss, s.tod + dt); if (vor < 0 && s.tod === 0) setErlebt(true); if (vor < s.aufschlag && s.tod >= s.aufschlag && s.tod < s.sterben) { s.platsch = 1; s.wasser.wirf(langwurf('Sterben')); } } else s.tod = -1; s.lief = true; WEHRUHR[0] = s.tod;
+    if (stirbt) { const vor = s.tod; s.tod = s.tod < 0 ? (s.lief ? 0 : s.schluss) : Math.min(s.schluss, s.tod + dt); if (vor < 0) setErlebt(true); if (vor < s.aufschlag && s.tod >= s.aufschlag && s.tod < s.sterben) { s.platsch = 1; s.wasser.wirf(langwurf('Sterben')); schlage(WUCHT.Sterben, true); } if (vor < s.aufschlag - 2.4 && s.tod >= s.aufschlag - 2.4 && s.tod < s.sterben) schlage(.45, false); } else s.tod = -1; s.lief = true; WEHRUHR[0] = s.tod;
     const fig = ziel?.current?.position, auf = zieheAuftritt(s.auftritt, dt, { abstand: fig ? Math.hypot(fig.x - s.griff.L.wurzel().x, fig.z - s.griff.L.wurzel().z) : Infinity, beruehrt: s.arm.g > .9 && s.arm.rest < .45, kaempft: !!k, tot: stirbt }, s.zeiten.Aufbaeumen.reduce((a, b) => a + b, 0));
     const c = k && !stirbt ? kampfclip(k, s.zeiten, s.name) : auf.phase === 'steigt' ? { name: 'Aufbaeumen', t: auf.t } : null; s.platsch *= Math.exp(-dt * 1.6);
-    if (c) { const a = s.lauf.get(c.name)!.a, hin = s.zeiten[c.name].length > 1 ? s.zeiten[c.name][0] : .5; if (s.name === c.name && a.time < hin && c.t >= hin) { s.platsch = 1; if (c.name !== 'Umschalten') s.wasser.wirf(langwurf(c.name)); } a.time = c.t; }
+    if (c) { const a = s.lauf.get(c.name)!.a, hin = s.zeiten[c.name].length > 1 ? s.zeiten[c.name][0] : .5; if (s.name === c.name && a.time < hin && c.t >= hin) { s.platsch = 1; if (c.name !== 'Umschalten') { s.wasser.wirf(langwurf(c.name)); schlage(WUCHT[c.name] ?? .3, true); } } if (c.name === 'Aufbaeumen' && s.name === c.name && a.time < .5 && c.t >= .5) schlage(.45, false); a.time = c.t; }
     s.name = c?.name ?? '';
     for (const [n, l] of s.lauf) { l.w += ((n === s.name ? 1 : 0) - l.w) * (1 - Math.exp(-dt * 14)); if (l.w < 1e-3) { if (n !== s.name) { if (l.w) l.a.stop(); l.w = 0; } } else { l.a.play(); l.a.paused = true; } l.a.setEffectiveWeight(l.w); }
     // Das Sterben löst die Ruhe in einer Sekunde ab.
@@ -121,16 +140,29 @@ export function Welslang({ ort, lage, kampf, tot, ziel, hoeheAn, freigeben }: { 
         if (auf.t <= dt) s.arm.wo.copy(bein); else s.arm.wo.lerp(bein, 1 - Math.exp(-dt * 7)); }
       s.arm.rest = g.greife(s.arm.wo, s.arm.g * s.arm.g * (3 - 2 * s.arm.g)); }
     // Im Tod hält kein Muskel mehr die Bartfäden: Sie sinken neben dem Kopf auf den Grund.
-    if (s.tod > 11 && s.tod < ZERFALL.ab + 4 && hoeheAn) { const g = klemme((s.tod - 11) / 3.5, 0, 1); for (const L of ['L', 'R'] as const) { const b = s.griff[L]; bein.copy(b.spitze()); bein.y = hoeheAn(bein.x, bein.z) + .1; b.greife(bein, g * g * (3 - 2 * g)); } }
+    if (s.tod > 11 && s.tod < BRUCH.bricht && hoeheAn) { const g = klemme((s.tod - 11) / 3.5, 0, 1); for (const L of ['L', 'R'] as const) { const b = s.griff[L]; bein.copy(b.spitze()); bein.y = hoeheAn(bein.x, bein.z) + .1; b.greife(bein, g * g * (3 - 2 * g)); } }
     // Fäden: heller, wenn er sich regt; im Tod erlöschen sie vom Kopf zum Schwanz.
     const hell = stirbt ? 1.25 : auf.phase === 'steigt' ? 1.25 : tastet ? .6 : k ? .8 : .3; s.pilz.licht.value += (hell - s.pilz.licht.value) * (1 - Math.exp(-dt * 2)); s.pilz.uhr.value += dt; s.pilz.tod.value = s.tod; s.pilz.front.value = s.tod < 0 ? -3 : fadenfront(s.tod, s.mass.lang);
-    const frei = s.tod > 0 && zerfallen(s.tod, s.mass.vorn - 8, s.mass.lang) > .8; if (frei && !s.frei) { s.frei = true; freigeben?.(); }
-    s.pegel.value = -FLUTPEGEL[1]; s.flocken.visible = s.tod > ZERFALL.ab && s.tod < s.schluss;
-    const weggefallen = s.tod >= ZERFALL.ab + ZERFALL.dauer; if (scene.visible === weggefallen) scene.visible = !weggefallen;
-    if (!ebene.current) return; ebene.current.visible = s.tod < ZERFALL.ab + 2;
+    const pegelstand = -FLUTPEGEL[1], frei = s.tod > BRUCH.bricht + BRUCH.fort; if (frei && !s.frei) { s.frei = true; freigeben?.(); }
+    s.pegel.value = pegelstand; s.flocken.visible = s.tod > BRUCH.bricht && s.tod < s.schluss;
+    // D1813: In der Stille nach dem letzten Aufschlag wird aus dem Leib mit Gelenken einer aus festen Stücken.
+    if (s.tod >= FEST_AB && s.tod < s.schluss && !s.fest) { scene.updateMatrixWorld(true); s.fest = uebernimm(s.stuecke, scene, 5000); }
+    const gebrochen = s.fest && s.tod >= BRUCH.knackt, vorbei = s.tod >= ZERFALL.ab + ZERFALL.dauer; scene.visible = !gebrochen && !vorbei; s.bruch.visible = gebrochen && !vorbei;
+    if (s.bruch.visible && hoeheAn) { treibeStuecke(s.stuecke, dt, s.tod, FELDSTROM[1], (x, z) => hoeheAn(ort[0] + x, ort[2] + z) - ort[1], pegelstand); for (const st of s.stuecke) if (st.abschnitt) st.gruppe.visible = s.tod < st.frei + 11; }
+    // Strahlen, solange er das Feld verstopft; dann bricht es auf, und der Rest geht in den Sturzbach unterhalb über.
+    if (s.tod >= BRUCH.knackt && s.tod < BRUCH.bricht || s.tod >= BRUCH.bricht && FELDSTROM[1] > 6) { const offen = FELDOFFEN[1], jung = s.tod < BRUCH.bricht, alt = klemme((s.tod - BRUCH.knackt) / (BRUCH.bricht - BRUCH.knackt), 0, 1), hoch = Math.max(.6, pegelstand + 3.3), v = Math.sqrt(2 * 9.81 * (jung ? 2 : .8 * hoch));
+      if (!jung && !s.bricht) { s.bricht = true; s.wurf.wirf(strahl(LOCH, v * 1.15, 620, .46, -3.6)); s.wurf.wirf(gischtwolke(130, 1, bettmitte)); s.platsch = 1; }
+      s.rinnt += dt * (jung ? 60 + 340 * alt : 420 * offen * Math.min(1, FELDSTROM[1] / 40)); const n = Math.floor(s.rinnt); s.rinnt -= n; if (n) s.wurf.wirf(strahl(jung ? RITZEN.slice(0, alt < .45 ? 2 : 4) : LOCH.map(([x, , z]) => [x - .9, hoch * .54 - 3.3, z, hoch * .95] as const), v, n, jung ? .10 + .16 * alt : .40, -3.6)); }
+    if (FELDSTROM[1] > 6 && s.tod >= BRUCH.bricht && hoeheAn) { const m = FELDSTROM[1]; s.dampft += dt * 16 * m / 50; const g = Math.floor(s.dampft); s.dampft -= g; if (g) s.wurf.wirf(gischtwolke(g, 0, bettmitte));
+      s.zieht += dt * 95; const n = Math.floor(s.zieht); s.zieht -= n; if (n) s.sog.wirf(sogschaum(n, m, (x, z) => hoeheAn(ort[0] + x, ort[2] + z) - ort[1] < pegelstand - .12)); }
+    if (s.tod < 0) s.bricht = false;
+    // Die Welle läuft der Figur um die Beine.
+    if (s.wellenweg < 26) { const vor = s.wellenweg; s.wellenweg += wellentempo * dt; if (fig) { const x = fig.x - ort[0], z = fig.z - ort[2], weg = Math.hypot(x - AUFPRALL.mitte[0], z - AUFPRALL.mitte[1]) - 1.5; if (vor < weg && s.wellenweg >= weg && fig.y - ort[1] < pegelstand + .45) s.wurf.wirf(Array.from({ length: 70 }, (_, i) => { const w = i * 2.4, r = .25 + .25 * Math.random(), v = 1 + 2.2 * Math.random(); return { sorte: i % 9 ? 0 : 1, ort: [x + Math.cos(w) * r, Math.max(fig.y - ort[1], pegelstand) + .1, z + Math.sin(w) * r], tempo: [Math.cos(w) * v * .5, v, Math.sin(w) * v * .5], dick: i % 9 ? .008 + .012 * Math.random() : .05 + .05 * Math.random(), spaeter: .25 * Math.random(), grund: pegelstand } as const; }).map(q => ({ ...q, ort: [...q.ort] as [number, number, number], tempo: [...q.tempo] as [number, number, number] }))); } }
+    s.wurf.schritt(dt, pegelstand); s.sog.schritt(dt, pegelstand); s.welle.schritt(dt, pegelstand); s.warm.visible = s.bilder++ < 12; if (s.warm.visible) s.wurf.netz.visible = s.sog.netz.visible = s.welle.netz.visible = true;
+    if (!ebene.current) return; ebene.current.visible = s.tod < BRUCH.bricht;
     const pegel = -FLUTPEGEL[1], lebt = s.tod < 0 ? 1 : 1 - .8 * klemme(s.tod / s.sterben, 0, 1);
     s.wasser.schritt(dt, ebene.current, [pegel, pegel], (.14 + .86 * s.platsch) * lebt, ((lage.current === 'fern' ? .22 : .32) + 1.4 * s.platsch) * lebt);
   });
   const { saum, strom, spritzer, schwall, feld, gischt } = spiel.wasser;
-  return <group name="Welslang" position={[...ort]}>{erlebt && hoeheAn && <Suspense fallback={null}><Altwels x={ort[0] + ALTWELS.ort[0]} z={ort[2] + ALTWELS.ort[1]} kurs={ALTWELS.kurs} ursprung={ort} hoeheAn={hoeheAn} tod={spiel.pilz.tod} /></Suspense>}<primitive object={spiel.flocken} dispose={null} /><primitive object={scene} dispose={null} /><group ref={ebene} position={[...WASSERLAGE.ort]} rotation-y={WASSERLAGE.dreh}>{[saum, strom, spritzer, schwall, feld, gischt].map(n => <primitive key={n.name} object={n} dispose={null} />)}</group></group>;
+  return <group name="Welslang" position={[...ort]}>{altwelsLiegt(erlebt, gerastet) && hoeheAn && <Suspense fallback={null}><Altwels x={ort[0] + ALTWELS.ort[0]} z={ort[2] + ALTWELS.ort[1]} kurs={ALTWELS.kurs} ursprung={ort} hoeheAn={hoeheAn} tod={spiel.pilz.tod} /></Suspense>}<primitive object={spiel.flocken} dispose={null} />{[spiel.bruch, spiel.warm, spiel.wurf.netz, spiel.sog.netz, spiel.welle.netz].map(n => <primitive key={n.name || 'warm'} object={n} dispose={null} />)}<primitive object={scene} dispose={null} /><group ref={ebene} position={[...WASSERLAGE.ort]} rotation-y={WASSERLAGE.dreh}>{[saum, strom, spritzer, schwall, feld, gischt].map(n => <primitive key={n.name} object={n} dispose={null} />)}</group></group>;
 }

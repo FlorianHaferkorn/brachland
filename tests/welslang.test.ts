@@ -89,3 +89,10 @@ test('Keine Haltung verlässt die Hülle; Aufwand und Wasserdaten stimmen', () =
 });
 
 test('Ohne Schalter ändert sich nichts', () => { const t = readFileSync('src/world/echt.ts', 'utf8'); assert.match(t, /WELSLANG_AN = FLUT_AN && WEHRBAU_AN && an\('welslang'\)/); });
+
+test('D1812: Das Maul ist breiter als tief, der Unterkiefer dick; hinter der Tafel wölbt sich der Leib hoch auf', () => {
+  const g = haut.geometry, P = g.getAttribute('position'), I = g.getAttribute('skinIndex'), G = g.getAttribute('skinWeight'), nr = haut.skeleton.bones.findIndex(b => b.name === 'Kiefer'), l: Vector3[] = [];
+  for (let i = 0; i < P.count; i++) for (let k = 0; k < 4; k++) if (I.getComponent(i, k) === nr && G.getComponent(i, k) > .95) l.push(new Vector3().fromBufferAttribute(P, i).applyMatrix4(haut.bindMatrix));
+  const spanne = (k: 'x' | 'y' | 'z') => Math.max(...l.map(p => p[k])) - Math.min(...l.map(p => p[k])); assert(spanne('x') > spanne('z') * 1.6, `Kiefer ${spanne('x').toFixed(2)} m breit, ${spanne('z').toFixed(2)} m lang`);
+  const hoch = (x: number) => { const s = ruhe.filter(p => Math.abs(p.x - x) < .22).map(p => p.y); return Math.max(...s) - Math.min(...s); }; assert(hoch(2.4) > 5 && hoch(5) > 3.8, `Hinter dem Wehr ${hoch(2.4).toFixed(2)} und ${hoch(5).toFixed(2)} m hoch`); assert(hoch(9) < hoch(5) * .6, 'Er verjüngt sich nicht');
+});

@@ -27,6 +27,8 @@ const TROPFEN = 260, TROPFEN_GROSS = 460;
 export const FELD = [[0, 1], [.10, 1], [.50, .74], [1.10, .40], [2.0, 0]] as const, GISCHT = { anzahl: 112, tempo: [1.3, 3.0] } as const;
 /** D1319: Ringe des Felds im Staubecken, dicht genug für die Bugwelle, und die Gischt dazu; die ersten `fuss` Ballen stehen, wo ein Ablauf aufschlägt. */
 export const WELLENFELD = [[0, 1], [.08, 1], [.20, .96], [.33, .88], [.48, .76], [.68, .62], [.95, .46], [1.30, .28], [1.75, .10], [2.3, 0]] as const, GISCHT_GROSS = { anzahl: 200, tempo: [1.6, 3.9], fuss: 66 } as const;
+/** D1812: Ein Aufschlag wirft drei Sorten Wasser: Tropfen, Fetzen und feinen Schleier, der sich in der Luft weitet und verweht. */
+export const GISCHT_FEIN = { anzahl: 340, tempo: [1.1, 4.9], fuss: 66 } as const, TROPFEN_FEIN = 1150, SCHLEIER = .3;
 const RINGE = [[-.05, .0], [.04, 1], [.16, .8], [.46, 0]] as const, G = PHYSIK.schwerkraft;
 // Leere Bildpunkte enden mit `discard; return;`: `discard` allein rechnet auf dem M1 die ganze Beleuchtung noch zu Ende.
 const RAUSCHEN = /* glsl */ `
@@ -92,9 +94,9 @@ export function nasserGlanz(m: MeshStandardMaterial, wasserfilm = false, grau = 
  * `mass` ist der Massstab des Tiers in der Welt (D1313). Gerechnet wird im Raum des Tiers mit seiner Fallbeschleunigung. Bei `mass`-facher Länge laufen Wellen und
  * Würfe um √mass langsamer ab (Froude), deshalb geht nur die Uhr anders. Tropfen werden nicht grösser, ihre Dicke wird durch `mass` geteilt.
  */
-export function welswasser(haut: SkinnedMesh, daten: Wasserdaten, mass = 1) {
+export function welswasser(haut: SkinnedMesh, daten: Wasserdaten, mass = 1, /** D1812: zerrissener Schaum, Gischt in allen Grössen, Schleier beim Aufschlag. Nur der lange Flussvater; die übrigen Fassungen rechnen wie zuvor. */ zerrissen = false) {
   const traege = 1 / Math.sqrt(mass), tropf = (1 / mass).toFixed(3);
-  const gross = mass > 1, F: readonly (readonly [number, number])[] = gross ? WELLENFELD : FELD, giss = gross ? GISCHT_GROSS : GISCHT, fluten = gross ? TROPFEN_GROSS : TROPFEN;
+  const gross = mass > 1, F: readonly (readonly [number, number])[] = gross ? WELLENFELD : FELD, giss = zerrissen ? GISCHT_FEIN : gross ? GISCHT_GROSS : GISCHT, fluten = zerrissen ? TROPFEN_FEIN : gross ? TROPFEN_GROSS : TROPFEN, stellen = zerrissen ? 43 : gross ? 15 : 8;
   const { spanten, gelenke } = daten, faeden = [...daten.faeden.map(f => [...f, 0] as [string, number, number, number, number, number]), ...(gross ? daten.stroeme ?? [] : [])], N = spanten.length, R = RINGE.length, namen = haut.skeleton.bones.map(b => b.name), nr = (n: string) => namen.indexOf(n);
   const gewicht = gelenke.map(l => l.map(([n, w]) => [nr(n), w] as const)), uhr = { value: 0 }, nass = { value: 1 }, unruhe = { value: 1 }, spiegelhoehe = { value: SPIEGEL };
   // ---- Saum: je Seite ein Band aus vier Reihen
@@ -168,15 +170,17 @@ ${gross ? '\n      diffuseColor.rgb *= .62; diffuseColor.a *= 1. - smoothstep(.7
     sh.uniforms.flug = flug; sh.uniforms.spiegelhoehe = spiegelhoehe;
     sh.vertexShader = 'uniform float flug; uniform float spiegelhoehe; attribute vec4 start; attribute vec4 wurf; varying vec4 vTropf;\n' + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
       vec3 mitte = start.xyz + wurf.xyz * flug - vec3(0., ${(G / 2).toFixed(3)} * flug * flug, 0.), tempo = wurf.xyz - vec3(0., ${G.toFixed(2)} * flug, 0.), auge = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - mitte;
-      float da = step(spiegelhoehe - .04, mitte.y) * smoothstep(2., 1.3, flug), dick = start.w * (1. + .5 * flug) * da * (start.w > .04 ? 1. : ${tropf}); vTropf = vec4(position.xy, wurf.w, step(.04, start.w));
-      vec3 transformed = mitte + normalize(cross(tempo, auge) + 1e-5) * position.x * dick + normalize(tempo + 1e-5) * position.y * dick * (1.1 + .42 * length(tempo));`);
+      float da = step(spiegelhoehe - .04, mitte.y) * smoothstep(2., 1.3, flug), dick = start.w * (1. + .5 * flug) * da * (start.w > .04 ? 1. : ${tropf}); vTropf = vec4(position.xy, wurf.w, step(.04, start.w)${zerrissen ? ` + step(${SCHLEIER}, start.w)` : ''});${zerrissen ? ' float luft = step(1.5, vTropf.w); dick *= 1. + luft * 1.5 * flug;' : ''}
+      vec3 transformed = mitte + normalize(cross(tempo, auge) + 1e-5) * position.x * dick + normalize(tempo + 1e-5) * position.y * dick * ${zerrissen ? 'mix(1.1 + .42 * length(tempo), 1.25, luft)' : '(1.1 + .42 * length(tempo))'};`);
     sh.fragmentShader = 'uniform float flug; varying vec4 vTropf;\n' + RAUSCHEN + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       float rund = 1. - dot(vTropf.xy, vTropf.xy), zerfall = wwRauschen(vTropf.xy * 4.5 + vTropf.z * 53. + flug * 2.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .066, .040), step(1., vTropf.z) * .85);
       diffuseColor.a = smoothstep(.0, .35, rund - zerfall * (.35 + .5 * flug)) * .62;
       // Grosse Fetzen (D1319) sind kein Tropfen: Sie zerreissen im Flug in Fasern und Körner.
       if (vTropf.w > .5) { float fetzen = wwRauschen(vTropf.xy * vec2(5., 2.6) + vTropf.z * 91.), korn = wwRauschen(vTropf.xy * vec2(19., 9.) + vTropf.z * 37. + flug); diffuseColor.a = smoothstep(.0, .55, rund) * smoothstep(.50 + .16 * flug, .74 + .14 * flug, fetzen * .48 + korn * .56 + .12 * rund) * .72 * smoothstep(1.7, .7, flug); }
-      if (diffuseColor.a < .02) { discard; return; }`);
+${zerrissen ? `      // Der Schleier ist fein zerstäubtes Wasser: weich, durchsichtig, in Schwaden, nach gut einer Sekunde verweht.
+      if (vTropf.w > 1.5) { float schwade = wwRauschen(vTropf.xy * 1.9 + vTropf.z * 61. - flug * .7), fein = wwRauschen(vTropf.xy * 5.5 + vTropf.z * 23. + flug); diffuseColor.rgb = ${zerrissen ? 'vec3(.47, .475, .445)' : 'vec3(.56, .60, .60)'}; diffuseColor.a = rund * rund * smoothstep(.18, .80, schwade * .65 + fein * .35) * .34 * smoothstep(0., .12, flug) * smoothstep(1.7, .45, flug); }\n` : ''}      if (diffuseColor.a < .02) { discard; return; }`);
   };
+  wm.customProgramCacheKey = () => 'welsschwall' + gross + zerrissen;
   const schwall = new Mesh(wg, wm); schwall.name = 'Schwall'; wg.boundingSphere = new Sphere(new Vector3(0, .6, -.5), 14); schwall.visible = false; schwall.receiveShadow = true; schwall.renderOrder = 5;
   // ---- Feld: ein geschlossener Ring um den Leib, links vom Schwanz zum Kopf, rechts zurück
   const K = N * 2, FR = F.length, feldwelle = new BufferAttribute(new Float32Array(K * FR * 3), 3), feldort = new BufferAttribute(new Float32Array(K * FR * 3), 3), feldkraft = new BufferAttribute(new Float32Array(K * FR), 1), feldoben = new BufferAttribute(new Float32Array(K * FR * 3), 3), fx: number[] = [];
@@ -184,8 +188,8 @@ ${gross ? '\n      diffuseColor.rgb *= .62; diffuseColor.a *= 1. - smoothstep(.7
   const bugform = (j: number) => Math.exp(-((j < N ? N - 1 - j : j - N) / (N * .22)) * 1.1) + .16;
   for (let j = 0; j < K; j++) for (let q = 0; q < FR; q++) { const e = j * FR + q, w = ((j + 1) % K) * FR + q; feldoben.setXYZ(e, 0, 1, 0); feldwelle.setXYZ(e, F[q][0], bugform(j), 0); if (q < FR - 1) fx.push(e, w, e + 1, w, w + 1, e + 1); }
   const lg = new BufferGeometry(); lg.setAttribute('position', feldort); lg.setAttribute('normal', feldoben); lg.setAttribute('kraft', feldkraft); if (gross) lg.setAttribute('welle', feldwelle); lg.setIndex(fx); lg.boundingSphere = WELSKUGEL;
-  const lm = new MeshStandardMaterial({ color: gross ? '#cbc8bc' : '#c4cbc4', roughness: .8, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  lm.customProgramCacheKey = () => 'welsfeld' + gross; lm.onBeforeCompile = sh => {
+  const lm = new MeshStandardMaterial({ color: zerrissen ? '#bfcac8' : gross ? '#cbc8bc' : '#c4cbc4', roughness: .8, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  lm.customProgramCacheKey = () => 'welsfeld' + gross + zerrissen; lm.onBeforeCompile = sh => {
     sh.uniforms.uhr = uhr; sh.uniforms.unruhe = unruhe;
     sh.vertexShader = 'attribute float kraft; varying float vKraft; varying vec2 vOrt;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKraft = kraft; vOrt = position.xz;');
     // D1319: `welle` = Abstand von der Haut, Anteil des Bugs, Anteil des letzten Schlags. Die Normale im Netz zeigt vom Leib weg, daraus folgt die Neigung.
@@ -201,9 +205,17 @@ float feldhoehe(float d) { float r = d - 1.55 * flug, wieg = .82 + .18 * sin(uhr
       // Schaum steht auf Wasser als Netz aus Blasenstegen: gefaltetes Rauschen, vom Strudel verzogen, nach hinten abgetrieben.
       vec2 f = vOrt * 1.5 + vec2(0., -uhr * .10); f += .75 * (vec2(wwRauschen(f * 1.2 + uhr * .13), wwRauschen(f * 1.2 + 17. - uhr * .11)) - .5);
       float steg = 1. - abs(2. * wwRauschen(f * 2.1) - 1.), netz = 1. - abs(2. * wwRauschen(f * 5.3 + 5.) - 1.), blase = wwRauschen(vOrt * 26. + vec2(uhr * .3, 0.));
-      float k = clamp(vKraft * unruhe${gross ? ' + 1.1 * smoothstep(.055, .16, vHoch)' : ''}, 0., 1.2), s = steg * steg * .50 + netz * .32 + blase * .18; diffuseColor.a = smoothstep(.98 - .80 * k, 1.20 - .74 * k, s) * smoothstep(0., .15, k) * .80;
+${zerrissen ? `      // D1812: Schaum liegt in Fladen und Streifen, dazwischen steht Wasser; auch bei vollem Aufruhr schliesst er sich nicht zur Platte.
+      float fladen = wwRauschen(vOrt * .85 + vec2(uhr * .06, -uhr * .09)) * .62 + wwRauschen(vOrt * vec2(2.4, 1.7) + 9.) * .38, perlen = wwRauschen(vOrt * 61. + uhr * .4);
+      float k = clamp(vKraft * min(unruhe, 1.3) * mix(.22, 1., smoothstep(.30, .66, fladen)) + .7 * smoothstep(.055, .16, vHoch), 0., .95), s = steg * steg * .44 + netz * .28 + blase * .16 + perlen * .12;
+      float dicht = smoothstep(.98 - .64 * k, 1.26 - .62 * k, s); diffuseColor.a = smoothstep(0., .45, dicht) * smoothstep(0., .15, k) * mix(.42, .88, dicht); diffuseColor.rgb *= mix(.42, 1.06, dicht) * (.72 + .40 * blase * perlen + .12 * netz);
+` : `      float k = clamp(vKraft * unruhe${gross ? ' + 1.1 * smoothstep(.055, .16, vHoch)' : ''}, 0., 1.2), s = steg * steg * .50 + netz * .32 + blase * .18; diffuseColor.a = smoothstep(.98 - .80 * k, 1.20 - .74 * k, s) * smoothstep(0., .15, k) * .80;
       diffuseColor.rgb *= .74 + .36 * blase;
-      ${gross ? '// Der gehobene Wasserkörper zwischen den Schaumstegen: trüb wie das Becken (`bandmaterial.ts`), glatt und spiegelnd.\n      float schaum = diffuseColor.a; diffuseColor.a = max(schaum, wand * .84); diffuseColor.rgb = mix(vec3(.150, .160, .122), diffuseColor.rgb, schaum / max(diffuseColor.a, .001));' : ''} if (diffuseColor.a < .01) { discard; return; }`);
+`}      ${gross ? '// Der gehobene Wasserkörper zwischen den Schaumstegen: trüb wie das Becken (`bandmaterial.ts`), glatt und spiegelnd.\n      float schaum = diffuseColor.a; diffuseColor.a = max(schaum, wand * .84); diffuseColor.rgb = mix(vec3(.150, .160, .122), diffuseColor.rgb, schaum / max(diffuseColor.a, .001));' : ''} if (diffuseColor.a < .01) { discard; return; }`);
+    // Die Blasen stehen wenige Zentimeter hoch: Ihr Relief fängt das Licht, sonst liegt der Schaum wie Papier auf dem Wasser.
+    if (zerrissen) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  float berg = schaum * .030 + s * schaum * .035; vec3 bergX = dFdx(-vViewPosition), bergY = dFdy(-vViewPosition), bergA = cross(bergY, normal), bergB = cross(normal, bergX); float bergDet = dot(bergX, bergA);
+  normal = normalize(abs(bergDet) * normal - sign(bergDet) * (dFdx(berg) * bergA + dFdy(berg) * bergB));`);
     if (gross) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.14, roughnessFactor, smoothstep(.1, .5, schaum));').replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     iblIrradiance = vec3(0.); radiance *= ${VERDECKT.toFixed(2)};
@@ -215,23 +227,23 @@ float feldhoehe(float d) { float r = d - 1.55 * flug, wieg = .82 + .18 * sin(uhr
   for (let i = 0; i < A; i++) gsaat.setXYZ(i, (i * .618034 + .21) % 1, (i * .7548777 + .37) % 1, (i * .5698403 + .11) % 1);
   gg.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); gg.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); gg.setIndex([0, 1, 2, 1, 3, 2]);
   gg.setAttribute('fuss', gfuss); gg.setAttribute('raus', raus); gg.setAttribute('saat', gsaat); gg.instanceCount = A; gg.boundingSphere = WELSKUGEL;
-  const gm = streuend(gross ? '#d5d1c6' : '#cfd6d3', .6);
-  gm.customProgramCacheKey = () => 'welsgischt' + gross; gm.onBeforeCompile = sh => {
+  const gm = streuend(zerrissen ? '#c9d2d1' : gross ? '#d5d1c6' : '#cfd6d3', .6);
+  gm.customProgramCacheKey = () => 'welsgischt' + gross + zerrissen; gm.onBeforeCompile = sh => {
     sh.uniforms.uhr = uhr;
     sh.vertexShader = 'uniform float uhr; attribute vec4 fuss; attribute vec2 raus; attribute vec3 saat; varying vec4 vBall; varying float vUeber;\n' + RAUSCHEN + sh.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
       // Acht Stellen wallen unabhängig auf; ein Ballen fliegt nur, wenn seine Stelle beim Start gerade wallt.
-      float v0 = mix(${giss.tempo[0].toFixed(2)}, ${giss.tempo[1].toFixed(2)}, fract(saat.y * 7.)) * sqrt(clamp(fuss.w, 0., 1.8)), dauer = 2. * v0 / ${G.toFixed(2)} + .10, takt = .72 + .3 * saat.z, zug = uhr / takt + saat.x, t = fract(zug) * takt;
-      float wallt = smoothstep(.42, .62, wwRauschen(vec2(floor(zug) * takt * .55, floor(saat.x * ${gross ? '15.' : '8.'}) * 7.3))), lebt = clamp(t / dauer, 0., 1.), da = step(t, dauer) * wallt * step(.05, fuss.w);
-      vec3 wurf = vec3(raus.x * v0 * .5, v0, raus.y * v0 * .5), mitte = fuss.xyz + wurf * t - vec3(0., ${(G / 2).toFixed(3)} * t * t, 0.), auge = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - mitte;
+      float v0 = mix(${giss.tempo[0].toFixed(2)}, ${giss.tempo[1].toFixed(2)}, fract(saat.y * 7.)${zerrissen ? ' * fract(saat.y * 7.)' : ''}) * sqrt(clamp(fuss.w, 0., 1.8)), dauer = 2. * v0 / ${G.toFixed(2)} + .10, takt = .72 + .3 * saat.z, zug = uhr / takt + saat.x, t = fract(zug) * takt;
+      float wallt = smoothstep(.42, .62, wwRauschen(vec2(floor(zug) * takt * .55, floor(saat.x * ${stellen}.) * 7.3))), lebt = clamp(t / dauer, 0., 1.), da = step(t, dauer) * wallt * step(.05, fuss.w);
+      ${zerrissen ? 'vec2 quer2 = vec2(-raus.y, raus.x) * (fract(saat.x * 91.7) - .5) * v0 * .7;' : 'const vec2 quer2 = vec2(0.);'} vec3 wurf = vec3(raus.x * v0 * .5 + quer2.x, v0, raus.y * v0 * .5 + quer2.y), mitte = fuss.xyz + wurf * t - vec3(0., ${(G / 2).toFixed(3)} * t * t, 0.), auge = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - mitte;
       // Der Ballen liegt längs zu seiner Wurfrichtung: unten geschlossen, oben reisst er auf.
       vec3 laengs = normalize(wurf * vec3(.7, 1., .7)), seit = normalize(cross(laengs, auge) + 1e-5);
-      float dick = mix(.07, .24, sqrt(lebt)) * (.65 + .7 * saat.z) * da * ${gross ? '1.25' : '1.'}; vBall = vec4(position.xy, lebt, saat.x * 37. + floor(zug));
-      vec3 transformed = mitte + seit * position.x * dick + laengs * position.y * dick * mix(2.3, 1.2, lebt); vUeber = transformed.y - fuss.y;`);
+      float dick = mix(.07, .24, sqrt(lebt)) * ${zerrissen ? '(.40 + 1.75 * saat.z * saat.z * saat.z)' : '(.65 + .7 * saat.z)'} * da * ${gross ? '1.25' : '1.'}; vBall = vec4(position.xy, lebt, saat.x * 37. + floor(zug));
+      vec3 transformed = mitte + seit * position.x * dick + laengs * position.y * dick * ${zerrissen ? 'mix(1.8, 1.15, lebt)' : 'mix(2.3, 1.2, lebt)'}; vUeber = transformed.y - fuss.y;`);
     sh.fragmentShader = 'varying vec4 vBall; varying float vUeber;\n' + RAUSCHEN + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       // Kein Dunst: Das Wasser zerfällt im Flug in Fetzen und Tropfen, aussen zuerst.
       float kern = 1. - dot(vBall.xy, vBall.xy)${gross ? ', weich = smoothstep(.02, .20, vUeber)' : ''}; if (kern < .04 ${gross ? '|| weich < .05' : ''}) { discard; return; }
       float fetzen = wwRauschen(vBall.xy * vec2(4.2, 2.4) + vBall.w * 5.), korn = wwRauschen(vBall.xy * vec2(15., 11.) + vBall.w * 11.);
-      diffuseColor.a = smoothstep(.0, .5, kern) * (.16 * fetzen + smoothstep(.46 + .30 * vBall.z, .74 + .26 * vBall.z, fetzen * .50 + korn * .55 + .22 * kern) * .66) * (1. - .45 * vBall.z)${gross ? ' * weich' : ''}; if (diffuseColor.a < .02) { discard; return; }`);
+      ${zerrissen ? 'korn = .55 * korn + .45 * wwRauschen(vBall.xy * vec2(33., 27.) + vBall.w * 19.);' : ''} diffuseColor.a = smoothstep(.0, .5, kern) * (${zerrissen ? '.05' : '.16'} * fetzen + smoothstep(.46 + .30 * vBall.z, .74 + .26 * vBall.z, fetzen * .50 + korn * .55 + .22 * kern) * .66) * (1. - .45 * vBall.z)${gross ? ' * weich' : ''}; if (diffuseColor.a < .02) { discard; return; }`);
   };
   const gischt = new Mesh(gg, gm); gischt.name = 'Gischt'; gischt.receiveShadow = true; gischt.renderOrder = 4;
   const rand = new Float32Array(K * 5), vorher = new Vector3(), querVor = new Vector3(), breite2 = faeden.flatMap((f, i) => (f[5] > .015 ? [i] : [])); let regung = 0, kennt = false;
@@ -243,8 +255,8 @@ float feldhoehe(float d) { float r = d - 1.55 * flug, wieg = .82 + .18 * sin(uhr
     /** Ein Schlag trifft Wasser oder Ufer. */
     wirf(quellen: Wurf[]) {
       let i = 0; const zufall = (k: number) => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-      quellen.forEach((q, nr) => { const bis = nr === quellen.length - 1 ? fluten : Math.min(fluten, i + Math.round(q.anteil * fluten)); for (; i < bis; i++) { const w = q.richtung + (zufall(1) * 2 - 1) * q.faecher, hoch = .35 + .75 * zufall(2) ** 1.4, v = q.tempo[0] + (q.tempo[1] - q.tempo[0]) * zufall(3), z = .35 * zufall(4), q2 = (zufall(8) - .5) * 1.1;
-        start.setXYZW(i, q.ort[0] - Math.sin(w) * z + Math.cos(q.richtung) * q2, q.ort[1], q.ort[2] - Math.cos(w) * z - Math.sin(q.richtung) * q2, gross && zufall(9) < .24 ? .05 + .08 * zufall(5) : .006 + .026 * zufall(5) ** 3); wurf.setXYZW(i, -Math.sin(w) * Math.cos(hoch) * v, Math.sin(hoch) * v, -Math.cos(w) * Math.cos(hoch) * v, zufall(6) + (zufall(7) < q.schlamm ? 1 : 0)); } });
+      quellen.forEach((q, nr) => { const bis = nr === quellen.length - 1 ? fluten : Math.min(fluten, i + Math.round(q.anteil * fluten)); for (; i < bis; i++) { const w = q.richtung + (zufall(1) * 2 - 1) * q.faecher, hoch = .35 + .75 * zufall(2) ** 1.4, v = q.tempo[0] + (q.tempo[1] - q.tempo[0]) * zufall(3), z = .35 * zufall(4), q2 = (zufall(8) - .5) * (zerrissen ? 3.4 : 1.1), art = zufall(9), bremse = zerrissen && art > .90 ? .5 : 1;
+        start.setXYZW(i, q.ort[0] - Math.sin(w) * z + Math.cos(q.richtung) * q2, q.ort[1], q.ort[2] - Math.cos(w) * z - Math.sin(q.richtung) * q2, bremse < 1 ? .34 + .42 * zufall(5) : gross && art < .24 ? .05 + .08 * zufall(5) : .006 + .026 * zufall(5) ** 3); wurf.setXYZW(i, -Math.sin(w) * Math.cos(hoch) * v * bremse, Math.sin(hoch) * v * (bremse < 1 ? .72 : 1), -Math.cos(w) * Math.cos(hoch) * v * bremse, zufall(6) + (zufall(7) < q.schlamm ? 1 : 0)); } });
       start.needsUpdate = wurf.needsUpdate = true; flug.value = 0;
       // D1319: Die Welle geht dort durch das Feld, wo der Schlag eintaucht.
       if (gross) { for (let j = 0; j < K; j++) { let w = 0; for (const q of quellen) w += Math.exp(-((rand[j * 5] - q.ort[0]) ** 2 + (rand[j * 5 + 1] - q.ort[2]) ** 2) / 4.5) * (q.anteil < 1 ? .8 : 1); for (let r = 0; r < FR; r++) feldwelle.setZ(j * FR + r, Math.min(1.2, w)); } feldwelle.needsUpdate = true; }
@@ -279,7 +291,7 @@ float feldhoehe(float d) { float r = d - 1.55 * flug, wieg = .82 + .18 * sin(uhr
         // Wo ein breiter Ablauf aufschlägt, steht immer Gischt.
         if (gross && i < GISCHT_GROSS.fuss && breite2.length) { const f = breite2[i % breite2.length], e = f * SP, w = gsaat.getX(i) * 6.283, r = faeden[f][5] * gsaat.getZ(i); gfuss.setXYZW(i, fuss.getX(e) + Math.cos(w) * r, fuss.getY(e) - .03, fuss.getZ(e) + Math.sin(w) * r, fuss.getW(e) > .3 ? Math.min(.8, nass.value * 1.1) : 0); raus.setXY(i, Math.cos(w) * .5, Math.sin(w) * .5); continue; }
         // Vorn und unter den Armen dichter als am Schwanz.
-        const stelle = Math.floor(gsaat.getX(i) * (gross ? 15 : 8)), u = gross && i % 3 ? .5 + (((stelle * .618034 + .3) % 1) - .5) * .42 + (gsaat.getY(i) - .5) * .06 : .13 + .74 * ((stelle * .618034 + .3) % 1) + (gsaat.getY(i) - .5) * .07, j = Math.min(K - 1, Math.floor(u * K)), e = j * FR + 1, a = j * FR + 2, dx = feldort.getX(a) - feldort.getX(e), dz = feldort.getZ(a) - feldort.getZ(e), l = Math.hypot(dx, dz) || 1, ab2 = gsaat.getZ(i) * .22;
+        const stelle = Math.floor(gsaat.getX(i) * stellen), u = gross && i % 3 ? .5 + (((stelle * .618034 + .3) % 1) - .5) * .42 + (gsaat.getY(i) - .5) * .06 : .13 + .74 * ((stelle * .618034 + .3) % 1) + (gsaat.getY(i) - .5) * .07, j = Math.min(K - 1, Math.floor(u * K)), e = j * FR + 1, a = j * FR + 2, dx = feldort.getX(a) - feldort.getX(e), dz = feldort.getZ(a) - feldort.getZ(e), l = Math.hypot(dx, dz) || 1, ab2 = gsaat.getZ(i) * (zerrissen ? .62 : .22);
         gfuss.setXYZW(i, feldort.getX(e) + dx / l * ab2, feldort.getY(e) - .04, feldort.getZ(e) + dz / l * ab2, Math.min(gross ? 1.8 : 1, Math.max(0, unruh - .5) * 1.7) * rand[j * 5 + 4]); raus.setXY(i, dx / l, dz / l);
       }
       gfuss.needsUpdate = raus.needsUpdate = true; gischt.visible = unruh > .52;
