@@ -128,10 +128,11 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     const lage = s.feinwerk.schritt(dt, s.fein);
     h.rotation.set(lage.nicken, lage.huefte, lage.rollen, 'YXZ');
     h.updateMatrixWorld(true);
+    // Reihenfolge wie in der Welt: erst den Clip lesen, dann die Beine richten. „Steht“ gilt nur im Stand, sonst gleitet der Standfuß.
+    s.sohle?.liesSchritt();
     s.feinwerk.knochen(dt, s.fein);
     s.lid?.schritt(dt);
-    s.sohle?.liesSchritt();
-    s.sohle?.setze(boden, dt, true);
+    s.sohle?.setze(boden, dt, s.fein.steht);
     if (GELENKE_AN) stelleGelenke(figur, camera.position);
     s.pose.ende();
 
