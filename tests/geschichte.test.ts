@@ -44,8 +44,7 @@ const suche = process.argv[2];
 if (!suche?.startsWith('?')) {
   for (const zusatz of ['', '&stueck=1', '&aschefeld=1&bewohner=1', '&aschefeld=1', '&aschefeld=1&stueck=1',
     '&questsprache=1&aschefeld=1', '&questsprache=1&stueck=1']) {
-    const adresse = '?enden=1' + zusatz;
-    test(adresse, t => {
+    for (const adresse of [`?enden=1${zusatz}&erloesen=0`, ...(['', '&aschefeld=1&bewohner=1', '&questsprache=1&aschefeld=1'].includes(zusatz) ? ['?enden=1' + zusatz] : [])]) test(adresse, t => {
       const ausgabe = execFileSync(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url), adresse], { encoding: 'utf8' });
       t.diagnostic(ausgabe.trim());
     });
@@ -62,6 +61,9 @@ async function durchgang() {
   const { AUFTRAEGE, BEWOHNER, ENDEN, FRAGMENTE, FUNDTEXTE, GEGENSTAENDE, GESPRAECHE, ORTE, REGIONEN, REGENTEN,
     REVIERWELT, REVIERREGELN, STUECK, WANDERFIGUREN, nachMetern, regionsMasse } = await ladeSpielinhalte();
   const { BEWOHNER_AN } = await import('../src/bewohner/gang.js');
+  // D1802: In der Vorgabe endet jeder Regent im Kampf, direkt reinigen geht nur noch mit `?erloesen=0`.
+  const { ERLOESEN_AN } = await import('../src/spiel/erloesung.js');
+  const wegeDes = (['reinigen', 'sieg', 'umschreiben'] as const).filter(w => !ERLOESEN_AN || w !== 'reinigen');
   const bestand = await ladeBestand();
   const regionen = ['oental', 'fahlmoos', ...(schalterAn('aschefeld', suche) ? ['aschefeld'] : [])];
   const auftraege = AUFTRAEGE.filter(a => regionen.includes(a.region));
@@ -471,7 +473,8 @@ async function durchgang() {
     const r = regent(s.region);
     assert(!entscheidungReif(ENDEN, s));
     const vorbereitet = erledige(s, true);
-    for (const weg of ['reinigen', 'sieg', 'umschreiben'] as const) {
+    assert.equal(regentenAktionen(r, vorbereitet, false).includes('reinigen'), !ERLOESEN_AN, r.id);
+    for (const weg of wegeDes) {
       // Nach einem frühen Sieg die übrigen Proben suchen. Auch Funde vor der Annahme zählen.
       let stand = weg === 'reinigen' ? entscheide(vorbereitet, r, weg) : entscheide(s, r, 'sieg');
       if (weg === 'umschreiben') for (const f of inRegion(FRAGMENTE.values(), s.region)) stand = lies(stand, f.id);
@@ -578,8 +581,8 @@ async function durchgang() {
       assert.equal(weg.proben?.length, proben.length);
       assert.equal(weg.proben?.filter(p => !p.vorhanden && p.hinweis.trim()).length, rest.length);
       if (!stand.regenten.includes(r.id)) {
-        assert.equal(regentenAktionen(r, stand, false).includes('reinigen'), !rest.length);
-        if (!rest.length) ausgang(stand, true);
+        assert.equal(regentenAktionen(r, stand, false).includes('reinigen'), !rest.length && !ERLOESEN_AN);
+        if (!rest.length && !ERLOESEN_AN) ausgang(stand, true);
         let sieg = entscheide(stand, r, 'sieg');
         assert.equal(protokollNachAnsprache(sieg, r, true), undefined);
         for (const id of ['pegelwartin', 'bote-erbe']) assert.equal(station(id, sieg), null, id + ' vor der Rast');
@@ -610,16 +613,16 @@ async function durchgang() {
       }
     }
     sucheProben(s, proben);
-    // Sechs Reihenfolgen × acht Fundkombinationen × (direkt oder Sieg mit 0–3 Proben).
-    assert.equal(abschluesse, 6 * 8 * 5);
+    // Sechs Reihenfolgen × acht Fundkombinationen × (Sieg mit 0–3 Proben, nach der alten Regel auch direkt).
+    assert.equal(abschluesse, 6 * 8 * (ERLOESEN_AN ? 4 : 5));
     console.log(abschluesse, 'Abschlüsse im Œntal');
   }
   if (questsprache && !STUECK) hauptlinie();
   const startstaende = anfaenge();
   for (const s of startstaende) spiele(s, 0);
-  assert.equal(wege, startstaende.length * 3 ** regionen.length);
+  assert.equal(wege, startstaende.length * wegeDes.length ** regionen.length);
   if (questsprache && BEWOHNER_AN && !STUECK && regionen.includes('aschefeld')) {
-    assert.deepEqual(heizerlagen, new Set(['früher Sieg', 'sieg', 'reinigen']));
+    assert.deepEqual(heizerlagen, new Set(['früher Sieg', 'sieg', ...(ERLOESEN_AN ? [] : ['reinigen'])]));
   }
   assert.deepEqual([...enden].sort(), ['uebernehmen', 'vollenden', 'zurueckdrehen']);
   for (const [id] of FUNDTEXTE) if (regionen.includes(FRAGMENTE.get(id)?.region ?? FLUSSVATER_PROTOKOLL.region)) assert(fundorte.has(id), id);

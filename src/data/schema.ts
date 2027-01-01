@@ -2788,7 +2788,7 @@ export const Kleintiere = z.object({
 }).strict();
 
 /**
- * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, wirksam mit `?erloesen=1`.
+ * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, Vorgabe seit 01.01.2027.
  * `zaehltAls` ist der eine Umstellpunkt: `eigen` zählt weder als geheilt noch als getötet, `gereinigt` wie geheilt,
  * `getoetet` wie getötet. Läuterung und Mönche hängen nicht daran, sie haben eigene Felder.
  */
@@ -2828,7 +2828,7 @@ export const Regentenlohn = z.object({
 }).strict();
 export type Regentenlohn = z.infer<typeof Regentenlohn>;
 
-/** D1802: Sätze, die erst mit `?erloesen=1` erscheinen. `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
+/** D1802: Sätze, die mit der Erlösen-Regel erscheinen (Vorgabe). `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
 export const Satzliste = z.array(z.object({
   datei: z.string().regex(/^(content\/.+\.json|src\/.+\.tsx?)$/),
   alt: z.string().min(1), neu: z.string().min(1),

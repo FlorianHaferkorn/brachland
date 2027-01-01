@@ -1,3 +1,4 @@
+import './alteregel.js';
 import { deepStrictEqual, equal, match, ok } from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
