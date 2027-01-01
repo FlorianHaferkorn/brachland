@@ -233,7 +233,7 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
   const strahl: Strahl[] = [], w = mulberry(178_620), stamm = treibholz(feld, felder[mitte]!, true).filter(h => h.bricht && (h.art === 'bruch' || h.art === 'moder')).map(h => ({ a: [h.a[0] - X, h.a[1], h.a[2]] as P, b: [h.b[0] - X, h.b[1], h.b[2]] as P, r: h.r }));
   const luft = (q: P) => Math.min(...stamm.map(({ a, b: e, r }) => { const d = [0, 1, 2].map(i => e[i]! - a[i]!), t = klemme(d.reduce((s, v, i) => s + v * (q[i]! - a[i]!), 0) / d.reduce((s, v) => s + v * v, 0)); return Math.hypot(...d.map((v, i) => q[i]! - a[i]! - v * t)) - r; }));
   const ziel = (ab: number, z: number) => { const g = grund(ab, z), t = ab > 1.3 ? feld.wasserTiefe(X + ab, z) : 0; return t > 0 ? g + t - .04 : g; };
-  felder.forEach((m, i) => { if (i === mitte) return; /* Wenige kräftige Strahlen, viele Rinnsale. */ const stark = 4, n = 16, tief = .58 * (S - ziel(2.6, m)) - .35;
+  felder.forEach((m, i) => { if (i === mitte) return; /* Wenige kräftige Strahlen, viele Rinnsale. */ const stark = 5, n = 16, tief = .58 * (S - ziel(2.6, m)) - .35;
     for (let k = 0; k < n; k++) for (let versuch = 0; versuch < 240; versuch++) {
       // Quer gleichmässig verteilt, die Höhen gewürfelt: keine gemeinsame Oberkante.
       const z = m + (((k * 5 + .15 + .7 * w()) % n) / n * 2 - 1) * (b - .3), h = .25 + (tief - .25) * ((k * .618 + .3 * w()) % 1), y = S - h, kopf = stamm.reduce((q, s) => { const t = (z - s.a[2]) / (s.b[2] - s.a[2]); return t < 0 || t > 1 || Math.abs(s.a[1] + (s.b[1] - s.a[1]) * t - y) > s.r + .3 ? q : Math.max(q, s.a[0] + (s.b[0] - s.a[0]) * t); }, .45);
