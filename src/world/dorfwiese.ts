@@ -47,10 +47,16 @@ export function hofflaeche(x: number, z: number): number {
   return weich((1 - r2) / .56);
 }
 
+// Außerhalb dieses Rechtecks liegt der Torweg weiter weg als sein Saum und zählt voll mit 1 (D1806).
+// 1,49 m ist etwas mehr als die größte halbe Breite in `torwegrand`.
+const wegRahmen = [0, 1].map(k => [Math.min(...torweg.map(p => p[k])) - saumbreiteM - 1.49, Math.max(...torweg.map(p => p[k])) + saumbreiteM + 1.49]);
+
 /** Dieselbe Nutzungsgrenze für Erdboden, niedrige Horste und Blüten. */
 export function dorfwiesenAnteil(x: number, z: number): number {
   const hof = hofflaeche(x,z);
-  return hof ? hof * weich(torwegrand(x,z) / saumbreiteM) : blockanteil(x,z);
+  if (!hof) return blockanteil(x,z);
+  if (x < wegRahmen[0][0] || x > wegRahmen[0][1] || z < wegRahmen[1][0] || z > wegRahmen[1][1]) return hof;
+  return hof * weich(torwegrand(x,z) / saumbreiteM);
 }
 
 export const NARBENARTEN = ['kies','falllaub'] as const;

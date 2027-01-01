@@ -469,6 +469,7 @@ owns: *.test.ts
 | `liegende.test.ts` | D1802, D1803 · Erlöste mit Traglast bleiben liegen: Gleiter, Bündel und Kleintier, Weggehen, Fallen, Speichern und Laden, Nehmen, Lage wie im letzten Kampfbild. → `../src/spiel/liegende.ts` |
 | `randfarbe.test.ts` | D1806 · Farbe unter durchsichtigen Laubrändern: die schnelle Rechnung liefert dieselben Bytes wie die alte über das ganze Bild. → `../src/world/alphamips.ts` |
 | `klippensuche.test.ts` | D1806 · Die Klippensuche lässt Felder aus: dieselben Wände wie die alte Suche auf 60 erfundenen Hängen und in den drei Gebieten, dieselbe Bodenhöhe auf Ecke, Kante und Fläche. → `../src/world/klippen.ts`, `../src/world/lod.ts` |
+| `bodenabfragen.test.ts` | D1806 · Wegetest, Haustest, Bodenhöhe am Haus und Torweg am Werkstatthof rechnen weniger: in den drei Gebieten Bit für Bit wie die langsame Rechnung über alle Wege und Häuser. → `../src/world/props.ts`, `../src/world/hausplanum.ts`, `../src/world/dorfwiese.ts` |
 | `buendel.test.ts` | D911: Bündel beim Tod: liegen lassen, aufheben, vom Befall getragen, 3.000 Zufallsschritte ohne Verlust, Speicherrunde. → `../src/spiel/buendel.ts` |
 | `funde.test.ts` | D915: Funde bei den Fundstücken, Eichsiegel in der Marke, alte Stände |
 | `fundwaffen.test.ts` | D912: Start nur mit der Klinge, Axt am Bruch trocken und zu Fuß erreichbar, abseits des Lagers, Saufeder vom Förster, geschärfte Waffen alter Stände bleiben. → `../src/spiel/fundwaffen.ts` |
