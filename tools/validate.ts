@@ -8,7 +8,7 @@ import { LOHN } from '../src/spiel/regentenlohn.js';
 import { pruefeSatzliste } from './satzliste.js';
 import { Reihengarten } from '../src/data/reihengarten.js';
 import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
-import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
+import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, BlickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
 import { Bewohner, Gespraech, Koerpergroessen, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
@@ -371,6 +371,12 @@ console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
   const r = KamerafahrtDaten.safeParse(JSON.parse(readFileSync('content/kamerafrei.json', 'utf8')));
   if (r.success) { console.log('  ✓ kamerafrei.json'); ok++; }
   else { console.log('  ✗ kamerafrei.json', r.error.issues); fehler++; }
+}
+
+{
+  const r = BlickDaten.safeParse(JSON.parse(readFileSync('content/blick.json', 'utf8')));
+  if (r.success) { console.log('  ✓ blick.json'); ok++; }
+  else { console.log('  ✗ blick.json', r.error.issues); fehler++; }
 }
 
 {

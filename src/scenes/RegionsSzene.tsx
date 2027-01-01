@@ -321,6 +321,7 @@ import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js'
 /** `?figur=alt`: die alte Wanderin statt der Figur aus dem Editor (Vergleich, D175). */
 const ALTE_FIGUR = new URLSearchParams(location.search).get('figur') === 'alt';
 const _meldeV = new THREE.Vector3();
+const _blickV = new THREE.Vector3();
 /** `?eile=20`: Tagesroutine im Zeitraffer (Messlauf, D177). */
 const EILE = Number(new URLSearchParams(location.search).get('eile') ?? 1) || 1;
 /** `?bewohner=alt`: die Bewohner wie bis D175 (D176). */
@@ -3593,7 +3594,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   };
   const gruppe = useRef<THREE.Group>(null);
   // D920: Die feine Fassung lädt erst in der Nähe und sitzt auf demselben Skelett.
-  const nahfigur = useNahfigur(bewohnerNahPfad(hg), hg, scene, gruppe, SCHATTENHUELLEN_EBENE, standhaltung);
+  const nahfigur = useNahfigur(bewohnerNahPfad(hg), hg, scene, gruppe, SCHATTENHUELLEN_EBENE, standhaltung, ortId);
   const gewinkt = useRef(false);
   /**
    * Zustand des Wegstücks: `t` ist die Lage auf dem Stück (0 = am Haus, `gang`
@@ -3736,7 +3737,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
     if ((GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) && hg) stelleGelenke(scene, kamera.position);
-    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId, GESPRAECHSNAH_AN && LAGE.gespraech === ortId ? LAGE.satz : null);
+    if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId, GESPRAECHSNAH_AN && LAGE.gespraech === ortId ? LAGE.satz : null, p ? _blickV.set(p.x, p.y + 1.65, p.z) : undefined);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.
       g.getWorldPosition(_meldeV);
