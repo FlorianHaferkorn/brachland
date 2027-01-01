@@ -6,9 +6,9 @@ const { kiesanteil, wassersteine, wehrbestand, wehrsteine } = await import('../s
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt), roh = JSON.parse(readFileSync('content/staubecken.json', 'utf8'));
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, W = becken.plan.wehr!, Z = W.ziel!, P = Z.umgebung, X = becken.plan.damm.linie[0]![0], boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
 
-test('Schwellen der äusseren Felder liegen so tief, wie der See ausläuft; Mauer und Mitte bleiben', () => {
+test('Schwellen der äusseren Felder liegen so tief, wie der See ausläuft; Mauer bleibt, die Mitte ist gleich tief', () => {
   const A = becken.plan.auslauf!; for (const s of Z.schwellen!) { assert(W.felder.includes(s.z)); assert(Math.abs(s.tiefe - A.tiefe - A.bachhoehe) < 1e-9, 'Sohle = Auslauf plus Bach'); for (const q of [-2, 0, 2]) assert(boden(X, s.z + q) < S - s.tiefe + .15 && boden(X, s.z + q) > S - s.tiefe - .3, `${s.z + q}: ${boden(X, s.z + q)}`); assert(boden(X, s.z + W.weite / 2 + W.pfeiler / 2) > S - .5, 'Pfeiler'); }
-  assert(boden(X, WELSFELD) > S - .5, 'Die Mitte gehört dem Tiere-Chat'); const plan = { ...roh, ...roh.flut }; assert.equal(mitWehr(plan, true).damm.schwellen, undefined); assert.equal(mitWehr(plan, true, true).damm.schwellen!.length, 2);
+  assert(boden(X, WELSFELD) < S - 3, 'Der Durchlass der Mitte ist so tief wie in D1813'); const plan = { ...roh, ...roh.flut }; assert.equal(mitWehr(plan, true).damm.schwellen, undefined); assert.equal(mitWehr(plan, true, true).damm.schwellen!.length, 2);
 });
 test('Genau die benannten Bäume fallen weg, Blöcke und Holz kommen dazu, sonst rührt sich nichts', () => {
   const alle = propsWieSzene(welt, baueTerrain(welt), feld), neu = wehrbestand(P, alle, boden), alt = new Set(alle), geblieben = neu.filter(p => alt.has(p)), weg = alle.filter(p => !neu.includes(p));

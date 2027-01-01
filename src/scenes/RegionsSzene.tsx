@@ -165,6 +165,7 @@ import { baueWehrhuette, huettenplatz, raeumeHuette } from '../world/wehrhuette.
 import { meldungen, wehrtexte } from '../world/wehrschilder.js';
 import { Welslang } from './Welslang.js';
 import { leibsperren, WELSFELD, welslager } from '../world/welslang.js';
+import { rueckentafel, type Ruecktafel } from '../world/welsruecken.js';
 import { baueMoorgrabensaum } from '../world/moorgraben.js';
 import { lageDerKlause, baueKammer, type Klause } from '../world/biberklause.js';
 import { felsoberflaeche, entsorgeFelsoberflaeche } from '../world/felsoberflaeche.js';
@@ -242,6 +243,8 @@ import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorran
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
 import { haengtAmKoerper } from '../kampf/freieaktionen.js';
+import { Liegende } from '../kampf/Liegende.js';
+import type { Liegender } from '../spiel/liegende.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
 import { grosseFassung, REGENTENHUB, REGENTENZUG, type Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
@@ -4975,7 +4978,7 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+function Regentenort({ ort, lang, tafel, freigeben, gerastet, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
   kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
@@ -4983,6 +4986,10 @@ function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0,
   lang?: [number, number, number] | null;
   /** D1789: Öffnet die Sperren des langen Leibs, sobald er zerfallen ist. */
   freigeben?: () => void;
+  /** D1812: Schütztafel, an der der Rücken des langen Flussvaters liegt. */
+  tafel?: Ruecktafel | null;
+  /** D1812: Seit dem Sieg wurde gerastet. */
+  gerastet?: boolean;
   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
   lager?: number;
   /** D1028: So weit liegt er von weitem tiefer, wenn das Wasser unter ihm reicht. */
@@ -5079,7 +5086,7 @@ function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0,
   });
 
   return (<>
-    {lang && <Suspense fallback={null}><Welslang ort={lang} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} ziel={ziel} hoeheAn={hoeheAn} freigeben={freigeben} /></Suspense>}
+    {lang && <Suspense fallback={null}><Welslang ort={lang} tafel={tafel} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} ziel={ziel} hoeheAn={hoeheAn} freigeben={freigeben} gerastet={gerastet} /></Suspense>}
     <group ref={gruppe} position={darstellung}>
       {!lang && gestalt && (MIT_MODELL.has(kreatur)
         ? (
@@ -8010,6 +8017,8 @@ export interface RegionsSzeneProps {
   kampfVerhaertet?: { leben: number; schaden: number };
   /** D1802: Dieses Tier lässt sich nur noch erlösen. */
   kampfErloesen?: boolean;
+  /** D1802: Erlöste dieser Region, die noch etwas tragen. */
+  liegende?: readonly Liegender[];
   /** D905: Der Regent dieser Region kämpft in Echtzeit (Vorgabe seit D1363). */
   regentenkampf?: Omit<Regentengegner, 'ort' | 'bild'>;
   wildtierOrt?: readonly [number, number];
@@ -8041,9 +8050,10 @@ export interface RegionsSzeneProps {
   lebensvorrat?: React.RefObject<number>;
 }
 
+const KEINE_LIEGENDEN: readonly Liegender[] = [];
 export function RegionsSzene({
   welt: rohWelt, musterbau, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
-  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
+  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, liegende = KEINE_LIEGENDEN, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, schluesselLiegt, onSchluessel, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false, stubenbild = false,
   fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, kampfErloesen, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, gurt, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, kampfstellen, lagerstellen,
@@ -8327,6 +8337,7 @@ export function RegionsSzene({
   /** D1786: Das neue Bild ändert keinen Trefferkörper; gesperrt bleibt, was der Verhau ohne den Schalter sperrt, ausser vor der Tür der Hütte. */
   const sperrholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, langort ? WELSFELD : undefined)) : flutholz), [feld, langort, flutholz]);
   /** D1780: Betonwehr am Riegel der Flut. */
+  const wehrtafel = useMemo(() => (langort ? rueckentafel(feld, WEHRZIEL_AN) : null), [feld, langort]);
   const wehrbau = useMemo(() => (WEHRZIEL_AN ? baueWehrziel(feld) : baueWehr(feld)), [feld]);
   /** D1786, Flo 31.12.2026: kleine Hütte statt des amtlichen Schieberhauses, mit eigenem Trefferkörper. */
   const wehrhuette = useMemo(() => (WEHRZIEL_AN ? baueWehrhuette(feld) : undefined), [feld]);
@@ -8603,6 +8614,7 @@ export function RegionsSzene({
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden
             ? freieKampfBewegung.current : null} />
       )}
+      <Liegende liste={liegende} feld={feld} />
       {stegAmUnterstand(regionsinhalt?.id, BEWOHNER_AN) && <Bachsteg feld={feld} />}
       {eimer && <Suspense fallback={null}><Stuecksachen feld={feld} orte={funde} /></Suspense>}
       {feld.wildbach && <Wildbach feld={feld} bach={feld.wildbach} ziel={ref} />}
@@ -8631,7 +8643,7 @@ export function RegionsSzene({
       {wehrhuette && wehrschrift && <Wehrhuettenbild huette={wehrhuette} spiegel={feld.staubecken!.spiegel} traufe={feld.staubecken!.spiegel + feld.staubecken!.plan.wehr!.ziel!.huette!.traufe} texte={wehrschrift} zeilen={wehrmeldung} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lang={langort} freigeben={() => { setLeibWeg(true); /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+        <Regentenort ort={regentOrt} lang={langort} tafel={wehrtafel} freigeben={() => { setLeibWeg(true); /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} gerastet={talwandelBestaetigt === true} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />

@@ -204,6 +204,7 @@ owns: *.ts, *.tsx
 | `spiel/spurkarte.ts` | D1551 · Renderfreie Stempel im weltfesten Ringraster, Neigungen und zeitliches Zulaufen. |
 | `spiel/schleichen.ts` | D1441 · Ducken, Deckung an Halmspitzen, Wind und Spur des Wolfs vor der Begegnung (`?schleichen=1`). |
 | `spiel/techniken.ts` | D909: Einsicht (folgt aus dem Stand), Lernen an der Rast, Fährte und Sammlerblick als reine Regeln. `?techniken=1`; Anschluss an die Anzeige in `ui/benutzeTechniken.ts` |
+| `spiel/liegende.ts` | D1802, D1803: Erlöste, die etwas tragen, bleiben liegen, bis es genommen ist (`legeHin`, `nimmVomLiegenden`). Gezeichnet in `kampf/Liegende.tsx` |
 | `spiel/buendel.ts` | D911: loses Material bleibt beim Tod am Ort (`falle`, `hebeAuf`, `vomTraeger`). `?buendel=1`; Knopf über `ui/benutzeNaehe.ts`, Wegweiser über `ui/benutzeTechniken.ts` |
 | `spiel/funde.ts` | D915: Was bei den Fundstücken liegt, `?funde=1` |
 | `spiel/fundwaffen.ts` | D912: welche Waffen noch fehlen und woher sie kommen. `?fundwaffen=1`; Knopf über `ui/benutzeNaehe.ts` |
@@ -328,6 +329,7 @@ owns: *.ts, *.tsx
 | `spieler/eimertragen.ts` | D797 · Den vollen Eimer tragen: Verschütten, Abstellen, Angebot der Aktionstaste, renderfrei auf `spiel/eimer.ts`. |
 | `spieler/benutzeEimer.ts` | D797 · Anschluss für `main.tsx`: Eimer je Bild außerhalb von React, Sichern in groben Schritten. |
 | `kampf/kampfabschluss.ts` | D620 · Sichert den letzten Bericht einer Begegnung auch bei Umweltniederlage genau einmal. |
+| `kampf/Liegende.tsx` | D1802, D1803: zeichnet Erlöste, die noch etwas tragen, im letzten Bild des Kampfs; leer verschwinden sie erst, wenn niemand hinsieht. Regeln in `spiel/liegende.ts` |
 | `kampf/Kampfplatz.tsx` | Stufe 1 im Spiel hinter `?kampf=1`: zwei Kapsel-Übungsgegner, Telegraf als Bodenfächer, Tasten J/K/L, Q/E Zielwechsel, 1/2/Tab Waffe; wartet auf die erste Eingabe. Seit D170 ein Keiler und ein Grathorn (`?kampf=keiler|grathorn|kapsel` für zwei gleiche); seit D169 stehen dort Tiere (Modell aus der Welt, Ausfall und Scharren als Körperbewegung, Taumeln mit Rautenkranz); `?kampf=kapsel` für die Platzhalter. Sperrt `Spieler` über `kampfSperre`, solange Schlag oder Rolle laufen. Schreibt `KampfFigur` (D167): daraus spielt `SpielerFigur` Schlag/Rolle/Treffer/Fall und rahmt `Kamera` das Ziel über die Schulter **D427:** je Treffer der Spielerin `trefferBild` — Reaktion des Leibs (Neigung, Versatz, Taumeln nach Bruch) in `zeichnePuppe`, Kamerastoss `stossGesetzt`/`stossErlitten` in `KampfFigur`, Kampfton (Schwung, Treffer, Block, Parade, Rolle, Griff); rüstet auch die Klinge aus (`waffe` am Treffer) |
 | `kampf/waffenhand.ts` | Lage einer Waffe an `Wrist.R` der Quaternius-Menschen (`WAFFE_AN_HAND`, `haengeAnHand`) — geteilt von der Wanderin (`RegionsSzene`) und dem Wegelagerer (`Kampfplatz`, D174). D429: `gleiteAmStiel` — die Fällaxt gleitet nach jedem Mixer-Schritt durch die rechte Hand, bis ihr Stielende in der linken liegt (Spielerin und Axtmann); `AXT_URSPRUNG_VOR_D429` für die alte Wanderin und die Axt am Rücken |
 | `kampf/griff.ts` | D1327: wie die Hände die Waffe fassen. Setzt die gerechneten Finger aus `kampf/griffe.json` (erzeugt von `tools/griffe.ts`, nicht von Hand ändern), legt die linke Faust an Axt- und Speerstiel (`GREIFT`: ab wann) und richtet die Fingergelenke der Männer. `?griff=0` zeigt den alten Griff. |
@@ -549,9 +551,14 @@ owns: *.ts, *.tsx
 | `world/wehrschilder.ts` | D1786: Blechtafel, Fischzählung in Handschrift, Industriebildschirm mit Leuchtdioden und die blaue Welle der VERIDIA als gezeichnete Stammstücke; Wortlaut aus Fundtext und Ortstexten |
 | `world/welslang.ts` | D1781: Ursprung des langen Flussvaters im mittleren Durchlass und Sperrkreise entlang seines Leibs |
 | `world/welspilz.ts` | D1789: leuchtende Pilzfäden in der Haut des langen Flussvaters, ihr Erlöschen im Tod, der Zerfall des Leibs und die treibenden Flocken |
+| `world/welsbruch.ts` | D1813: zerlegt den toten Flussvater im Durchlass in geschlossene Bruchstücke mit Fleisch an den Bruchflächen |
+| `world/welsruecken.ts` | D1812: legt den Rücken des langen Flussvaters beim Laden an die Unterkante der Schütztafel, je Wehr verschieden |
+| `world/durchfluss.ts` | D1813: geschlossener Wasserkörper im mittleren Durchlass nach dem Durchbruch, Höhe und Tempo aus Pegel und Abfluss; endet nach 14 m im Bach |
+| `world/wasserwurf.ts` | D1813: Wasserwand, Tropfen und Gischt beim Aufschlag, Strahlen am Leib vorbei und der Durchbruch am Wehr |
+| `world/uferwelle.ts` | D1813: Welle, die vom Aufschlag des Flussvaters über den See bis ans Ufer läuft |
 | `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. D1366: Schwemmsaum der Überschwemmung; der Verhau steht seit D1367 in `world/treibholz.ts`. |
 | `world/treibholz.ts` | D1367 (`?flut=1`): Lage der Stämme, Wurzelteller, Äste und Stäbe im Holzverhau und auf dem Hochwasser, mit Treibweg, Ruhelage nach dem Auslaufen und Sperrkreisen für die Kollision. D1530 ergänzt die gemeinsame Fahrt und den Kontakt beim Schwimmen. D1786 legt mit `?wehrziel=1` schräge Stämme, ein Gatter und Dachlatten dazu. Ohne three.js. |
-| `world/flutpegel.ts` | D1367 (`?flut=1`): gemeinsamer Pegel der Überschwemmung und sein Fall nach dem Sieg; Wasser, Schlammrand und Deckel lesen denselben Wert. D1813: `FELDOFFEN` (0 bis 1 je Wehrfeld) und `FELDSTROM` (m³/s), der Pegel folgt nur daraus. Ohne three.js. |
+| `world/flutpegel.ts` | D1367 (`?flut=1`): gemeinsamer Pegel der Überschwemmung und sein Fall nach dem Sieg; Wasser, Schlammrand und Deckel lesen denselben Wert. D1813: `FELDOFFEN` (0 bis 1 je Wehrfeld) und `FELDSTROM` (m³/s), der Pegel folgt nur daraus; `LOCHWASSER` setzt den flachen Seespiegel im Durchlass aus. Ohne three.js. |
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
 | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |

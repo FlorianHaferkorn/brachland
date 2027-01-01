@@ -33,12 +33,20 @@ export function zieheAuftritt(s: Auftrittsstand, dt: number, lage: { abstand: nu
   return s;
 }
 
-/** Sekunden nach dem Fallen: Die Fäden erlöschen vom Kopf zum Schwanz, nach dem Ende der Bewegung (17 s) zerfällt der Leib vom Schwanz zum Kopf. */
-export const FADENTOD = { von: 1.4, bis: 7.8 } as const, ZERFALL = { ab: 17.5, dauer: 15, /** Anteil, um den der Kopf später beginnt. */ lauf: .55 } as const;
+/** Sekunden nach dem Fallen: Die Fäden erlöschen vom Kopf zum Schwanz, bis 17 endet die Bewegung, dann ist es still. */
+export const FADENTOD = { von: 1.4, bis: 7.8 } as const;
+/** D1813: Bei `knackt` verliert der Pilz den Halt, bei `bricht` reisst das Wasser alles ab `stelle` Meter hinter dem Maul durch das Wehr (dieselben Zeiten wie `auslauf.felder` in `content/staubecken.json`); `fort` Sekunden später ist der Durchlass leer. */
+export const BRUCH = { knackt: 19, bricht: 27, stelle: 14, fort: 9 } as const;
+/** Der Vorderleib bleibt auf dem Ufer und fällt dort in sich zusammen, von der Bruchstelle zum Kopf; `lauf`: Anteil, um den der Kopf später beginnt. */
+export const ZERFALL = { ab: 33, dauer: 14, lauf: .5 } as const;
 const klemme = (v: number) => Math.min(1, Math.max(0, v));
 /** Bis zu welcher Länge ab dem Maul die Fäden schon dunkel sind; lebend liegt die Grenze vor dem Maul. */
 export const fadenfront = (t: number, lang: number): number => (t < FADENTOD.von ? -3 : -3 + (lang + 4) * klemme((t - FADENTOD.von) / (FADENTOD.bis - FADENTOD.von)));
-/** Wie weit der Leib an der Länge `s` zerfallen ist, 0 bis 1; dieselbe Rechnung wie im Stoff (`welspilz.ts`). */
-export const zerfallen = (t: number, s: number, lang: number): number => { const q = klemme((t - ZERFALL.ab - (1 - klemme(s / lang)) * ZERFALL.lauf * ZERFALL.dauer) / ((1 - ZERFALL.lauf) * ZERFALL.dauer)); return q * q * (3 - 2 * q); };
+/** Wann der Leib an der Länge `s` ab dem Maul zu zerfallen beginnt; was fortgerissen wird, hat je Stück eine eigene Zeit (`welsbruch.ts`). */
+export const zerfallsbeginn = (s: number): number => (s < BRUCH.stelle ? ZERFALL.ab + (1 - klemme(s / BRUCH.stelle)) * ZERFALL.lauf * ZERFALL.dauer : BRUCH.bricht + 3);
+/** Wie weit er dort zerfallen ist, 0 bis 1; dieselbe Rechnung wie im Stoff (`welspilz.ts`). */
+export const zerfallen = (t: number, s: number): number => { const q = klemme((t - zerfallsbeginn(s)) / ((1 - ZERFALL.lauf) * ZERFALL.dauer)); return q * q * (3 - 2 * q); };
+/** D1812: Der alte Wels liegt vom Tod des Riesen bis zur ersten Rast danach, auch nach einem Neuladen. Den Übergang führt der Spielstand schon (`talwandel`, G-146). */
+export const altwelsLiegt = (tot: boolean, gerastet: boolean): boolean => tot && !gerastet;
 /** Wo der alte Wels liegt: auf dem flachen Ufer 5 m neben dem Kopf, das Maul flussauf. Er tritt hervor, während der Kopf des Riesen zerfällt (`ab` Sekunden nach dem Fallen). */
-export const ALTWELS = { ort: [-10.5, 12.5], kurs: 1.6, ab: ZERFALL.ab + ZERFALL.lauf * ZERFALL.dauer - 2, dauer: 5 } as const;
+export const ALTWELS = { ort: [-10.5, 12.5], kurs: 1.6, ab: ZERFALL.ab + ZERFALL.lauf * ZERFALL.dauer, dauer: 5 } as const;

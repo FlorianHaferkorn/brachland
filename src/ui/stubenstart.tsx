@@ -10,7 +10,7 @@ import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { uebersetze } from '../scenes/vorladen.js';
-import { bautNebenher, naechstesBild } from '../world/stubenbau.js';
+import { bautNebenher, inHaeppchen, naechstesBild } from '../world/stubenbau.js';
 
 /** Setzung der Leitung: Danach erscheint, was fertig ist. */
 export const STUBENFRIST_MS = 8000;
@@ -113,6 +113,25 @@ export function uebersetzeSchatten(gl: THREE.WebGLRenderer, szene: THREE.Scene, 
 }
 
 /**
+ * Gibt die Programme der Stube einzeln in Auftrag. `compileAsync` allein tut das für alle in einem Zug und hielt das Spiel vor der Tür 0,36 s an
+ * (Wirtsstube, gemessen am 31.12.2026), fast nur mit der Übergabe der Texte an den Treiber. Danach findet `uebersetze` alles im Vorrat.
+ */
+export function* programmschritte(gl: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.Camera): Generator<void, void> {
+  const teile: THREE.Object3D[] = [], bekannt = new Set<string>();
+  szene.traverse(o => {
+    const { material, geometry: g } = o as THREE.Mesh; if (!material) return;
+    // Wovon das Programm außer vom Werkstoff noch abhängt.
+    const sorte = [[material].flat().map(m => m.uuid), o.type, !!(o as THREE.InstancedMesh).isInstancedMesh, o.receiveShadow, !!(o as THREE.InstancedMesh).instanceColor, Object.keys(g?.attributes ?? {}).sort(), Object.keys(g?.morphAttributes ?? {})].join();
+    if (!bekannt.has(sorte)) { bekannt.add(sorte); teile.push(o); }
+  });
+  for (const o of teile) {
+    const vorher = gl.getRenderTarget(); gl.setRenderTarget(null);
+    try { gl.compile(Object.assign(Object.create(o) as THREE.Object3D, { children: [] }), kamera, szene); } finally { gl.setRenderTarget(vorher); }
+    yield;
+  }
+}
+
+/**
  * `compileAsync` wartet je Werkstoff nur auf das zuletzt angelegte Programm. Hier auf alle, sonst hält das erste Bild auf die übrigen an.
  * Beim ersten Gebrauch fragt three.js jedes Programm nach seinen Eingängen und wartet dabei auf die Grafikkarte, 10 bis 20 ms je Programm.
  * Das geschieht schon hier, einzeln und mit Pausen; danach liegt die Antwort im Vorrat.
@@ -146,7 +165,7 @@ export function Stubentor({ meldung, stufe, setze, gezeigt = true }: { meldung: 
   useEffect(() => bautNebenher(!gezeigt), [gezeigt]);
   useEffect(() => {
     const abbruch = new AbortController();
-    const programme = async () => { const raeume = await uebersetzeSpiegel(gl, scene); try { if (!abbruch.signal.aborted) { const fertig = uebersetze(gl, scene, camera, scene, null); tiefen.current = uebersetzeSchatten(gl, scene, camera); await fertig; await alleProgrammeBereit(gl, abbruch.signal); } } finally { raeume(); } };
+    const programme = async () => { const raeume = await uebersetzeSpiegel(gl, scene); try { if (!abbruch.signal.aborted) await inHaeppchen(programmschritte(gl, scene, camera), abbruch.signal); if (!abbruch.signal.aborted) { const fertig = uebersetze(gl, scene, camera, scene, null); tiefen.current = uebersetzeSchatten(gl, scene, camera); await fertig; await alleProgrammeBereit(gl, abbruch.signal); } } finally { raeume(); } };
     void warteAufStube(meldung, programme, abbruch.signal, STUBENFRIST_MS, eintritt.warte).then(ok => { if (ok) setze('zeichnet'); });
     return () => { abbruch.abort(); tiefen.current?.(); tiefen.current = null; for (const zeige of stoffe.current?.splice(0) ?? []) zeige(); };
   }, [meldung, eintritt, gl, scene, camera, setze]);
@@ -157,7 +176,7 @@ export function Stubentor({ meldung, stufe, setze, gezeigt = true }: { meldung: 
   useFrame(() => {
     if (stufe !== 'zeichnet') return;
     werfer.current ??= teileSchattenwerfer(scene); stoffe.current ??= teileWerkstoffe(scene);
-    const sorten = stoffe.current.splice(0, SORTEN_JE_BILD), sorte = sorten.length ? undefined : werfer.current.pop();
+    const sorten = stoffe.current.splice(0, gezeigt ? SORTEN_JE_BILD : 1), sorte = sorten.length ? undefined : werfer.current.pop();
     if (sorten.length) for (const zeige of sorten) zeige();
     else if (sorte) for (const o of sorte) o.castShadow = true;
     else if (bilder.current++ >= VERBORGENE_BILDER) { tiefen.current?.(); tiefen.current = null; setze(gezeigt ? 'offen' : 'ruht'); return; }

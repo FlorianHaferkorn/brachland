@@ -16,7 +16,7 @@ import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js
 import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import { wellenfrequenz } from '../engine/wasserphysik.js';
 import { WIND_GLSL, WIND_FUNKTIONEN, WINDZEIT } from './windfeld.js';
-import { FLUTPEGEL } from './flutpegel.js';
+import { FLUTPEGEL, LOCHWASSER } from './flutpegel.js';
 import { BACHFEIN } from '../spiel/bachfein.js';
 import { REGENDECKE, SPIEGELHIMMEL } from './regenlicht.js';
 import { bachschaum, beckenwellenGlsl, bindeBachschaum } from './bachoberflaeche.js';
@@ -503,7 +503,7 @@ export function baueWasserMaterial(
   material.onBeforeCompile = (shader) => {
     shader.uniforms.zeit = zeit;
     if (PHYSIK_AKTIV && standort) shader.uniforms.uWindzeit = WINDZEIT;
-    if (FLUT_AN) { shader.uniforms.flutPegel = { value: FLUTPEGEL }; shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  vFlut.z = 0.;\n#endif'); }
+    if (FLUT_AN) { shader.uniforms.flutPegel = { value: FLUTPEGEL }; shader.uniforms.flutLoch = { value: LOCHWASSER }; shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  vFlut.z = 0.;\n#endif'); }
     // Fallendes Wasser läuft schneller. Derselbe Shader, ein anderer Faktor.
     shader.uniforms.uTempo = { value: fallend ? 4.5 : 1 };
     shader.uniforms.uBodenHimmel = BODEN_HIMMEL.karte;
@@ -561,7 +561,7 @@ export function baueWasserMaterial(
       }
     }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (FLUT_AN ? FLUTRAUSCHEN : '') + 'uniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (PHYSIK_AKTIV && standort ? WIND_FUNKTIONEN + WASSERPHYSIK_GLSL : '') + (felsaufrufe || wild ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
+      .replace('#include <common>', '#include <common>\n' + (FLUT_AN ? 'uniform float flutLoch[1];\n' + FLUTRAUSCHEN : '') + 'uniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (PHYSIK_AKTIV && standort ? WIND_FUNKTIONEN + WASSERPHYSIK_GLSL : '') + (felsaufrufe || wild ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
 uniform samplerCube uWehrReflex;
 uniform vec3 uWehrMitte;
 uniform float uWehrBereit;
@@ -608,6 +608,7 @@ float wehrAnteil(vec3 p) {
   diffuseColor.a = deckung * smoothstep(0.0, 0.28, ufer);
 ` + GISCHT_GLSL : /* glsl */ `#include <color_fragment>
   float ufer = ${UFER_AUSDRUCK};
+  ${FLUT_AN && standort && mitFlussachse ? '// D1813: Durch das offene Feld schiesst ein eigener Wasserkörper, kein flacher Spiegel.\n  { vec2 loch = vWasserPos.xz - vec2(1087.,859.); if (flutLoch[0] > .5 && vWasserlauf.w < -1.99 && loch.x > -5.3 && loch.x < 5. && abs(loch.y) < 2.5 + .62*max(0.,-1.-loch.x)) { discard; return; } }' : ''}
   ${standort ? `vec4 gewaesser = ${mitFlussachse ? 'vWasserlauf' : 'vec4(0.0,0.0,2.4,0.0)'};
   ${wild ? `bool kaskade = gewaesser.w > 3.5;
   bool strahl = kaskade && gewaesser.w < 5.5;

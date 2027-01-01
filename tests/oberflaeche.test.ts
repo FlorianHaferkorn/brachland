@@ -114,6 +114,39 @@ test('Heft gibt nur bekannte Aufträge und deren unveränderten Text wieder', ()
   assert.ok(heft('angenommen').includes(wirt.text));
 });
 
+test('Heft: Der lange Text rollt auch, wenn der Fokus auf dem Auftrag oder den Fundstücken in der Liste steht', async t => {
+  const ui = await probe(t);
+  Object.assign(ui.dokument, { createElementNS: (_: string, tag: string) => ui.dokument.createElement(tag) }); // Heftbild ist ein SVG
+  Object.assign(Knoten.prototype, { scrollTop: 0, scrollHeight: 100, clientHeight: 100, scrollIntoView() {} });
+  const funde = [{ id: 'a', titel: 'Blechdose', text: 'Lang.' }];
+  await act(() => ui.root.render(element(MenueRahmen, {
+    kinder: (reiter: string) => reiter === 'heft' ? element(OffenesHeft, { orte: ['dorf-wirt'], figuren: [], ortsdaten: [Ort.parse(wirt)],
+      auftraege: { [kerbe.id]: 'offen' }, auftragsdaten: [Auftrag.parse(kerbe)], funde, anzahl: 1, herkunft: 'Quellen' }) : reiter,
+    onSchliessen: () => assert.fail('Blättern schließt das Menü nicht.'), regionname: (id: string) => id,
+    aktiverPlatz: () => 1 as const, ladePlaetze: async () => [],
+  })));
+  await ui.druck(5);
+  await ui.druck(5);
+  const liste = ui.anker.querySelector('[data-menue-scrollziel="liste"]') as unknown as HTMLElement & Knoten;
+  const eintraege = liste.querySelectorAll('button');
+  assert.ok(eintraege.length >= 3, 'eine Person, Fundstücke, Modellquellen');
+  for (const eintrag of [eintraege[0], eintraege[eintraege.length - 2]]) {
+    await act(async () => eintrag.click());
+    const text = ui.anker.querySelector('[data-menue-scrollziel="detail"]') as unknown as HTMLElement & Knoten;
+    Object.assign(text, { scrollHeight: 300, clientHeight: 100 });
+    for (const [weg, tu] of [['Pfeil', () => ui.taste('ArrowDown')], ['Bild runter', () => ui.taste('PageDown')], ['Ende', () => ui.taste('End')], ['RT', () => ui.druck(7)]] as const) {
+      text.scrollTop = 0;
+      eintrag.focus();
+      await tu();
+      assert.ok(text.scrollTop > 0, `${eintrag.textContent}, ${weg}: Der Text rollt nicht`);
+      eintrag.focus();
+      await ui.taste('Home');
+      assert.equal(text.scrollTop, 0, weg);
+    }
+    assert.equal(liste.scrollTop, 0, 'Eine kurze Liste bleibt stehen');
+  }
+});
+
 test('Beutel zeigt echten Sud und Vorrat, Rückfrage wählt Bleiben, Fortschritt nur mit Gesamtzahl', () => {
   const beutel = renderToStaticMarkup(element(BeutelReiter, {
     beutel: { kraeutersud: 1 }, gegenstaende: new Map([[sud.id, Gegenstand.parse(sud)]]),

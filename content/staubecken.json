@@ -46,7 +46,7 @@
     "wehr": {
       "grundlage": "D1780. Erfundenes Hochwasserwehr am Riegel der Flut. Felder: aussen die beiden Bacharme (z 866 und 852), in der Mitte der Durchlass, in dem der Flussvater steckt. Bauteile nach Foto Mühlbachwehr Berchtesgaden, Masse geschätzt. `damm` und `verhau` ersetzen die gleichnamigen Werte der Flut: Der Erdriegel verschwindet in der Mauer, das Holz liegt nur noch davor.",
       "sued": 878.6, "nord": 819, "felder": [866, 859, 852], "weite": 5.4, "pfeiler": 1.6, "krone": 0.4, "steg": 2.75, "dick": 1.3, "anlauf": 0.18,
-      "damm": { "krone": 0.08, "halb": 0.35, "vorn": 0.12, "hinten": 0.12, "scharten": [{ "ort": [1087, 866], "nord": false, "halb": 1.9, "tiefe": 0.2 }, { "ort": [1087, 852], "nord": true, "halb": 1.9, "tiefe": 0.2 }] },
+      "damm": { "krone": 0.08, "halb": 0.35, "vorn": 0.12, "hinten": 0.12, "scharten": [{ "ort": [1087, 866], "nord": false, "halb": 1.9, "tiefe": 0.2 }, { "ort": [1087, 859], "halb": 2.1, "tiefe": 3.35 }, { "ort": [1087, 852], "nord": true, "halb": 1.9, "tiefe": 0.2 }] },
       "verhau": { "hoch": 1.1, "lagen": 4, "vor": 1.1 },
       "ziel": {
         "grundlage": "D1786, nur mit `?wehrziel=1`. Aussehen nach ort-wehr.jpg und ort-wehr-hinten.jpg (D1785). `unten` über dem Spiegel, `hoch` Blech, `kipp` Schieflage über die Feldweite, alles Meter. Mittlere Tafel (Vorgabe der Leitung, 31.12.2026): Unterkante im Mittel 2,0 m über dem Spiegel und leicht verkantet, weil der Flussvater sie hochgedrückt hat. Gekürzt, damit sie unter der Oberkante des Stegs bleibt; auf ihr sitzt die Winde, der Steg ist darum herum gebrochen. Bruchkante und Bewehrung hängen nicht tiefer als die Tafel.",
