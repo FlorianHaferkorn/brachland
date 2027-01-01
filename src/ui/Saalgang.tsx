@@ -56,7 +56,7 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
       feinwerk: new Koerperfein(figur, RIG_MENSCH), pose: new PosenTraegheit(sammleKnochen(figur)),
       lid: baueLidschlag(figur), sohle: baueSohlenkontakt(figur),
       kamera: null as Kamerastand | null, verdeckt: false,
-      koerper: [] as THREE.Mesh[], kopf: figur.getObjectByName(RIG_MENSCH.kopf!), blick: new THREE.Quaternion(),
+      kopf: figur.getObjectByName(RIG_MENSCH.kopf!), blick: new THREE.Quaternion(),
       schatten: { x: NaN, z: 0, richtung: 0, rest: 0, kopf: new THREE.Quaternion() },
     };
   }, [bank, figur, wahl.koerper]);
@@ -69,8 +69,7 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     figur.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     // Die einfache Hülle wirft den Schatten, wo das Modell eine hat: ein Bruchteil der Dreiecke.
     nutzeSchattenhuelle(figur, SCHATTENHUELLEN_EBENE);
-    const koerper: THREE.Mesh[] = []; figur.traverse(o => { if (o instanceof THREE.Mesh && !o.userData.schattenhuelle) koerper.push(o); });
-    spiel.koerper = koerper; spiel.verdeckt = false; for (const o of koerper) o.layers.set(0);
+    spiel.verdeckt = false; figur.traverse(o => { if (o instanceof THREE.Mesh && !o.userData.schattenhuelle) o.layers.set(0); });
     return () => { if (GELENKE_AN) stelleGelenke(figur, fern); };
   }, [figur, wahl, spiel]);
   useLayoutEffect(() => {
@@ -149,7 +148,9 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     c.position.set(k.x, k.y, k.z); c.rotation.set(-s.neigung, s.gier, 0, 'YXZ');
     // Ganz nah stünde die Figur vor dem Auge. Sie bleibt auf der Schattenebene, die nur die Lampen sehen.
     const verdeckt = s.verdeckt ? k.arm < KAMERA.zeigen : k.arm < KAMERA.ausblenden;
-    if (verdeckt !== s.verdeckt) { s.verdeckt = verdeckt; for (const o of s.koerper) o.layers.set(verdeckt ? SCHATTENHUELLEN_EBENE : 0); }
+    // Durch die Figur suchen, keine gemerkte Liste: Die Haarsträhnen kommen erst nach dem Anlegen dazu und stünden sonst als Schleier vor dem Auge.
+    if (verdeckt || s.verdeckt) figur.traverse(o => { if (o instanceof THREE.Mesh && !o.userData.schattenhuelle) o.layers.set(verdeckt ? SCHATTENHUELLEN_EBENE : 0); });
+    s.verdeckt = verdeckt;
     // Der Saal rechnet seinen Schatten sonst nur neu, wenn die Zahl der Werfer wechselt. Hier nur, wenn die Figur sich bewegt oder umsieht.
     if (!figur.visible) return;
     const alt = s.schatten; s.kopf?.getWorldQuaternion(s.blick);
