@@ -8,8 +8,8 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { Kampfton, KAMPFTON_BAENDER } from '../src/data/schema.js';
-import { KAMPFTON, busPegel, oberflaeche, planeKlang, waehle, type KampfEreignis } from '../src/ton/kampfton.js';
+import { Kampfton, KAMPFTON_BAENDER, TRITTARTEN } from '../src/data/schema.js';
+import { KAMPFTON, busPegel, oberflaeche, planeKlang, planeTritt, waehle, type KampfEreignis } from '../src/ton/kampfton.js';
 import { toene } from '../src/kampf/gewicht.js';
 
 let bestanden = 0, gefallen = 0;
@@ -28,14 +28,15 @@ pruefe('kampfton.json passt zum Schema', r.success, r.success ? '' : r.error.iss
 for (const b of KAMPFTON_BAENDER) pruefe(`Band ${b} ist belegt`, (KAMPFTON.baender[b]?.dateien.length ?? 0) >= 1);
 const herkunft = readFileSync('assets/HERKUNFT.md', 'utf8');
 let kb = 0;
-for (const [band, b] of Object.entries(KAMPFTON.baender)) for (const f of b.dateien) {
+const benutzt = new Set<string>();
+for (const [band, b] of Object.entries({ ...KAMPFTON.baender, ...KAMPFTON.untergrund })) for (const f of b.dateien) {
   const p = join('public', KAMPFTON.ordner, f);
   pruefe(`${band}: ${f} liegt`, existsSync(p));
   pruefe(`${band}: ${f} hat Herkunft`, herkunft.includes(f));
-  if (existsSync(p)) kb += statSync(p).size / 1024;
+  if (existsSync(p) && !benutzt.has(f)) kb += statSync(p).size / 1024;
+  benutzt.add(f);
 }
 const liegen = readdirSync(join('public', KAMPFTON.ordner));
-const benutzt = new Set(Object.values(KAMPFTON.baender).flatMap(b => b.dateien));
 pruefe('keine Datei unter public/ton/kampf ohne Band', liegen.every(f => benutzt.has(f)), liegen.filter(f => !benutzt.has(f)).join(', '));
 pruefe('Kampfton zusammen unter 400 KB', kb < 400, `${kb.toFixed(0)} KB`);
 const gegner = readdirSync('content/gegner').filter(f => f.endsWith('.json')).map(f => f.replace(/\.json$/, ''));
@@ -96,6 +97,26 @@ pruefe('Griff ist leise (unter dem halben Treffer)', plan({ art: 'griff' }).pege
   pruefe('waehle: mit einer Datei immer sie', waehle(1, 0, z) === 0);
   const streu = new Set<string>(); for (let i = 0; i < 20; i++) streu.add(planeKlang({ art: 'schritt' }, z, {}).rate.toFixed(4));
   pruefe('Streuung der Tonhöhe wirkt', streu.size > 10);
+}
+
+// D1831. Gleiche Dateien unter verschiedenen Belägen dürfen sich auch
+// bei anderer Reihenfolge und beim Rückfall aufs alte Band nicht wiederholen.
+{
+  const d = structuredClone(KAMPFTON);
+  d.untergrund.holz.dateien.reverse();
+  let vorher: string | undefined;
+  for (const art of [...TRITTARTEN, undefined]) {
+    const plan = planeTritt(art, 1, vorher, mitte, d);
+    const b = art ? d.untergrund[art] : d.baender.schritt;
+    pruefe('Zuordnung und Wechsel ' + art, plan.art === art && b.dateien.includes(plan.datei) && plan.datei !== vorher);
+    if (art) pruefe('Pegel nach Aufsetztempo ' + art, plan.pegel > planeTritt(art, 0, vorher, mitte, d).pegel);
+    vorher = plan.datei;
+  }
+  pruefe('Holz auch bei umgekehrter Reihenfolge', planeTritt('holz', 1, 'schritt-3.ogg', () => 0, d).datei !== 'schritt-3.ogg');
+  d.untergrund.holz.dateien = ['neu-a.ogg', 'neu-b.ogg'];
+  pruefe('Neue Dateien allein über die Tabelle', planeTritt('holz', 0, 'neu-a.ogg', mitte, d).datei === 'neu-b.ogg');
+  d.untergrund.holz.dateien = ['neu-a.ogg', 'neu-a.ogg'];
+  pruefe('Schema verlangt verschiedene Aufnahmen', !Kampfton.safeParse(d).success);
 }
 
 // ---- Effekte-Bus

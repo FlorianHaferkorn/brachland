@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { baueKreaturGeometrie, kreaturGeometrie, MIT_MODELL } from '../world/kreaturgestalt.js';
 import { ELEMENT_FARBE } from '../world/kreaturgestalt.js';
 import { saatAusId, type Ursprung } from '../world/kreaturgestalt.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import type { Element } from '../data/schema.js';
 
 export interface KaempferBild {
@@ -349,7 +350,7 @@ export function Kampfbuehne({
          gegen die Ausrichtung zu arbeiten, liegt der Bildmittelpunkt jetzt dort,
          wohin die Kamera ohnehin schaut. */
       camera={{ fov: 34, position: [0, 0, 2.5], near: 0.1, far: 20 }}
-      gl={{ antialias: true, alpha: false }}
+      gl={{ ...glPruefung(), antialias: true, alpha: false }}
       style={{ background: hintergrund, display: 'block', width: '100%', height: '100%' }}
       onCreated={({ scene }) => { scene.background = new THREE.Color(hintergrund); }}
     >

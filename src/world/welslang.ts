@@ -8,7 +8,8 @@ import type { HoehenFeld } from './lod.js';
 export const WELSFELD = 859;
 /** Achse des Leibs über dem Grundriss [nach Osten, nach Süden, halbe Breite] ab Mitte des Durchlasses; wer dagegenläuft, bleibt stehen. Kopf und Vorderleib sperrt der Kampfkörper. */
 export const LEIBSPERREN: readonly (readonly [number, number, number])[] = [
-  [-7.6, 3.75, 1.5], [-6.3, 2.8, 1.5], [-5, 1.95, 1.5], [-3.7, 1.3, 1.6], [-2.4, .7, 1.8], [-1.2, .3, 2], [0, 0, 2.2], [1.7, -.12, 2], [3.2, -.05, 1.7], [4.7, .25, 1.6], [6.4, .9, 1.35], [7.5, 1.4, 1.15], [8.6, 1.85, .95], [9.4, 2.1, .8], [10.2, 2.35, .65], [11, 2.5, .5], [11.6, 2.54, .4], [12.2, 2.55, .3], [12.7, 2.53, .25], [13.2, 2.5, .25]];
+  // D1830: Unter den Falten bleibt der Sperrkreis knapp innerhalb des Rumpfs.
+  [-7.6, 3.75, 1.92], [-6.3, 2.8, 2.14], [-5, 1.95, 2.34], [-3.7, 1.3, 1.91], [-2.4, .7, 1.95], [-1.2, .3, 2.34], [0, 0, 2.46], [1.7, -.12, 2], [3.1, -.06, 1.7], [4.25, .02, 1.6], [5.45, -.2, 1.5], [6.55, -.75, 1.3], [7.4, -1.45, 1.15], [7.9, -2.3, 1], [8.15, -3.05, .85], [8.2, -3.75, .7], [8.1, -4.35, .6], [7.9, -4.85, .5], [7.7, -5.25, .45], [7.5, -5.6, .4], [7.2, -5.95, .3], [7, -6.25, .25]];
 
 /** Ursprung des Modells: Mitte des Durchlasses auf dem Spiegel. Ohne Wehr und Flut `null`. */
 export function welslager(feld: HoehenFeld): [x: number, y: number, z: number] | null {
@@ -33,12 +34,20 @@ export function zieheAuftritt(s: Auftrittsstand, dt: number, lage: { abstand: nu
   return s;
 }
 
-/** Sekunden nach dem Fallen: Die Fäden erlöschen vom Kopf zum Schwanz, nach dem Ende der Bewegung (17 s) zerfällt der Leib vom Schwanz zum Kopf. */
-export const FADENTOD = { von: 1.4, bis: 7.8 } as const, ZERFALL = { ab: 17.5, dauer: 15, /** Anteil, um den der Kopf später beginnt. */ lauf: .55 } as const;
+/** Sekunden nach dem Fallen: Die Fäden erlöschen vom Kopf zum Schwanz, bis 17 endet die Bewegung, dann ist es still. */
+export const FADENTOD = { von: 1.4, bis: 7.8 } as const;
+/** D1813: Bei `knackt` verliert der Pilz den Halt, bei `bricht` reisst das Wasser alles ab `stelle` Meter hinter dem Maul durch das Wehr (dieselben Zeiten wie `auslauf.felder` in `content/staubecken.json`); `fort` Sekunden später ist der Durchlass leer. */
+export const BRUCH = { knackt: 19, bricht: 27, stelle: 14, fort: 9 } as const;
+/** Der Vorderleib bleibt auf dem Ufer und fällt dort in sich zusammen, von der Bruchstelle zum Kopf; `lauf`: Anteil, um den der Kopf später beginnt. */
+export const ZERFALL = { ab: 33, dauer: 14, lauf: .5 } as const;
 const klemme = (v: number) => Math.min(1, Math.max(0, v));
 /** Bis zu welcher Länge ab dem Maul die Fäden schon dunkel sind; lebend liegt die Grenze vor dem Maul. */
 export const fadenfront = (t: number, lang: number): number => (t < FADENTOD.von ? -3 : -3 + (lang + 4) * klemme((t - FADENTOD.von) / (FADENTOD.bis - FADENTOD.von)));
-/** Wie weit der Leib an der Länge `s` zerfallen ist, 0 bis 1; dieselbe Rechnung wie im Stoff (`welspilz.ts`). */
-export const zerfallen = (t: number, s: number, lang: number): number => { const q = klemme((t - ZERFALL.ab - (1 - klemme(s / lang)) * ZERFALL.lauf * ZERFALL.dauer) / ((1 - ZERFALL.lauf) * ZERFALL.dauer)); return q * q * (3 - 2 * q); };
+/** Wann der Leib an der Länge `s` ab dem Maul zu zerfallen beginnt; was fortgerissen wird, hat je Stück eine eigene Zeit (`welsbruch.ts`). */
+export const zerfallsbeginn = (s: number): number => (s < BRUCH.stelle ? ZERFALL.ab + (1 - klemme(s / BRUCH.stelle)) * ZERFALL.lauf * ZERFALL.dauer : BRUCH.bricht + 3);
+/** Wie weit er dort zerfallen ist, 0 bis 1; dieselbe Rechnung wie im Stoff (`welspilz.ts`). */
+export const zerfallen = (t: number, s: number): number => { const q = klemme((t - zerfallsbeginn(s)) / ((1 - ZERFALL.lauf) * ZERFALL.dauer)); return q * q * (3 - 2 * q); };
+/** D1812: Der alte Wels liegt vom Tod des Riesen bis zur ersten Rast danach, auch nach einem Neuladen. Den Übergang führt der Spielstand schon (`talwandel`, G-146). */
+export const altwelsLiegt = (tot: boolean, gerastet: boolean): boolean => tot && !gerastet;
 /** Wo der alte Wels liegt: auf dem flachen Ufer 5 m neben dem Kopf, das Maul flussauf. Er tritt hervor, während der Kopf des Riesen zerfällt (`ab` Sekunden nach dem Fallen). */
-export const ALTWELS = { ort: [-10.5, 12.5], kurs: 1.6, ab: ZERFALL.ab + ZERFALL.lauf * ZERFALL.dauer - 2, dauer: 5 } as const;
+export const ALTWELS = { ort: [-10.5, 12.5], kurs: 1.6, ab: ZERFALL.ab + ZERFALL.lauf * ZERFALL.dauer, dauer: 5 } as const;

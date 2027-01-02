@@ -40,7 +40,8 @@ export function rasenfeld(ort:Krautstandort) {
   const daten = new Float32Array(4*nx*nz*zahl*8);
   for(let i=-nx;i<nx;i++) for(let j=-nz;j<nz;j++) {
     const x=Math.fround(mitte[0]+(i+.5)*r), z=Math.fround(mitte[1]+(j+.5)*r);
-    const y=Math.fround(ort.hoehe(x,z));
+    // Die Höhe der Mitte erst beim ersten Halm, leere Stücke brauchen sie nicht.
+    let y=NaN;
     const form=muster[Math.floor(w()*muster.length)], spiegel=w()<.5?-1:1;
     const dreh=Math.floor(w()*4), c=[1,0,-1,0][dreh], s=[0,1,0,-1][dreh];
     let radius=0;
@@ -50,10 +51,13 @@ export function rasenfeld(ort:Krautstandort) {
       daten[n+3]=0;
       const a=Math.fround(x+r*(c*spiegel*p.x-s*p.z)), b=Math.fround(z+r*(s*spiegel*p.x+c*p.z));
       const anteil=dorfwiesenAnteil(a,b), los=rand();
-      if(los>=anteil || ort.biom(a,b)!=='siedlung' || ort.belegt(a,b)) continue;
+      // Das Billige zuerst (D1806). Saum und Dichte sind höchstens 1, die Auswahl bleibt dieselbe.
+      if(los>=anteil) continue;
       const zug=rasenwuchs(a,b);
-      if(los>=anteil*zug.dichte*dorfsaum(ort.wandabstand(a,b),zug.hoehe)) continue;
+      if(los>=anteil*zug.dichte || ort.biom(a,b)!=='siedlung'
+        || los>=anteil*zug.dichte*dorfsaum(ort.wandabstand(a,b),zug.hoehe) || ort.belegt(a,b)) continue;
       const h=kurzhalmM[0]+(kurzhalmM[1]-kurzhalmM[0])*Math.max(0,Math.min(1,zug.hoehe+p.wuchs));
+      if(!radius) y=Math.fround(ort.hoehe(x,z));
       const grund=ort.hoehe(a,b)-y-EINSTAND;
       daten[n]=a-x; daten[n+1]=grund; daten[n+2]=b-z; daten[n+3]=h+EINSTAND;
       daten[n+4]=c*spiegel*p.u-s*p.v; daten[n+5]=s*spiegel*p.u+c*p.v;

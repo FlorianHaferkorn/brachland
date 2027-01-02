@@ -38,7 +38,7 @@ const WEG_NEIGUNG = .75;
 const WEG_REICHWEITE = 7;
 const ZELLE = 16;
 
-const weich = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+const weich = (t: number) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 
 export interface Hausplatz {
   ring: Ring;
@@ -171,7 +171,10 @@ export function baueHausplanum(
       const h = natur(x, z);
       if (!gewicht) return h;
       const g = grenze(x, z);
-      return h + Math.max(-g, Math.min(g, (summe / gewicht - h) * wirkung * formbar(x, z)));
+      // Auf der Fahrbahn bleibt der Boden, wie er ist (D1806: dort braucht es auch die Formbarkeit nicht).
+      if (g === 0) return h;
+      const d = (summe / gewicht - h) * wirkung * formbar(x, z);
+      return h + (d > g ? g : d < -g ? -g : d);
     },
   };
 }
@@ -226,12 +229,14 @@ export function baueWeltplanum(
   ];
   const raster = nah && { x0: nah.ursprung[0], z0: nah.ursprung[1],
     x1: nah.ursprung[0] + (nah.breite - 1) * nah.schritt, z1: nah.ursprung[1] + (nah.tiefe - 1) * nah.schritt };
+  // Je Kreis Mitte, Radius und das Quadrat der Reichweite hintereinander (D1806).
+  const scheiben = Float64Array.from(kreise.flatMap(k => { const r = k.r + 6 + 1e-6; return [k.x, k.z, k.r, r * r]; }));
   const formbar = (x: number, z: number) => {
     let f = 1;
-    for (const k of kreise) {
+    for (let o = 0; o < scheiben.length; o += 4) {
       // Ab 6 m außerhalb zählt ein Kreis voll mit 1; die Wurzel lohnt erst darunter (D897).
-      const dx = x - k.x, dz = z - k.z, r = k.r + 6 + 1e-6;
-      if (dx * dx + dz * dz < r * r) f = Math.min(f, weich((Math.hypot(dx, dz) - k.r) / 6));
+      const dx = x - scheiben[o], dz = z - scheiben[o + 1];
+      if (dx * dx + dz * dz < scheiben[o + 3]) f = Math.min(f, weich((Math.hypot(dx, dz) - scheiben[o + 2]) / 6));
     }
     if (raster) f = Math.min(f, weich(Math.max(raster.x0 - x, x - raster.x1, raster.z0 - z, z - raster.z1) / 6));
     if (!f) return 0;

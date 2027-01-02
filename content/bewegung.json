@@ -14,6 +14,12 @@
     "warum": "Laufschritt mit Faktor 3 (G-27, D18). Rennen 11 -> 8,5 (D411): unter dem Weltrekord, Faktor 2 zum Laufschritt, zehrt weiter nicht (D55). ?renntempo=7 schaltet zum Vergleich am M1 auf 7,0",
     "quelle": "Physik-Prüfung v1 Q1, Q3, §4.7"
   },
+  "innen": {
+    "gehen": 1.6,
+    "real": "ein Mensch geht in einem Raum mit 1,2 bis 1,5 m/s, zügig bis etwa 1,8; Faustwert, Quelle nicht belegt",
+    "warum": "D1832, Werkbank 01.01.2027: Im begehbaren Saal sind die 4,2 m/s von draußen zu schnell, 12 m wären in 3 s durchquert. 1,6 liegt knapp über dem Gehclip (rund 1,4), die Taste bleibt spürbar. An- und Auslaufen wie draußen (laufAntritt, laufBremsen)",
+    "quelle": "nicht belegt; Wert von der Werkbank am 01.01.2027, am M1 zu prüfen"
+  },
   "schleichen": {
     "tempo": 1.0, "duckenS": 0.45, "hoehe": 0.96, "beckenTiefer": 0.55, "vorGrad": 62,
     "halmAbstand": 0.55, "aufmerken": 9, "sichtGedeckt": 2.25, "leiserTritt": 0.8,

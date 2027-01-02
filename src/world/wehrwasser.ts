@@ -1,7 +1,7 @@
 import { BACHFEIN, bachstand } from '../spiel/bachfein.js';
 import type { BufferGeometry } from 'three';
 import { KACHEL, hoeheAufFlaeche, type HoehenFeld, type Kachel } from './lod.js';
-import { baueWasserlot } from './trittflaeche.js';
+import { baueWasserlot, type Wasserprobe } from './trittflaeche.js';
 
 /** Nur für den alten Diagnoseanschluss, bis er auch die Fallstreifen liefert. */
 const DIAGNOSE = { west: 1151, ost: 1184, nord: 831, sued: 851 };
@@ -65,15 +65,19 @@ function kachellot(feld: HoehenFeld, erforderlich: ReadonlySet<string>) {
     zeige(baender: Wasserkacheln | undefined, faelle?: Wasserkacheln) {
       stand = baender && { baender, faelle };
     },
-    messe(x: number, z: number, trittY: number): Readonly<WehrwasserMessung> | undefined {
+    messe(x: number, z: number, trittY: number, probe?: Wasserprobe): Readonly<WehrwasserMessung> | undefined {
       if (!stand || !Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(trittY)
         || Math.abs(x) > xHalb || Math.abs(z) > zHalb) return undefined;
 
       let treffer: ReturnType<EinzelLot>;
       const pruefe = (g: BufferGeometry | null) => {
         if (!g) return;
-        const punkt = lotFuer(g)(x, z, trittY);
-        if (punkt && (!treffer || punkt.pegelY > treffer.pegelY)) treffer = punkt;
+        const art: Wasserprobe | undefined = probe && {};
+        const punkt = lotFuer(g)(x, z, trittY, art);
+        if (punkt && (!treffer || punkt.pegelY > treffer.pegelY)) {
+          treffer = punkt;
+          if (probe) probe.kennung = art?.kennung;
+        }
       };
 
       if (stand.faelle) {

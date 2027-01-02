@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { klangbeschreibung, klanglage, Schrittzaehler, biomBei, type Raster } from '../src/ton/klanglage.js';
 import { hoereUntertitel, meldeUntertitel } from '../src/ton/untertitel.js';
-import { umweltPegel } from '../src/ton/umwelt.js';
+import { untergrundAn } from '../src/spiel/fussspuren.js';
+import { schrittquelle, umweltPegel } from '../src/ton/umwelt.js';
 
 // 41×41 Zellen über 400 m: westliche Hälfte Wald, östliche Wiese, ganz im Osten ein Wasserstreifen.
 const raster: Raster = { breite: 400, tiefe: 400, biome: Array.from({ length: 41 }, () =>
@@ -51,4 +52,22 @@ test('Dieselbe Untertitelzeile kommt erst nach der Pause wieder', () => {
   meldeUntertitel('a', 10, 100); meldeUntertitel('a', 10, 105); meldeUntertitel('b', 10, 105); meldeUntertitel('a', 10, 111);
   ab();
   assert.deepEqual(zeilen, ['a', 'b', 'a']);
+});
+
+test('D1831 · Mit untergrund=0 bleibt der Wegzähler, als Vorgabe nur bis die Sohlen da sind', () => {
+  for (const suche of ['', '?untergrund=0', '?fussspuren=1', '?untergrund=1']) {
+    const quelle = schrittquelle(untergrundAn(suche)), alt = new Schrittzaehler();
+    const an = suche !== '?untergrund=0';
+    for (let i = 0; i < 10; i++) assert.equal(quelle.schritt(i*.1, 0, .06), alt.schritt(i*.1, 0, .06));
+    const ab = quelle.anmelden();
+    assert.equal(quelle.mitSohle(), an);
+    for (let i = 10; i < 30; i++) assert.equal(quelle.schritt(i*.1, 0, .06), an ? false : alt.schritt(i*.1, 0, .06));
+    ab?.();
+    assert.equal(quelle.mitSohle(), false);
+    if (an) {
+      assert.equal(quelle.schritt(3, 0, .06), false);
+      assert.equal(quelle.schritt(3.4, 0, .2), false);
+      assert.equal(quelle.schritt(3.8, 0, .2), true);
+    }
+  }
 });

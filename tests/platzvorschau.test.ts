@@ -5,7 +5,7 @@ import { act, createElement as element } from 'react';
 import { name, probe } from './standardpad.js';
 import { aufnahme } from '../src/ui/Spielbildspeicher.js';
 import { VorschauWebp } from '../src/data/schema.js';
-import { neueSpielzeit, zeitangabe } from '../src/spiel/platzvorschau.js';
+import { neuesPlatzbild, neueSpielzeit, zeitangabe } from '../src/spiel/platzvorschau.js';
 import { ALTER_SCHLUESSEL, exportiere, importiere, schluessel, verpacke, type Platz } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, loescheFassungen, loeschbeleg, plaetze } from '../src/spiel/spielstand.js';
 
@@ -30,6 +30,52 @@ test('Der mittige Ausschnitt kommt vom Spielfeld. Zu große oder als PNG geliefe
   assert.deepEqual([klein.width, klein.height], [384, 216]);
   klein.toDataURL = () => 'data:image/png;base64,abc';
   assert.equal(aufnahme(feld), undefined);
+});
+
+/** Eine Aufnahme, die erst fertig wird, wenn der Test es sagt. */
+function aufnahmeVonHand() {
+  let fertig!: (b?: string) => void, misslungen!: (e: Error) => void;
+  const warten = new Promise<string | undefined>((ok, nein) => { fertig = ok; misslungen = nein; });
+  return { nimm: () => warten, fertig, misslungen };
+}
+
+test('D1806: Das Speichern nimmt das letzte fertige Bild und wartet nie, auch nicht beim Schließen der Seite.', async () => {
+  const b = neuesPlatzbild('oental'), a = aufnahmeVonHand();
+  assert.equal(b.faellig(0), false, 'ohne geladenen Stand kein Bild');
+  b.lade({ region: 'oental', vorschau: 'alt' });
+  assert.ok(b.faellig(0));
+  const lauf = b.nimm(0, a.nimm);
+  assert.equal(b.faellig(90_000), false, 'nie zwei Aufnahmen zugleich');
+  assert.equal(b.lies('oental'), 'alt', 'Speichern während der Aufnahme, etwa bei pagehide');
+  a.fertig('neu'); await lauf;
+  assert.equal(b.lies('oental'), 'neu');
+  assert.equal(b.faellig(59_999), false); assert.ok(b.faellig(60_000));
+  assert.equal(b.lies('oental', true), 'neu');
+  assert.ok(b.faellig(1000), 'nach einer Rast gleich wieder');
+});
+
+test('D1806: Ein Bild aus einer anderen Region oder einem anderen Stand gilt nicht.', async () => {
+  const b = neuesPlatzbild('oental'); b.lade({ region: 'oental', vorschau: 'alt' });
+  const reise = aufnahmeVonHand(), lauf = b.nimm(0, reise.nimm);
+  assert.equal(b.lies('fahlmoos'), undefined);
+  reise.fertig('oental-bild'); await lauf;
+  assert.equal(b.lies('fahlmoos'), undefined, 'die Leinwand der Abreise kommt zu spät');
+  assert.equal(b.faellig(90_000), false, 'auf dieser Seite gibt es kein Bild vom Fahlmoos');
+  b.lade({ region: 'oental', vorschau: 'platz 1' });
+  const wechsel = aufnahmeVonHand(), lauf2 = b.nimm(0, wechsel.nimm);
+  b.lade({ region: 'oental', vorschau: 'platz 2' });
+  wechsel.fertig('bild von platz 1'); await lauf2;
+  assert.equal(b.lies('oental'), 'platz 2');
+});
+
+test('D1806: Misslingt die Aufnahme, bleibt das alte Bild, und nach einer Minute geht es weiter.', async () => {
+  const b = neuesPlatzbild('oental'); b.lade({ region: 'oental', vorschau: 'alt' });
+  const a = aufnahmeVonHand(), lauf = b.nimm(0, a.nimm);
+  a.misslungen(new Error('Grafikkontext verloren')); await lauf;
+  assert.equal(b.lies('oental'), 'alt');
+  assert.equal(b.faellig(30_000), false); assert.ok(b.faellig(60_000));
+  await b.nimm(60_000, async () => undefined);
+  assert.equal(b.lies('oental'), 'alt');
 });
 
 function speicher() {

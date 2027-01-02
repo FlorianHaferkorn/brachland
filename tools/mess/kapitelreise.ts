@@ -242,7 +242,7 @@ async function redeMit(seite: Page, dialog: any, id: string, s: Schritt) {
     for (; await dialog.isVisible(); await seite.waitForTimeout(400)) await seite.keyboard.press('Escape');
     await seite.waitForTimeout(3000); await seite.keyboard.press('f'); await dialog.waitFor({ timeout: 8000 });
   }
-  const suche = s.antworten ?? (s.annehmen ? ['gehe hinauf', 'Brauchen Sie etwas', 'tragen Sie da'] : []);
+  const suche = s.antworten ?? (s.annehmen ? ['gehe hinauf', 'Brauchst du etwas', 'trägst du da'] : []);
   for (let tiefe = 0; tiefe < 12 && await dialog.isVisible(); tiefe++) {
     melde('Knoten', await dialog.getAttribute('data-knoten'));
     for (;;) {

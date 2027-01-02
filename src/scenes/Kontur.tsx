@@ -52,6 +52,7 @@ import { AO_LICHT_AN, KRONENLICHT_AN, SCHATTENBLICK_AN } from '../world/echt.js'
 import { SCHATTENBLICK, Schattenblick } from './schattenblick.js';
 import { ANKUNFTSBLENDE } from './ankunftsblende.js';
 import { ortsnaehe } from '../world/ortlicht.js';
+import { wehrkantenlicht } from '../world/wehrstimmung.js';
 import { LOOK_MILDE } from './tonwert.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
 import { TAA_MASKE_GLSL } from '../world/taamaske.js';
@@ -1035,7 +1036,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     // D744: Im gebackenen Ortslicht steckt die Verdeckung schon; hier bleiben nur Fugen und Kontakte.
     const amOrt = ortsnaehe(k.position);
     u.uAO.value = aoAn ? ao * (KRONENLICHT_AN ? 1 - .6 * amOrt : 1) : 0;
-    u.uAOLicht.value = amOrt;
+    u.uAOLicht.value = Math.max(amOrt, wehrkantenlicht(k.position.x, k.position.z));
     u.uTexel.value.set(1 / ziel.rt.width, 1 / ziel.rt.height);
     u.uAFrame.value = AFRAME_AN ? ziel.rt.width / 1280 : 0;
     u.uTexelAO.value.set(1 / ziel.aoZiel.width, 1 / ziel.aoZiel.height);

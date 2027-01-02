@@ -133,7 +133,7 @@
               "sagt": "Wir haben zu zweit ein Paar saubere Stiefel."
             },
             {
-              "tut": "Er verzieht keine Miene. Dann fragt er, wie es am Wehr war. Die Antwort hat er schon aufgeschrieben, bevor Sie etwas sagen."
+              "tut": "Er verzieht keine Miene. Dann fragt er, wie es am Wehr war. Die Antwort hat er schon aufgeschrieben, bevor du etwas sagst."
             }
           ]
         }
@@ -289,7 +289,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er schreibt etwas auf, bevor Sie etwas sagen."
+              "tut": "Er schreibt etwas auf, bevor du etwas sagst."
             }
           ]
         }
@@ -309,7 +309,7 @@
               "sagt": "Nummer elf ist ein Arm."
             },
             {
-              "tut": "Auf Ihren schaut er dabei höflich nicht."
+              "tut": "Auf deinen schaut er dabei höflich nicht."
             }
           ]
         }
@@ -450,10 +450,10 @@
         {
           "zeilen": [
             {
-              "tut": "Das Pochen hört auf. Sie nehmen die Hand weg, und es bleibt still."
+              "tut": "Das Pochen hört auf. Du nimmst die Hand weg, und es bleibt still."
             },
             {
-              "tut": "Er schaut auf seine eigene Hand und dann auf Ihre."
+              "tut": "Er schaut auf seine eigene Hand und dann auf deine."
             },
             {
               "sagt": "Das schreibe ich mir auf."

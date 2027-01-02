@@ -113,6 +113,8 @@ Die vorgegebene Bahn hält das Holz im geprüften Wasserbereich, nimmt Querimpul
 
 Rechenwege in `src/engine/wasserphysik.ts`. `tests/wasserphysik.test.ts` integriert den verdrängten Querschnitt unabhängig, prüft Gerinne, Wellenperiode, Lot, Flutstämme und den erzeugten Shadertext. Der Test kompiliert keinen GPU-Code.
 
+**D1788 · Ausrutschen an Land (01.01.2027, nur mit `wehrziel=1`).** Wer aus dem Sog auf trockenen Grund rutscht (Wassertiefe unter 0,05 m, kein Strom, Füsse am Boden), bremst mit Reibung statt mit Wasserwiderstand: a = µ·g, µ = 0,5 (`content/physik.json`, Sohle auf nassem Kies; Modellannahme, nicht gemessen). Zeit v/(µ·g), Weg v²/(2·µ·g): aus 3,2 m/s 0,65 s und 1,04 m, aus dem Höchsttempo des Sogs 6,21 m/s 1,27 s und 3,93 m. Im Wasser bleibt es beim quadratischen Widerstand; in stehendem flachem Wasser ist das unverändert und läuft lange aus (aus 3,2 m/s unter 0,05 m/s nach 7,9 s und rund 1,7 m).
+
 ## D1531 · Wind, Wetter und Feuer
 
 Die Ortsannahmen stehen unter `wind` in `content/physik.json`. Wind **nach** (0,8, 0,6) in Welt-x/z, mittlere Geschwindigkeit 3 m/s, sinusförmige Böe ±25 %, Wellenlänge 18,5 m. Die Front wandert mit 3 m/s, ihre Periode beträgt 6,17 s. `src/engine/windphysik.ts` und `src/world/windfeld.ts` verwenden dieselbe Phase 2π·(Ort·Richtung − 3t)/18,5 und dieselbe Spielzeit. Der Staudruck q = ρv²/2 beträgt 3,10 bis 8,61 Pa. Eine Fläche von 0,1 m² mit Widerstandsbeiwert 1 erfährt bei 3 m/s rund 0,55 N. Es gibt keine örtlichen Windmessungen.

@@ -684,6 +684,18 @@ export const Dorfheute = z.object({
     blockSiebziger: anteilDorf, steilAbGrad: massDorf.max(90), steilUnterM2: massDorf, steilNachkrieg: anteilDorf,
     nachkriegBis: anteilDorf, siebzigerBis: anteilDorf,
   }).strict().refine(w => w.nachkriegBis < w.siebzigerBis && w.hofNeigungGrad < w.steilAbGrad),
+  dachfein: z.object({
+    quelle: z.string().min(1), haeuser: z.array(z.number().int().nonnegative()).nonempty(),
+    spalten: z.number().int().positive(), reihen: z.number().int().positive(),
+    profilM: z.array(z.tuple([anteilDorf,massDorf])).length(5),
+    naseM: massDorf, versatzM: massDorf, ton: z.array(Hex).length(5), moos: Hex,
+    streulicht: z.tuple([massDorf,massDorf,massDorf]),
+    streuung: anteilDorf, auslaufM: spanneDorf.refine(([nah,fern])=>nah<fern),
+    altton: Hex, bewuchs: z.array(z.string().regex(/^[.+#]{32}$/)).length(10),
+    wirtskamin: z.tuple([z.number(),z.number(),massDorf,massDorf]),
+    moosrand: Hex, mooslicht: z.tuple([massDorf,massDorf,massDorf]),
+    randlicht: z.tuple([massDorf,massDorf,massDorf]),
+  }).strict(),
   pfanne: z.object({ breiteM: massDorf.min(.2), schrittM: massDorf.min(.25), uebergriffM: massDorf.max(.10) }).strict(),
   materiallager: z.object({ zugangAbM: massDorf, einzugM: massDorf, abstandM: massDorf }).strict(),
   wohnblock: z.object({ flaecheAbM2: massDorf, abstandAbM: massDorf, wandAbM: massDorf }).strict(),
@@ -793,6 +805,8 @@ export const Ort = z.object({
    * Angabe kein Raum — etwa wo der Bewohner vor dem Tor sitzt.
    */
   innen: z.enum(['stube', 'wirtsstube', 'stadel', 'schuppen', 'werkstatt']).optional(),
+  /** D1849: Angebot direkt am freien Bett in einer begehbaren Zuflucht. */
+  betthinweis: z.string().min(1).optional(),
   /**
    * Haus, in dem der Raum liegt (D1801): Index in `welt.gebaeude` der Region. Nur eine Zuordnung für Maße
    * und Lage, das Haus draußen ändert sich davon nicht. `validate` prüft, dass es am Ort steht.
@@ -2362,15 +2376,26 @@ export type Figurgegner = z.infer<typeof Figurgegner>;
 export const KAMPFTON_BAENDER = ['schwung-leicht', 'schwung-schwer', 'treffer-fell', 'treffer-rinde', 'treffer-stoff',
   'treffer-metall', 'block', 'parade', 'rolle', 'schritt', 'griff'] as const;
 export const KAMPFTON_OBERFLAECHEN = ['fell', 'rinde', 'stoff', 'metall'] as const;
+const Klangband = z.object({
+  dateien: z.array(z.string().regex(/^[a-z0-9-]+\.ogg$/)).min(1),
+  pegel: z.number().min(0).max(1).describe('Grundpegel des Bands, 0…1 vor Masse und Bus'),
+  streuPegel: z.number().min(0).max(0.5).describe('± Anteil zufällig je Anschlag'),
+  streuHalbton: z.number().min(0).max(4).describe('± Halbtöne zufällig je Anschlag'),
+}).strict();
+export const TRITTARTEN = ['wiese', 'wald', 'kies', 'stein', 'holz', 'schlamm', 'wasser'] as const;
+export type Trittart = typeof TRITTARTEN[number];
+const Trittband = Klangband.extend({
+  dateien: Klangband.shape.dateien.min(2).refine(a => new Set(a).size === a.length),
+  leise: z.number().positive().max(1),
+  laut: z.number().min(1),
+});
 export const Kampfton = z.object({
   stand: z.string(),
   ordner: z.string().regex(/^[a-z0-9/-]+$/).describe('unter public/, ohne Schrägstrich vorn und hinten'),
-  baender: z.record(z.enum(KAMPFTON_BAENDER), z.object({
-    dateien: z.array(z.string().regex(/^[a-z0-9-]+\.ogg$/)).min(1),
-    pegel: z.number().min(0).max(1).describe('Grundpegel des Bands, 0…1 vor Masse und Bus'),
-    streuPegel: z.number().min(0).max(0.5).describe('± Anteil zufällig je Anschlag'),
-    streuHalbton: z.number().min(0).max(4).describe('± Halbtöne zufällig je Anschlag'),
-  }).strict()),
+  baender: z.object(Object.fromEntries(KAMPFTON_BAENDER.map(k => [k, Klangband])) as
+    Record<typeof KAMPFTON_BAENDER[number], typeof Klangband>).strict(),
+  trittquelle: z.string().min(1),
+  untergrund: z.object(Object.fromEntries(TRITTARTEN.map(k => [k, Trittband])) as Record<Trittart, typeof Trittband>).strict(),
   /** Was ein Treffer der Spielerin am Getroffenen trifft — Bauplan des Gegners (`content/gegner/<id>.json`). */
   oberflaechen: z.object({
     standard: z.enum(KAMPFTON_OBERFLAECHEN),
@@ -2794,6 +2819,17 @@ export const Tiergang = z.object({
   bogen: z.object({ wasserM: z.number().positive().describe('tiefer geht keins hinein'), steigung: z.number().positive().describe('Höhe je Meter Weg'), voraus: z.number().positive().describe('Meter hinter der Drehung') }).strict(),
 }).strict();
 
+/** D1815: Wie weit sich ein Tier in die Kurve biegt (`content/tierbiegung.json`, Regel in `src/world/tierbogen.ts`). Winkel in Grad je Seite. */
+export const Tierbiegung = z.object({
+  grundlage: z.string().min(1),
+  arten: z.record(z.string().min(1).describe('Name der Gelenkart'), z.object({
+    rumpf: z.number().positive().max(120), hals: z.number().positive().max(90), schwanz: z.number().positive().max(120),
+    lang: z.number().positive().describe('Meter vom Becken bis zur Brust bei Skala 1'),
+    voraus: z.number().min(0).max(1).describe('Sekunden, die der Kopf der Brust vorausschaut'),
+    schwung: z.object({ hz: z.number().positive(), daempfung: z.number().positive().max(2) }).strict(),
+  }).strict()),
+}).strict();
+
 /** D901: Kleintiere, die die Marke ohne Kampf annehmen (`content/kleintiere.json`). */
 export const Kleintiere = z.object({
   arten: z.array(Kennung).min(1).describe('Kreatur-IDs'),
@@ -2804,11 +2840,16 @@ export const Kleintiere = z.object({
 }).strict();
 
 /**
- * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, wirksam mit `?erloesen=1`.
+ * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, Vorgabe seit 01.01.2027.
  * `zaehltAls` ist der eine Umstellpunkt: `eigen` zählt weder als geheilt noch als getötet, `gereinigt` wie geheilt,
  * `getoetet` wie getötet. Läuterung und Mönche hängen nicht daran, sie haben eigene Felder.
  */
 export const Erloesen = z.object({
+  liegegras: z.object({
+    auflageM: z.tuple([z.number().positive(), z.number().max(.08)]).refine(([a, b]) => a <= b),
+    randM: z.tuple([z.number().positive(), z.number().positive()]).refine(([a, b]) => a <= b),
+    aufrichtenS: z.number().positive(),
+  }).strict(),
   abBefallstufe: z.number().int().min(2).max(3).describe('Creature-Bible §2: Stufe I bis III; ab hier rettet die Marke ein befallenes Tier nicht mehr'),
   ausgenommen: z.array(Ursprung).describe('Bei Zuchtlinien sind die Stufen Baustände, kein Befall'),
   zaehltAls: z.enum(['eigen', 'gereinigt', 'getoetet']),
@@ -2844,7 +2885,7 @@ export const Regentenlohn = z.object({
 }).strict();
 export type Regentenlohn = z.infer<typeof Regentenlohn>;
 
-/** D1802: Sätze, die erst mit `?erloesen=1` erscheinen. `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
+/** D1802: Sätze, die mit der Erlösen-Regel erscheinen (Vorgabe). `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
 export const Satzliste = z.array(z.object({
   datei: z.string().regex(/^(content\/.+\.json|src\/.+\.tsx?)$/),
   alt: z.string().min(1), neu: z.string().min(1),
@@ -3581,6 +3622,8 @@ export const Bewegung = z.object({
   }).strict().refine(l => l.rennen > l.gehen, 'Rennen muss schneller sein als der Laufschritt')
     .refine(l => l.rennenProbe.includes(l.rennen), 'rennenProbe enthält den Standard nicht')
     .refine(l => l.rennenProbe.every(r => r > l.gehen), 'ein Probewert liegt nicht über dem Laufschritt'),
+  /** D1832: Gehen in begehbaren Räumen. */
+  innen: z.object({ gehen: Tempo, ...Benannt }).strict(),
   schleichen: z.object({
     tempo: Tempo, duckenS: z.number().positive(), hoehe: z.number().positive(),
     beckenTiefer: z.number().positive(), vorGrad: z.number().positive().lt(90),
@@ -3744,7 +3787,7 @@ export const Physik = z.object({
     wolkenfaktor: positivSI, moorfaktor: positivSI,
   }).strict().refine(w => Math.hypot(w.x, w.z) > 0, 'Windrichtung fehlt'),
   laterne: z.object({ masse: positivSI, widerstandsflaeche: positivSI, daempfung: positivSI }).strict(),
-  weg: z.object({ stufenhoehe: positivSI, ebeneArbeit: positivSI, eimermasse: positivSI, stromflaeche: positivSI }).strict(),
+  weg: z.object({ stufenhoehe: positivSI, ebeneArbeit: positivSI, eimermasse: positivSI, stromflaeche: positivSI, bodenreibung: positivSI }).strict(),
   quelle: z.string().min(1),
 }).strict().refine(p => p.holzdichte < p.wasserdichte, 'Treibholz muss schwimmen');
 export type Physik = z.infer<typeof Physik>;

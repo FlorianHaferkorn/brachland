@@ -100,10 +100,10 @@
               "tut": "Er schiebt ein Fahrrad mit zwei Milchkannen, beide leer."
             },
             {
-              "sagt": "Ich bin aus Brannburg, da kennt man Sie."
+              "sagt": "Ich bin aus Brannburg, da kennt man dich."
             },
             {
-              "sagt": "Der Loferer im Moor schickt mich um Kies. Wissen Sie, was ein Fahrrad bergauf wiegt?"
+              "sagt": "Der Loferer im Moor schickt mich um Kies. Weißt du, was ein Fahrrad bergauf wiegt?"
             }
           ]
         }
@@ -139,7 +139,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der Wirt sagt, Sie machen die Tür nicht zu. Und die Schmiedin hat was über Ihre Klinge gesagt, das lasse ich jetzt weg."
+              "sagt": "Der Wirt sagt, du machst die Tür nicht zu. Und die Schmiedin hat was über deine Klinge gesagt, das lasse ich jetzt weg."
             },
             {
               "sagt": "Sonst bloß Gutes."
@@ -207,7 +207,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Drücken Sie einmal auf den Reifen. Der ist doch schon wieder weich, oder?"
+              "sagt": "Drück einmal auf den Reifen. Der ist doch schon wieder weich, oder?"
             }
           ]
         }
@@ -265,7 +265,7 @@
               "tut": "Er füllt mit einer Schöpfkelle Kies in die Milchkannen."
             },
             {
-              "sagt": "Die Estner hat gelacht, soll sie. Vier Kannen schaff ich am Tag, wenn der Reifen hält. Haben Sie Flickzeug dabei?"
+              "sagt": "Die Estner hat gelacht, soll sie. Vier Kannen schaff ich am Tag, wenn der Reifen hält. Hast du Flickzeug dabei?"
             }
           ]
         }
@@ -276,7 +276,7 @@
           "nach": "s2-nein"
         },
         {
-          "text": "„Warum nehmen Sie keine Schaufel?“",
+          "text": "„Warum nimmst du keine Schaufel?“",
           "nach": "s2-schaufel"
         },
         {
@@ -367,7 +367,7 @@
           "nach": "s3-weiss"
         },
         {
-          "text": "„Was wäre Ihnen denn recht?“",
+          "text": "„Was wäre dir denn recht?“",
           "nach": "s3-recht"
         }
       ]
@@ -387,7 +387,7 @@
       ],
       "antworten": [
         {
-          "text": "„Und das wollen Sie wiederhaben?“",
+          "text": "„Und das willst du wiederhaben?“",
           "nach": "s3-bus"
         },
         {
@@ -415,7 +415,7 @@
               "sagt": "Das kann ich denen nicht sagen, da schicken sie mich gleich noch einmal her."
             },
             {
-              "sagt": "Ich sage, Sie überlegen noch."
+              "sagt": "Ich sage, du überlegst noch."
             }
           ]
         }

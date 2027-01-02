@@ -43,7 +43,7 @@ import { einfahrtwuchs } from './hofzufahrt.js';
 import wildplan from '../../content/wildwuchs.json';
 import { altgras } from './ortsgehoelz.js';
 import { graslicht } from './wildwuchs.js';
-import { grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
+import { mitLiegegras, grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
 import { ORTSWIESE } from './milbingerlicht.js';
 import { FOERSTERVORLAGE_AN, ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
@@ -916,6 +916,7 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
 
   mitKameralaub(material);
   mitRegenfilm(material, 'gras');
+  mitLiegegras(material, 'teppich', wiesengras ? .014 : 0);
 
   // D272: Halmkarten mit Alpha-Test; mit MSAA (Kontur) weiche Kanten über alphaToCoverage.
   if (foto || wiesengras) { material.alphaTest = HORST_SCHWELLE; material.alphaToCoverage = true; }
@@ -1444,6 +1445,9 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
           trocken=Math.max(trocken,hoehe*(1-nass));
         }
       }
+      // D1788. Zwischen See und Weg am Wehr mäht und tritt niemand; auf dem Weg selbst und im Wasser bleibt es dabei.
+      const hoch = feld.hochgras && (frei || (!!saum && saum.rand > .1)) && feld.wasserTiefe(x, z) < .9 ? feld.hochgras.an(x, z) : 0;
+      if (hoch > 0) { d = Math.max(d, .92 * hoch); wuchshoehe = THREE.MathUtils.lerp(wuchshoehe, Math.max(wuchshoehe, feld.hochgras!.hoch * (.72 + .4 * wuchszug(x, z))), hoch); hf = Math.max(hf, hoch); }
       // D1721. Im Kies und am Tritt bleibt nur der gezielt gesetzte Hausbewuchs.
       if (feld.haussaum?.(x,z)) { d = 0; wuchshoehe = 0; if (hf > 0) hf = 0; }
       datenNeu[k] = uferprofil && (uferprofil.gewicht || uferprofil.abtrag) ? hoeheAufFlaeche(feld,x,z) : h;

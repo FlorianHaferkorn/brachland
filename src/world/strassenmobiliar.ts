@@ -204,6 +204,15 @@ function koerper(art: Koerperart, detail: boolean, weltalterung: boolean, verbog
   return geo;
 }
 
+/** Jede Form einmal bauen, je Kachel nur kopieren (D1806). Eigene Puffer, denn jede Kachel trägt ihre Alterung und gibt frei. */
+const koerperVorlagen = new Map<string, THREE.BufferGeometry>();
+function koerperKopie(art: Koerperart, detail: boolean, weltalterung: boolean, verbogen: boolean): THREE.BufferGeometry {
+  const schluessel = [art, detail, weltalterung, verbogen].join();
+  let vorlage = koerperVorlagen.get(schluessel);
+  if (!vorlage) koerperVorlagen.set(schluessel, vorlage = koerper(art, detail, weltalterung, verbogen));
+  return vorlage.clone();
+}
+
 function verwittertesMobiliar(weltalterung: boolean, kollaps: boolean): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: .28 });
   material.onBeforeCompile = shader => {
@@ -479,7 +488,7 @@ export function baueStrassenmobiliar(
 
   const koerperNetze: THREE.InstancedMesh[] = [];
   for (const [schluessel, { art, verbogen, instanzen }] of koerperNachArt) {
-    const geometrie = koerper(art, detail, weltalterung, verbogen);
+    const geometrie = koerperKopie(art, detail, weltalterung, verbogen);
     if (weltalterung) geometrie.setAttribute('alterung', new THREE.InstancedBufferAttribute(
       new Float32Array(instanzen.flatMap(({ verfall, versatz }) => [verfall, versatz])), 2));
     const netz = new THREE.InstancedMesh(geometrie, detailMaterial ?? material, instanzen.length);

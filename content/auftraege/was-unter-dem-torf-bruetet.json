@@ -3,11 +3,11 @@
   "region": "fahlmoos",
   "geber": "torfhuette-stecherin",
   "titel": "Was unter dem Torf brütet",
-  "text": "Mitten in den Filzen ist es warm, sogar im Winter. Da liegt die Brutmutter auf ihren Eiern, und das muss aufhören. Gehen Sie erst nach Westen um die tiefen Gräben herum und dann nach Süden ins Moor. Geradeaus stecken Sie gleich bis zum Bauch drin. Wenn Sie mit ihr fertig sind, kommen Sie wieder zu mir.",
+  "text": "Mitten in den Filzen ist es warm, sogar im Winter. Da liegt die Brutmutter auf ihren Eiern, und das muss aufhören. Geh erst nach Westen um die tiefen Gräben herum und dann nach Süden ins Moor. Geradeaus steckst du gleich bis zum Bauch drin. Wenn du mit ihr fertig bist, komm wieder zu mir.",
   "ziel": { "art": "regent", "regent": "brutmutter" },
   "belohnung": { "torfkern": 1 },
   "vorher": "ein-gelege-ohne-fahl",
   "questsprache": {
-    "text": "Die Brutmutter hält ihre Eier auch im Winter warm. Das muss aufhören, sonst hilft das mit den Molchen nichts. Gehen Sie erst nach Westen um die tiefen Gräben herum und dann nach Süden ins Moor, geradeaus sinken Sie bis zum Bauch ein. Wenn Sie mit ihr fertig sind, kommen Sie wieder zu mir."
+    "text": "Die Brutmutter hält ihre Eier auch im Winter warm. Das muss aufhören, sonst hilft das mit den Molchen nichts. Geh erst nach Westen um die tiefen Gräben herum und dann nach Süden ins Moor, geradeaus sinkst du bis zum Bauch ein. Wenn du mit ihr fertig bist, komm wieder zu mir."
   }
 }

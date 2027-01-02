@@ -62,7 +62,7 @@ Die Tabelle folgt den 55 Dateien in `content/gegenstaende/` und den drei Waffen 
 | `flurkarte-west` | 0,05 | Fund `stollenmund` | Alter Almweg | Beutel, Karte |
 | `pegelbuch` | 0,3 | Fund `pegellatte` | Wasserstände | Beutel, Karte |
 | `wartungsblatt-k7` | 0,005 | — | Nur Daten | — |
-| `schluessel-schieberhaus` | 0,1 | — | Nur Daten | — |
+| `schluessel-schieberhaus` | 0,1 | Fund `stauwehr` nach dem Sieg über den Flussvater, nur `?regentenlohn=1` mit `?flut=1&wehrziel=1` | Tür der Hütte am Wehr. Offen ab dem gespeicherten Sieg, auch ohne den Schlüssel im Beutel | Hütte am Wehr |
 | `schlussstein-stange` | 3 | — | Nur Daten | — |
 | `plombenzange` | 0,4 | — | Nur Daten | — |
 | `branntkalk` | 0,5 | `der-graben-zieht-nicht` | Gerät nur im Entwurf | Beutel |

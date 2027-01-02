@@ -15,9 +15,9 @@ function Wache() {
     if (wacht && vorher.current === false) programmwache.uebernimm(scene, camera);
     vorher.current = wacht;
     if (wacht || WACHPROTOKOLL_AN) programmwache.blendeAus(gl, scene, camera, jetzt, !wacht);
-    meldeAufbau('programme', programmwache.offen > 0);
+    meldeAufbau('programme', programmwache.wartend > 0);
     // Nach einem Ortswechsel bleibt es dunkel, bis auch die Programme des neuen Gebiets stehen.
-    if (dunkel) ANKUNFTSBLENDE.meldeTeil('programme', programmwache.offen === 0);
+    if (dunkel) ANKUNFTSBLENDE.meldeTeil('programme', programmwache.wartend === 0);
   }, .45);
   useFrame(() => programmwache.blendeEin(), 1.05);
   useEffect(() => () => { programmwache.blendeEin(); meldeAufbau('programme', false); }, []);

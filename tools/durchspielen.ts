@@ -21,7 +21,7 @@ import { lage, type Lage as Auftragslage, type Taten } from '../src/spiel/auftra
 import { auftragstatenAus } from '../src/spiel/auftragstaten.js';
 import { endenImAschefeld, endenlage } from '../src/spiel/enden.js';
 import { bucheErloesung, nurErloesbar } from '../src/spiel/erloesung.js';
-import { regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
+import { fehlende, regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
 import { exportiere, importiere } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
 import { regentenAktionen } from '../src/ui/regentenEingabe.js';
@@ -189,7 +189,7 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
       return true;
     }
     const ohneKampf = klein && krank;
-    // D1802, nur mit `?erloesen=1`: Diese Stufe rettet die Marke nicht. Im Rundenkampf bleibt dann nur der Rückzug.
+    // D1802 (Vorgabe): Diese Stufe rettet die Marke nicht. Im Rundenkampf bleibt dann nur der Rückzug.
     const erloest = !tod && nurErloesbar({ id: tier.id, mutation: tier.mutation ?? 0, ursprung: KREATUREN.get(tier.kreatur)?.ursprung }, krank);
     if (erloest && !ohneKampf && (!art || art === 'runde')) return false;
     if ((!art && !ohneKampf) || (ohneKampf && tod)) return false;
@@ -265,6 +265,8 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
         }
       }
       regent(region, 'reinigen');
+      // D1802: Direkt reinigen geht nicht mehr. Der früheste Weg ist dann, ihn mit allen Proben im Beutel zu stellen.
+      if (!geheilt(region) && !fehlende(r, lauf.stand).length) { regent(region, 'sieg'); regent(region, 'umschreiben'); }
     }
   };
   /** Alles nachholen, was noch geht. */

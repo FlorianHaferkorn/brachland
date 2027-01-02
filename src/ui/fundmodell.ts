@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ladeFein } from '../kampf/waffenfein.js';
+import { SHADERPRUEFUNG_AN } from '../world/shaderpruefung.js';
 import { wiesennetz } from '../world/bergwiesenbau.js';
 
 export type Fundmodell = 'schafgarbe' | 'axt' | 'speer' | 'klinge';
@@ -49,6 +50,7 @@ async function zeichne(art: Fundmodell) {
   kamera.position.copy(mitte);
   kamera.position.z += 4;
   const zeichner = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  zeichner.debug.checkShaderErrors = SHADERPRUEFUNG_AN;
   const stoffe: THREE.MeshStandardMaterial[] = [];
   let spiegel: THREE.WebGLRenderTarget | undefined;
   try {

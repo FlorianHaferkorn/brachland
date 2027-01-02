@@ -79,6 +79,18 @@ Karten gerechnet, Gelenke und Clips aus `flussvater-wehr.glb`, um 1,2 vergrösse
 Stäbe, Bretter, Schaltkasten, Gelenke und Clips gerechnet. Vorlagen sind die Zielbilder `docs/bilder/zielbild/regent-flussvater-*.jpg` und
 Fotos lebender Welse, nur angesehen, nicht enthalten.
 
+D1850 ergänzt die Farbkarte des langen Leibs und `public/creatures/flussvater-feinhaut.webp`.
+[Poly Haven · fabric_leather_02](https://polyhaven.com/a/fabric_leather_02) und
+[Poly Haven · brown_leather](https://polyhaven.com/a/brown_leather) von Rob Tuytel,
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), Bearbeitung und Weitergabe im Spiel erlaubt.
+Aus dem ersten Scan stammen Normalen und der feine Anteil der Rauheit rechts der Naht
+(Ausschnitt 926/460, 1088 × 1088 aus 2K), überblendet zur Kachel für 2,50 m.
+Die Höhenkarte des zweiten liefert die Verteilung der Stützstellen und Pigmentstärken
+für Marmorierung und Lippensprenkel sowie die Abstände der Querrunzeln.
+Form und Maßstab folgen den Zielbildern des Flussvaters am Wehr.
+Quelle im Altbestand `.cache/cc0/menschen/herkunft.json`. Bau mit `tools/tiere/welslang.mjs`,
+`WELSHAUT` kann auf den Ordner mit den beiden Scanverzeichnissen zeigen.
+
 `public/creatures/altwels.glb` (D1789, lädt nur nach dem Tod des Flussvaters mit `?flut=1&welslang=1`) entsteht mit `tools/tiere/altwels.mjs`:
 Körper, Haut, Flossen und Barteln gerechnet, Maße nach denselben Fotos, nur angesehen, nicht enthalten.
 
@@ -269,6 +281,7 @@ Die drei aufbereiteten Modelle in `assets/referenz/` bleiben außerhalb des PWA-
 | Datei | Rolle | Autor | Lizenz | Quelle |
 |---|---|---|---|---|
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Gestein der Biberklause, Farbe und geschätzte Normale | Edelmauswaldgeist, Bearbeitung BRACHLAND | CC0 | [Biberklause Brannenburg 2](https://commons.wikimedia.org/wiki/File:Biberklause_Brannenburg_2.jpg), Ortsfoto der Nagelfluh |
+| `flussvater-lang.glb`, `flussvater-feinhaut.webp` | Marmorierung und Feinhaut am langen Flussvater (D1850) | Rob Tuytel, Bearbeitung BRACHLAND | CC0 | [Poly Haven · brown_leather](https://polyhaven.com/a/brown_leather) und [fabric_leather_02](https://polyhaven.com/a/fabric_leather_02) |
 | `spuerfuchs.glb` | Spürfuchs | Quaternius | CC0 | poly.pizza, Animated Animal Pack |
 | `k7-wolf.glb` | K7-Wolf | Quaternius | CC0 | poly.pizza, Animated Animal Pack |
 | `kampf/k7-wolf.glb` | K7-Wolf mit Rig für den Kampf (D172) | Quaternius | CC0 | dasselbe Modell, gebunden an Skelett und Clips der Quelle (Animated Animal Pack, „Wolf“: Idle, Walk, Gallop, Attack, HitReact, Death) mit `tools/kampftierbau.py` |
@@ -388,6 +401,8 @@ Herkunft trotzdem, damit niemand rätseln muss. Lizenz geprüft am 15.10.2026 au
 | ast-farbe.webp, ast-normal.webp, ../props/totholz_scan_ast.glb, ../props/totholz_scan_zweig.glb | Liegende Äste (D230) | Rico Cilliers | CC0-1.0 | Poly Haven Modell `dry_branches_medium_01`, Lizenz geprüft 17.10.2026 |
 | wurzelstock-farbe.webp, wurzelstock-normal.webp, ../props/totholz_scan_wurzelstock.glb | Wurzelstock (D233), 225.261 → 2.389 Dreiecke | Jenelle van Heerden, Rico Cilliers | CC0-1.0 | Poly Haven Modell `root_cluster_01`, Lizenz geprüft 17.10.2026 |
 | wurzelstrang-farbe.webp, wurzelstrang-normal.webp, ../props/totholz_scan_wurzelstrang.glb | Wurzelstrang (D233), 213.939 → 2.400 Dreiecke | Jenelle van Heerden | CC0-1.0 | Poly Haven Modell `root_cluster_02` (Teil `_a`), Lizenz geprüft 17.10.2026 |
+| `src/world/stammfuss.ts` · D1826 | Zehn Höhen und asymmetrischer Querschnitt in den schon vorhandenen Wurzelringen. Lokale `single_root.bin` aus D233, 32.202 Punkte, Z 0,253–2,089 m, Y −0,081–0,097 m. Rücken aus Schnitten quer zu Z (±3 cm), Schulter und Steilkante bei Z 1,08 m. Einbettung der verdeckten Unterseite und Anpassung an den D364-Anlauf im Spiel. | Jenelle van Heerden | CC0-1.0 | Poly Haven [single_root](https://polyhaven.com/a/single_root), Bearbeitung und Verwendung im Spiel erlaubt. Fotobefunde aus `docs/referenz/REFERENZ_FOTOS.md` §4 nur zur Anschauung. |
+| `src/world/dorfdeckung.ts` · D1828 | Deckmaß aus 16 × 10 Pfannen auf der 3-m-Kachel des Hausatlas, Umriss einer Bruchkante nach dem Ausschnitt in `tools/hausbau/siedlung.py`. | Rob Tuytel | CC0-1.0 | Poly Haven [grey_roof_tiles](https://polyhaven.com/a/grey_roof_tiles) und [roof_tiles_14](https://polyhaven.com/a/roof_tiles_14), Bearbeitung und Verwendung im Spiel erlaubt. `d1410-wirtshaus.jpg` nur als Farb- und Formreferenz, keine Bilddaten im Spiel. Hohlpfanne und Moospolster nach `tools/hausbau/reihendach.py`, Rand der Öffnung nach dem bestehenden Zuschnitt `siedlung-1018.json` (Steildach). |
 | wurzel-einzel-farbe.webp, wurzel-einzel-normal.webp, ../props/totholz_scan_wurzel_einzel.glb | Einzelwurzel (D233), 61.027 → 1.799 Dreiecke | Jenelle van Heerden | CC0-1.0 | Poly Haven Modell `single_root`, Lizenz geprüft 17.10.2026 |
 | gras-horste.webp, gras-horste.json | Foto-Büschel und -Kräuter für den Grasteppich (D272, `?gras=3`): 22 Kacheln à 384² (7 grün, 5 trocken, 4 Kraut, 3 Blüten, 3 Halme mit Samenständen), Alpha aus der Silhouette, Farbe unter dem Rand nach aussen gefüllt; je Kachel Rechteck und Kantenlänge in Metern in der JSON. Gerendert, nicht fotografiert: jedes Scan-Netz seitlich orthografisch (`tools/grashorste/bake.mjs`, `pack.py`) | Rob Tuytel (Foto), Rico Cilliers (Modell), Jenelle van Heerden und weitere laut Poly-Haven-Seite des jeweiligen Assets | CC0-1.0 | Poly Haven [`grass_medium_01`](https://polyhaven.com/a/grass_medium_01) (Kacheln 0, 1, 2, 3, 4, 5, 6, 7, 9, 10), [`grass_medium_02`](https://polyhaven.com/a/grass_medium_02) (0–4), [`weed_plant_02`](https://polyhaven.com/a/weed_plant_02) (0, 1), [`nettle_plant`](https://polyhaven.com/a/nettle_plant) (4), [`shrub_sorrel_01`](https://polyhaven.com/a/shrub_sorrel_01) (4), [`dandelion_01`](https://polyhaven.com/a/dandelion_01) (0, 1), [`periwinkle_plant`](https://polyhaven.com/a/periwinkle_plant) (0); 2K-glTF, Lizenz geprüft 13.11.2026 (<https://polyhaven.com/license>, CC0). Autoren der vier neuen Assets: UNKLAR, nicht einzeln nachgesehen — CC0 verlangt keine Nennung |
 | laub-bueschel.webp | Laubbüschel für die Laubkarten (D282, `?laub=2`): 16 Kacheln à 512², je ein 1-m-Ausschnitt der Aussenkrone, Alpha aus der Silhouette, Farbe unter dem Rand gefüllt und je Kanal auf das Mittel von `ez-laub-cc0-v5.webp` gebracht. Gerendert, nicht fotografiert: echte Blattgeometrie der Modelle orthografisch mit Tiefenabdunklung (`tools/laubbueschel/bake.mjs`, `pack.py`) | Rico Cilliers (`tree_small_02`), Rob Tuytel + Rico Cilliers (`island_tree_02`) | CC0-1.0 | Poly Haven [`tree_small_02`](https://polyhaven.com/a/tree_small_02) (12 Kacheln), [`island_tree_02`](https://polyhaven.com/a/island_tree_02) (4 Kacheln), glTF 1K, geprüft 14.11.2026 |
@@ -438,10 +453,10 @@ Poimandres, CC0-1.0); D223 hat sie ersetzt.
 
 ## Kampfton (D427)
 
-Alle Dateien unter `public/ton/kampf/`, **CC0 1.0** (ADR-0013), geladen am 22.11.2026 von OpenGameArt; Lizenz je
+Alle Dateien unter `public/ton/kampf/`, **CC0 1.0** (ADR-0013), geladen am 22.11.2026 (Schritte je Boden, D1831: 01.01.2027) von OpenGameArt; Lizenz je
 Seite geprüft (einzige Lizenz „CC0“, bei Kenney zusätzlich `license.txt` im Paket, bei qubodup und remaxim
 `*.txt` im Paket: „public domain, Gemeindegut, cc0-licensed or WTFPL“). Bearbeitung je Datei mit `tools/kampftonbau.py`: Stille vorn weg, Ende nach der Hüllkurve (höchstens 0,3–0,6 s), 25 ms Abblende, Spitze auf −1 dBFS,
-mono 48 kHz, Opus 48 kbit/s in Ogg. Zusammen 63 KB. Zuordnung zu Ereignis und Oberfläche: `content/kampfton.json`.
+mono 48 kHz, Opus 48 kbit/s in Ogg. Zusammen 107 KB. Zuordnung zu Ereignis und Oberfläche: `content/kampfton.json`.
 **Ausgewählt nach Messung** (Hüllkurve, Anstieg, Klangmitte), **nicht nach Gehör** — am M1 anhören.
 
 | Datei | Rolle | Urheber | Quelle (Seite → Datei im Paket) |
@@ -460,6 +475,12 @@ mono 48 kHz, Opus 48 kbit/s in Ogg. Zusammen 63 KB. Zuordnung zu Ereignis und Ob
 | `rolle-1.ogg`, `rolle-2.ogg` | Rolle (Kleidung) | Kenney (Kenney Vleugels) | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) (RPG Audio) → `cloth1`, `cloth3` |
 | `schritt-1.ogg`, `schritt-2.ogg`, `schritt-3.ogg` | Fussaufsatz nach der Rolle | Kenney | dieselbe Seite → `footstep00`, `05`, `06` |
 | `griff-1.ogg`, `griff-2.ogg` | Reinigen-Griff (leise) | Kenney | dieselbe Seite → `cloth4`, `handleSmallLeather` |
+| `schritt-wiese-1.ogg`, `schritt-wiese-2.ogg`, `schritt-wiese-3.ogg`, `schritt-wiese-4.ogg`, `schritt-wiese-5.ogg`, `schritt-wiese-6.ogg` | Schritt auf Wiese (Aufnahme auf Gras und Sand) | Fantozzi, eingestellt von qubodup | [Fantozzi’s Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) → `Fantozzi-SandL1`, `R1`, `L2`, `R2`, `L3`, `R3` |
+| `schritt-stein-1.ogg`, `schritt-stein-2.ogg`, `schritt-stein-3.ogg`, `schritt-stein-4.ogg`, `schritt-stein-5.ogg`, `schritt-stein-6.ogg` | Schritt auf Stein | Fantozzi, eingestellt von qubodup | dieselbe Seite → `Fantozzi-StoneL1`, `R1`, `L2`, `R2`, `L3`, `R3` |
+| `schritt-holz-1.ogg`, `schritt-holz-2.ogg`, `schritt-holz-3.ogg` | Schritt auf Holz | TinyWorlds | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) → `wood01`, `02`, `03` |
+| `schritt-laub-1.ogg`, `schritt-laub-2.ogg` | Schritt auf Waldboden | TinyWorlds | dieselbe Seite → `leaves01`, `02` |
+| `schritt-kies-1.ogg`, `schritt-kies-2.ogg` | Schritt auf Kies | TinyWorlds | dieselbe Seite → `gravel`, zwei Schritte aus einer Datei |
+| `schritt-schlamm-1.ogg` | Schritt auf Schlamm | TinyWorlds | dieselbe Seite → `mud02` |
 
 ## Was im Spiel stehen muss
 
@@ -516,7 +537,9 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 
 - **Zielbilder** `docs/bilder/zielbild/raum-remise-am-steig.jpg`, `raum-terrasse-saal.jpg`, `raum-feldscheune-waldrand.jpg`, `raum-dorf-foerster.jpg`, `raum-almhuette.jpg`, `raum-blockstelle.jpg` und `raum-dorf-wirt.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe war ein eigener Text nach den Ortstexten, für Licht und Malweise dazu das eigene Zielbild des Wirtshauses, bei Förster, Almhütte und Blockstelle das der Remise, beim Wirt das der Försterstube. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbilder** `docs/bilder/zielbild/ort-wehr.jpg` und `ort-wehr-hinten.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text, je ein eigenes Spielbild vom Wehr für Lage und Größe und die eigenen Zielbilder des Flussvaters für Stimmung und Material, beim zweiten dazu das erste. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+- **Zielbilder** `docs/bilder/zielbild/regent-flussvater-kopf-spiel.jpg` und `regent-flussvater-heck-spiel.jpg`: am 01.01.2027 mit dem Bildwerkzeug von OpenAI erzeugt, als Übermalung je eines eigenen Spielbilds. Vorgabe waren ein eigener Text und die eigenen Zielbilder des Flussvaters. Nur Vorlage zum Ansehen und Abmessen; ausgeliefert ist davon nichts.
 - **Zielbild** `docs/bilder/zielbild/raum-saal-lang.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und das eigene Zielbild des kurzen Saals. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+- **Zielbild** `docs/bilder/zielbild/raum-saal-tuerwand.jpg`: am 01.01.2027 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und das eigene Zielbild des langen Saals. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbild** `docs/bilder/zielbild/raum-wehrkammer.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und ein eigener erster Entwurf desselben Raums. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 
 ## Dorfwirtshaus: Zielbild und Baustoffe (D1410, Stand 26.12.2026)

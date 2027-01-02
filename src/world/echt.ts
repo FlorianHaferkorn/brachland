@@ -55,8 +55,8 @@ export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('hausausbau') === '1';
 /** D759: Dachfarbe, Putz, Läden, Fenstertiefe und Nahschicht der Dorfhäuser. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hausausbau=1` zeigt es. */
 export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
-/** D1410: Hof des Dorfwirtshauses nach Zielbild, Haus aus dem Altbau-Baukasten. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?wirtshof=1` zeigt es. */
-export const WIRTSHOF_AN = suche.get('wirtshof') === '1';
+/** D1410: Hof des Dorfwirtshauses nach Zielbild, Haus aus dem Altbau-Baukasten. Vorgabe seit D1834; `?wirtshof=0` zeigt den Stand davor. */
+export const WIRTSHOF_AN = suche.get('wirtshof') !== '0';
 /** D1414: Umgebungsverdeckung liest Ort und Tiefe am selben Bildpunkt und zählt nur, was über der Fläche liegt. `?aoebene=0` zeigt den Stand davor. */
 export const AO_EBENE_AN = suche.get('aoebene') !== '0';
 /** D1430: Torfstadel am Filzenrand nach Zielbild, bei Dämmerung mit Laterne, Bodennebel und Pfützen. Vorgabe an seit der Freigabe vom 26.12.2026; `?torfstadel=0` zeigt den Stand davor. Einzeln abschaltbar zum Messen: `torfnebel=0`, `torfpfuetzen=0`, `torflaterne=0`. */
@@ -69,6 +69,7 @@ export const MILBINGERHOF_AN = suche.get('milbingerhof') === '1';
 /** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe an seit der Freigabe vom 26.12.2026; `?bergwiese=0` zeigt den Stand davor. */
 export const BERGWIESE_AN = suche.get('bergwiese') !== '0';
 /** D1535–D1542: Fließender Übergang in Bewegung und Halme bis in die Ferne. Vorgabe seit der Freigabe vom 27.12.2026; `?grasfluss=0&grasfern=0` zeigt den Stand davor. */
+export { LIEGEGRAS_AN } from '../spiel/liegende.js';
 export const GRASFLUSS_AN = suche.get('grasfluss') !== '0';
 export const GRASFERN_AN = suche.get('grasfern') !== '0';
 /** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
@@ -360,6 +361,8 @@ const teil = (name: string) => (suche.get(name) === '0' ? false : ECHT || an(nam
 const weltbild = (name: string) => weltteil(name) || teil(name);
 /** Foto-Blattkarten auf den Kronen der Blender-Szenen (`laubkarten.ts`). */
 export const LAUBKARTEN_AN = teil('laubkarten');
+/** D1817: Weide am linken Bildrand des Wehrs statt mitten im Becken, nur mit `?wehrziel=1`; `?weidenplatz=0` zeigt den Stand davor. */
+export const WEIDENPLATZ_AN = WEHRZIEL_AN && suche.get('weidenplatz') !== '0';
 /** D745: Hängende Blattkarten an den Weiden auch in der regulären Welt; `?weidenkarten=0` zeigt den Stand davor. */
 export const WEIDENKARTEN_AN = LAUBKARTEN_AN || (WELTLOOK_AN && suche.get('weidenkarten') !== '0');
 /**

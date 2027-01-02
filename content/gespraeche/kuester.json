@@ -51,7 +51,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Vorsicht, der Eimer. Der ist gleich um."
+              "sagt": "Vorsicht bitte, der Eimer. Der fällt sonst um."
             }
           ]
         }
@@ -93,10 +93,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Nein, nein, da hab ich meine Reihenfolge."
+              "sagt": "Das ist freundlich, danke. Aber da hab ich meine Reihenfolge."
             },
             {
-              "sagt": "Aber, also, wenn Sie schon fragen. Können Sie gut lesen? Auch was Kleines?"
+              "sagt": "Wenn ich Sie etwas anderes fragen dürfte: Können Sie eine kleine Schrift gut lesen?"
             }
           ]
         }
@@ -117,10 +117,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Es wäre das Sterbebuch. Das liegt hinten an der Mauer im Kasten. Mein Vorgänger hat das geführt, ganz sauber, der hat sogar die Linien selber gezogen."
+              "sagt": "Das Sterbebuch. Es liegt hinten an der Mauer im Kasten. Mein Vorgänger hat es geführt, sehr sauber, sogar die Linien hat er selber gezogen."
             },
             {
-              "sagt": "Bloß auf der vorletzten Seite, da ist eine Zeile."
+              "sagt": "Bloß auf der vorletzten Seite, da wäre eine Zeile, die müsste sich einmal jemand anschauen."
             }
           ]
         }
@@ -141,7 +141,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ja, das wäre eben die Frage."
+              "sagt": "Dazu möchte ich lieber nichts sagen."
             },
             {
               "tut": "Er kehrt eine Stelle, die schon sauber ist."
@@ -161,10 +161,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Ich hab es einmal aufgemacht und dann wieder zu. Es hat geregnet."
+              "sagt": "Ich hab das Buch einmal aufgemacht und gleich wieder zu. Es hat geregnet."
             },
             {
-              "sagt": "Wenn Sie da einmal hinschauen könnten."
+              "sagt": "Wenn Sie einmal hinschauen könnten, wäre ich Ihnen dankbar."
             }
           ]
         }
@@ -192,7 +192,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ja. Das wäre, nein, ich muss noch den Eimer ausleeren, der steht schon den ganzen Tag voll da."
+              "sagt": "Das würde ich gern. Aber ich muss noch den Eimer ausleeren, der steht schon den ganzen Tag voll da."
             }
           ]
         }

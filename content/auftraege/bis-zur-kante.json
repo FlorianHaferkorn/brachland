@@ -3,11 +3,11 @@
   "region": "oental",
   "geber": "dorf-foerster",
   "titel": "Bis zur Kante",
-  "text": "Oben am Felsband hat jemand was in den Stein geritzt. Von mir ist es nicht, und das ist mein Revier. Könnten Sie nachschauen? Ich muss bloß wissen, ob es irgendwo hinzeigt, dann weiß ich, wo der hin ist.",
+  "text": "Oben am Felsband hat jemand was in den Stein geritzt. Von mir ist es nicht, und das ist mein Revier. Könntest du nachschauen? Ich muss bloß wissen, ob es irgendwo hinzeigt, dann weiß ich, wo der hin ist.",
   "ziel": { "art": "finde", "fragment": "felsband" },
   "belohnung": { "harzverband": 1, "zunder": 1 },
   "questsprache": {
-    "text": "Oben am Felsband hat einer was in den Stein geritzt. Von mir ist es nicht. Könnten Sie nachschauen, ob es irgendwo hinzeigt? Ich wüsst gern, ob der noch in meinem Revier ist.",
+    "text": "Oben am Felsband hat einer was in den Stein geritzt. Von mir ist es nicht. Könntest du nachschauen, ob es irgendwo hinzeigt? Ich wüsst gern, ob der noch in meinem Revier ist.",
     "zielsatz": {
       "offen": "Was hat der da unter dem Felsband eingeritzt?",
       "erfuellt": "Drei Kerben für drei Tage. Der Pfeil zeigt den Hang hinauf."

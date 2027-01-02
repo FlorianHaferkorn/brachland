@@ -24,7 +24,10 @@ export const FREIGABEN_JE_BILD = 1;
 /** Hinter einem offenen Fenster höchstens so viele neue Programme je Bild anstoßen: Schon das Zusammensetzen des Textes kostet Zeit. */
 export const ANMELDUNGEN_JE_BILD = 2;
 
-interface Posten { material: THREE.Material; seit: number; texturen: THREE.Texture[] | null }
+/** So oft darf ein Netz mit neuer Materialfassung wiederkommen (Bild nachgeladen, Spiegelung da), danach hält es das Laden nicht mehr auf. */
+export const WIEDERHOLT_HOECHSTENS = 4;
+
+interface Posten { material: THREE.Material; seit: number; texturen: THREE.Texture[] | null; zaehlt: boolean }
 type Programm = { isReady(): boolean };
 /** `programs`: ein Material hat je Objektart (Instanzen, Schatten, Eckfarben) ein eigenes Programm. */
 type Eigenschaften = { programs?: Map<string, Programm>; uniforms?: Record<string, { value: unknown } | undefined> };
@@ -33,10 +36,16 @@ type Markiert = THREE.Object3D & { [k: symbol]: unknown };
 
 const materialien = (o: THREE.Mesh): THREE.Material[] => (Array.isArray(o.material) ? o.material : [o.material]).filter(Boolean);
 
+/**
+ * three übersetzt und zeichnet durchsichtige, beidseitige Materialien in zwei Zügen und zählt dabei jedes Mal selbst `version` um zwei hoch.
+ * Mitgezählt wäre so ein Netz in jedem Bild neu, würde nie gezeichnet und hielte das Ladebild fest (D1806).
+ */
+const zweizuegig = (m: THREE.Material): boolean => m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass;
+
 /** Alles am Objekt, woraus three ein anderes Programm ableitet, dazu das Material selbst. */
-export function programmart(o: THREE.Mesh, m: THREE.Material): string {
+export function programmart(o: THREE.Mesh, m: THREE.Material, fassung: number | string = zweizuegig(m) ? 'z' : m.version): string {
   const a = (o.geometry as THREE.BufferGeometry).attributes, i = o instanceof THREE.InstancedMesh;
-  return [m.uuid, m.version, (m as THREE.MeshStandardMaterial).envMap ? 'u' : '-', i, i && !!o.instanceColor, o.receiveShadow, (o as THREE.SkinnedMesh).isSkinnedMesh === true,
+  return [m.uuid, fassung, (m as THREE.MeshStandardMaterial).envMap ? 'u' : '-', i, i && !!o.instanceColor, o.receiveShadow, (o as THREE.SkinnedMesh).isSkinnedMesh === true,
     Object.keys(o.geometry.morphAttributes).length, a.color?.itemSize, !!a.uv, !!a.uv1, !!a.uv2, !!a.tangent, !!a.normal].join();
 }
 
@@ -60,12 +69,19 @@ export class Programmwache {
   private readonly bereit = new WeakMap<THREE.Object3D, THREE.Material | THREE.Material[]>();
   private readonly fertig = new Set<string>();
   private readonly posten = new Map<string, Posten>();
+  /** Anmeldungen je Art ohne Fassung: erkennt, was sich dauernd neu meldet. */
+  private readonly anlaeufe = new Map<string, number>();
   private readonly benutzt = new WeakSet<object>();
   private readonly verdeckt: [THREE.Object3D, number][] = [];
   private readonly ziel = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
 
   /** Programme, auf die noch gewartet wird. */
   get offen(): number { return this.posten.size; }
+
+  /** Davon die, auf die das Laden warten darf: ohne Netze, deren Material sich dauernd ändert. */
+  get wartend(): number { let n = 0; for (const p of this.posten.values()) if (p.zaehlt) n++; return n; }
+  /** Fertige Programme, die als Fortschritt des Ladens zählen. */
+  fortschritt = 0;
 
   /** Einmal je Bild: Fertiges freigeben, eine Textur hochladen. `ladend`: Hinter dem Ladebild gibt es keine Frist und, solange niemand ein Fenster bedient, keine Obergrenze je Bild. */
   schritt(gl: THREE.WebGLRenderer, jetzt: number, ladend = false): void {
@@ -86,7 +102,7 @@ export class Programmwache {
         if (neu) frei--;
       }
       for (const q of programme) this.benutzt.add(q);
-      this.posten.delete(art); this.fertig.add(art); this.erledigt++;
+      this.posten.delete(art); this.fertig.add(art); this.erledigt++; if (p.zaehlt) this.fortschritt++;
     }
   }
 
@@ -94,6 +110,8 @@ export class Programmwache {
   blendeAus(gl: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.Camera, jetzt: number, nurProtokoll = false): void {
     const neue: THREE.Mesh[] = [];
     const marke = this.marke;
+    // Mit und ohne Nebel sind es zwei Programme.
+    const dunst = szene.fog ? ((szene.fog as THREE.FogExp2).isFogExp2 ? 'q' : 'n') : '-';
     let platz = this.bedienbar ? ANMELDUNGEN_JE_BILD : Infinity;
     const pruefe = (o: THREE.Object3D): void => {
       const sichtbar = o.visible;
@@ -103,10 +121,13 @@ export class Programmwache {
         let wartet = false, neu = false;
         if (this.auftritte && !this.seit.has(o)) this.seit.set(o, jetzt);
         if (!nurProtokoll) for (const m of materialien(netz)) {
-          const art = programmart(netz, m);
+          const art = programmart(netz, m) + dunst;
           if (this.fertig.has(art)) continue;
           wartet = true;
-          if (!this.posten.has(art) && platz > 0) { platz--; this.posten.set(art, { material: m, seit: jetzt, texturen: null }); this.angemeldet++; neu = true; }
+          if (!this.posten.has(art) && platz > 0) {
+            const ohne = programmart(netz, m, '') + dunst, n = (this.anlaeufe.get(ohne) ?? 0) + 1; this.anlaeufe.set(ohne, n);
+            platz--; this.posten.set(art, { material: m, seit: jetzt, texturen: null, zaehlt: n <= 1 + WIEDERHOLT_HOECHSTENS }); this.angemeldet++; neu = true;
+          }
         }
         if (neu) neue.push(netz);
         if (wartet) { this.verdeckt.push([o, o.layers.mask]); o.layers.mask = 0; }

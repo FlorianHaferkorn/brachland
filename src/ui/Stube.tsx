@@ -12,6 +12,7 @@
 import { LICHTABFALL_AN } from '../engine/physik.js';
 import { hatEinblick, hatEinrichtung, hatSaal, hatStubenbild, OBERFLAECHE, STUBENSTART, wirksameRaumart, WIRTSSTUBE } from './oberflaeche.js';
 import type { Einblick } from './einblick.js';
+import { saalgangAn } from '../world/saalgang.js';
 import { baueStubenmeldung, Stubengrenze, Stubentor, type Stubenstufe } from './stubenstart.js';
 import { LEBENDIG_AN, auswahl } from '../bewohner/lebendig.js';
 import type { Werkstatt } from '../spieler/werkstattaufnahme.js';
@@ -33,12 +34,14 @@ import type { Ort, Standhaltung } from '../data/schema.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
 import { ANSICHT, TRESEN, WANDTRESEN, WERKBANK, baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
+import { glPruefung } from '../world/shaderpruefung.js';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett, legeGestaltAn } from '../spieler/held.js';
 
 const S = PALETTE.stube;
 const Stubenbild = lazy(() => import('./Stubenbild.js'));
 const Stubenmoebel = lazy(() => import('./Stubenmoebel.js'));
 const Saalbild = lazy(() => import('./Saalbild.js'));
+const Saalgang = lazy(() => import('./Saalgang.js'));
 /** D1729: Gestalt und Haltung hängen vor dem ersten Bild, sonst steht die Person kurz mit ausgebreiteten Armen und Rohstoffen da. */
 const nutzeVorBild = STUBENSTART || WIRTSSTUBE ? useLayoutEffect : useEffect;
 
@@ -278,7 +281,8 @@ export const bautVorDerTuer = (id: string) => hatEinblick(id) || hatEinrichtung(
 /** So weit darf die Tageszeit laufen, bevor ein wartender Raum sein Licht neu bekommt: rund anderthalb Minuten vor der Tür. Setzung. */
 const LICHT_ALT = .06;
 
-export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spindOffen, kalendertag = 0, geheilt = false, einblick, nah }: {
+export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spindOffen, kalendertag = 0, geheilt = false, einblick, nah, bettrast }: {
+  bettrast?: { knopf: React.RefObject<HTMLButtonElement | null>; taste: string; raste: () => void };
   /** D1782: Weiter Blick vor dem Gespräch. `nah`: Die Kamera steht am Tresen, das Gesprächsfeld darf kommen. */
   einblick?: Einblick; nah?: () => void;
   /** Falsch: Der Raum entsteht verborgen, solange man noch vor der Tür steht. */
@@ -289,7 +293,10 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
     ? { standhaltung: LEBENDIG_AN ? undefined : standhaltung, ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort, standhaltung]);
   // Draußen läuft die Uhr weiter. Ein neues Licht hieße den Raum neu bauen, darum gilt die Zeit vom Beginn, bis sie zu alt ist.
   const [zeit, setZeit] = useState(jetzt), lauf = Math.abs(jetzt - zeit), alt = Math.min(lauf, 1 - lauf) > LICHT_ALT;
-  useEffect(() => { if (alt) setZeit(jetzt); }, [alt, jetzt]);
+  // D1832: Im langen Saal geht man (aus mit `?saalgang=0`). Solange man drin ist, bleibt das Licht stehen.
+  const gang = wirksameRaumart(ort) === 'saal-lang' && saalgangAn(location.search);
+  const [amBett, setAmBett] = useState(false);
+  useEffect(() => { if (alt && !(gang && gezeigt)) setZeit(jetzt); }, [alt, jetzt, gang, gezeigt]);
   const tageszeit = bautVorDerTuer(ort.id) ? zeit : jetzt;
   // D1729: Ohne Schalter steht die Stufe von Beginn an auf „offen“ und nichts wartet.
   const [stufe, setStufe] = useState<Stubenstufe>(bautVerdeckt(ort.id) ? 'baut' : 'offen');
@@ -308,7 +315,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
                 // die kürzere Belichtung fängt die nahen Reflexe am Brenner ab.
                 if (ort.id === 'torfstadel') gl.toneMappingExposure = .16;
               }}
-              dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ antialias: true }}>
+              dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ ...glPruefung(), antialias: true }}>
         <Suspense fallback={null}>
           <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} einblick={einblick} nah={nah} />
           {bewohner && <Personenplatz bewohner={bewohner} personDa={meldung?.personDa}><Bewohner {...bewohner} ort={[0, 0, 0]} drehung={0} fertig={meldung?.personDa} /></Personenplatz>}
@@ -320,11 +327,18 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
   // D1801: Eigener Nebel, sonst verschwände die Rückwand in 13 m. Alles steht still, ein Bild je Änderung genügt.
   if (wirksameRaumart(ort) === 'saal-lang') return (
     <div style={huelle} data-stubenstufe={stufe}>
-      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : 'demand'} camera={{ fov: 60, near: .05, far: 60 }} gl={{ antialias: true }}
+      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : gang && gezeigt ? 'always' : 'demand'} camera={{ fov: 60, near: .05, far: 60 }} gl={{ ...glPruefung(), antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 8, 40); scene.background = new THREE.Color('#0b0d0c'); }}>
         <Suspense fallback={null}><Saalbild tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} /></Suspense>
+        {gang && gezeigt && <Suspense fallback={null}><Saalgang aktiv={stufe === 'offen'} meldeBett={setAmBett} /></Suspense>}
         {tor}
       </Canvas>
+      {gang && gezeigt && amBett && bettrast && ort.betthinweis && (
+        <button ref={bettrast.knopf} type="button" className="brach-knopf haupt" onClick={() => bettrast.raste()}
+          style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)' }}>
+          {ort.betthinweis}<span aria-hidden="true" className="brach-taste"> · {bettrast.taste}</span>
+        </button>
+      )}
     </div>
   );
   // Im eingerichteten Raum ohne Person steht alles still, auch Licht und Kamera. Dort genügt ein Bild je Änderung; `Stubenmoebel` bestellt es.
@@ -333,7 +347,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
     <div style={huelle} data-stubenstufe={stufe}>
       {/* Die Schattenart ausdrücklich: Bei bloßem `shadows` setzt three.js sie erst im ersten Bild um, und der ganze Vorlauf übersetzt für die falsche (31.12.2026). */}
       <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : ruht ? 'demand' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
-              gl={{ antialias: true }}
+              gl={{ ...glPruefung(), antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); if (!hatEinrichtung(ort.id)) meldung?.raumDa(); }}>
         <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} bewohner={bewohner} personDa={meldung?.personDa} raumDa={meldung?.raumDa} />
         {tor}

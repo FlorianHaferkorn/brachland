@@ -614,7 +614,8 @@ async function ueberDieGrenze(seite, taste, name, region, fehlerprobe = false, v
 async function amWehrHeilen({ seite, oeffne, daten }, spaet, fall = spaet ? 'spaetheilung' : 'reinigung') {
   const alt = daten.staende[fall];
   const { flussvater, protokoll } = daten;
-  await oeffne();
+  // Direkt reinigen geht seit D1802 nur noch nach der alten Regel.
+  await oeffne(spaet ? '/' : '/?erloesen=0');
   await spielbar(seite);
   const direkt = seite.getByRole('button', { name: /Mit Reinkulturen reinigen/ });
   if (spaet) {
@@ -1720,7 +1721,7 @@ const laeufe = {
     const id = 'wenn-die-brutwaerme-nachlaesst';
     await besuch();
     const zeile = dialog.getByText('Wenn die Brutwärme nachlässt', { exact: true }).locator('..');
-    await dialog.getByText(/Sie waren drüben am Gelege/).waitFor();
+    await dialog.getByText(/Du warst drüben am Gelege/).waitFor();
     await zeile.getByRole('button', { name: 'Annehmen' }).click();
     await dialog.getByText(/Ist der Torf da drüben noch warm/).waitFor();
     await zeile.getByRole('button', { name: 'Abschließen' }).click();
@@ -2495,7 +2496,7 @@ const laeufe = {
   async regentenwahl({ seite, oeffne, daten }) {
     const messen = process.env.MESS_WEHRDIALOG === '1'
       ? await (await import('./wehrdialog.mjs')).bereiteWehrdialog(seite, daten.flussvater.name) : null;
-    await oeffne();
+    await oeffne('/?erloesen=0');
     await spielbar(seite);
     const knopf = seite.getByRole('button', { name: 'Aktion wählen', exact: true });
     const dialog = seite.getByRole('dialog', { name: daten.flussvater.name });
@@ -2533,7 +2534,7 @@ const laeufe = {
   },
 
   async 'regentenwahl-pad'({ seite, oeffne, daten }) {
-    await oeffne();
+    await oeffne('/?erloesen=0');
     await spielbar(seite);
     const knopf = seite.getByRole('button', { name: 'Aktion wählen', exact: true });
     const dialog = seite.getByRole('dialog', { name: daten.flussvater.name });

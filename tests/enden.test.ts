@@ -1,4 +1,5 @@
 /** D801: Welche Enden offenstehen — Regel, echte Daten und beide Wege durch beide Regionen. */
+import './alteregel.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';

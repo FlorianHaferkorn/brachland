@@ -51,7 +51,7 @@ export async function wehrwege(): Promise<{ wege: Wehrweg[]; schluessel: string 
     }
   }
   FLUTPEGEL.fill(0);
-  return { wege, schluessel: 'schluessel-schieberhaus steht nur in den Daten (content/belohnungen.json), kein Ort im Spiel gibt ihn her' };
+  return { wege, schluessel: 'schluessel-schieberhaus liegt nach dem Sieg beim Fund stauwehr am Ufer (src/spiel/schieberhaus.ts), nur mit ?regentenlohn=1 und ?wehrziel=1' };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

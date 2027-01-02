@@ -1,4 +1,5 @@
 /** D1081: Steine, Durchlass, Zaunrest und Bewuchs am Bachplatz (`?stueck=1`). Die Lagen kommen aus `world/bachplatzbau.ts`. */
+import { UNTERGRUND_AN } from '../spiel/fussspuren.js';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { WIND_INSTANZ, mitWindfeld } from '../world/windfeld.js';
 import { useGLTF } from '@react-three/drei';
@@ -160,7 +161,7 @@ export function Bachplatz({ feld, platz, ziel }: { feld: HoehenFeld; platz: Plat
     farne.forEach((s, art) => streue(netzAus(s.scene).geometry, farnstoff, pflanzen.filter(p => p.art === 4 + art), eins, false));
     return { gruppe, tritt, zeit, entsorge: () => { for (const w of weg) w.dispose(); } };
   }, [feld, platz, steine, farne, kraut]);
-  useLayoutEffect(() => trittflaeche(feld).anmelden(tritt, true), [tritt, feld]);
+  useLayoutEffect(() => trittflaeche(feld).anmelden(tritt, true, UNTERGRUND_AN ? () => 'stein' : undefined), [tritt, feld]);
   useEffect(() => entsorge, [entsorge]);
   useFrame((_, dt) => {
     if (!SPIELPAUSE.an) zeit.value += dt;

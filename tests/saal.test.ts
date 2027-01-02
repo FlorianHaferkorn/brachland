@@ -13,7 +13,7 @@ const stift: unknown = new Proxy(function () {}, { get: (_, k) => k === Symbol.t
 const { BALKEN, baueLangenSaal, bauschritte, BETT, FENSTER, LATERNEN, SAAL, SAALBLICK, SAALDATEIEN, stelleSaalkamera, zuege } = await import('../src/world/saal.js');
 const { platzlage } = await import('../src/world/stubeneinrichtung.js');
 const e = baueLangenSaal(.79, 0, false); e.bau.gruppe.updateMatrixWorld(true);
-const netze = e.bau.gruppe.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh), lichter = e.bau.gruppe.children.filter((o): o is THREE.Light => o instanceof THREE.Light);
+const lichter = e.bau.gruppe.children.filter((o): o is THREE.Light => o instanceof THREE.Light);
 const akte = JSON.parse(readFileSync('content/orte/terrasse-saal.json', 'utf8')), io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const betten = e.plaetze.map((p, i) => ({ p, i })).filter(({ p }) => p[0].startsWith('raum/pritsche'));
 /** Grundriss eines Betts nach Verzug und Drehung. */
@@ -32,10 +32,12 @@ test('das Haus am Ort ist ein geprüftes Feld', () => {
   assert.equal(Ort.safeParse({ ...akte, gebaeude: -1 }).success, false); assert.equal(Ort.safeParse({ ...akte, gebaeude: 1.5 }).success, false);
 });
 
-test('unter 80.000 Dreiecken, jede Instanz mitgezählt', async () => {
-  let n = netze.reduce((s, o) => s + (o.geometry.index?.count ?? o.geometry.attributes.position!.count) / 3 * (o instanceof THREE.InstancedMesh ? o.count : 1), 0); const je = new Map<string, number>();
+/** Zählt wie `renderer.info` im Browser: Lichtscheine (Sprites) gehören dazu, und Durchsichtiges mit zwei Seiten zeichnet three.js zweimal. Bis zum 01.01.2027 fehlte beides, der Test sagte 79.642, der Browser 80.350. */
+const gezeichnet = (o: THREE.Object3D) => { const { geometry: g, material: m } = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; return !g ? 0 : (g.index?.count ?? g.attributes.position!.count) / 3 * (o instanceof THREE.InstancedMesh ? o.count : 1) * (m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass ? 2 : 1); };
+test('unter 80.000 Dreiecken, gezählt wie im Browser', async () => {
+  let n = 0; e.bau.gruppe.traverse(o => { n += gezeichnet(o); }); const je = new Map<string, number>();
   for (const [name] of e.plaetze) { if (!je.has(name)) je.set(name, (await io.read(`public/stuben/${name}.glb`)).getRoot().listMeshes().flatMap(m => m.listPrimitives()).reduce((s, p) => s + p.getIndices()!.getCount() / 3, 0)); n += je.get(name)!; }
-  assert.ok(n > 50_000 && n < 80_000, `${n} Dreiecke`);
+  assert.ok(n > 50_000 && n < 80_000, `${n} Dreiecke`); console.log(`${n} Dreiecke`);
 });
 
 test('eine Flamme mit Schatten, höchstens sechs Lichter, wenige Züge', () => {
@@ -70,9 +72,11 @@ test('von der Tür aus sieht man Fenster, Liste, Laternen und die Rückwand, in 
     const cam = new THREE.PerspectiveCamera(60, format, .05, 60); stelleSaalkamera(cam, format); cam.updateMatrixWorld(true);
     const x = (a: number, b: number, c: number) => (new THREE.Vector3(a, b, c).project(cam).x + 1) / 2;
     for (const z of FENSTER.orte) assert.ok(x(-SAAL.b / 2, 1.6, z) > .05 && x(-SAAL.b / 2, 1.6, z) < .6, `Fenster ${z} bei ${format}`);
-    assert.ok(x(-SAAL.b / 2, 1.5, 4.73) > 0, `Liste angeschnitten bei ${format}`); assert.ok(x(-1.32, 1, -SAAL.t / 2) > .4 && x(.6, 1, -SAAL.t / 2) < .65, 'Karte und Bilder stehen frei neben dem Ortsfeld');
+    assert.ok(x(-SAAL.b / 2, 1.5, 4.73) > 0, `Liste angeschnitten bei ${format}`);
+    // Bis zur Runde 2 galt .4 für die alte Kamera; der Fluchtpunkt liegt jetzt bei 39,9 % statt 58 %.
+    assert.ok(x(-1.32, 1, -SAAL.t / 2) > .35 && x(.6, 1, -SAAL.t / 2) < .65, 'Karte und Bilder stehen frei neben dem Ortsfeld');
     // Fluchtpunkt beim selben Anteil der Breite.
-    assert.ok(Math.abs(x(SAALBLICK.ort[0], 1.35, -1e4) - .58) < .02);
+    assert.ok(Math.abs(x(SAALBLICK.ort[0], 1.35, -1e4) - .399) < .02);
   }
 });
 

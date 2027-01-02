@@ -3,7 +3,7 @@
  *
  * Story-Bibel v2 §6: Den Regenten besiegen oder mit vollständigem Reinkultursatz
  * unmittelbar reinigen. Nach einem Sieg kann die Region später geheilt werden.
- * D1802 (`?erloesen=1`): Die drei Proben heilen das Tal, nicht den Regenten. Er wird nur im Kampf erlöst, der Weg ohne
+ * D1802 (Vorgabe, `?erloesen=0` = alte Regel): Die drei Proben heilen das Tal, nicht den Regenten. Er wird nur im Kampf erlöst, der Weg ohne
  * Kampf entfällt. Alte Stände mit gereinigtem Regenten bleiben geheilt.
  *
  * Reinigung und spätere Heilung verwenden je eine Einheit aller erforderlichen Komponenten.
@@ -79,7 +79,7 @@ export function regentAbgeschlossen(id: string, stand: Regentenstand): boolean {
 }
 
 /**
- * Lebt der Regent noch und lässt sich ansprechen? Nur, wer ohne Sieg geheilt wurde (alte Stände). Mit `erloesen=1` ist er in jedem Fall tot:
+ * Lebt der Regent noch und lässt sich ansprechen? Nur, wer ohne Sieg geheilt wurde (alte Stände). In der Vorgabe (D1802) ist er in jedem Fall tot:
  * Dann liest man am Ort das Protokoll. Der Spielstand bleibt unverändert, ohne Schalter gilt wieder die alte Fassung.
  */
 export function regentLebt(id: string, stand: Regentenstand, nurErloesen = ERLOESEN_AN): boolean {

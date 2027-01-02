@@ -150,7 +150,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
     const s = await lade(stand(.27, AM_BACH));
     melde('Lage', await lage(s));
     await sprichAn(s);
-    assert.equal(await hoere(s, 'tragen Sie da', 'erstes-gespraech'), 'ankunft');
+    assert.equal(await hoere(s, 'trägst du da', 'erstes-gespraech'), 'ankunft');
     await hoere(s);
     await s.keyboard.press('Escape'); await dialogVon(s).waitFor({ state: 'hidden' });
     const g = await gedaechtnis(s);

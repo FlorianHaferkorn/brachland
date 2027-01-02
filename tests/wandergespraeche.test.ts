@@ -194,7 +194,7 @@ test('Gruß von der Wehrkrone überlebt das Laden, am Schalenbrett bleibt der fr
   }
 
   const gruss = besuch('zaehler', 3, 's4-weiter');
-  assert.match(gruss.fassung.zeilen[0].sagt!, /Sagen Sie ihr einen Gruß/);
+  assert.match(gruss.fassung.zeilen[0].sagt!, /Sag ihr einen Gruß/);
   const empfang = besuch('eizaehlerin', 0, 's1-gruss');
   assert.match(empfang.fassung.zeilen[1].sagt!, /bei mir sind es elf/);
   assert.ok('gruss-gehoert' in vonBewohner(stand.bewohner, 'wanderfigur-eizaehlerin').merker);

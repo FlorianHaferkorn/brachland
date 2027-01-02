@@ -370,7 +370,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
     lage, holeAb, nimmAn, fahlmoosAuftragstaten, nordhangMolche, fahlmoosMolchhinweis, neuerKampfabschluss, regentenAktionen, regentenfortschritt, RegentenEingabe,
     giltAuftrag, wirdGereinigt, wildbegegnungsArt, wildZustand, vorkommenSaatId, istZugvorkommen, verhaerteterZu, folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG,
     vermerkeBegegnung, ladungNachRast, markenLadung, markenFassung, BEWEGUNG, reviereBeiRast, result: undefined,
-    lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
+    lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, saalgehen: { current: false },
   };
   runInNewContext(ts.transpileModule(quelle, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, sandbox);
   assert(sandbox.result);
@@ -525,7 +525,7 @@ test('Leerer Fortschritt bei Hinterauer reicht mit lokalen Fängen bis zur best�
     assert(gegner);
     const ui = await kampfUI(t, { kaempfer: s.team(), aktiv: 0 }, gegner, s.kampfOptionen(), s.lies().beutel);
     await ui.druecke('Fangen — 20 %');
-    assert(ui.lies().ende?.endsWith('ist jetzt bei Ihnen'));
+    assert(ui.lies().ende?.endsWith('ist jetzt bei dir'));
     await ui.druecke('Weiter');
     assert.equal(ui.ergebnis(), 'gefangen');
     await ui.entsorge();
@@ -764,7 +764,7 @@ test('Zwei letzte Molche bleiben mit Rückzug und bestätigter Rast für die Eip
     const punkt = route.punkte[halt.bis];
     s.anOrt(punkt);
     assert(s.beginne(v));
-    assert.match(s.molchhinweis() ?? '', /Eiprobe.*Reinigen Sie ihn mit der Marke/);
+    assert.match(s.molchhinweis() ?? '', /Eiprobe.*Reinige ihn mit der Marke/);
     const b = await molchKampf(vorkommenSaatId(v.id), punkt, s.lies());
     assert(b.sieg && b.gegner[0].ausgang === 'gereinigt');
     s.wildende(b);
