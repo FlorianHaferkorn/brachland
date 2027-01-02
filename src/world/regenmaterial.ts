@@ -189,7 +189,7 @@ function asphaltprofil(art: Flaeche, quelle: string) {
   `;
 }
 
-function mulde(weg: boolean, profil: boolean, erde: boolean, asphalt?: string) {
+function mulde(weg: boolean, profil: boolean, erde: boolean, asphalt?: string, wehrbett = false) {
   return /* glsl */ `
   vec2 regenXZ = regenOrt.xz;
   float regenPixel = length(fwidth(regenXZ));
@@ -208,7 +208,7 @@ function mulde(weg: boolean, profil: boolean, erde: boolean, asphalt?: string) {
   if (regenAbstand < 22.) {
     float bucht = regenFleck(regenXZ*1.63)-.5;
     float kies = (regenFleck(regenXZ*13.)-.5)*(1.-smoothstep(.02,.13,regenPixel));
-    ${erde ? 'float stau = vRegen.y;' : `
+    ${erde ? (wehrbett ? 'float stau = vRegen.y*(1.-wehrbett);' : 'float stau = vRegen.y;') : `
     vec4 profilNass = regenProfil(regenXZ+vec2(.12*bucht,.07*kies)${asphalt ? '*(1.-asphaltNass)' : ''});
     float stau = profilNass.r;
     ${weg ? `
@@ -398,6 +398,9 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
     #endif` : ''}
     #include <project_vertex>`);
   if (tiefe) return;
+  // Auf gefüllten Kieslöchern berechnet der Wehrstoff Fresnel bereits.
+  // Den diffusen Regenfilm behalten, den Himmel nur einmal einmischen.
+  const kies = art==='erde' && sh.fragmentShader.includes('float wehrlache =');
   const pfad = sh.fragmentShader.includes('varying vec3 vPfadprofil;');
   sh.fragmentShader = film + perlen + rolle + bodenbild + (haus ? schirm+'uniform vec2 uFallneigung;\n' : '')
     + wasserfilm + (boden || haus ? wasserort : '') + (boden ? ringe(art!=='strasse') : '')
@@ -481,7 +484,7 @@ ${WANDREGEN_AN ? '      float fadenNass = 1.;\n' : ''}      if (wandNass) {
       // Neutraler Kies unter dem Wasserfilm. Warme Erde bleibt erkennbar.
       float rotNass = max(0.,diffuseColor.r-diffuseColor.g);
       diffuseColor.r -= rotNass * min(1.,1.5*regenFilm.x);
-      ${mulde(art==='weg',pfad,art==='erde',asphalt)}` : ''}
+      ${mulde(art==='weg',pfad,art==='erde',asphalt,kies)}` : ''}
       ${licht}
       ${phong ? 'material.specularShininess /= max(.05,1.-regenFilm.y);' : ''}`)
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -551,7 +554,7 @@ ${WANDREGEN_AN ? '      float fadenNass = 1.;\n' : ''}      if (wandNass) {
         ` : ''}
         regenLicht = mix(regenLicht,bild,spiegel);
       }` : ''}
-      outgoingLight = mix(outgoingLight,regenLicht,glattNass*fresnelNass);
+      outgoingLight = mix(outgoingLight,regenLicht,glattNass*fresnelNass${kies ? '*(1.-wehrbett*wehrlache)' : ''});
       ${art==='erde' || art==='weg' ? `
       // Gekrümmte Facetten der Spritzkrone spiegeln kurz den Zenit.
       outgoingLight = mix(outgoingLight,uRegenZenit,${R.mulde.kronenglanz.toFixed(5)}*aufschlagNass);` : ''}

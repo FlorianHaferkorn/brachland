@@ -81,6 +81,9 @@ export function mitRegionslicht(m: THREE.MeshStandardMaterial, anteil = 1) {
   m.customProgramCacheKey = () => schluessel + '-ortlicht-region-' + lagen.length + '-' + anteil;
   m.onBeforeCompile = (sh, renderer) => {
     vorher.call(m, sh, renderer);
+    // D1847. Im alten Volumen liegen die freigespülten Kiesbänke
+    // teils im Massiv (RGBA 0). Dort gilt die Boden-Himmelskarte.
+    const kies = sh.fragmentShader.includes('float wehrlache =');
     sh.uniforms.uRegionKarte = karte;
     sh.uniforms.uRegionFelder = felder;
     sh.uniforms.uRegionBereit = bereit;
@@ -104,7 +107,7 @@ export function mitRegionslicht(m: THREE.MeshStandardMaterial, anteil = 1) {
           vec3 texel = 1. / vec3(textureSize(uRegionKarte, 0));
           p.z += ort.raster.w;
           vec4 himmel = textureLod(uRegionKarte, p * texel, 0.);
-          vec3 licht = reflectedLight.indirectDiffuse * (himmel.a + .5 * himmel.rgb);
+          ${kies ? 'gewicht *= 1.-wehrbett*(1.-smoothstep(.0,.5,himmel.a));\n          ' : ''}vec3 licht = reflectedLight.indirectDiffuse * (himmel.a + .5 * himmel.rgb);
           #if NUM_DIR_LIGHTS > 0
             vec3 richtung = directionalLights[0].direction * mat3(viewMatrix);
             float passt = smoothstep(.85, .998, dot(richtung, ort.sonne));

@@ -77,3 +77,22 @@ test('Strahlen und Gischt: ohne wehrziel bleibt der Schattierer, wie er war; bei
   assert.equal(daempfeGischt(bildpunkt), bildpunkt);
   for (const datei of ['src/scenes/Wehrbau.tsx', 'src/scenes/Wehrsturz.tsx']) assert.match(readFileSync(datei, 'utf8'), /s\.fragmentShader = daempfeGischt\(s\.fragmentShader\);/);
 });
+
+test('D1847: Sonnenkarte nur bei ganz verdeckter Sonne nach dem ersten Aufbau aussetzen',async()=>{
+  const {wehrSonnenkarte}=await import('../src/scenes/sonnenschatten.js');
+  const l=new THREE.DirectionalLight();
+  l.intensity=0;
+  wehrSonnenkarte(l,1,false);
+  assert(l.shadow.autoUpdate);
+  l.shadow.map=new THREE.WebGLRenderTarget(1,1);
+  wehrSonnenkarte(l,1,false);
+  assert(!l.shadow.autoUpdate);
+  wehrSonnenkarte(l,1,true);
+  assert(l.shadow.autoUpdate);
+  wehrSonnenkarte(l,0,false);
+  assert(l.shadow.autoUpdate);
+  l.intensity=.001;
+  wehrSonnenkarte(l,1,false);
+  assert(l.shadow.autoUpdate);
+  l.shadow.map.dispose();
+});

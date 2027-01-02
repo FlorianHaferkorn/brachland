@@ -12,6 +12,7 @@
  * Spanten und Ansatzpunkte stehen in der Modelldatei (`userData.wasser`), geschrieben von `tools/tiere/welsfein.mjs`.
  */
 import { PHYSIK } from '../engine/physik.js';
+import { WEHRZIEL_AN } from './echt.js';
 import { vorgabeAn } from '../spiel/schalter.js';
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, Raycaster, Sphere, Vector3, type Object3D, type SkinnedMesh } from 'three';
 
@@ -92,7 +93,9 @@ const HAUTFARBE = /* glsl */ `#include <color_fragment>
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.230, .150, .068), .75 * fleck * hautRuecken * (1. - smoothstep(.03, .12, length(fwidth(vFilm)))));
   // Wasserlinie: nasser dunkler Rand, den die Wellen hochlecken, und ein dünner, zerrissener heller Saum. Nur im See, der Schwanz liegt trocken tiefer.
   float randHoch = vHautHoch - hautpegel - .05 * sin(filmuhr * 1.3 + vFilm.z * 1.9) * wwRauschen(vec2(vFilm.z * 1.1, filmuhr * .3)), randSee = step(vFilm.z, 0.), randNass = randSee * smoothstep(.30, .06, randHoch - .14 * wwRauschen(vFilm.zx * 3.1));
-  diffuseColor.rgb *= 1. - .62 * randNass; /* Nur an steilen Flächen: Flach auf dem offenen Unterkiefer wird aus dem Saum ein Fleck. */ float randSteil = length(vec2(dFdx(vHautHoch), dFdy(vHautHoch))) / max(1e-5, length(fwidth(vFilm))), randSaum = randSee * smoothstep(.22, .50, randSteil) * smoothstep(.075, .015, abs(randHoch - .02)) * smoothstep(.36, .60, wwRauschen(vec2(vFilm.z * 4.3 + filmuhr * .35, vFilm.x * 4.3))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .37, .35), .8 * randSaum);
+  diffuseColor.rgb *= 1. - .62 * randNass; /* Nur an steilen Flächen: Flach auf dem offenen Unterkiefer wird aus dem Saum ein Fleck. */ float randSteil = length(vec2(dFdx(vHautHoch), dFdy(vHautHoch))) / max(1e-5, length(fwidth(vFilm))), randSaum = randSee * smoothstep(.22, .50, randSteil) * ${WEHRZIEL_AN
+    ? '.38 * (1. - smoothstep(.004, .028, abs(vHautHoch - hautpegel - .008)))'
+    : 'smoothstep(.075, .015, abs(randHoch - .02)) * smoothstep(.36, .60, wwRauschen(vec2(vFilm.z * 4.3 + filmuhr * .35, vFilm.x * 4.3)))'}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .37, .35), .8 * randSaum);
 `;
 export function nasserGlanz(m: MeshStandardMaterial, wasserfilm = false, grau = 0, /** Der Leib liegt frei unter dem Regenhimmel, nicht unter Kronen: Die nasse Haut spiegelt ihn voll. */ offen = false): MeshStandardMaterial {
   if (m.userData.nass) return m; m.userData.nass = true; const fein = offen && WELSFILM_AN; const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
@@ -243,6 +246,12 @@ ${zerrissen ? `      // D1812: Schaum liegt in Fladen und Streifen, dazwischen s
 ` : `      float k = clamp(vKraft * unruhe${gross ? ' + 1.1 * smoothstep(.055, .16, vHoch)' : ''}, 0., 1.2), s = steg * steg * .50 + netz * .32 + blase * .18; diffuseColor.a = smoothstep(.98 - .80 * k, 1.20 - .74 * k, s) * smoothstep(0., .15, k) * .80;
       diffuseColor.rgb *= .74 + .36 * blase;
 `}      ${gross ? '// Der gehobene Wasserkörper zwischen den Schaumstegen: trüb wie das Becken (`bandmaterial.ts`), glatt und spiegelnd.\n      float schaum = diffuseColor.a; diffuseColor.a = max(schaum, wand * .84); diffuseColor.rgb = mix(vec3(.150, .160, .122), diffuseColor.rgb, schaum / max(diffuseColor.a, .001));' : ''} if (diffuseColor.a < .01) { discard; return; }`);
+    // D1847: Bei ruhendem Leib zeichnet allein der See das Spiegelbild.
+    // Die hochgezogene, ebene zweite Fläche zwischen den Spanten blendet
+    // erst beim Schlag ein. Sonst stehen ihre Dreieckskanten auf dem See.
+    if (WEHRZIEL_AN && gross && zerrissen) sh.fragmentShader = sh.fragmentShader.replace(
+      'float wand = smoothstep(.010, .050, abs(vHoch));',
+      'float wand = smoothstep(.010,.050,abs(vHoch))*smoothstep(.35,.85,unruhe);');
     // Die Blasen stehen wenige Zentimeter hoch: Ihr Relief fängt das Licht, sonst liegt der Schaum wie Papier auf dem Wasser.
     if (zerrissen) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   float berg = schaum * .030 + s * schaum * .035; vec3 bergX = dFdx(-vViewPosition), bergY = dFdy(-vViewPosition), bergA = cross(bergY, normal), bergB = cross(normal, bergX); float bergDet = dot(bergX, bergA);

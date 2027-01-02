@@ -23,6 +23,9 @@ D1761 · `?musterhaus=2&foerstervorlage=1` lädt das Försterhaus aus der Blende
 
 | Musterhaus, nur zur Laufzeit | Inhalt |
 |---|---|
+| `bauten/wehrgeroell.glb` | D1847 · Sechs Scansteine in drei Stufen mit Originalkarten, Meshopt, `tools/phprops.ts wehr`. |
+| `material/wehrschlamm.webp` | D1847 · Schlamm in den äußeren Wehrfeldern. |
+| `material/wehrbeton.webp` | D1847 · Betonlagen, Normalen und Ausbrüche an den talseitigen Pfeilern |
 | `material/haus8/mauer-farbe.webp`, `material/haus8/mauer-relief.webp` | D1721 Runde 8, 1 m aus old_stone_wall für die offenen Putzstellen |
 | `material/haus6/kalk-farbe.webp`, `material/haus6/kalk-relief.webp` | Moosiger Kalkputz |
 | `material/haus6/bruch-farbe.webp`, `material/haus6/bruch-relief.webp` | Bruchstellen mit Höhe |

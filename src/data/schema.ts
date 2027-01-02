@@ -8,6 +8,28 @@
 import { z } from 'zod';
 import FIGUREN_REGISTER from '../../public/figuren/register.json';
 
+/** D1847. Bachgeröll und Auslauf der zwei mittleren Strahlen, Maße in m und Grad. */
+const kornmass = z.tuple([z.number().positive(),z.number().positive()]).refine(([a,b]) => a < b);
+const kiesbank = z.tuple([z.number(),z.number(),z.number(),z.number()]).refine(([x,z,a,b]) => x < a && z < b);
+export const Wehrgeschiebe = z.object({
+  relief: z.string().regex(/^[0-9a-f]{8192}$/),
+  formen: z.array(z.string().regex(/^\d{2}$/)).length(6),
+  birken: z.array(z.tuple([z.number(),z.number(),z.number().positive(),z.number()])).length(3),
+  rundsteine: z.object({ zahl: z.number().int().min(1200).max(2000), breite:kornmass, grob:kornmass, grobzahl:z.number().int().positive(),
+    fern:z.number().positive(), saat:z.number().int(), ufer:z.array(kiesbank).min(1) }),
+  fern: z.number().positive(), scangroesse: kornmass, nachbarn: z.number().int().positive(),
+  farn: z.array(z.tuple([z.number(),z.number(),z.number().min(.5).max(1.4)])),
+  zahl: z.number().int().positive(), von: z.number().positive(), bis: z.number().positive(),
+  potenz: z.number().gt(1), mulden: z.array(z.tuple([z.number(), z.number()])).length(2),
+  boeschung: z.number().positive().max(25),
+  mittel: kornmass, gruppe: kornmass, jeBlock: z.number().int().positive(), mittlere: z.number().int().positive(),
+  baenke: z.array(kiesbank).min(1),
+  sohle: z.object({ rand: kiesbank, nord: z.number(), anschluss: z.number(), film: kornmass }),
+  kraut: z.array(z.tuple([z.number(),z.number(),z.number().min(.50).max(1.4)])),
+  brombeeren: z.array(z.tuple([z.number(),z.number(),z.number().positive(),z.number()])),
+  pestwurz: z.array(z.tuple([z.number(),z.number(),z.number().positive()])),
+}).refine(p => p.bis > p.von);
+
 /** Nur die abweichenden Stellen stehen neben dem Bestand. Objekte ergänzen,
  * Listen ersetzen, nummerierte Einträge ändern einzelne Stationen oder Zeilen.
  * Die fertige Fassung läuft durch dasselbe Schema wie die Vorgabe. */

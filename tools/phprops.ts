@@ -73,6 +73,65 @@ const lies = async (quelle: string) => {
   return dokumente.get(quelle)!;
 };
 
+/** D1847. node --import tsx tools/phprops.ts wehr · CC0 verweist auf
+ * den nur lesbaren Ordner mit den Poly-Haven-Originalen. */
+async function wehrpaket() {
+  const { MeshoptEncoder } = await import('meshoptimizer');
+  const { ALL_EXTENSIONS, EXTTextureWebP } = await import('@gltf-transform/extensions');
+  const { meshopt, prune, transformPrimitive } = await import('@gltf-transform/functions');
+  const { default: sharp } = await import('sharp');
+  await MeshoptEncoder.ready;
+  const wurzel = process.env.CC0 ?? '.cache/cc0';
+  const paket = new Document(), szene = paket.createScene(), puffer = paket.createBuffer();
+  paket.createExtension(EXTTextureWebP).setRequired(true);
+  for (const [satz, namen] of [['rock_moss_set_01',['02','03','06']],['rock_moss_set_02',['08','12','07']]] as const) {
+    const basis = join(wurzel,satz), doc = await io.read(join(basis,satz+'_2k.gltf'));
+    async function karte(art: string) {
+      const bild = await sharp(join(basis,'textures',satz+'_'+art+'_2k.jpg')).resize(1024).webp({quality:90}).toBuffer();
+      return paket.createTexture(satz+'_'+art).setImage(bild).setMimeType('image/webp');
+    }
+    const stoff = paket.createMaterial(satz).setMetallicFactor(0).setBaseColorTexture(await karte('diff'))
+      .setNormalTexture(await karte('nor_gl')).setMetallicRoughnessTexture(await karte('rough'));
+    for (const nr of namen) {
+      const knoten = doc.getRoot().listNodes().find(n=>n.getName()===satz+'_rock'+nr)!;
+      const prim = knoten.getMesh()!.listPrimitives()[0]!;
+      transformPrimitive(prim,knoten.getWorldMatrix());
+      const feld = (a: string)=>prim.getAttribute(a)!.getArray() as Float32Array;
+      const pos = feld('POSITION'), uv = feld('TEXCOORD_0'), nor = feld('NORMAL');
+      const ix = new Uint32Array(prim.getIndices()!.getArray()!);
+      // Zusammenhängende Schale über Positionsgleichheit auch an UV-Nähten.
+      const eltern = MeshoptSimplifier.generatePositionRemap(pos,3);
+      function wurzel(i: number): number {
+        while (eltern[i]!==i) { eltern[i]=eltern[eltern[i]!]!; i=eltern[i]!; }
+        return i;
+      }
+      for (let i=0;i<ix.length;i+=3) for (const k of [1,2]) eltern[wurzel(ix[i+k]!)]=wurzel(ix[i]!);
+      const teile = new Map<number,number[]>();
+      for (const i of ix) {
+        const k = wurzel(i);
+        if (!teile.has(k)) teile.set(k,[]);
+        teile.get(k)!.push(i);
+      }
+      const netz = new Uint32Array([...teile.values()].sort((a,b)=>b.length-a.length)[0]!);
+      for (const [stufe,zahl] of [['nah',1100],['fern',144],['kies',52]] as const) {
+        const [index] = MeshoptSimplifier.simplifyWithAttributes(netz,pos,3,uv,2,[.3,.3],null,3*zahl,1,stufe==='nah'?[]:['Permissive']);
+        const name = 'korn'+nr+stufe;
+        const p = paket.createPrimitive().setMaterial(stoff);
+        for (const [art,a] of [['POSITION',pos],['NORMAL',nor],['TEXCOORD_0',uv]] as const)
+          p.setAttribute(art,paket.createAccessor().setBuffer(puffer).setType(a===uv?'VEC2':'VEC3').setArray(a.slice()));
+        p.setIndices(paket.createAccessor().setBuffer(puffer).setType('SCALAR').setArray(new Uint32Array(index)));
+        szene.addChild(paket.createNode(name).setMesh(paket.createMesh(name).addPrimitive(p)));
+        console.log(name,netz.length/3,index.length/3);
+      }
+    }
+  }
+  await paket.transform(prune(),meshopt({encoder:MeshoptEncoder,level:'medium'}));
+  await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder})
+    .write('public/bauten/wehrgeroell.glb',paket);
+  await sharp(join(wurzel,'mud_forest','mud_forest_diff_2k.jpg')).resize(512).webp({quality:83}).toFile('public/material/wehrschlamm.webp');
+}
+if (process.argv[2]==='wehr') { await wehrpaket(); process.exit(0); }
+
 // Optional gezielt einzelne Scans backen, z. B. tsx tools/phprops.ts bruchstamm moderholz.
 const auswahl = new Set(process.argv.slice(2));
 for (const e of SATZ) {

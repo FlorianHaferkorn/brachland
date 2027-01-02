@@ -27,7 +27,7 @@ import { baueWiesenrelief } from './wiesenrelief.js';
 import { DORFWIESE_AN, dorfwiesenAnteil } from './dorfwiese.js';
 import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
 import { baueBachbett, type Bachstueck } from './bachbett.js';
-import { baueWehrbett } from './wehrbett.js';
+import { armpegel, baueWehrbett } from './wehrbett.js';
 import { kiesanteil, ufergras } from './wehrumgebung.js';
 import { BAUWERKE } from './bauwerke.js';
 import { baueStaubecken, mitWehr, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
@@ -108,6 +108,8 @@ export interface HoehenFeld {
   wehrbett?: Omit<NonNullable<ReturnType<typeof baueWehrbett>>, 'profil'> & { profil(x: number, z: number): Wehrprofil | undefined };
   /** D1028 (`?staubecken=0` schaltet es aus): gestautes Becken zwischen den Bacharmen; `hoehe`, `wasserTiefe`, `nass` und `wehrbett` enthalten es schon. */
   staubecken?: Staubecken & { /** Das Feld ohne Becken, wie es beim Einhängen stand. */ ohne: HoehenFeld };
+  /** D1847: Die Lage der Holzlücken bezieht sich auf den Stau vor der Kiesablagerung. */
+  vorKies?: HoehenFeld;
   uferVersatz?: (x: number, z: number) => number;
   /** D740: Bauplätze, die `hoehe` schon enthält — liefert dem Hausbau die Fussbodenhöhe. */
   hausplanum?: Hausplanum;
@@ -420,7 +422,46 @@ export function baueHoehenfeld(
   }
   const umgebung = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
   if (umgebung) {
-    // D1788: Kiesbett unter dem Wehr. Erst nach dem Hausplanum, damit das Gelände bleibt.
+    // D1847. Der Verhau behält seine Auflager. Ab der Schwelle
+    // bekommt die Geröllbank ein gemeinsames Querprofil (Talbild).
+    const alt = feld.vorKies = { ...feld }, bett = alt.wehrbett!;
+    const { rand: [x0,z0,x1,z1], nord, anschluss, film } = umgebung.steine.sohle;
+    const flachufer = (x: number,z: number) => glaetten(Math.min(1, Math.max(0,
+      // Die 2-m-Rasterkante hinter dem Haussockel gehört zur Bank.
+      Math.min((x-x0+1.5)/1.5+glaetten(Math.min(1,Math.max(0,(850-z)/2))),(x1+4-x)/4,(z-z0+6)/6,(z1+2-z)/2))));
+    // Modellpegel in m. Den Nordarm erst an der tieferen Station
+    // x=1115 wieder anschließen, sonst flösse er hinter der Bank bergauf.
+    const gefaelle = (nord-armpegel(anschluss,true))/(anschluss-x0);
+    const spiegel = (x: number, oben: boolean) => oben ? nord-gefaelle*(x-x0) : armpegel(x,false);
+    const sohle = (x: number,z: number,p?: Wehrprofil) => {
+      const quer = Math.max(0, Math.min(1,(861-z-.22*(x-x0))/7));
+      const ruecken = spiegel(x,false)*(1-quer)+spiegel(x,true)*quer;
+      if (!p) return ruecken;
+      const r = Math.abs(p.u-p.mitte)/p.halb;
+      const tiefe = film[1]-(film[1]-film[0])*Math.min(.75,r*r);
+      const saum = glaetten(Math.min(1,Math.max(0,(r-.85)/.55)));
+      return (spiegel(x,p.nord)-tiefe)*(1-saum)+ruecken*saum;
+    };
+    feld.hoehe = (x,z) => {
+      const f = flachufer(x,z), h = alt.hoehe(x,z);
+      return f>0 ? h+f*(sohle(x,z,bett.profil(x,z))-h) : h;
+    };
+    const profil = (x: number, z: number) => {
+      const p = bett.profil(x,z);
+      if (!p || p.becken || x<=x0-1.5 || x>=anschluss) return p;
+      const f = flachufer(x,z), h = spiegel(x,p.nord);
+      const delta = p.nord ? Math.min(0,h-p.pegel)*glaetten(Math.min(1,(x-x0+1.5)/1.5)) : 0;
+      if (!f && !delta) return p;
+      const boden = (p.boden+delta)*(1-f)+sohle(x,z,p)*f;
+      return { ...p, pegel: p.pegel+delta, boden };
+    };
+    feld.wehrbett = { ...bett, profil };
+    feld.wasserTiefe = (x,z) => {
+      const f = flachufer(x,z);
+      if (!f) return alt.wasserTiefe(x,z);
+      const p = profil(x,z);
+      return p && !p.becken ? Math.max(0,p.pegel-p.boden)*p.gewicht : (1-f)*alt.wasserTiefe(x,z);
+    };
     const nass = feld.nass; feld.nass = (x, z) => { const alt = nass(x, z), k = kiesanteil(umgebung, x, z); return k > 0 ? Math.max(alt, k * umgebung.kiesbett.nass) : alt; };
     feld.hochgras = { an: (x, z) => ufergras(umgebung, x, z), hoch: umgebung.ufergras.hoch };
   }
