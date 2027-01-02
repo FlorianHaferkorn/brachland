@@ -9,7 +9,8 @@ import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { WEHRZIEL_AN } from './echt.js';
 import { trittnetz } from './trittflaeche.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { feldsteine, wassersteine, wehrsteine } from './wehrumgebung.js';
+import { nassesGeroll } from './felsoberflaeche.js';
+import { kiesanteil } from './wehrumgebung.js';
 
 export interface SaumInstanz {
   art: number;
@@ -25,7 +26,10 @@ const ZELLE = 32;
 export const saumZelle = (x: number, z: number) => Math.floor(x / ZELLE) + ',' + Math.floor(z / ZELLE);
 export function lesesteine(props: readonly PropInstanz[], feld: HoehenFeld, baeche?: Bandsatz['baeche']) {
   const zellen = new Map<string, SaumInstanz[]>();
+  const bank = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
   function setze(stein: SaumInstanz) {
+    // Im ausgeräumten Bett ersetzt die sortierte Fracht die Ufertrauben.
+    if (bank && stein.x > 1087 && stein.x < 1109 && kiesanteil(bank,stein.x,stein.z) > .1) return;
     const id = saumZelle(stein.x, stein.z);
     const liste = zellen.get(id);
     if (liste) liste.push(stein);
@@ -65,7 +69,7 @@ export function lesesteine(props: readonly PropInstanz[], feld: HoehenFeld, baec
       setze(stein);
     }
   }
-  for (const s of wehrgeroell(feld)) setze(s);   // D1788
+
   if (baeche)
     for (const teile of baeche.values())
       for (const b of teile) {
@@ -146,24 +150,172 @@ export function lesesteine(props: readonly PropInstanz[], feld: HoehenFeld, baec
   return zellen;
 }
 
-/** D1788: Alles Geröll am Wehr, leer ohne `?wehrziel=1`. */
-function wehrgeroell(feld: HoehenFeld): SaumInstanz[] {
-  const plan = WEHRZIEL_AN ? feld.staubecken?.plan : undefined, umgebung = plan?.wehr?.ziel?.umgebung; if (!umgebung) return [];
-  const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z), achse = plan!.damm.linie[0]![0], { felder, weite } = plan!.wehr!;
-  return [...wehrsteine(umgebung, boden, feld.wasserTiefe), ...wassersteine(umgebung, boden, feld.wasserTiefe, achse, felder), ...feldsteine(umgebung, boden, achse, felder, weite)];
+/** Flussabrieb als Glättung der Scanform. Auch an den UV-Nähten hat
+ * ein Ort nur eine Nachbarschaft. Die Karte selbst bleibt unberührt. */
+function rundeKorn(g: THREE.BufferGeometry) {
+  const pos = g.getAttribute('position'), index = g.index!;
+  const orte = new Map<string,number>(), nachbarn: Set<number>[] = [];
+  let punkte: THREE.Vector3[] = [];
+  const ort = Array.from({length:pos.count},(_,i)=>{
+    const v = new THREE.Vector3().fromBufferAttribute(pos,i), k = v.toArray().join(',');
+    if (!orte.has(k)) { orte.set(k,punkte.length); punkte.push(v); nachbarn.push(new Set()); }
+    return orte.get(k)!;
+  });
+  const ecken = Array.from(index.array,i=>ort[i]!);
+  for (let i=0;i<ecken.length;i++) {
+    const a = ecken[i]!, b = ecken[i%3===2 ? i-2 : i+1]!;
+    nachbarn[a]!.add(b); nachbarn[b]!.add(a);
+  }
+  const kreuz = new THREE.Vector3();
+  function volumen() {
+    let v = 0;
+    for (let i=0;i<ecken.length;i+=3)
+      v += punkte[ecken[i]!]!.dot(kreuz.crossVectors(punkte[ecken[i+1]!]!,punkte[ecken[i+2]!]!));
+    return Math.abs(v)/6;
+  }
+  const soll = volumen();
+  // Kürzere Schritte auf der groben Fernstufe. Danach den Maßkasten
+  // wiederherstellen und das eingeschlossene Volumen darin einpassen.
+  for (let k=0;k<(index.count>500 ? 6 : 2);k++) {
+    punkte = punkte.map((v,i)=>{
+      const summe = new THREE.Vector3(), ring = nachbarn[i]!;
+      for (const j of ring) summe.add(punkte[j]!);
+      return ring.size ? summe.multiplyScalar(.5/ring.size).addScaledVector(v,.5) : v;
+    });
+  }
+  const box = new THREE.Box3().setFromPoints(punkte);
+  const mitte = box.getCenter(new THREE.Vector3()), mass = box.getSize(new THREE.Vector3());
+  const form = punkte.map(v=>v.clone().sub(mitte).divide(mass));
+  let a = -.9, b = .49;
+  for (let k=0;k<16;k++) {
+    const f = (a+b)/2, dehne = (x:number)=>x*(1+f*(1-4*x*x));
+    form.forEach(({x,y,z},i)=>punkte[i]!.set(dehne(x),dehne(y),dehne(z)));
+    if (volumen()<soll) a=f; else b=f;
+  }
+  const normale = punkte.map(()=>new THREE.Vector3()), ab = new THREE.Vector3(), ac = new THREE.Vector3();
+  for (let i=0;i<ecken.length;i+=3) {
+    const a = ecken[i]!, b = ecken[i+1]!, c = ecken[i+2]!;
+    kreuz.crossVectors(ab.subVectors(punkte[b]!,punkte[a]!),ac.subVectors(punkte[c]!,punkte[a]!));
+    for (const j of [a,b,c]) normale[j]!.add(kreuz);
+  }
+  const n = g.getAttribute('normal');
+  ort.forEach((j,i)=>{
+    const v = punkte[j]!, u = normale[j]!.normalize();
+    pos.setXYZ(i,v.x,v.y,v.z); n.setXYZ(i,u.x,u.y,u.z);
+  });
+  g.computeBoundingBox();
 }
-/** Ab dieser Höhe über dem Boden steckte der Stiefel sichtbar im Stein; darüber hinaus steigt niemand ohne Klettern. */
-const TRITT = { ab: .07, bis: .42, flach: .45 } as const;
-/**
- * D1788: Oberseiten der Steine am Wehr als Trittfläche, damit die Sohle auf dem Stein steht und nicht darin. Kein Trefferkörper, kein Weg wird gesperrt.
- * Hohe Blöcke im tiefen Bach fehlen hier: Dort steht der Fuss unter Wasser. In den Feldern zählt der Stau nicht, dort geht man erst nach dem Auslaufen.
- */
-export function trittsteine(feld: HoehenFeld): THREE.BufferGeometry[] {
-  const plan = WEHRZIEL_AN ? feld.staubecken?.plan : undefined; if (!plan) return [];
-  const lage = new THREE.Object3D(), form = steinform(0), achse = plan.damm.linie[0]![0];
-  const aus = wehrgeroell(feld).filter(s => { const ueber = s.y + .96 * s.hoehe - hoeheAufFlaeche(feld, s.x, s.z); return ueber > TRITT.ab && ueber < TRITT.bis && (s.x < achse + 1.7 || feld.wasserTiefe(s.x, s.z) < TRITT.flach); }).map(s => {
-    lage.position.set(s.x, s.y, s.z); lage.rotation.y = s.winkel; lage.scale.set(s.breite, s.hoehe, s.tiefe); lage.updateMatrix(); return trittnetz(form, lage.matrix); });
-  form.dispose(); if (!aus.length) return []; const eins = mergeGeometries(aus); for (const g of aus) g.dispose(); return eins ? [eins] : [];
+
+/** D1847. Die Knotentransformation enthält auch die Rückrechnung der
+ * Quantisierung. Lange Achse in X, Mitte im Ursprung, Original-UV. */
+export function wehrkorn(szene: THREE.Object3D, name: string) {
+  const quelle = szene.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+  quelle.updateWorldMatrix(true,false);
+  const g = quelle.geometry, geo = new THREE.BufferGeometry();
+  for (const art of ['position','normal','uv']) {
+    const a = g.getAttribute(art), werte = new Float32Array(a.count*a.itemSize);
+    for (let i=0;i<a.count;i++) for (let j=0;j<a.itemSize;j++) werte[i*a.itemSize+j]=a.getComponent(i,j);
+    geo.setAttribute(art,new THREE.BufferAttribute(werte,a.itemSize));
+  }
+  geo.setIndex(g.index!.clone());
+  geo.applyMatrix4(quelle.matrixWorld).center();
+  const mass = geo.boundingBox!.getSize(new THREE.Vector3());
+  geo.scale(1/mass.x,1/mass.y,1/mass.z);
+  if (mass.z>mass.x) geo.rotateY(Math.PI/2);
+  rundeKorn(geo);
+  return { geo, stoff: quelle.material };
+}
+
+/** Je Scan Blöcke, Zuschlag und die ferne Kiesbank in drei Zügen.
+ * Die Figur tritt auf dieselben Dreiecke wie in der Nahansicht. */
+export function trittsteine(bau: import('./wehrziel.js').Wehrziel, szene: THREE.Object3D) {
+  const feld = bau.feld, plan = feld.staubecken!.plan, { formen, fern, rundsteine } = plan.wehr!.ziel!.umgebung.steine;
+  const tritt: THREE.BufferGeometry[] = [], netze: THREE.InstancedMesh[] = [];
+  const gruppen = formen.map((nr,n)=>{
+    const nah = wehrkorn(szene,'korn'+nr+'nah'), klein = wehrkorn(szene,'korn'+nr+'fern');
+    const kies = wehrkorn(szene,'korn'+nr+'kies').geo;
+    const material = nassesGeroll(nah.stoff);
+    const bank = bau.rund.filter((_,i)=>i%formen.length===n).map(s=>({
+      lage:new THREE.Matrix4().makeRotationY(s.winkel).scale(new THREE.Vector3(s.breite,s.hoehe,s.tiefe))
+        .setPosition(s.x,s.y+s.hoehe/2,s.z),
+      ort:new THREE.Vector3(s.x,s.y+s.hoehe/2,s.z)
+    }));
+    const gross: THREE.Matrix4[] = [], mittel: THREE.Matrix4[] = [];
+    bau.lager.forEach((s,i)=>{
+      if (i%formen.length!==n) return;
+      const m = new THREE.Matrix4().makeRotationY(s.winkel).scale(new THREE.Vector3(s.breite,s.hoehe,s.tiefe))
+        .setPosition(s.x,s.y+s.hoehe/2,s.z);
+      const block = s.breite>=.30;
+      (block ? gross : mittel).push(m);
+      const hoch = s.y+s.hoehe-hoeheAufFlaeche(feld,s.x,s.z);
+      if (hoch>.07 && hoch<.42 && (s.x<plan.damm.linie[0]![0]+1.7 || feld.wasserTiefe(s.x,s.z)<.45))
+        tritt.push(trittnetz(block ? nah.geo : klein.geo,m));
+    });
+    const boden = mittel.length;
+    // Einbindetiefe entlang der örtlichen Außenrichtung am gedrehten
+    // Korn messen. Der Ursprung der Scanform ist nicht ihr Schwerpunkt.
+    const pos = klein.geo.getAttribute('position'), v = new THREE.Vector3();
+    bau.zuschlag.forEach(({lage,aussen,anteil},i)=>{
+      if (i%formen.length!==n) return;
+      const drehung = new THREE.Matrix3().setFromMatrix4(lage);
+      let min = Infinity, max = -Infinity;
+      for (let j=0;j<pos.count;j++) {
+        const d = v.fromBufferAttribute(pos,j).applyMatrix3(drehung).dot(aussen);
+        min = Math.min(min,d); max = Math.max(max,d);
+      }
+      const m = lage.clone();
+      m.setPosition(v.setFromMatrixPosition(lage).addScaledVector(aussen,-min-anteil*(max-min)));
+      mittel.push(m);
+    });
+    const schotter = bank.map(s=>s.lage);
+    function instanzen(geo: THREE.BufferGeometry, lagen: THREE.Matrix4[]) {
+      const o = new THREE.InstancedMesh(geo,material,lagen.length+(lagen===mittel ? bank.length : 0));
+      o.count = lagen.length;
+      lagen.forEach((m,i)=>{
+        o.setMatrixAt(i,m);
+        // Nur freies Geröll erhält den dunklen Kontakt zum Kies.
+        o.setColorAt(i,new THREE.Color(lagen===mittel && i>=boden ? 0x000000 : lagen===gross ? 0xffffff : 0xff00ff));
+      });
+      o.receiveShadow = true;
+      o.computeBoundingSphere();
+      netze.push(o);
+      return o;
+    }
+    const block = instanzen(nah.geo,gross);
+    const vorne = instanzen(klein.geo,mittel), hinten = instanzen(kies,schotter);
+    // Im Nahbereich zum Zuschlag umsortieren. Beide Hüllen enthalten
+    // die ganze Bank, auch wenn gerade alle Steine dieselbe Stufe haben.
+    vorne.boundingSphere!.union(hinten.boundingSphere!);
+    const farbe = new THREE.Color(0xff00ff);
+    for (let i=0;i<bank.length;i++) vorne.setColorAt(mittel.length+i,farbe);
+    function verteile(p:THREE.Vector3) {
+      vorne.count=mittel.length; hinten.count=0;
+      for (const s of bank) {
+        const ziel = s.ort.distanceToSquared(p)<rundsteine.fern**2 ? vorne : hinten;
+        ziel.setMatrixAt(ziel.count++,s.lage);
+      }
+      vorne.instanceMatrix.needsUpdate = hinten.instanceMatrix.needsUpdate = true;
+    }
+    return { block, nah:nah.geo, klein:klein.geo, kies, material, verteile };
+  });
+  const lot = tritt.length ? [mergeGeometries(tritt)!] : [];
+  tritt.forEach(g=>g.dispose());
+  let imBett = false;
+  const zuletzt = new THREE.Vector3(Infinity,0,0);
+  return { netze, lot, aktualisiere(p: THREE.Vector3) {
+    const d = Math.hypot(p.x-plan.damm.linie[0]![0],p.z-plan.wehr!.felder[1]!);
+    if (d<30 ? zuletzt.distanceToSquared(p)>.25**2 : imBett) {
+      imBett = d<30;
+      for (const g of gruppen) g.verteile(p);
+      zuletzt.copy(p);
+    }
+    for (const g of gruppen) g.block.geometry=d>fern ? g.klein : g.nah;
+    for (const o of netze) o.visible=d<70;
+  }, entsorge() {
+    netze.forEach(o=>o.dispose());
+    lot.forEach(g=>g.dispose());
+    for (const g of gruppen) { g.nah.dispose(); g.klein.dispose(); g.kies.dispose(); g.material.dispose(); }
+  } };
 }
 export function steinform(art: number, fern = false) {
   const zufall = mulberry(173801 + art),
@@ -292,8 +444,9 @@ export function baueSteinsaum(
   const zellen = lesesteine(props, feld, baeche);
   const formen = [0, 1, 2].map(a=>steinform(a));
   const lod = typeof location==='undefined' || new URLSearchParams(location.search).get('kieslod')!=='0';
-  return baueInstanzsaum(zellen, formen, material, ['Ufergeschiebe', 'Bruchschutt', 'Lesesteine'],
+  const saum = baueInstanzsaum(zellen, formen, material, ['Ufergeschiebe', 'Bruchschutt', 'Lesesteine'],
     lod ? kiesStufe(formen[0],material) : undefined);
+  return saum;
 }
 
 export function baueInstanzsaum(zellen: ReadonlyMap<string, SaumInstanz[]>, formen: THREE.BufferGeometry[],

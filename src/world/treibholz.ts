@@ -273,9 +273,12 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
   // D1788: Dreizehn gleich dicke Stämme übereinander lasen sich als Stroh. Im Bild liegen an ihrer Stelle die Stämme aus `KREUZ`, dahinter dichtet der dunkle Pfropf; die Sperren rechnet die Szene weiter aus dem vollen Stapel.
   holz.length = vorher;
   const wz = mulberry(178_630), halb = W.weite / 2 - .06, mitte = [...W.felder].sort((a, b) => a - b)[Math.floor(W.felder.length / 2)];
+  // D1847: Die verkeilten Stämme ruhen auf der alten Sohle. Kies
+  // lagert sich um die Stammfüße ab und hebt die Verklausung nicht an.
+  const auflager = feld.vorKies ? (x: number,z: number) => hoeheAufFlaeche(feld.vorKies!,x,z) : boden;
   // Das Nordfeld liegt gespiegelt, damit nicht zweimal derselbe Stapel steht.
   for (const m of W.felder) if (m !== mitte && m !== ohneFeld) for (const s of KREUZ) if (s.nur !== (m > mitte ? 'nord' : 'sued')) {
-    const um = m > mitte ? 1 : -1, r = s.r * (.95 + .1 * wz()), /* Schräg geschnitten stünde die Stirn sonst in der Pfeilerwange. */ luft = halb - r * Math.min(1, Math.abs(s.a[1] - s.b[1]) / 5), ende = (e: Punkt3): Punkt3 => { const z = m + Math.max(-1, Math.min(1, e[0] * um + (Math.abs(e[0]) < 1 ? (wz() - .5) * .08 : 0))) * luft, x = ax + e[2] + (wz() - .5) * .05; return [x, Math.max(boden(x, z) + r * .7, S - e[1] + (wz() - .5) * .14), z]; };
+    const um = m > mitte ? 1 : -1, r = s.r * (.95 + .1 * wz()), /* Schräg geschnitten stünde die Stirn sonst in der Pfeilerwange. */ luft = halb - r * Math.min(1, Math.abs(s.a[1] - s.b[1]) / 5), ende = (e: Punkt3): Punkt3 => { const z = m + Math.max(-1, Math.min(1, e[0] * um + (Math.abs(e[0]) < 1 ? (wz() - .5) * .08 : 0))) * luft, x = ax + e[2] + (wz() - .5) * .05; return [x, Math.max(auflager(x, z) + r * .7, S - e[1] + (wz() - .5) * .14), z]; };
     const a = ende(s.a), b = ende(s.b), fest = (p: Punkt3) => Math.max(0, p[1] - boden(p[0], p[2])) + .01, ruht: [number, number] = [fest(a), fest(b)];
     holz.push({ art: wz() < .6 ? 'bruch' : 'moder', a, b, r, rolle: wz() * 6.28, ruht, schwimmt: false });
     if (s.wurzel) { const k = r * 3.1 / HOLZMASS.wurzel.r, t = k * .35 / Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); holz.push({ art: 'wurzel', a: auf(a, b, -t), b: auf(a, b, t), r: k * HOLZMASS.wurzel.r, rolle: wz() * 6.28, ruht: [ruht[0], ruht[0]], schwimmt: false }); }

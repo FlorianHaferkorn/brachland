@@ -46,7 +46,9 @@ import { graslicht } from './wildwuchs.js';
 import { mitLiegegras, grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
 import { ORTSWIESE } from './milbingerlicht.js';
-import { FOERSTERVORLAGE_AN, ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { wehrdeckung } from './ufersicht.js';
+import { spielblick } from './pflanzensicht.js';
+import { WEHRZIEL_AN, FOERSTERVORLAGE_AN, ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { dorfatlas, wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -295,6 +297,7 @@ export function baueGrasteppich(
   // D1491: Nur die Netze einstufen. Ein Rang auf der Gruppe würde auch den
   // Gruppenrang ändern und die Halme hinter Boden und Straße verschieben.
   const rang = innen > 0 ? ZEICHENFOLGE.ferngras : halb < TEPPICH_HALB ? 0 : ZEICHENFOLGE.teppich;
+  const deckung=WEHRZIEL_AN ? wehrdeckung(feld) : undefined;
   const kachelZellen = kachelnAn ? Math.ceil((fernfenster ? 16 : 8) / zelle) : n;
 
   let daten = new Float32Array(FELD_TEXEL * FELD_TEXEL * 4);
@@ -979,6 +982,10 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
           // Threes zweite Prüfung mit der ganzen Kamera würde es wieder vergrößern.
           if (fenster && teil.userData.halmfensterGesetzt) return true;
           if (!sicht.intersectsObject(teil) || !sicht.intersectsBox(welt.copy(lokal).applyMatrix4(teil.matrixWorld))) return false;
+          if (deckung && sicht instanceof THREE.Frustum) {
+            const kamera=spielblick(sicht);
+            if (kamera && deckung(kamera.position,welt)) return false;
+          }
           if (!fenster) return true;
           // drawRange adressiert Dreiecke, nicht Instanzen. Drei Zahlen beschreiben darum das
           // Zellrechteck dieses Aufrufs. Three aktualisiert Attribute nach der Kameraprüfung.

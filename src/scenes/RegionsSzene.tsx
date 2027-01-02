@@ -99,7 +99,7 @@ import { baueGrasspitzen, vorbereiteGrasspitzen } from '../world/grasspitzen.js'
 import { grasMitte, grasZeit, baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, foersterTageslicht, FOERSTER_RAHMEN, FOERSTER_WIESE, ORTSWIESE, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, WEHRZIEL_AN, FLUTKAMPF_AN, WELSLANG_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { SCHATTENBLICK_AN, BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, WEHRZIEL_AN, FLUTKAMPF_AN, WELSLANG_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -146,11 +146,11 @@ import type { NebelKasten } from './Kontur.js';
 import { anWeidenplatz, BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, WEIDENPLATZ, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
 import { haengeAgxLookEin, LOOK_MILDE } from './tonwert.js';
-import { begrenzeSonnenwerfer, dreheSchattenmuster, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
+import { wehrSonnenkarte, begrenzeSonnenwerfer, dreheSchattenmuster, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
 import { haengeNebelEin } from './nebel.js';
 import { baueRoehricht } from '../world/roehricht.js';
 import { baueWehrsaum } from '../world/wehrsaum.js';
-import { baueSteinsaum, trittsteine } from '../world/lesesteine.js';
+import { baueSteinsaum } from '../world/lesesteine.js';
 import { baueUferholz, inWehrmauer } from '../world/uferholz.js';
 import { holzkontakt, treibholz, treibholzSperren, treibschritt, weidentreibgut, type Treibstamm } from '../world/treibholz.js';
 import { wehrhaufen, wehrnass } from '../world/wehrhaufen.js';
@@ -162,11 +162,12 @@ import { lampenorte } from '../world/flutkampf.js';
 import { Stegbruch } from './Stegbruch.js';
 import { baueSteg } from '../world/stegbruch.js';
 import { baueWehr } from '../world/wehrbau.js';
-import { baueWehrziel } from '../world/wehrziel.js';
+import { wilderEfeu } from '../world/wildefeu.js';
+import { baueWehrziel, wehrEfeu } from '../world/wehrziel.js';
 import { hangfest, ohneSchub, soganteil, sturzschub, zieheWasser } from '../world/wehrsturz.js';
 import { LAUF } from '../world/durchfluss.js';
 import { Wehrsturz } from './Wehrsturz.js';
-import { setzeWehrsonne, setzeWehrstimmung, WEHRSTIMMUNG } from '../world/wehrstimmung.js';
+import { STIMMUNGSORT, setzeWehrsonne, setzeWehrstimmung, WEHRSTIMMUNG } from '../world/wehrstimmung.js';
 import { baueWehrlicht } from '../world/wehrlicht.js';
 import { sonnenbahn } from '../world/sonnenlauf.js';
 import { kiesanteil, schlammabstand, wehrbestand } from '../world/wehrumgebung.js';
@@ -366,7 +367,7 @@ import type { KampfStand } from '../ui/Kampfanzeige.js';
 import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, LADEBILD_AN, bauteile, gelaendeGeladen, landschaftSteht, meldeAufbau, meldeFertig, ladezeit } from './ladezeit.js';
 import { ANKUNFTSBLENDE, ANKUNFTSBLENDE_AN, BLENDE_FRIST_MS } from './ankunftsblende.js';
 import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG, SCHATTENHUELLEN_EBENE } from './sichtweiten.js';
-import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
+import { wehrBaumgruppen, buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
 import { regionaleVorkommen, vorkommenSaatId } from '../world/vorkommen-id.js';
 import { berichtigeHeimatplaetze } from '../world/heimatplatz.js';
 import { einzelvorkommen, type Einzeltier, verteileKreaturen, rueckkehrVorkommen, type Vorkommen, type KreaturSpawn } from '../world/vorkommen.js';
@@ -1447,6 +1448,18 @@ function LodBaender({ kronen, zugaenge, regenschutz, kameradach, gras, welt, fel
   const dorfteile = useRef({ je: new Map<string, Dorfgruppe[]>(), stand: 0 });
   const fensterplaetze = useRef({ je: new Map<string, Fensterplatz[]>(), stand: 0 });
   const efeuKarten = useRef({ je: new Map<string, EfeuKarte[]>(), stand: 0 });
+  // D1847. Die Wand in denselben Vorrat wie alle übrigen Häuser aufnehmen.
+  useEffect(()=>{
+    if (!WEHRZIEL_AN || !EFEUKARTEN_AN) return;
+    const wand=wehrEfeu(feld);
+    if (!wand) return;
+    const quelle=efeuKarten.current, karten:Efeusatz=[];
+    if (WILDWUCHS_AN) karten.waende=[wand];
+    else wilderEfeu(wand,k=>karten.push(k));
+    quelle.je.set('wehr',karten);
+    quelle.stand++;
+    return ()=>{ quelle.je.delete('wehr'); quelle.stand++; };
+  },[feld]);
   const bandPuffer = useRef(new Map<string, { quellen: THREE.BufferGeometry[]; geometrien: THREE.BufferGeometry[] }>());
   const [teile, setTeile] = useState<{ weg: THREE.BufferGeometry[];
                                        wasser: THREE.BufferGeometry[];
@@ -2281,7 +2294,8 @@ function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, 
     const auswahl = waehleProps(chunks, [p.x, p.z], anker, fernNeu,
       fernNachAnker ? undefined : vorigeAttrappen.current, weite,
       HOF_BILDRUHE_AN || FELS_BILDTAKT_AN || steinBild || propAnkerSpar ? propAnker.current : undefined, steinBild);
-    const { nah, buendel } = auswahl;
+    const { buendel } = auswahl;
+    const nah = WEHRZIEL_AN ? wehrBaumgruppen(auswahl.nah,p.x,p.z,STIMMUNGSORT.x,STIMMUNGSORT.z) : auswahl.nah;
     if (!fernNachAnker) vorigeAttrappen.current = auswahl.buendelKacheln;
 
     // Ein neuer Fernanker verschiebt auch die Grenze zwischen Chunk und Bündel.
@@ -2307,7 +2321,7 @@ function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, 
         // zusammenlegt (D100), tragen alle zusammengelegten Chunks `variante 0`,
         // und ohne die Stufe könnte ein Nahchunk derselben Kachel mit Variante 0
         // denselben Schlüssel bekommen.
-        c, stufe, id: `${c.art}:${c.variante}:${stufe}:${c.mitte[0]}:${c.mitte[1]}`,
+        c, stufe, id: `${c.art}:${c.variante}:${stufe}:${c.mitte[0]}:${c.mitte[1]}${WEHRZIEL_AN && c.instanzen[0]?.wild ? ":wild" : ""}`,
         // D464 (`?lookfels=1`): Mittelstufe jenseits von 110 m wirft keinen Schatten — an der Zielbild-Felsmulde waren das
         // 0,58 Mio. Dreiecke im Schattenpass für Schatten hinter Mauern und Kronen. Hysterese über die 8-m-Neubewertung.
         ohneSchatten: LOOK_FELS_AN && stufe !== 'nah' && Math.hypot(c.mitte[0] - p.x, c.mitte[1] - p.z) > ATTRAPPE_AB,
@@ -2346,6 +2360,9 @@ function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, 
     <FesteNetze trocken>
       <Suspense fallback={null}>
         {bestand.sichtbar.map(({ c, stufe, id, ohneSchatten }) => {
+          if (WEHRZIEL_AN && stufe==='fern' && (c.art==='laubbaum' || c.art==='nadelbaum'))
+            return <PropFernMesh key={id} art={c.art} variante={c.variante} instanzen={c.instanzen}
+              zellCulling hofBaum={hofBaum} milbingerBaum={milbingerBaum}/>;
           const tanne = c.variante === 5 || c.variante === 6;
           const nadel = c.art === 'nadelbaum';
           const netz = <PropChunkMesh key={id} chunk={c} stufe={stufe} ohneSchatten={ohneSchatten}
@@ -2968,7 +2985,7 @@ function PropChunkDarstellung({ chunk, stufe, duerr, ohneSchatten = false, hofBa
     }
     if (!HOF_BILDSPITZEN_AN) mesh.computeBoundingSphere();
     if (HOF_BILDFLUSS_AN && anfang && mesh.count > 0 && !ezErsetzt) mesh.visible = true;
-    if (BILDZEIT_AN && blender && !ezOriginal) return;
+    if ((BILDZEIT_AN || WEHRZIEL_AN) && blender && !ezOriginal) return;
     if (blender && !ezOriginal && mesh.count > 0) return begrenzeBaumgruppe(mesh, BAUM_UEBERBLEND.value);
     // D736: Farn, Strauch und Totholz werfen keinen Schatten, ihr Puffer gehört der Kamera allein.
     if (INSTANZSICHT_AN && !blender && !mesh.castShadow && mesh.count >= INSTANZSICHT_AB) return sichteInstanzen(mesh);
@@ -2976,7 +2993,7 @@ function PropChunkDarstellung({ chunk, stufe, duerr, ohneSchatten = false, hofBa
 
   // Instanzwechsel im selben Puffer lassen beide Zeichenlisten bestehen.
   useLayoutEffect(() => {
-    if (BILDZEIT_AN && blender && !ezOriginal && ref.current?.instanceColor)
+    if ((BILDZEIT_AN || WEHRZIEL_AN) && blender && !ezOriginal && ref.current?.instanceColor)
       return sichteGehoelz(ref.current, BAUM_UEBERBLEND.value);
   }, [blender, ezOriginal, kapazitaet, netz, ohneSchatten, baumWind, baumTiefe, fern]);
 
@@ -4909,7 +4926,6 @@ function Steinsaum({ props,feld,ziel,baeche }: {
 }) {
   const material = useMemo(() => felsoberflaeche('lesestein'), []);
   const saum = useMemo(() => baueSteinsaum(props,feld,material,baeche), [props,feld,material,baeche]);
-  useLayoutEffect(() => { if (!WEHRZIEL_AN) return; const tritt = trittsteine(feld), ab = trittflaeche(feld).anmelden(tritt, true); return () => { ab(); for (const g of tritt) g.dispose(); }; }, [feld]);
   useEffect(() => () => saum.entsorge(), [saum]);
   useEffect(() => () => entsorgeFelsoberflaeche(material), [material]);
   useFrame(({camera,gl}) => { const p=ziel.current?.position; if (p) saum.aktualisiere(p.x,p.z,camera,gl.domElement.height); },.75);
@@ -5193,7 +5209,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   const { scene, gl, camera: spielkamera } = useThree();
   const sonne = useRef<THREE.DirectionalLight>(null);
   useLayoutEffect(() => {
-    if (BILDZEIT_AN && sonne.current) return meldePflanzenblick(spielkamera, sonne.current);
+    if ((BILDZEIT_AN || WEHRZIEL_AN) && sonne.current) return meldePflanzenblick(spielkamera, sonne.current);
   }, [spielkamera]);
   useEffect(() => {
     // Die optionale Wasseraufnahme verwendet die Sonnenkarte für sechs weitere Blickrichtungen.
@@ -5293,7 +5309,11 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
 
     const p = ziel.current?.position;
     const l = sonne.current;
-    if (PCF_SPAR_AN && l && !l.shadow.map) legePcfKarteAn(l, gl);
+    if (PCF_SPAR_AN && l && !l.shadow.map) {
+      legePcfKarteAn(l, gl);
+      // Auch bei geschlossener Wolkendecke die gerade angelegte Karte einmal befüllen.
+      if (wehrlicht) l.shadow.needsUpdate = true;
+    }
     if (!p || !l) return;
     wehrlicht?.loese();
     const amHof = hofgiebel ? (1 - THREE.MathUtils.smoothstep(
@@ -5372,6 +5392,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       regenlicht.setze(dt, himmel, fernMaterial, l, halbkugel.current, scene.fog, !!lichtbasis && !s.kalender, s, direktlicht);
       if (wehrlicht) {
         setzeWehrstimmung(camera.position.x, camera.position.z, REGENDECKE.value);
+        wehrSonnenkarte(l,WEHRSTIMMUNG[0]!,SCHATTENBLICK_AN);
         const bahn = sonnenbahn(tageszeit);
         setzeWehrsonne(bahn, wehrlicht.setze(WEHRSTIMMUNG[0]!, bahn.hoehe, halbkugel.current, scene.fog, fernMaterial.uniforms));
       }

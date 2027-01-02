@@ -511,6 +511,20 @@
   "quelle": "[LoD2 OpenData](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2), Kacheln 726/728/730 × 5294/5296/5298, abgerufen 02.12.2026"
  },
  {
+  "datei": "bauten/wehrgeroell.glb",
+  "rolle": "D1847. Sechs verbundene Schalen, mit Meshopt auf 1100, 144 und 52 Dreiecke reduziert, Original-UV, Farbe, Normale und Rauheit je Satz als eingebettete WebP 1024². Bearbeitung und Einbau im Spiel erlaubt.",
+  "autor": "Kless Gyzen",
+  "lizenz": "CC0 1.0",
+  "quelle": "Poly Haven [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) rock02, rock03, rock06 und [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) rock08, rock12, rock07. Beide lokalen 2K-glTF, Lizenzbeleg D230 bei fels-moos-1 und -2. tools/phprops.ts wehr."
+ },
+ {
+  "datei": "material/wehrschlamm.webp",
+  "rolle": "D1847. Schlamm auf den Schwellen und Uferstufen nach dem Auslaufen. Farbaufnahme aus dem lokalen 2K-Satz auf 512² gebracht. Bearbeitung und Einbau im Spiel erlaubt.",
+  "autor": "Poly Haven, Einzelurheber im lokalen Beleg nicht genannt",
+  "lizenz": "CC0 1.0",
+  "quelle": "[Mud Forest](https://polyhaven.com/a/mud_forest), Lizenzbeleg hier unter Felsmulde, Boden. tools/phprops.ts wehr."
+ },
+ {
   "datei": "bauten/milbinger-kleinwagen.glb",
   "rolle": "Verlassener Kompaktwagen",
   "autor": "tevy",
@@ -561,7 +575,7 @@
  },
  {
   "datei": "props/totholz_bruchstamm.glb",
-  "rolle": "Liegender Bruchstamm in Originalgröße, 760 Dreiecke",
+  "rolle": "D1847 am Wehr als angeschwemmter Stamm und Treibholz. Liegender Bruchstamm in Originalgröße, 760 Dreiecke",
   "autor": "Jenelle van Heerden und Rico Cilliers",
   "lizenz": "CC0 1.0",
   "quelle": "Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit tools/phprops.ts."

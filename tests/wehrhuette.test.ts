@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import type { BufferGeometry } from 'three';
+import { PerspectiveCamera, Vector3, type BufferGeometry } from 'three';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&wehrziel=1&welslang=1'), configurable: true });
 const { entpackeWelt, imPolygon } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { baueWehr } = await import('../src/world/wehrbau.js'), { baueWehrziel } = await import('../src/world/wehrziel.js');
@@ -109,4 +109,20 @@ test('Aufschriften stehen Wort für Wort in den Daten', () => {
   const text = lies('content/fragmente/stauwehr.json').text as string, t = wehrtexte(text), o = lies('content/regenten/flussvater.json').ortstexte;
   assert.equal(t.zaehlung.length, 4); for (const z of [...t.tafel, ...t.zaehlung]) assert(text.includes(z), z); assert(t.zaehlung.every(schreibbar), 'Handschrift kennt ein Zeichen nicht'); assert.equal(t.tafel.join(' '), 'NOTFALLPROTOKOLL. BESTAND SICHERN, BIS PERSONAL EINTRIFFT. DAUER: SIEHE STAMMKARTE.');
   assert.deepEqual(meldungen(o.sieg), ['BESTAND 0 KG', 'PERSONAL ERWARTET']); assert.deepEqual(meldungen(o.heilung), ['ANWESEND 1']); assert.deepEqual(meldungen(o.begegnung), []);
+});
+
+test('D1847: Gitter und Putzkante liegen in der Talansicht',()=>{
+  const kamera = new PerspectiveCamera(55,16/9,.05,2500);
+  kamera.position.set(1102.5,46.6,860.2); kamera.lookAt(1090.7,45.9,858.7); kamera.updateMatrixWorld();
+  const o = H.hinterfenster;
+  for (const z of [o.z-o.breit/2,o.z+o.breit/2]) {
+    const p = new Vector3(X+H.hinten,becken.spiegel+o.unten,z).project(kamera);
+    assert(p.x>.75 && p.x<1 && Math.abs(p.y)<1);
+  }
+  const pos = huette.putz.getAttribute('position'), ab = huette.putz.getAttribute('bruch');
+  let ziegel=0;
+  for(let i=0;i<pos.count;i++) if (ab.getX(i)<0) {
+    assert(Math.abs(pos.getX(i)-X-H.hinten+.02)<.001); ziegel++;
+  }
+  assert(ziegel>=18);
 });

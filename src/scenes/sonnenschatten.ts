@@ -228,3 +228,10 @@ export function dreheSchattenmuster(quelle: string): string {
     .replace(/vogelDiskSample\( ([0-4]), 5, phi \)/g, '(scheibe * vogelDiskSample( $1, 5, 0.0 ))');
   return quelle.slice(0, start) + neu + quelle.slice(ende);
 }
+
+/** D1847. Unter dichter Regenwolke ist die direkte Bestrahlung exakt
+ * null. Die erste Tiefenkarte bleibt gebunden (gleiches Shaderprogramm).
+ * Schattenblick hat eine eigene Verwendung, auch ohne direkten Strahl. */
+export function wehrSonnenkarte(licht:THREE.DirectionalLight, anteil:number, schattenblick:boolean) {
+  licht.shadow.autoUpdate = !(anteil===1 && licht.intensity===0 && licht.shadow.map && !schattenblick);
+}

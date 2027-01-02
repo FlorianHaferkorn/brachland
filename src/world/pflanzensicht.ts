@@ -18,7 +18,7 @@ export function meldePflanzenblick(kamera: T.Camera, licht: T.DirectionalLight) 
 }
 
 const matrix = new T.Matrix4(), blick = new T.Frustum();
-function spielblick(f: T.Frustum) {
+export function spielblick(f: T.Frustum) {
   // Der WebGLRenderer verwendet dasselbe Frustum-Objekt für verschiedene
   // Kameras. Deshalb alle sechs aktuellen Ebenen exakt vergleichen.
   naechste: for (const k of augen) {

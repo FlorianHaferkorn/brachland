@@ -50,6 +50,14 @@ export function seeflaeche(a: Auslauf, gesunken: number): number {
 /** Abfluss eines ganz freien Felds in m³/s bei `hoehe` Metern über dem späteren Bach. */
 export const feldstrom = (a: Auslauf, weite: number, hoehe: number): number => a.beiwert * weite * (hoehe + a.bachhoehe) ** 1.5;
 
+/** D1847: Vor dem Bruch bleibt der Spiegel stehen. Als Zufluss dient derselbe
+ * Grundabfluss, den die Pegelrechnung für die drei offenen Felder abzieht.
+ * Die Lücken im Verhau teilen ihn nach ihrer Kapazität A·v (m³/s).
+ * Ist weniger Platz, geht höchstens diese Kapazität durch. */
+export function spaltfuellung(a: Auslauf, weite: number, kapazitaet: number): number {
+  return kapazitaet > 0 ? Math.min(1, a.felder.length * feldstrom(a, weite, 0) / kapazitaet) : 0;
+}
+
 /** Bei einem geladenen Sieg ist der Abfluss abgeschlossen. Ein Sieg im laufenden Spiel beginnt immer bei vollem Stau. */
 export function anfangsstand(offen: boolean): Flutstand {
   return { uhr: 0, seit: 0, fertig: offen };

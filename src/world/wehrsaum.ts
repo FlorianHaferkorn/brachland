@@ -1,11 +1,13 @@
 /** D568. Seggen und trockenes Vorjahresgras am wechselnden Wasserstand.
  * Die Halme stehen in Gruppen entlang der Böschung. Die Mitte der Kiesbank
  * bleibt an den stärker ausgespülten Stellen offen. */
+import { WEHRZIEL_AN } from './echt.js';
+import { kiesanteil } from './wehrumgebung.js';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { WIND_INSTANZ, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
 import { mitKameralaub } from './kameralaub.js';
-import { uferauswahl } from './ufersicht.js';
+import { uferauswahl, wehrdeckung } from './ufersicht.js';
 import { mulberry } from './props.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import type { Bandsatz } from './baender.js';
@@ -14,6 +16,7 @@ const SEGGEN_LOD = typeof location === 'undefined' || new URLSearchParams(locati
 
 export function baueWehrsaum(feld: HoehenFeld, baeche: Bandsatz['baeche'], lod = SEGGEN_LOD,
   hauptpass: (blick: THREE.Camera) => boolean = () => true) {
+  const kies = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
   const bett = feld.wehrbett!;
   const zufall = mulberry(948321);
   const pos: number[] = [], ton: number[] = [], index: number[] = [];
@@ -106,6 +109,7 @@ export function baueWehrsaum(feld: HoehenFeld, baeche: Bandsatz['baeche'], lod =
           // oberhalb der Wasserlinie offen. Horste sitzen in den Nischen.
           const innen = x<1066 ? hoeheAufFlaeche(feld,x,z-.26*seite) : y;
           if (y-innen>.16 && u.rand>.12) continue;
+          if (kies && kiesanteil(kies, x, z) > .4) continue;
           halme.push([x,y,z,groesse*(.49+.66*zuf()),zuf()*6.28,.52+.48*zuf()]);
         }
       }
@@ -148,10 +152,11 @@ export function baueWehrsaum(feld: HoehenFeld, baeche: Bandsatz['baeche'], lod =
     return teil;
   }
   const nah = stufe(geo,nahMat), fern = stufe(fernGeo,mat);
-  const filtern = typeof location!=='undefined' && new URLSearchParams(location.search).get('ziel')==='stauwehr'
+  const deckung=WEHRZIEL_AN ? wehrdeckung(feld) : undefined;
+  const filtern = typeof location!=='undefined' && (deckung || new URLSearchParams(location.search).get('ziel')==='stauwehr')
     && new URLSearchParams(location.search).get('ufersicht')!=='0';
-  const nahsicht = filtern && uferauswahl(nah,1.4,.11);
-  const fernsicht = filtern && uferauswahl(fern,1.4,.11);
+  const nahsicht = filtern && uferauswahl(nah,1.4,.11,deckung);
+  const fernsicht = filtern && uferauswahl(fern,1.4,.11,deckung);
   if (lod) gruppe.add(nah,fern);
   else gruppe.add(netz);
   let altX = Infinity, altZ = Infinity;

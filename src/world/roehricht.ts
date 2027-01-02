@@ -1,5 +1,7 @@
 /** D569. Die Pflanzorte stammen aus dem gebackenen Schilf. Dessen senkrechte
  * Bänder werden durch Halme mit wechselständigen Blättern und Rispen ersetzt. */
+import { WEHRZIEL_AN } from './echt.js';
+import { kiesanteil } from './wehrumgebung.js';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { WIND_GLSL, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
@@ -34,7 +36,10 @@ function schilfhalm(rispe: boolean) {
     band(blatt,winkel,[.004,.016,0],i===0 ? [.25,.16,.062] : [.115,.16,.038]);
   }
   if (rispe) {
-    for (const w of [.3,1.9]) band([achse(.95),achse(1.05),achse(1.16)],w,[.005,.028,0],[.31,.215,.122]);
+    // D1847: welke Rispen wie die Halme am Kiesrand im Talbild. Die alte
+    // Rostfarbe wurde durch den Trockenanteil der Instanz noch röter.
+    const ton = WEHRZIEL_AN ? [.15,.155,.066] : [.31,.215,.122];
+    for (const w of [.3,1.9]) band([achse(.95),achse(1.05),achse(1.16)],w,[.005,.028,0],ton);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -45,6 +50,7 @@ function schilfhalm(rispe: boolean) {
 }
 
 export function baueRoehricht(alt: THREE.Mesh, bau: Bauwerk, feld: HoehenFeld) {
+  const kies = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
   const lage = new Map<number,{x:number; z:number; n:number}>();
   const ecken = alt.geometry.getAttribute('position'), p = new THREE.Vector3();
   // Den Schwerpunkt der alten Halme in 1,5-m-Feldern übernehmen. Einzelne
@@ -99,23 +105,40 @@ export function baueRoehricht(alt: THREE.Mesh, bau: Bauwerk, feld: HoehenFeld) {
       halm.scale.set(.93,h,.93);
       halm.updateMatrix();
       const idFeld = (Math.floor(x/48)*65536+Math.floor(z/48))*2+(zufall()<.27 ? 1 : 0);
+      if (kies && kiesanteil(kies, x, z) > .4) continue;
       let liste = typen.get(idFeld);
       if (!liste) typen.set(idFeld,liste=[]);
       liste.push(halm.matrix.clone());
     }
   }
-  const netze = Array.from(typen,([id,liste])=>{
+  // D1847. Am Zulauf je 3×3 benachbarte 48-m-Zellen gemeinsam
+  // einreichen. Die Halmfarben bleiben an ihre Ursprungszelle gebunden.
+  const buendel = new Map<number,THREE.Matrix4[][]>();
+  for (const [id,liste] of typen) {
+    const x = Math.floor(id/131072), z = Math.floor(id/2)%65536;
+    const block = kies && (x+1)*48 < bau.ursprung.x
+      ? -2*(Math.floor(x/3)*65536+Math.floor(z/3))+(id&1) : id;
+    const reihen = buendel.get(block) ?? [];
+    reihen.push(liste); buendel.set(block,reihen);
+  }
+  const netze = Array.from(buendel,([id,reihen])=>{
     const i = id & 1;
-    const m = new THREE.InstancedMesh(formen[i],mat,liste.length);
+    const m = new THREE.InstancedMesh(formen[i],mat,reihen.reduce((n,r)=>n+r.length,0));
     m.name = i ? 'Schilfrispen' : 'Schilfblaetter';
     m.castShadow = m.receiveShadow = true;
     m.customDepthMaterial = tiefe;
-    const ton = new THREE.Color(), zufall = mulberry(724+i);
-    liste.forEach((matrix,j)=>{
-      m.setMatrixAt(j,matrix);
-      const trocken = zufall(), licht = .65+.5*zufall();
-      m.setColorAt(j,ton.setRGB(licht*(.84+trocken*.68),licht*(1.07-.38*trocken),licht*.94));
-    });
+    const ton = new THREE.Color();
+    let j = 0;
+    for (const liste of reihen) {
+      const zufall = mulberry(724+i);
+      for (const matrix of liste) {
+        m.setMatrixAt(j,matrix);
+        const trocken = zufall(), licht = .65+.5*zufall();
+        if (WEHRZIEL_AN && i) m.setColorAt(j,ton.setRGB(licht*(.84+.16*trocken),licht,licht*.88));
+        else m.setColorAt(j,ton.setRGB(licht*(.84+trocken*.68),licht*(1.07-.38*trocken),licht*.94));
+        j++;
+      }
+    }
     m.computeBoundingSphere();
     m.boundingSphere!.radius+=.18;
     gruppe.add(m);

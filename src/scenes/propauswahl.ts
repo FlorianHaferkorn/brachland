@@ -25,6 +25,7 @@
  * Rendering wäre das ein Baum, der für ein paar Schritte weg ist, und darauf
  * fällt niemand rechtzeitig herein.
  */
+import { STIMMUNGSORT } from '../world/wehrstimmung.js';
 import { HOF_GRUEN_AN, HOF_STRAUCH_WEIT } from '../world/echt.js';
 import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import { HOF_UNIFORM } from '../world/hofplatz.js';
@@ -437,4 +438,30 @@ export function buendleFernProps(chunks: ReadonlyMap<PropArt, PropChunk[]>): {
     }
   }
   return [...gruppen.values()];
+}
+
+/** D1847. Nur vom Tal aus. Die hintere Baumreihe wechselt am
+ * Nahanker zur eigenen Fernansicht. Die übrigen Werfer je Netz
+ * bündeln, Kamera und Licht erhalten getrennte Instanzlisten. */
+export function wehrBaumgruppen(nah:Auswahl['nah'], x:number, z:number, achse:number, mitte:number) {
+  if (x<=achse || Math.hypot(x-achse,z-mitte)>STIMMUNGSORT.voll) return nah;
+  const aus:Auswahl['nah']=[], gruppen=new Map<string,PropChunk>();
+  for (const eintrag of nah) {
+    const {c,stufe}=eintrag;
+    if (!BAUM.has(c.art)) { aus.push(eintrag); continue; }
+    for (const baum of c.instanzen) {
+      const [u,,v]=baum.position;
+      const bild = stufe==='mittel' && u<achse && Math.hypot(x-u,z-v)>=75 ? 'fern' : stufe;
+      const id=c.art+':'+c.variante+':'+bild+':'+!!baum.wild;
+      let gruppe=gruppen.get(id);
+      if (!gruppe) {
+        gruppe={...c,instanzen:[],mitte:[achse,mitte],radius:0};
+        gruppen.set(id,gruppe);
+        aus.push({c:gruppe,stufe:bild});
+      }
+      gruppe.radius=Math.max(gruppe.radius,Math.hypot(u-achse,v-mitte));
+      gruppe.instanzen.push(baum);
+    }
+  }
+  return aus;
 }

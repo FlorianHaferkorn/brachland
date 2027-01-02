@@ -132,7 +132,22 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
     for (const o of [...offen].sort((a, b) => a.z - b.z)) { const l = o.z - o.breit / 2, r = o.z + o.breit / 2, u = S + o.unten, h = u + o.hoch; streifen.push([z, l, unten, traufe], [l, r, unten, u], [l, r, h, traufe]); z = r;
       for (const [p, q, seite] of [[[l, u], [l, h], [0, 0, 1]], [[r, u], [r, h], [0, 0, -1]], [[l, h], [r, h], [0, -1, 0]], [[l, u], [r, u], [0, 1, 0]]] as const) flaeche(putz, [aussen, p[1], p[0]], [aussen, q[1], q[0]], [innen, q[1], q[0]], [innen, p[1], p[0]], seite); }
     streifen.push([z, sued, unten, traufe]);
-    for (const [a, b, y0, y1] of streifen) { if (b - a < .01 || y1 - y0 < .01) continue; flaeche(putz, [aussen, y0, a], [aussen, y0, b], [aussen, y1, b], [aussen, y1, a], [s, 0, 0]); if (y1 > boden) { const v = Math.max(y0, boden); flaeche(putz, [innen, v, a], [innen, v, b], [innen, y1, b], [innen, y1, a], [-s, 0, 0], 1); } }
+    for (const [a,b,y0,y1] of streifen) {
+      if (b-a<.01 || y1-y0<.01) continue;
+      if (s>0 && y0===unten) {
+        // Der Putz steht am Sockel zwei Zentimeter vor dem Ziegel.
+        // Die Schale bricht unter dem Fenster bis zur nassen Ecke aus.
+        const rand = (z:number)=>grund(aussen+.1,z)+.72+.55*Math.max(0,1-Math.abs(z-sued)/1.4);
+        const l = rand(a), r = rand(b), x = aussen-.02;
+        flaeche(putz,[x,y0,a],[x,y0,b],[x,r,b],[x,l,a],[1,0,0],-1);
+        flaeche(putz,[x,l,a],[x,r,b],[aussen,r,b],[aussen,l,a],[0,-1,0]);
+        flaeche(putz,[aussen,l,a],[aussen,r,b],[aussen,y1,b],[aussen,y1,a],[1,0,0]);
+      } else flaeche(putz,[aussen,y0,a],[aussen,y0,b],[aussen,y1,b],[aussen,y1,a],[s,0,0]);
+      if (y1>boden) {
+        const v=Math.max(y0,boden);
+        flaeche(putz,[innen,v,a],[innen,v,b],[innen,y1,b],[innen,y1,a],[-s,0,0],1);
+      }
+    }
   };
   wand(H.vorn, -1, [H.fenster, H.tuer], fuss); wand(H.hinten, 1, [H.hinterfenster], tief - .3);
   for (const [z, s] of [[nord, -1], [sued, 1]] as const) {
@@ -171,7 +186,12 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
   // Fenster: Holzrahmen mit Sprossen vorn, Gitterstäbe hinten; vor der Scheibe bleibt die Leibung.
   const rahmen = (o: Oeffnung, ab: number, sp: number, re: number, f: string) => {
     const l = o.z - o.breit / 2, r = o.z + o.breit / 2, u = S + o.unten, h = u + o.hoch, d = .06; teile.setze(f);
-    for (const [y0, y1, a, b] of [[u, u + d, l, r], [h - d, h, l, r], [u + d, h - d, l, l + d], [u + d, h - d, r - d, r]] as const) teile.kasten(ab - .035, ab + .035, y0, y1, a, b);
+    for (const [y0, y1, a, b] of [[u, u + d, l, r], [h - d, h, l, r], [u + d, h - d, l, l + d], [u + d, h - d, r - d, r]] as const) {
+      // Die Stirnflächen des hinteren Rahmens stecken in der Leibung.
+      if (ab<0) teile.kasten(ab-.035,ab+.035,y0,y1,a,b);
+      else if (b-a>d+.001) teile.stab([ab,(y0+y1)/2,a],[ab,(y0+y1)/2,b],d,.07,true);
+      else teile.stab([ab,y0,(a+b)/2],[ab,y1,(a+b)/2],.07,d,true);
+    }
     for (let i = 1; i < sp; i++) { const z = l + (r - l) * i / sp; teile.stab([ab, u + d, z], [ab, h - d, z], .035, i * 2 === sp ? .055 : .026, true); }
     for (let i = 1; i < re; i++) { const y = u + (h - u) * i / re; teile.stab([ab, y, l + d], [ab, y, r - d], .026, .035, true); }
     flaeche(glas, [ab, u, l], [ab, u, r], [ab, h, r], [ab, h, l], [ab < 0 ? -1 : 1, 0, 0]);

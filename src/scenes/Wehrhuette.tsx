@@ -23,17 +23,30 @@ function mitLage(m: THREE.MeshStandardMaterial, schluessel: string, farbe: strin
 }
 /** Verputztes Ziegelmauerwerk: Unten hat das Wasser den Putz abgenommen, darüber einzelne Schäden; Fahnen unter Traufe und Fensterbank, Moos am Boden. */
 /** D1788: Auf der Talseite stand nie Wasser. Dort sitzt der Schaden über dem Erdboden (`fuss`), nicht über dem Seespiegel. */
-const putzstoff = (spiegel: number, traufe: number, mitte: number, fuss: number) => mitLage(new THREE.MeshStandardMaterial({ map: karte('white_rough_plaster-Diffuse', true), normalMap: karte('white_rough_plaster-nor_gl'), roughness: .93, color: '#9f9a90' }), `wehr-huette-putz-1788-${mitte}-${fuss}`, /* glsl */`
+const putzstoff = (spiegel: number, traufe: number, mitte: number, fuss: number, sued: number) => mitLage(new THREE.MeshStandardMaterial({ map: karte('white_rough_plaster-Diffuse', true), normalMap: karte('white_rough_plaster-nor_gl'), roughness: .93, color: '#9f9a90' }), `wehr-huette-putz-1788-${mitte}-${fuss}`, /* glsl */`
   { float laengs = abs(vHutN.x)>.5 ? vHut.z : vHut.x, h = vHut.y-mix(${spiegel.toFixed(2)},${fuss.toFixed(2)},smoothstep(-.3,.3,vHut.x-${mitte.toFixed(2)})), gross = hutN(vec2(laengs*.6,vHut.y*.8)+3.), fein = hutN(vec2(laengs*4.7,vHut.y*5.3));
+    float tal = step(${mitte.toFixed(2)},vHut.x)*step(.5,vHutN.x);
+    // D1847. Auf der Wetterseite folgen auch die großflächigen Flecken
+    // der Putzaufnahme. Zweite Abtastung quer zum kleinen Korn.
+    vec2 ort = vec2(laengs,vHut.y);
+    float wolke = texture2D(map,mat2(.8,.6,-.6,.8)*ort/4.2).g;
+    gross = mix(gross,smoothstep(.41,.78,wolke),tal);
     diffuseColor.rgb *= .72+.42*gross;
     float fahne = hutN(vec2(laengs*3.1,vHut.y*.18))*.6+hutN(vec2(laengs*8.3,vHut.y*.35))*.4, oben = smoothstep(-1.1,.1,vHut.y-${traufe.toFixed(2)});
+    fahne = mix(fahne,1.-gross,tal);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(.42,.39,.32), smoothstep(.45,.78,fahne+.18*oben)*.75);
-    float reihe = floor(vHut.y/.083), zq = laengs/.26+.5*mod(reihe,2.), v = hutV(vec2(laengs,vHut.y),h), ziegel = smoothstep(HUT_AB-.004,HUT_AB+.004,v);
+    float reihe = floor(vHut.y/.083), zq = laengs/.26+.5*mod(reihe,2.), v = hutV(vec2(laengs,vHut.y),h);
+    float ecke = 1.-smoothstep(.0,1.35,${sued.toFixed(2)}-vHut.z);
+    float schaden = tal*(.40*ecke*(1.-smoothstep(2.2,4.2,h))+.28*(1.-smoothstep(.65,2.7,h)));
+    v = mix(v,.28*v+.72*(1.-gross),tal);
+    v = max(v+schaden,-vInnen);
+    float ziegel = smoothstep(HUT_AB-.004,HUT_AB+.004,v);
     // Bruchkante: Der Putz ist zwei Zentimeter stark. Aussen eine helle Lippe, innen der Schatten, den sie von oben wirft.
-    float lippe = smoothstep(HUT_AB-.030,HUT_AB-.006,v)*(1.-ziegel), wurf = ziegel*(1.-smoothstep(0.,.05,hutV(vec2(laengs,vHut.y+.022),h+.022)-HUT_AB));
+    float lippe = smoothstep(HUT_AB-.030,HUT_AB-.006,v)*(1.-ziegel), wurf = ziegel*(1.-smoothstep(0.,.05,hutV(vec2(laengs,vHut.y+.022),h+.022)+schaden-HUT_AB));
     diffuseColor.rgb *= 1.+.32*lippe;
     vec2 zf = vec2(fract(zq)*.26,fract(vHut.y/.083)*.083); float stein = smoothstep(0.,.012,min(min(zf.x,.26-zf.x),min(zf.y,.083-zf.y))-.004), zt = hutH(vec2(floor(zq),reihe));
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.19,.172,.145), mix(vec3(.150,.062,.042),vec3(.255,.118,.076),zt)*(.75+.5*fein), stein)*(1.-.62*wurf)*(.62+.5*gross), ziegel);
+    stein *= mix(1.,smoothstep(.0,.013,min(zf.y,.083-zf.y)-.005*fein),tal);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(mix(vec3(.19,.172,.145),vec3(.070,.061,.049),tal), mix(vec3(.150,.062,.042),vec3(.255,.118,.076),zt)*(.75+.5*fein)*(1.-tal*(.12+.32*fahne)), stein)*(1.-.62*wurf)*(.62+.5*gross), ziegel);
     float moos = smoothstep(.55,-.25,h-.5*(fein-.5))*smoothstep(.35,.65,hutN(vec2(laengs*1.7,vHut.y*1.3)+21.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.070,.080,.034)*(.7+.6*fein), moos*.72);
     diffuseColor.rgb *= mix(1.,.62,smoothstep(.12,-.12,h));
     if (vInnen > .5) diffuseColor.rgb = mix(vec3(.085,.088,.078),vec3(.13,.128,.112),gross); }`, VERLUST);
@@ -61,7 +74,7 @@ export function Wehrhuettenbild({ huette, spiegel, traufe, texte, zeilen }: { hu
     const g = new THREE.Group(); g.name = 'Schieberhaus klein';
     const bogen = schilderbogen(texte);
     const netze: [string, THREE.BufferGeometry, THREE.MeshStandardMaterial, boolean][] = [
-      ['Putz', huette.putz, putzstoff(spiegel, traufe, huette.mitte, huette.fuss), true], ['Dach', huette.dach, dachstoff(traufe, huette.sued), true], ['Kleinteile', huette.teile, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), true],
+      ['Putz', huette.putz, putzstoff(spiegel, traufe, huette.mitte, huette.fuss, huette.sued), true], ['Dach', huette.dach, dachstoff(traufe, huette.sued), true], ['Kleinteile', huette.teile, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), true],
       ['Schilder', huette.schilder, new THREE.MeshStandardMaterial({ map: bogen, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .72, color: '#b9b2a2' }), false], ['Glas', huette.glas, glasstoff(), false]];
     for (const [name, geo, stoff, schatten] of netze) { const n = new THREE.Mesh(geo, stoff); n.name = `Schieberhaus ${name}`; n.castShadow = schatten; n.receiveShadow = true; n.matrixAutoUpdate = false; if (name === 'Glas') n.renderOrder = 2; g.add(n); }
     return g;

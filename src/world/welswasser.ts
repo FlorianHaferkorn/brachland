@@ -13,6 +13,7 @@
  */
 import { REGENDECKE, SPIEGELHIMMEL } from './regenlicht.js';
 import { PHYSIK } from '../engine/physik.js';
+import { WEHRZIEL_AN } from './echt.js';
 import { vorgabeAn } from '../spiel/schalter.js';
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, Raycaster, Sphere, Vector3, type Object3D, type Texture, type SkinnedMesh } from 'three';
 
@@ -351,6 +352,12 @@ ${zerrissen ? `      // D1812: Schaum liegt in Fladen und Streifen, dazwischen s
 ` : `      float k = clamp(vKraft * unruhe${gross ? ' + 1.1 * smoothstep(.055, .16, vHoch)' : ''}, 0., 1.2), s = steg * steg * .50 + netz * .32 + blase * .18; diffuseColor.a = smoothstep(.98 - .80 * k, 1.20 - .74 * k, s) * smoothstep(0., .15, k) * .80;
       diffuseColor.rgb *= .74 + .36 * blase;
 `}      ${gross ? '// Der gehobene Wasserkörper zwischen den Schaumstegen: trüb wie das Becken (`bandmaterial.ts`), glatt und spiegelnd.\n      float schaum = diffuseColor.a; diffuseColor.a = max(schaum, wand * .84); diffuseColor.rgb = mix(vec3(.150, .160, .122), diffuseColor.rgb, schaum / max(diffuseColor.a, .001));' : ''} if (diffuseColor.a < .01) { discard; return; }`);
+    // D1847: Bei ruhendem Leib zeichnet allein der See das Spiegelbild.
+    // Die hochgezogene, ebene zweite Fläche zwischen den Spanten blendet
+    // erst beim Schlag ein. Sonst stehen ihre Dreieckskanten auf dem See.
+    if (WEHRZIEL_AN && gross && zerrissen) sh.fragmentShader = sh.fragmentShader.replace(
+      'float wand = smoothstep(.010, .050, abs(vHoch));',
+      'float wand = smoothstep(.010,.050,abs(vHoch))*smoothstep(.35,.85,unruhe);');
     // Die Blasen stehen wenige Zentimeter hoch: Ihr Relief fängt das Licht, sonst liegt der Schaum wie Papier auf dem Wasser.
     if (zerrissen) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   float berg = schaum * .030 + s * schaum * .035; vec3 bergX = dFdx(-vViewPosition), bergY = dFdy(-vViewPosition), bergA = cross(bergY, normal), bergB = cross(normal, bergX); float bergDet = dot(bergX, bergA);

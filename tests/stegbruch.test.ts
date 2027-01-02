@@ -32,3 +32,12 @@ FELDSTROM.fill(0);
 // Niederlage: Er steht wieder. Geladener Sieg: nur Pfosten.
 stelleSteg(s); assert(s.traegt(...am(3)) && s.stuecke.every(p => !p.da && p.x === p.ruhe[0] && p.y === p.ruhe[1] && p.roll === 0)); raeumeSteg(s); assert(!s.traegt(...am(3)) && s.stuecke.every(p => !p.da) && !taktSteg(s, .016, feld, mitte, leib)); assert.equal(s.pfosten.length, 8);
 console.log(`stegbruch: trägt, bricht in ${Math.max(...weg).toFixed(2)} s vom Wasser zum Ufer, ${naeher} von ${s.stuecke.length} Stücken treiben in einer Minute mehr als 1 m zum Durchlass`);
+// D1847 · Beide Wasserflächen kennen im Kampf jede Größe, die der Sog liest (bandmaterial.ts, SOG_GLSL).
+const { ShaderLib } = await import('three'), { baueWasserMaterial } = await import('../src/world/bandmaterial.js');
+for (const see of [false, true]) {
+  const m = baueWasserMaterial(false, false, 'band', null, see), sh = { ...ShaderLib.physical, uniforms: {} } as Parameters<typeof m.onBeforeCompile>[0];
+  m.onBeforeCompile(sh, null!);
+  for (const name of ['flutschaum', 'schwarz', 'flutdecke']) if (new RegExp(`\\b${name}\\b`).test(sh.fragmentShader))
+    assert.equal(sh.fragmentShader.match(new RegExp(`float (?:\\w+ = [^;,]+, )?${name} =`, 'g'))?.length, 1, `${name} auf ${see ? 'dem See' : 'dem Band'}`);
+  m.dispose();
+}
