@@ -1,7 +1,7 @@
 /** D736: Gekürzte Bündel zeigen genau die Pflanzen, die im Bild stehen. */
 import assert from 'node:assert/strict';
 import { Box3, BoxGeometry, Color, Frustum, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PerspectiveCamera, Sphere, Vector3 } from 'three';
-import { pruefeFeld, sichteInstanzen } from '../src/world/instanzsicht.js';
+import { buendleFelder, pruefeFeld, sichteInstanzen } from '../src/world/instanzsicht.js';
 
 const N = 400, netz = new InstancedMesh(new BoxGeometry(.5, .5, .5), new MeshBasicMaterial(), N + 20), m = new Matrix4(), orte: Vector3[] = [];
 for (let i = 0; i < N; i++) {
@@ -57,4 +57,24 @@ for (let i = 0; i < 720; i++) {
   if (f.intersectsObject(feld)) grob++; if (zeigt) fein++;
 }
 assert.ok(fein < grob, 'leere Felder fallen weg');
+// D1851: Ein Bündel aus mehreren Feldern in derselben Gruppe. Die Liste wechselt mit der Ausdünnung, gezeichnet wird daraus genau das Sichtbare in ihrer Folge.
+const B = 600, basis = new Float32Array(B * 16), bund = new InstancedMesh(new BoxGeometry(.3, .8, .3), new MeshBasicMaterial(), B);
+for (let i = 0; i < B; i++) { const s = .6 + (i % 7) * .2; m.makeScale(s, s, s).setPosition((i * 5.3) % 60 - 30, 0, (i * 17.9) % 60 - 30).toArray(basis, i * 16); }
+gruppe.add(bund); const { folge } = buendleFelder(bund, basis), nummern = new Uint32Array(B); gruppe.updateMatrixWorld(true);
+const ortVon = new Map(Array.from({ length: B }, (_, i) => [`${basis[i * 16 + 12]},${basis[i * 16 + 14]}`, i])); let neuePacken = 0, gezeichnet = 0, gelistet = 0, n = 0;
+for (let i = 0; i < 900; i++) {
+  kamera.position.set(30 + 45 * Math.cos(i * .006), 2.5, -12 + 45 * Math.sin(i * .011)); kamera.rotation.set(-.1, i * .9 * Math.PI / 180, 0); kamera.updateMatrixWorld(true);
+  if (i % 12 === 0) {
+    n = 0; const nah = gruppe.worldToLocal(kamera.position.clone());
+    for (let k = 0; k < B; k++) { const d = Math.hypot(basis[k * 16 + 12] - nah.x, basis[k * 16 + 14] - nah.z); if (d < 18 || k % (d < 35 ? 3 : 8) === 0) nummern[n++] = k; }
+    nummern.subarray(0, n).sort((a, b) => a * 7919 % B - b * 7919 % B); folge(nummern, n);
+  }
+  const f = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse)), stand = bund.instanceMatrix.version, zeigt = bund.intersectsFrustum(f);
+  if (bund.instanceMatrix.version !== stand) neuePacken++;
+  const platz = new Map(Array.from(nummern.subarray(0, n), (k, q) => [k, q])), da = new Set<number>(); let davor = -1;
+  if (zeigt) for (let k = 0; k < bund.count; k++) { bund.getMatrixAt(k, m); const q = ortVon.get(`${m.elements[12]},${m.elements[14]}`)!, ort = platz.get(q); assert.ok(ort !== undefined, 'nur gelistete Pflanzen'); assert.ok(ort > davor, 'Folge bleibt'); davor = ort; da.add(q); }
+  for (const k of nummern.subarray(0, n)) { m.fromArray(basis, k * 16); if (f.intersectsBox(new Box3(new Vector3(-.15, -.4, -.15), new Vector3(.15, .4, .15)).applyMatrix4(m.premultiply(bund.matrixWorld)))) assert.ok(da.has(k), `Pflanze ${k} fehlt im Bild ${i}`); }
+  gezeichnet += zeigt ? bund.count : 0; gelistet += n;
+}
+assert.ok(gezeichnet < gelistet * .6, 'außerhalb des Bildes wird nicht gezeichnet'); assert.ok(neuePacken < 500, `Puffer bleibt zwischen kleinen Drehungen liegen (${neuePacken})`);
 console.log('instanzsicht: ok,', packungen, 'Packungen je Umdrehung');

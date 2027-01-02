@@ -103,3 +103,51 @@ export function pruefeFeld(netz: InstancedMesh): void {
     return false;
   };
 }
+
+/** D1851: Alle 12-m-Felder einer Pflanze der Felsmulde als ein Bündel zeichnen. Vorgabe aus, `?pflanzenbund=1`. */
+export const PFLANZENBUND_AN = ORTSPARAMETER.get('pflanzenbund') === '1';
+
+/**
+ * Ein Bündel für alle Felder derselben Pflanze (D1851). Die Felder bleiben Rechengröße: Sie bestimmen wie bisher, welche Lagen nach der
+ * Ausdünnung stehen und in welcher Folge. `folge` übernimmt diese Liste, gezeichnet werden daraus nur die Lagen im Bild. Das Bündel darf
+ * in einer verschobenen Gruppe liegen. `basis` enthält alle Lagen in fester Nummerierung.
+ */
+export function buendleFelder(netz: InstancedMesh, basis: Float32Array): { folge(nummern: Uint32Array, anzahl: number): void } {
+  const g = netz.geometry, alle = basis.length / 16, kugeln = new Float32Array(alle * 4), m = new Matrix4(), mitte = new Vector3(), ebenen = new Float64Array(24);
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  for (let i = 0; i < alle; i++) {
+    m.fromArray(basis, i * 16); mitte.copy(g.boundingSphere!.center).applyMatrix4(m).toArray(kugeln, i * 4);
+    kugeln[i * 4 + 3] = g.boundingSphere!.radius * m.getMaxScaleOnAxis() + .01;
+  }
+  const geladen = new Uint8Array(alle), gebraucht = new Int32Array(alle).fill(-GEDAECHTNIS - 1);
+  let liste = Uint32Array.from({ length: alle }, (_, i) => i), zahl = alle, neu = true, abfrage = 0, gepackt = -RUHE;
+  const innen = (i: number, rand: number) => {
+    const o = i * 4, r = -kugeln[o + 3] - rand;
+    for (let e = 0; e < 24; e += 4) if (ebenen[e] * kugeln[o] + ebenen[e + 1] * kugeln[o + 1] + ebenen[e + 2] * kugeln[o + 2] + ebenen[e + 3] < r) return false;
+    return true;
+  };
+  const packe = (bleibt: (i: number) => boolean) => {
+    const ziel = netz.instanceMatrix, a = ziel.array; let n = 0; geladen.fill(0);
+    for (let k = 0; k < zahl; k++) { const i = liste[k]; if (!bleibt(i)) continue; geladen[i] = 1; for (let q = 0; q < 16; q++) a[n * 16 + q] = basis[i * 16 + q]; n++; }
+    netz.count = n; neu = false; gepackt = abfrage;
+    ziel.clearUpdateRanges(); if (n) { ziel.addUpdateRange(0, n * 16); ziel.needsUpdate = true; }
+  };
+  netz.frustumCulled = true;
+  // three fragt hier vor dem Hochladen der Puffer, eine Änderung gilt also schon für dieses Bild.
+  netz.intersectsFrustum = f => {
+    if (!('planes' in f)) { packe(() => true); neu = true; return netz.count > 0; }
+    // Bildebenen in den Raum der Gruppe; der Abstand bleibt in Metern der Welt, die Kugeln messen in der Gruppe.
+    const w = netz.matrixWorld.elements, s = 1 / netz.matrixWorld.getMaxScaleOnAxis();
+    f.planes.forEach(({ normal: n, constant }, e) => { for (let k = 0; k < 4; k++) ebenen[e * 4 + k] = s * (n.x * w[k * 4] + n.y * w[k * 4 + 1] + n.z * w[k * 4 + 2] + (k === 3 ? constant : 0)); });
+    let sichtbar = 0, noetig = 0, fehlt = neu; abfrage++;
+    for (let k = 0; k < zahl; k++) {
+      const i = liste[k];
+      if (innen(i, 0)) { sichtbar++; gebraucht[i] = abfrage; if (!geladen[i]) fehlt = true; }
+      if (abfrage - gebraucht[i] <= GEDAECHTNIS) noetig++;
+    }
+    if (!sichtbar) return false;
+    if (fehlt || (netz.count > 2 * noetig + 64 && abfrage - gepackt > RUHE)) packe(i => abfrage - gebraucht[i] <= GEDAECHTNIS || innen(i, VORRAT / 3));
+    return true;
+  };
+  return { folge(nummern, anzahl) { if (liste.length < anzahl) liste = new Uint32Array(anzahl); liste.set(nummern.subarray(0, anzahl)); zahl = anzahl; neu = true; } };
+}

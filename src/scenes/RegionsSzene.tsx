@@ -271,7 +271,7 @@ import { Waffenlicht } from '../kampf/Waffenlicht.js';
 import { baueKleiderfall, naherKleiderfall, STOFFGANG } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { BILDZEIT_AN, meldePflanzenblick, sichteGehoelz } from '../world/pflanzensicht.js';
-import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
+import { buendleFelder, FELDSICHT_AN, INSTANZSICHT_AN, PFLANZENBUND_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { KLEINTIERE } from '../spiel/kleintiere.js';
 import { neuerZusatz } from '../figur/ansage.js';
@@ -4245,7 +4245,7 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
   const ortlicht = useOrtlicht(bauwerk, hoehe);
   const { scene } = useGLTF(bauwerkPfad(bauwerk, 'pflanzen'));
   const camera = useThree(st => st.camera);
-  const { objekt, felder, nachAbstand, kopien } = useMemo(() => {
+  const { objekt, felder, nachAbstand, buende, kopien } = useMemo(() => {
     const gruppe = new THREE.Group();
     const kopien = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
     function blatt(basis: THREE.MeshStandardMaterial) {
@@ -4280,6 +4280,8 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       return m;
     }
     const felder: { mesh: THREE.InstancedMesh; mitte: THREE.Vector3; kugeln: THREE.Sphere[]; anzahl: number; basis: Float32Array; orte: Float64Array; reihenfolge: Uint32Array; belegung: Uint32Array; abstand2: Float64Array; sortiert: boolean; entfernung: number; rang: number }[] = [];
+    // D1851: je Pflanze ein Netz statt eines je Feld; die Felder rechnen weiter Ausdünnung und Folge.
+    const buendeln = PFLANZENBUND_AN && bauwerk.name === 'felsmulde', buende: { netz: THREE.InstancedMesh; felder: Set<THREE.InstancedMesh>; start: Map<THREE.InstancedMesh, number>; nummern: Uint32Array; folge: (n: Uint32Array, zahl: number) => void }[] = [];
     scene.updateMatrixWorld(true);
     const m4 = new THREE.Matrix4(), p = new THREE.Vector3();
     scene.traverse(o => {
@@ -4295,6 +4297,7 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
         const schl = `${Math.floor(p.x / FELD_PFLANZEN)},${Math.floor(p.z / FELD_PFLANZEN)}`;
         (je.get(schl) ?? je.set(schl, []).get(schl)!).push(i);
       }
+      const ab = felder.length;
       for (const idx of je.values()) {
         // gemischt, damit eine gekürzte Anzahl (Ferne) gleichmässig ausdünnt statt eine Ecke zu leeren
         for (let k = idx.length - 1; k > 0; k--) { const j = (k * 7919 + 13) % (k + 1); [idx[k], idx[j]] = [idx[j], idx[k]]; }
@@ -4324,8 +4327,16 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
           feld.count = idx.length;
           feld.boundingSphere = kugeln[0]!;
         }
-        if (FELDSICHT_AN) pruefeFeld(feld);
-        gruppe.add(feld); felder.push({ mesh: feld, kugeln, mitte: feld.boundingSphere!.center.clone(), anzahl: idx.length, basis, orte, reihenfolge, belegung: reihenfolge.slice(), abstand2: new Float64Array(idx.length), sortiert: false, entfernung: 0, rang: felder.length });
+        if (FELDSICHT_AN && !buendeln) pruefeFeld(feld);
+        if (!buendeln) gruppe.add(feld);
+        felder.push({ mesh: feld, kugeln, mitte: feld.boundingSphere!.center.clone(), anzahl: idx.length, basis, orte, reihenfolge, belegung: reihenfolge.slice(), abstand2: new Float64Array(idx.length), sortiert: false, entfernung: 0, rang: felder.length });
+      }
+      if (buendeln && o.count) {
+        const meine = felder.slice(ab), netz = new THREE.InstancedMesh(o.geometry, material, o.count), basis = new Float32Array(o.count * 16), start = new Map<THREE.InstancedMesh, number>();
+        let n = 0; for (const f of meine) { start.set(f.mesh, n); basis.set(f.basis, n * 16); n += f.anzahl; }
+        netz.instanceMatrix.array.set(basis); netz.instanceMatrix.setUsage(THREE.DynamicDrawUsage); netz.computeBoundingSphere();
+        netz.name = 'Pflanzenbund'; netz.castShadow = false; netz.receiveShadow = true; gruppe.add(netz);
+        buende.push({ netz, felder: new Set(meine.map(f => f.mesh)), start, nummern: new Uint32Array(o.count), folge: buendleFelder(netz, basis).folge });
       }
     });
     if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde') {
@@ -4337,8 +4348,9 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
     }
     if (KAMERAFREI_AN) for (const m of kopien.values()) mitKameralaub(m);
     gibKampfsicht(gruppe, m => !m.name.startsWith('Efeu'));
-    return { objekt: gruppe, felder, nachAbstand: [...felder], kopien };
+    return { objekt: gruppe, felder, nachAbstand: [...felder], buende, kopien };
   }, [scene, ortlicht]);
+  useEffect(() => () => { for (const b of buende) b.netz.dispose(); }, [buende]);
   useEffect(() => () => { for (const m of kopien.values()) m.dispose(); }, [kopien]);
   // Ferne: ab 18 m auf ein Drittel ausgedünnt, ab 35 m ein Achtel — Halme sind dort kleiner als ein Pixel
   const letzte = useRef(new THREE.Vector3(Infinity, 0, 0));
@@ -4389,6 +4401,14 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
     }
     nachAbstand.sort((a, b) => a.entfernung - b.entfernung || a.rang - b.rang)
       .forEach((f, i) => { f.mesh.renderOrder = 1 + i * 1e-4; });
+    for (const b of buende) {
+      let n = 0, rang = Infinity;
+      for (const f of nachAbstand) if (b.felder.has(f.mesh)) {
+        const start = b.start.get(f.mesh)!; rang = Math.min(rang, f.mesh.renderOrder);
+        for (let i = 0; i < f.mesh.count; i++) b.nummern[n++] = start + f.belegung[i];
+      }
+      b.netz.renderOrder = rang; b.folge(b.nummern, n);
+    }
   }, .75);
   return <primitive object={objekt} />;
 }
