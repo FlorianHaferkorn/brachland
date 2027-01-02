@@ -43,6 +43,8 @@ export const KRONENLICHT_AN = suche.get('kronenlicht') !== '0';
 export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
 /** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen. Vorgabe seit 02.01.2027 (Flo: „Die Bildverbesserungen können rein“); `?hofkraut=0` zeigt den Stand davor. */
 export const HOFKRAUT_AN = suche.get('hofkraut') !== '0';
+/** D1856: Auch die Hauswiese lässt den Antritt der Haustür frei, wo die Tür wirklich sitzt (`?tuerfrei=1`). */
+export const TUERFREI_AN = suche.get('tuerfrei') === '1';
 /** D748: graugrüne Silberweide (`?weidenton=0` zeigt das alte satte Grün). */
 export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 /** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */

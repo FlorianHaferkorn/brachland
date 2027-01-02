@@ -235,6 +235,7 @@ owns: *.test.ts
 | `wehrbett.test.ts` | D578 vergleicht gepufferte und direkte Höhen bitgenau. D568 prüft die Spielhöhe, die Gewässertiefe und die Trennung von Wegen und Wasser am Stauwehr, mit `--welt` im Weltstandard. D576 prüft Bodenindex, Hang, Nahfläche und unabhängige Sichtfelder. |
 | `wehrspur.test.mjs` | D578 prüft Zeitfenster, überlappende GC-Ereignisse und fehlende oder abgebrochene Speicherungen. |
 | `hofkraut.test.ts` | D747 prüft, dass Hofkraut ortsfest steht, Wege, Wände und gepflegte Höfe frei lässt und reale Wuchshöhen hat. |
+| `tuerfrei.test.ts` | D1856 prüft, dass die Hauswiese den Antritt genau dort freihält, wo die Haustür sitzt, aus denselben Zellen wie der Dorfrasen, und ohne Schalter nichts ändert. |
 | `taglicht.test.ts` | D746 prüft, dass es die Sonne von `klartag` bei 47,7° Nord gibt und sie seit D754 die Vorgabe des Tages ist. |
 | `mittagshimmel.test.ts` | D1564 · Schalter, Zeitgrenzen, feste Stimmungen, Streuung gegen D368, AgX-Farbe und Tiefenstaffelung auf 50, 200 und 800 m. D1666 · Regenlicht, Übergang der Wolkendecke, Dunstgrenze und Rückkehr zum Mittag. |
 | `klarluft.test.ts` | D1068: Die festen Werte des klaren Mittags stimmen mit der Himmelsrechnung überein; ohne Schalter ändert sich nichts. |

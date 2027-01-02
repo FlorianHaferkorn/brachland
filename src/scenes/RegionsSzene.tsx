@@ -1244,7 +1244,7 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
       || !!hofwuchs(x, z),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   // Die Haustüren hält auch das Hofkraut frei, in jeder Region; der Dorfrasen steht nur im Œntal.
-  const zugaenge = useMemo(() => DORFWIESE_AN || HOFKRAUT_AN ? rasenzugaenge() : undefined, [feld]);
+  const zugaenge = useMemo(() => DORFWIESE_AN || HOFKRAUT_AN || wiesenbereich?.tuersperre ? rasenzugaenge(wiesenbereich?.tuersperre) : undefined, [feld, wiesenbereich?.tuersperre]);
   const rasenort = useMemo(() => DORFWIESE_AN && zugaenge && pflanzort && aufWeg.zurWegkante ? {
     ...pflanzort, hoehe: (x:number,z:number) => hoeheAufFlaeche(feld,x,z), zugaenge,
     wegkante: aufWeg.zurWegkante, tritt: feld.trittweg?.deckung,
@@ -8669,7 +8669,7 @@ export function RegionsSzene({
         hofkarte instanceof THREE.DataTexture ? hofkarte : undefined) : undefined;
     return baueWiesenbereich(strassenmaske.rahmen, kontakt);
   }, [welt, strassenmaske, feld]);
-  useEffect(() => () => { wiesenbereich?.kontakt?.textur.dispose(); }, [wiesenbereich]);
+  useEffect(() => () => { wiesenbereich?.kontakt?.textur.dispose(); wiesenbereich?.tuersperre?.textur.dispose(); }, [wiesenbereich]);
   const rohrkolk = useMemo(() => ORTSHAUS_AN && istMilbingerRegion(welt) && feld.feinrelief
     ? baueRohrkolk((x,z)=>hoeheAufFlaeche(feld,x,z)) : undefined, [feld, welt]);
   useEffect(() => () => rohrkolk?.entsorge(), [rohrkolk]);
