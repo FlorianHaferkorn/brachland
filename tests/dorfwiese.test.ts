@@ -8,7 +8,8 @@ import { ladeSpielwelt } from '../tools/spielwelt.js';
 import dorf from '../content/dorfheute.json';
 
 // Die Wiese liegt dort, wo seit D1834 der Wirtshof steht; geprüft wird der Stand ohne ihn.
-const welt = await ladeSpielwelt('oental', 'dorfheute=1&wirtshof=0');
+// D1420: Der Messplatz an der Milbinger Straße liegt auf der neuen Hofzufahrt. Gemessen wird der Rasen, der ohne sie dort steht.
+const welt = await ladeSpielwelt('oental', 'dorfheute=1&wirtshof=0&milbingerhof=0');
 const { feld, boden } = welt;
 const { DORFWIESE, blockpflanzen, blockanteil, WIESENNETZE, dorfwiesenAnteil, dorfhalm, dorfsaum } = await import('../src/world/dorfwiese.js');
 const { hofnarbe, narbenstreu, NARBENARTEN, torwegrand, scanwiese, rasenwuchs, SCANARTEN, KRAEUTER } = await import('../src/world/dorfwiese.js');

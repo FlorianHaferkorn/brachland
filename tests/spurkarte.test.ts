@@ -9,7 +9,7 @@ import { KANTE_M, NEIGUNG, SEITE, TIEFE_M } from '../src/spiel/spurkarte.js';
 import { baueSpurkarte, mitSpurrelief } from '../src/world/spurnetz.js';
 import { KACHEL, SPANNE } from '../src/world/trittboden.js';
 
-Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=fahlmoos&weltlook=1&grasfluss=0&grasfern=0&regenbild=0&wildbach=0'), configurable: true });
+Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=fahlmoos&weltlook=1&grasfluss=0&grasfern=0&regenbild=0&wildbach=0&bodenlicht=0&hofkraut=0'), configurable: true });
 const { baueBodenMaterial } = await import('../src/world/bodenmaterial.js');
 const { torfbodenmaterial, trittbild } = await import('../src/world/torfstadelmaterial.js');
 const w = Fussspuren.parse(ROH);

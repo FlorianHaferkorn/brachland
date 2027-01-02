@@ -1,5 +1,6 @@
 /** D747: Kraut an verlassenen Höfen — ortsfest, frei von Wegen und Wänden, in Herden und in realer Grösse. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { krautInZelle, krautVorTuer, krautbestand, offeneErde, type Krautpflanze, type Krautstandort } from '../src/world/hofkraut.js';
 
 const ort: Krautstandort = { hoehe: () => 10, biom: () => 'siedlung', aufgabe: () => 1, wandabstand: () => Infinity, belegt: () => false };
@@ -40,4 +41,8 @@ assert.ok(frei.filter(imAntritt).length >= tueren.length, 'ohne Sperre stünde v
 assert.equal(bleibt.filter(imAntritt).length, 0, 'der Antritt jeder Haustür bleibt frei');
 assert.ok(bleibt.length > frei.length * .8, 'abseits der Türen bleibt das Kraut stehen');
 for (let i = 0; i < 500; i++) for (const v of [krautbestand(i * 1.7, i * .9, 3), offeneErde(i * 1.7, i * .9)]) assert.ok(v >= 0 && v <= 1);
+// Der Dorfrasen steht nur im Œntal, das Kraut in jeder Region. Die Türen müssen deshalb auch ohne Dorfrasen gemeldet werden.
+const szene = readFileSync(new URL('../src/scenes/RegionsSzene.tsx', import.meta.url), 'utf8');
+assert.match(szene, /zugaenge = useMemo\(\(\) => DORFWIESE_AN \|\| HOFKRAUT_AN \? rasenzugaenge\(\)/, 'Türsperre in jeder Region');
+assert.match(szene, /rasenort = useMemo\(\(\) => DORFWIESE_AN && zugaenge/, 'der Dorfrasen bleibt im Œntal');
 console.log(`Hofkraut: ${(anteil * 100).toFixed(1)} % der Meterzellen bewachsen`);

@@ -442,8 +442,10 @@ if (process.argv.includes('--dachprobe')) {
   }
   console.log('Türwände geändert',verlegt.length,'gesperrte Antritte vorher/nachher',vorher.gesperrt.length,nachher.gesperrt);
   // Der OSM-Umriss blockierte neun Antritte. Mit den gebauten Teilkörpern
-  // werden sie an ihrer ursprünglichen Stelle frei.
-  const amTeilbau=[410,410,413,506,506,506,507,509,513];
+  // werden acht an ihrer ursprünglichen Stelle frei. Haus 507 ist seit D1420
+  // das eigens gebaute Putzhaus ohne Teilkörper, seine Regeltür weicht aus.
+  const amTeilbau=[410,410,413,506,506,506,509,513];
+  assert.ok(verlegt.includes(507));
   assert.deepEqual([...verlegt,...amTeilbau].sort((a,b)=>a-b),vorher.gesperrt);
   assert.deepEqual(nachher.gesperrt,[],'Alle Haustüren haben einen freien Antritt');
   const [alt]=JSON.parse(vorher.tueren[dorf.muster.haus]), [neu]=JSON.parse(nachher.tueren[dorf.muster.haus]);

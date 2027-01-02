@@ -1241,8 +1241,9 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
       // D1834: Im Wirtshof wächst nur der kurze Hofwuchs, keine Bergwiese.
       || !!hofwuchs(x, z),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
-  const zugaenge = useMemo(() => DORFWIESE_AN ? rasenzugaenge() : undefined, [feld]);
-  const rasenort = useMemo(() => zugaenge && pflanzort && aufWeg.zurWegkante ? {
+  // Die Haustüren hält auch das Hofkraut frei, in jeder Region; der Dorfrasen steht nur im Œntal.
+  const zugaenge = useMemo(() => DORFWIESE_AN || HOFKRAUT_AN ? rasenzugaenge() : undefined, [feld]);
+  const rasenort = useMemo(() => DORFWIESE_AN && zugaenge && pflanzort && aufWeg.zurWegkante ? {
     ...pflanzort, hoehe: (x:number,z:number) => hoeheAufFlaeche(feld,x,z), zugaenge,
     wegkante: aufWeg.zurWegkante, tritt: feld.trittweg?.deckung,
     sonderhof: (x:number,z:number) => !!hofwuchs(x,z) || !!einfahrtwuchs(x,z) || aufDecke(x,z)
