@@ -271,6 +271,7 @@ import { Waffenlicht } from '../kampf/Waffenlicht.js';
 import { baueKleiderfall, naherKleiderfall, STOFFGANG } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { BILDZEIT_AN, meldePflanzenblick, sichteGehoelz } from '../world/pflanzensicht.js';
+import { LAUBTIEFE_AN, richteLaubtiefeEin } from '../world/laubtiefe.js';
 import { buendleFelder, FELDSICHT_AN, INSTANZSICHT_AN, PFLANZENBUND_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { KLEINTIERE } from '../spiel/kleintiere.js';
@@ -8180,6 +8181,13 @@ export interface Messwerte {
   ladezeit: number | null;
 }
 
+/** D1851: Baumnetze kommen mit den Kacheln nach und nach. Neue bekommen hier ihren Tiefendurchgang, siehe `world/laubtiefe.ts`. */
+function Laubtiefe() {
+  const scene = useThree(s => s.scene), bild = useRef(0);
+  useFrame(() => { if (bild.current++ % 30 === 0) richteLaubtiefeEin(scene); });
+  return null;
+}
+
 /**
  * Meldet, was wirklich gezeichnet wird.
  *
@@ -9067,6 +9075,7 @@ export function RegionsSzene({
       <ProgrammwacheAmBild />
       <Kontur figur={ref} gier={gier} nebel={nebelkasten} an={konturAn(!HOFBAU_AN)} felsAtmosphaere={LOOK_FELS_AN && STIMMUNG_MESSLAUF === STIMMUNG.zielbildfels} ao={aoStaerke(1.4)} aoRadius={aoReichweite(8)}
               bloom={0.12} schacht={0.45} sonne={s.sonnenstand} sonnenFarbe={s.sonne} klarheit={s.klarverlauf ?? 0} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+      {LAUBTIEFE_AN && <Laubtiefe />}
       <Messung melde={onMessung} feld={feld} />
       {spuren && <Spurzeichnung spuren={spuren} />}
       </WasserUmgebung>

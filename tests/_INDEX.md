@@ -273,6 +273,7 @@ owns: *.test.ts
 | `volumennebel.test.ts` | D560: Nebeldichte nach der Höhenformel des Zielbilds, Henyey-Greenstein über die Kugel normiert, Shadertext (feste Schrittzahl, Schattenvergleich, Werte aus dem Zielbild). |
 | `figurgrenze.test.ts` | D735: Hüllkugel je Netz im Weltmass, Sichtprüfung vor und hinter der Kamera, Ruhe und Rückbau. |
 | `strom.test.mjs` | Akkustand und Netzteil aus festen `pmset`-Ausgaben, Schwellen für die Drosselwarnung der Messwerkzeuge. |
+| `laubtiefe.test.ts` | D1851: Der Tiefendurchgang behält jeden Ausschnitt, folgt Anzahl, Lage, Ebene und Stoff seines Netzes, gilt je Kamera und lässt danach den alten Zustand stehen. Beide Schalter einzeln, Vorgabe aus. |
 | `instanzsicht.test.ts` | D736: Gekürzte Pflanzenbündel über eine volle Umdrehung: Nichts Sichtbares fehlt, Ort und Farbe bleiben zusammen, zwei wechselnde Kameras packen nicht dauernd um, Rückbau. D737: Feldprüfung gegen den Vergleich je Pflanze. D1851: Ein Bündel aus vielen Feldern zeigt in verschobener Gruppe genau die gelisteten Pflanzen im Bild, in ihrer Folge, auch wenn die Ausdünnung wechselt. |
 | `figurschatten.test.ts` | D1060: Tiefenversatz der Figuren gegen die echte Schattenkamera, Grenze und Abschaltung. |
 | `bildstapel.test.ts` | D1062: Grenze der wartenden Bilder, Freigabe nach Fertigmeldung, kein Stillstand bei verlorenem Kontext. |
