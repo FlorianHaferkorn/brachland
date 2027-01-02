@@ -676,9 +676,9 @@ owns: *.ts, *.tsx
 | `world/dachbewuchs.ts` | D1434: Moosrechnung für Dächer, danach gestreute Moospolster und Grasbüschel; bisher nur am Torfstadel. |
 | `world/moornebel.ts` | D1430: Bodennebel mit Laternenschein als Strahlgang im Volumennebel von `Kontur.tsx`. |
 | `scenes/Hofzufahrt.tsx` | D1420: Hofzufahrt an der oberen Milbinger Straße mit Decke, Bewuchs, Steinen und Putzhaus (Vorgabe aus, `?milbingerhof=1`). |
-| `world/hofzufahrt.ts` | D1420: Lagen dazu: Radspuren, Kies, Mittelstreifen, Blütengruppen, Steine, Laub, Pfad zur Haustür, Graswuchs, Aufmaß des Putzhauses, Efeu. |
-| `world/hofzufahrtbau.ts` | D1420: Netze dazu: Decke mit Radspuren, Gräser und Blüten, Steine, Laub, Fensterläden und Vordach. |
-| `world/hofzufahrtmaterial.ts` | D1420: Decke aus altem Asphalt mit Rissen, Kies über feuchter Erde und Kanaldeckel. |
+| `world/hofzufahrt.ts` | D1420: Lagen dazu: Radspuren, Kies, Mittelstreifen, Bruchkante der Decke, Risse, Schollen und Grus, Blütengruppen, Steine, Laub, Pfad zur Haustür, Graswuchs, Aufmaß des Putzhauses, Efeu. |
+| `world/hofzufahrtbau.ts` | D1420: Netze dazu: Decke mit Radspuren und ausgebrochenem Rand, Rissbild, lose Schollen, Gräser und Blüten, Steine, Laub, Fensterläden und Vordach. |
+| `world/hofzufahrtmaterial.ts` | D1420: Decke aus altem Asphalt mit eingetieften Rissen, Kies über feuchter Erde und Kanaldeckel. |
 | `world/moorabend.ts` | D1430: Dämmerlicht nur für diesen Ort und die Stärke der Laterne. |
 | `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 140 Fenster samt Läden bis 32 m als drei `InstancedMesh`. |
 | `world/margeriten.ts` | D755: Margeriten und Schafgarbe in der Felsmulde (`?muldenstoff=1`). |
