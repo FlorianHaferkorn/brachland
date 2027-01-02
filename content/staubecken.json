@@ -94,6 +94,12 @@
       }
     },
     "wende": { "ort": [1078.0, 860.6], "radius": 5.1, "tiefe": 3.9, "saum": 3 },
-    "fund": [1074, 881.5]
+    "fund": [1074, 881.5],
+    "steg": {
+      "grundlage": "D1787. Alter Bretterweg vom rechten Ufer, bricht beim ersten Schlag des Flussvaters. Das Ende liegt 6,4 m von seiner Mitte, der Schlag reicht 6,8 m. Tiefe darunter höchstens 0,55 m.",
+      "von": [1079.2, 878.0], "richtung": 20, "lang": 6.0, "breit": 1.1, "oben": 0.25, "stoss": [1074.7, 866.4],
+      "brett": { "breit": 0.2, "dick": 0.04, "fuge": 0.012, "fehlt": 17 },
+      "joche": [0.3, 2.2, 4.1, 5.9], "pfosten": { "ab": 0.64, "r": 0.085, "hoch": [[0, -1, 0.9], [3, 1, 0.75], [2, -1, 0.42]] }
+    }
   }
 }

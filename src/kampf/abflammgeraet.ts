@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { baueFlamme, type Brennender } from './flamme.js';
+import type { Figurlaufzeit } from '../data/schema.js';
 import { baueGeraethalt } from './griff.js';
 import { brandPrasseln, flammeAn, flammeKlick } from '../ton/flammenton.js';
 
@@ -107,16 +108,28 @@ const richteRohr = (q: THREE.Quaternion, blick: number, senke: number) => richte
 /** Der ganze Anschlag, für die Prüfung in `tests/griff.test.ts`. */
 export function anschlag(ort: THREE.Vector3, q: THREE.Quaternion, schulter: THREE.Vector3, arm: number, blick: number, senke: number): void { griffort(ort, schulter, arm, blick); richteRohr(q, blick, senke); }
 
-export type Geraetfuehrung = NonNullable<ReturnType<typeof baueGeraetfuehrung>>;
-/** Hängt das Gerät an die Figur. `null`, wenn ihr ein Knochen oder der gerechnete Griff fehlt. */
-export function baueGeraetfuehrung(figur: THREE.Object3D, gestalt: string) {
-  const halt = baueGeraethalt(figur, gestalt), becken = figur.getObjectByName('pelvis'), netz = (() => { let n: THREE.SkinnedMesh | null = null; figur.traverse(o => { if (!n && (o as THREE.SkinnedMesh).isSkinnedMesh) n = o as THREE.SkinnedMesh; }); return n as THREE.SkinnedMesh | null; })();
-  if (!halt || !becken || !netz) return null;
-  const geraet = baueAbflammgeraet(), flamme = baueFlamme(); figur.add(geraet.gruppe);
+/** Dieselbe Bindung für Gurt, Griffweg und Netztest. */
+type Brennerlage = Figurlaufzeit['kimodo']['tragen']['brenner'];
+export function geraetAmGurt(netz: THREE.SkinnedMesh, lage?: Brennerlage) {
   // Platz am Gurt, in Ruhelage gerechnet: links an der Hüfte, Rohr nach unten, Griffende nach hinten.
   const ruhe = (name: string) => netz.skeleton.boneInverses[netz.skeleton.bones.findIndex(b => b.name === name)].clone().invert(), B = ruhe('pelvis'), ort = (n: string) => new THREE.Vector3().setFromMatrixPosition(ruhe(n));
   const links = ort('upperarm_l').sub(ort('upperarm_r')).normalize(), hoch = ort('upperarm_l').add(ort('upperarm_r')).multiplyScalar(0.5).sub(ort('pelvis')).normalize(), vorn = new THREE.Vector3().crossVectors(links, hoch).normalize();
-  const gurt = new THREE.Matrix4().compose(ort('pelvis').addScaledVector(links, 0.205).addScaledVector(hoch, 0.05).addScaledVector(vorn, 0.03), richte(new THREE.Quaternion(), hoch.clone().multiplyScalar(-1).addScaledVector(vorn, -0.12).normalize(), vorn.clone().negate()), _s.set(1, 1, 1)).premultiply(B.invert());
+  if (lage) {
+    // Mit links erreichbar. Das Rohr weist quer hinter dem Gurt nach rechts unten.
+    const griff = new THREE.Vector3(...lage.griff), rohr = new THREE.Vector3(...lage.rohr).normalize();
+    const ende = new THREE.Vector3(-1,-1,0).applyAxisAngle(rohr,THREE.MathUtils.degToRad(lage.drehGrad));
+    return new THREE.Matrix4().compose(griff, richte(new THREE.Quaternion(), rohr, ende), _s.set(1,1,1)).premultiply(B.invert());
+  }
+  return new THREE.Matrix4().compose(ort('pelvis').addScaledVector(links, 0.205).addScaledVector(hoch, 0.05).addScaledVector(vorn, 0.03), richte(new THREE.Quaternion(), hoch.clone().multiplyScalar(-1).addScaledVector(vorn, -0.12).normalize(), vorn.clone().negate()), _s.set(1, 1, 1)).premultiply(B.invert());
+}
+
+export type Geraetfuehrung = NonNullable<ReturnType<typeof baueGeraetfuehrung>>;
+/** Hängt das Gerät an die Figur. `null`, wenn ihr ein Knochen oder der gerechnete Griff fehlt. */
+export function baueGeraetfuehrung(figur: THREE.Object3D, gestalt: string, lage?: Brennerlage) {
+  const halt = baueGeraethalt(figur, gestalt), becken = figur.getObjectByName('pelvis'), netz = (() => { let n: THREE.SkinnedMesh | null = null; figur.traverse(o => { if (!n && (o as THREE.SkinnedMesh).isSkinnedMesh) n = o as THREE.SkinnedMesh; }); return n as THREE.SkinnedMesh | null; })();
+  if (!halt || !becken || !netz) return null;
+  const geraet = baueAbflammgeraet(), flamme = baueFlamme(); figur.add(geraet.gruppe);
+  const gurt = geraetAmGurt(netz, lage);
   const pG = new THREE.Vector3(), qG = new THREE.Quaternion(), pA = new THREE.Vector3(), qA = new THREE.Quaternion(), p = new THREE.Vector3(), q = new THREE.Quaternion(), duese = new THREE.Vector3(), richtung = new THREE.Vector3(), masse = new THREE.Vector3(1, 1, 1);
   let zug = 0, kraft = 0, uhr = 0, geklickt = false, lichter: THREE.Light[] = [], szene: THREE.Scene | null = null, warm = false;
   /** Licht der Szene im Verhältnis zum hellen Tag. Die Flamme bleibt gleich hell, die Umgebung nicht. */
@@ -142,7 +155,7 @@ export function baueGeraetfuehrung(figur: THREE.Object3D, gestalt: string) {
         if (G.stand === 'stoss') { schwenk = SCHWENK * Math.sin(G.anteil * Math.PI * 2); pA.y += 0.004 * Math.sin(uhr * 61); }
         richteRohr(qA, G.blick + schwenk, senke);
         // Erst greift die Hand am Gurt, dann kommt das Gerät im Bogen aussen herum nach vorn.
-        const t = glatt((zug - 0.25) / 0.75); p.lerpVectors(pG, pA, t); q.slerpQuaternions(qG, qA, t); const aussen = Math.sin(t * Math.PI) * 0.1; p.x += fz * aussen; p.z -= fx * aussen;
+        const t = glatt((zug - 0.25) / 0.75); p.lerpVectors(pG, pA, t); q.slerpQuaternions(qG, qA, t); const aussen = Math.sin(t * Math.PI) * (lage?.bogen ?? 0.1); p.x += fz * aussen; p.z -= fx * aussen;
       }
       halt.schritt(p, q, glatt(zug / 0.25));
       // An der Figur befestigt, in der Welt gerechnet: Der Arm kann kürzer sein als der Weg, dann gilt die Hand.

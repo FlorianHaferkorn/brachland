@@ -47,12 +47,13 @@ import AXTMANN_ROH from '../../content/gegner/axtmann.json';
 import AUFGABE_ROH from '../../content/aufgabe.json';
 import TRINKEN_ROH from '../../content/trinken.json';
 import { AufgabeDaten, TrinkenDaten } from '../data/schema.js';
+import { BEWEGUNG } from '../spieler/tempo.js';
 import { neueAusdauer, reicht, schritt as ausdauerSchritt, verbrauche, type Ausdauer } from '../spieler/ausdauer.js';
 // D427: Trefferstopp nach Wucht. `gewicht.ts` nimmt aus diesem Modul nur Typen — kein Kreis zur Laufzeit.
 import { gleiteNach, waffentreffer, type Kampffluss, type Einschlag } from './kampffluss.js';
 import { schlagWucht, trefferImpuls, trefferstopp, type Waffenkoerper } from './gewicht.js';
 
-export type Phase = 'bereit' | 'vorlauf' | 'aktiv' | 'erholung' | 'rolle' | 'block' | 'betaeubt' | 'zucken' | 'gefallen'
+export type Phase = 'bereit' | 'vorlauf' | 'aktiv' | 'erholung' | 'rolle' | 'schritt' | 'block' | 'betaeubt' | 'zucken' | 'gefallen'
   /** D376: Die Spielerin kanalisiert die Marke auf einen gebundenen Gegner — nur mit `Kampfwelt.marke`. */
   | 'reinigen'
   /** D903: Die Spielerin trinkt aus der Sudflasche — nur mit `Kampfwelt.flasche`. */
@@ -95,6 +96,8 @@ export interface Schlag {
    * Wedeln; ein Schritt in den Hieb ist das, was ihn schwer macht.
    */
   schritt?: number;
+  /** D1463: Beginn des Vorschritts als Anteil des Vorlaufs, ohne Angabe 2/3. */
+  schrittAb?: number;
   /** Wie weit der Treffer das Ziel zurückstösst, Meter (D171). Ohne Angabe 0,2. */
   rueckstoss?: number;
   /**
@@ -115,6 +118,8 @@ export interface Schlag {
 /** Die Ausweichrolle. */
 export interface Rolle {
   dauer: number;
+  /** D1338: Bremsbetrag (m/s²), ohne Angabe wie bisher gleichförmig. */
+  bremsen?: number;
   /** Unverwundbar von … bis, Sekunden ab Beginn der Rolle. */
   unverwundbarVon: number;
   unverwundbarBis: number;
@@ -126,6 +131,8 @@ export interface Rolle {
 export interface KampfWerte {
   /** Schlüssel aus content/gegner, bleibt auch bei Nacht und Verhärtung erhalten. */
   gegnerart?: string;
+  /** D1463 · Nur die Spielerin mit ?kimodo=1 benutzt die Aufnahmen vom Holzhacken. */
+  holzhacken?: true;
   schlag: Schlag;
   /** D189: Elemente des Tiers (aus `content/creatures`, im Test gegengeprüft) — Menschen haben keins. */
   elemente?: readonly ElementName[];
@@ -143,6 +150,8 @@ export interface KampfWerte {
   /** Lauftempo der KI in m/s; ohne Angabe `GEGNER_KI.tempo`. */
   tempo?: number;
   rolle: Rolle;
+  /** D1462: Nur die Spielerin mit Kimodo kann kurz ausweichen. Zeiten in s. */
+  schritt?: typeof BEWEGUNG.schritt;
   lebenMax: number;
   haltungMax: number;
   /** Haltung je Sekunde zurück, sobald `haltungRuhe` s lang kein Treffer kam. */
@@ -195,12 +204,12 @@ const GRAD = Math.PI / 180;
 /**
  * Das Waffenwerk liegt als Daten in `content/waffen/` (ADR-0004: Inhalte sind Daten, nie Code) und
  * wird hier gegen `WaffenDaten` geprüft — eine Datei, die dem Schema widerspricht, bricht schon beim
- * Laden, nicht erst im Kampf. Die Dateien führen Grad und Clipbilder (24 fps), die Regeln rechnen
+ * Laden, nicht erst im Kampf. Die Dateien führen Grad und Clipbilder (24 Hz, Holzhacken 120 Hz), die Regeln rechnen
  * in Radiant und Clipsekunden.
  */
 export const WAFFEN_DATEN = {
   klinge: WaffenDaten.parse(KLINGE_ROH),
-  axt: WaffenDaten.parse(AXT_ROH),
+  axt: WaffenDaten.required({ kimodo: true }).parse(AXT_ROH),
   speer: WaffenDaten.parse(SPEER_ROH),
 };
 const CLIP_BILDRATE = 24;
@@ -240,10 +249,68 @@ export const SPIELERIN: KampfWerte = {
   schlag: (({ vorlauf, aktiv, erholung, reichweite, halbwinkel, schaden, haltungsschaden, kosten, nachdrehen }) =>
     ({ vorlauf, aktiv, erholung, reichweite, halbwinkel, schaden, haltungsschaden, kosten, nachdrehen }))(
     schlagAusDaten(WAFFEN_DATEN.klinge.leicht[0])),
-  rolle: { dauer: 0.55, unverwundbarVon: 0.05, unverwundbarBis: 0.35, strecke: 3.8, kosten: 24 },
+  rolle: { dauer: BEWEGUNG.ausweichen.standard, ...BEWEGUNG.ausweichen.gemeinsam },
   lebenMax: 100, haltungMax: 60, haltungErholung: 30, haltungRuhe: 1.2, betaeubt: 0.45,
   radius: 0.4, hoehe: 1.7, zucken: 0.3,
 };
+
+/** D1338: Dieselbe Regel für Welt, Arena, Regenten, Clip und Bot. */
+export const KIMODO_SPIELERIN: KampfWerte = {
+  ...SPIELERIN,
+  holzhacken: true,
+  schritt: BEWEGUNG.schritt,
+  rolle: { ...SPIELERIN.rolle, dauer: BEWEGUNG.ausweichen.kimodo, bremsen: BEWEGUNG.ausweichen.bremsen },
+};
+
+type Schrittbahn = typeof BEWEGUNG.schritt.bahnen.seite;
+
+/** D1462 · Beide Seiten teilen sich dieselbe Aufnahme. Schräg zurück
+ * ist der Rückwärtsschritt um 45° gedreht. Sektor 0 führt zur Rolle. */
+export function schrittBahn(sektor: number, werte = BEWEGUNG.schritt): Schrittbahn {
+  const d = Math.abs(sektor);
+  return d === 1 ? werte.bahnen.schraeg : d === 2 ? werte.bahnen.seite : werte.bahnen.zurueck;
+}
+
+/** D1462 · Integrierte CMU-Stützen. Gleich breite Intervalle, darin
+ * lineares Tempo, zum und vom Stillstand ein halber Kosinus. Beide
+ * ergeben über ein ganzes Intervall die gleiche Trapezfläche. */
+function beckenbahn(s: Schrittbahn, zeit: number, tempo: boolean): number {
+  if (zeit <= 0) return 0;
+  if (zeit >= s.dauer) return tempo ? 0 : s.strecke;
+  const v = s.beckentempo, n = v.length - 1, h = s.dauer / n;
+  const i = Math.min(n - 1, Math.floor(zeit / h)), u = zeit / h - i;
+  const rand = i === 0 || i === n - 1;
+  let ganz = 0, bis = 0;
+  for (let j = 0; j < n; j++) {
+    if (j === i) bis = ganz;
+    ganz += (v[j] + v[j+1]) / 2;
+  }
+  const dv = v[i+1] - v[i], faktor = s.strecke / ganz;
+  if (tempo) return faktor / h * (v[i] + dv * (rand ? (1 - Math.cos(Math.PI*u)) / 2 : u));
+  const flaeche = rand ? (u - Math.sin(Math.PI*u) / Math.PI) / 2 : u*u / 2;
+  return faktor * (bis + v[i]*u + dv*flaeche);
+}
+
+export function schrittweg(s: Schrittbahn, zeit: number): number {
+  return beckenbahn(s, zeit, false);
+}
+
+export function schritttempo(s: Schrittbahn, zeit: number): number {
+  return beckenbahn(s, zeit, true);
+}
+
+/** Mittlere Geschwindigkeit über ein Teilstück bei konstanter Bremskraft.
+ * Ohne Probe bleibt auch die Reihenfolge der Gleitkommaoperationen erhalten. */
+function rolltempo(r: Rolle, ab: number, dt: number): number {
+  const mittel = r.strecke / r.dauer;
+  return r.bremsen ? mittel + r.bremsen * ((r.dauer - dt) / 2 - ab) : mittel;
+}
+
+/** Weg in m ab Beginn bis zur gegebenen Zeit (s), vor Kollision. */
+export function rollenweg(r: Rolle, zeit: number): number {
+  const t = Math.min(r.dauer, Math.max(0, zeit));
+  return t > 0 ? t * rolltempo(r, 0, t) : 0;
+}
 
 /**
  * Das Waffenwerk (ADR-0008): zwei Klassen, jede mit **eigenem Fenster**.
@@ -539,8 +606,17 @@ export interface Kaempfer {
   schwung: number;
   /** Wen der laufende Schwung schon erreicht hat — ein Schwung trifft jedes Ziel höchstens einmal. */
   erreicht: Set<string>;
-  /** Richtung der laufenden Rolle, Einheitsvektor oder (0, 0) für eine Rolle auf der Stelle. */
+  /** Richtung der laufenden Rolle oder des Ausweichschritts, Einheitsvektor oder (0, 0) für eine Rolle auf der Stelle. */
   rolleX: number; rolleZ: number;
+  /** D1462 · Gier der Eingabe, auch beim Nachführen des Blicks fest. */
+  schrittBlick?: number;
+  schrittSektor?: number;
+  /** Richtungstaste oder Stick trotz der Bewegungssperre gehalten. */
+  gehwunsch?: boolean;
+  /** Bewegungsrichtung nach Kollision, Länge höchstens eins. */
+  schrittX?: number; schrittZ?: number;
+  /** Horizontales Tempo in m/s nach dem Abkürzen des Schritts. */
+  restschwung?: { x: number; z: number };
   /** Sekunden seit dem letzten Schlagbeginn — wer am längsten nicht dran war, bekommt das Angriffsrecht. */
   seitSchlag: number;
   /** Geführte Waffe (ADR-0008); Gegner führen keine. */
@@ -563,7 +639,7 @@ export interface Kaempfer {
   kombo: number;
   komboOffen: number;
   /** Gepufferte Eingabe (D171) mit Restzeit. */
-  puffer: { art: 'leicht' | 'schwer' | 'rolle'; rest: number; rx: number; rz: number; danach?: 'leicht' | 'schwer' } | null;
+  puffer: { art: 'leicht' | 'schwer' | 'rolle' | 'schritt'; rest: number; rx: number; rz: number; blick?: number; danach?: 'leicht' | 'schwer' } | null;
   /** Rennt die Spielerin gerade? Dann wird aus dem leichten Schlag der Laufangriff. Setzt die Szene. */
   rennt?: boolean;
   /**
@@ -661,9 +737,23 @@ export function drehe(k: Kaempfer, ziel: number, rate: number, dt: number): void
   k.blick += Math.abs(d) <= max ? d : Math.sign(d) * max;
 }
 
-/** Darf ein Schlag beginnen? Nur aus dem Stand, und nur mit Ausdauer. */
+/** Schlag, Block, erneutes Ausweichen und Losgehen dürfen den Schritt abkürzen. */
+export function schrittAbbrechbar(k: Kaempfer): boolean {
+  return k.phase === 'schritt' && k.zeit >= k.werte.schritt!.folgeAb;
+}
+
+/** Die freie Bewegung setzt am aktuellen Ort ein. Der Restschwung geht
+ * wie bei einem Folgeschlag weiter durch die Kollision. */
+export function geheAusSchritt(k: Kaempfer): boolean {
+  if (!schrittAbbrechbar(k)) return false;
+  uebernimmSchwung(k);
+  k.phase = 'bereit'; k.zeit = 0;
+  return true;
+}
+
+/** Darf ein Schlag beginnen? Aus dem Stand oder am Ende des Schritts, mit Ausdauer. */
 export function kannSchlagen(k: Kaempfer, s: Schlag = k.werte.schlag): boolean {
-  if (k.phase !== 'bereit') return false;
+  if (k.phase !== 'bereit' && !schrittAbbrechbar(k)) return false;
   return s.kosten <= 0 || reicht(k.ausdauer, s.kosten);
 }
 
@@ -693,6 +783,7 @@ export function andereLinie(l: Linie | undefined, nicht?: Linie): Linie {
 }
 
 function beginneSchlag(k: Kaempfer, s: Schlag): void {
+  if (k.phase === 'schritt') uebernimmSchwung(k);
   if (s.kosten > 0) k.ausdauer = verbrauche(k.ausdauer, s.kosten);
   k.schlagLinie = s.geraet ? undefined : linieFuer(k, s);
   k.schlag = s;
@@ -705,19 +796,49 @@ function beginneSchlag(k: Kaempfer, s: Schlag): void {
  * geht — in der Erholung also schon ab `KOMBO_AB`, statt verloren zu gehen, weil sie 80 ms zu früh
  * kam. Das ist der Unterschied zwischen „reagiert nicht" und „flüssig".
  */
-export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle', rx = 0, rz = 0): void {
+export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle' | 'schritt', rx = 0, rz = 0, blick = k.blick): void {
+  if (art === 'schritt') {
+    if (!k.werte.schritt) return;
+    if (schrittSektor(blick, rx, rz) === 0) art = 'rolle';
+  }
   if (k.kampffluss) {
     // Bis zur ersten Regelauswertung können zwei echte Druckereignisse ankommen.
-    // Nur ein Folgewunsch. Die Rolle ersetzt beide und behält ihre Richtung.
-    if (art === 'rolle') k.kampffluss.wechsel = undefined;
-    else if (k.puffer?.art === 'rolle') return;
+    // Nur ein Folgewunsch. Das Ausweichen ersetzt beide und behält seine Richtung.
+    if (art === 'rolle' || art === 'schritt') k.kampffluss.wechsel = undefined;
+    else if (weichtAus(k)) return;
     else if (k.puffer?.rest === PUFFER && k.phase === 'bereit') { k.puffer.danach = art; return; }
   }
-  k.puffer = { art, rest: PUFFER, rx, rz };
+  k.puffer = art === 'schritt' ? { art, rest: PUFFER, rx, rz, blick } : { art, rest: PUFFER, rx, rz };
+}
+
+/** Vorgemerktes Ausweichen, Rolle oder kurzer Schritt (D1462). */
+function weichtAus(k: Kaempfer): boolean {
+  return k.puffer?.art === 'rolle' || k.puffer?.art === 'schritt';
+}
+
+// Eine Fassung je Werkstück. Die Regel und das Bild fragen dieselbe Waffe in jedem Bild ab.
+const holzaexte = new WeakMap<Waffe, Waffe>();
+
+/** D1463 · Axthiebe aus Aufnahmen (`content/waffen/axt.json`, `kimodo`): beide leichten aus Kimodo, der schwere aus
+ * CMU 124_07. Zeiten, Schaden, Reichweite und Bogen bleiben die der Waffe; Clip, Marken und Vorschritt kommen aus der
+ * Aufnahme, damit der stehende Fuß in der Welt stehen bleibt. Für den Laufhieb fehlt die Vorlage. */
+export function holzhacken(axt: Waffe): Waffe {
+  const vorhanden = holzaexte.get(axt);
+  if (vorhanden) return vorhanden;
+  const bilder = WAFFEN_DATEN.axt.kimodo;
+  function uebertrage(s: Schlag, b: typeof bilder.schwer): Schlag {
+    const vorlauf = b.vorlauf / 120, aktiv = b.aktiv / 120;
+    return { ...s, clip: b.clip, schritt: b.schritt, ...(b.schrittAb === undefined ? {} : { schrittAb: b.schrittAb }), hieb: { scheitel: vorlauf, durchzug: vorlauf + aktiv } };
+  }
+  const leicht = axt.leicht.map((s, i) => uebertrage(s, bilder.leicht[i]!));
+  const neu = { ...axt, schlag: leicht[0]!, leicht, schwer: uebertrage(axt.schwer, bilder.schwer) };
+  holzaexte.set(axt, neu);
+  return neu;
 }
 
 export function gefuehrteWaffe(k: Kaempfer, art = k.waffe ?? 'klinge'): Waffe {
-  return k.werkstatt?.[art] ?? WAFFEN[art];
+  const waffe = k.werkstatt?.[art] ?? WAFFEN[art];
+  return art === 'axt' && k.werte.holzhacken ? holzhacken(waffe) : waffe;
 }
 
 /** Welcher Schlag käme jetzt bei `art`? Kette, Laufangriff, schwer — aus der Waffe. */
@@ -738,7 +859,7 @@ export function aktiviereKampffluss(w: Kampfwelt): void {
 /** Der Besitz wird wie bei der Sofortwahl vor dem Vormerken geprüft. */
 export function merkeWechsel(k: Kaempfer, art: WaffenArt, faktor: number): void {
   if (!k.kampffluss) return;
-  k.kampffluss.wechsel = art === k.waffe || k.puffer?.art === 'rolle' ? undefined : { art, rest: PUFFER, faktor };
+  k.kampffluss.wechsel = art === k.waffe || weichtAus(k) ? undefined : { art, rest: PUFFER, faktor };
 }
 
 function pruefeAbsichten(k: Kaempfer, f: Kampffluss): void {
@@ -751,7 +872,8 @@ function pruefeAbsichten(k: Kaempfer, f: Kampffluss): void {
     f.wechsel = undefined;
   }
   // Ein Rollendruck kommt vor der gehaltenen Deckung. Ohne bezahlbare Rolle bleibt sie oben.
-  if (block && k.phase !== 'block' && !(k.puffer?.art === 'rolle' && kannRollen(k))) setzeBlockAn(k);
+  if (block && k.phase !== 'block' && !(k.puffer?.art === 'rolle' && kannRollen(k))
+    && !(k.puffer?.art === 'schritt' && kannSchreiten(k))) setzeBlockAn(k);
 }
 
 // D1591: Der Grenzschritt zählt noch. 36 Schritte des Axthiebs ergeben gerundet etwas mehr als 300 ms.
@@ -763,15 +885,16 @@ function pufferVerfallen(k: Kaempfer, rest: number): boolean {
 export function verarbeitePuffer(k: Kaempfer): boolean {
   const p = k.puffer;
   if (!p || pufferVerfallen(k, p.rest)) { k.puffer = null; return false; }
-  if (p.art === 'rolle') {
-    if (!setzeRolleAn(k, p.rx, p.rz)) return false;
+  if (p.art === 'rolle' || p.art === 'schritt') {
+    const begonnen = p.art === 'rolle' ? setzeRolleAn(k, p.rx, p.rz) : setzeSchrittAn(k, p.rx, p.rz, p.blick);
+    if (!begonnen) return false;
     k.puffer = null; k.kombo = 0; k.komboOffen = 0;
     return true;
   }
   if (k.kampffluss?.wechsel) return false;
   const konter = k.phase === 'block' && (k.kampffluss?.konter ?? 0) > 0;
   const abbrechbar = k.phase === 'erholung' && k.zeit >= k.schlag.erholung * KOMBO_AB;
-  if (k.phase !== 'bereit' && !abbrechbar && !konter) return false;
+  if (k.phase !== 'bereit' && !abbrechbar && !konter && !schrittAbbrechbar(k)) return false;
   const { schlag, kombo } = naechsterSchlag(k, p.art);
   if (schlag.kosten > 0 && !reicht(k.ausdauer, schlag.kosten)) return false;
   beginneSchlag(k, schlag);
@@ -786,18 +909,63 @@ export function verarbeitePuffer(k: Kaempfer): boolean {
 }
 
 /**
- * Darf eine Rolle beginnen? Aus dem Stand und aus der **Erholung** — die Erholung abbrechen zu
+ * Ausweichen aus dem Stand und aus der **Erholung** — die Erholung abbrechen zu
  * dürfen ist das, was einen verfehlten Schlag überlebbar macht. Aus dem Vorlauf nicht: Wer
  * ausholt, hat sich festgelegt.
  */
+function darfAusweichen(k: Kaempfer): boolean {
+  return k.phase === 'bereit' || k.phase === 'erholung' || setztAb(k) || schrittAbbrechbar(k)
+    || (!!k.kampffluss && k.phase === 'block');
+}
+
+export function kannSchreiten(k: Kaempfer): boolean {
+  return !!k.werte.schritt && darfAusweichen(k) && reicht(k.ausdauer, k.werte.schritt.kosten);
+}
+
+/** Acht Sektoren relativ zum Blick. 0 vorwärts einschließlich ±22,5°,
+ * links positiv, rechts negativ, 4 rückwärts auch ohne Richtung. */
+export function schrittSektor(blick: number, x: number, z: number): number {
+  if (Math.hypot(x, z) <= 1e-6) return 4;
+  const d = winkelDiff(blick, blickAuf(0, 0, x, z));
+  if (Math.abs(d) <= Math.PI / 8 + 1e-12) return 0;
+  const sektor = Math.round(d / (Math.PI / 4));
+  return sektor === -4 ? 4 : sektor;
+}
+
+/** Vor dem Phasenwechsel sichern, bevor eine neue Richtung die alte ersetzt. */
+function uebernimmSchwung(k: Kaempfer): void {
+  const v = schritttempo(schrittBahn(k.schrittSektor!, k.werte.schritt), k.zeit);
+  const x = (k.schrittX ?? k.rolleX) * v, z = (k.schrittZ ?? k.rolleZ) * v;
+  if (x || z) k.restschwung = { x, z };
+}
+
+/** Die Richtung bleibt im Raum fest, auch wenn sich der Blick zum Ziel weiterdreht. */
+export function setzeSchrittAn(k: Kaempfer, richtX: number, richtZ: number, blick = k.blick): boolean {
+  if (!k.werte.schritt) return false;
+  const sektor = schrittSektor(blick, richtX, richtZ);
+  if (sektor === 0) return setzeRolleAn(k, richtX, richtZ);
+  if (!kannSchreiten(k)) return false;
+  if (k.phase === 'schritt') uebernimmSchwung(k);
+  k.schrittBlick = blick;
+  k.schrittSektor = sektor;
+  k.schrittX = k.schrittZ = undefined;
+  k.ausdauer = verbrauche(k.ausdauer, k.werte.schritt!.kosten);
+  const l = Math.hypot(richtX, richtZ);
+  k.rolleX = l > 1e-6 ? richtX / l : Math.sin(blick);
+  k.rolleZ = l > 1e-6 ? richtZ / l : Math.cos(blick);
+  k.phase = 'schritt'; k.zeit = 0;
+  return true;
+}
+
 export function kannRollen(k: Kaempfer): boolean {
-  if (k.phase !== 'bereit' && k.phase !== 'erholung' && !setztAb(k) && !(k.kampffluss && k.phase === 'block')) return false;
+  if (!darfAusweichen(k)) return false;
   if (k.werte.rolle.dauer <= 0) return false;
   return reicht(k.ausdauer, k.werte.rolle.kosten);
 }
 
 export function setzeRolleAn(k: Kaempfer, richtX: number, richtZ: number): boolean {
   if (!kannRollen(k)) return false;
+  if (k.phase === 'schritt') uebernimmSchwung(k);
   k.ausdauer = verbrauche(k.ausdauer, k.werte.rolle.kosten);
   const l = Math.hypot(richtX, richtZ);
   k.rolleX = l > 1e-6 ? richtX / l : 0;
@@ -810,10 +978,11 @@ export function setzeRolleAn(k: Kaempfer, richtX: number, richtZ: number): boole
 export function kannBlocken(k: Kaempfer): boolean {
   if (k.werte.rolle.dauer <= 0) return false; // Gegner blocken nicht — wer nicht rollt, blockt nicht.
   const abbrechbar = k.phase === 'erholung' && k.zeit >= k.schlag.erholung * KOMBO_AB;
-  return (k.phase === 'bereit' || abbrechbar) && reicht(k.ausdauer, 0);
+  return (k.phase === 'bereit' || abbrechbar || schrittAbbrechbar(k)) && reicht(k.ausdauer, 0);
 }
 export function setzeBlockAn(k: Kaempfer): boolean {
   if (!kannBlocken(k)) return false;
+  if (k.phase === 'schritt') uebernimmSchwung(k);
   k.phase = 'block'; k.zeit = 0; k.puffer = null; k.kombo = 0; k.komboOffen = 0;
   if (k.kampffluss) k.kampffluss.konter = undefined;
   return true;
@@ -831,8 +1000,8 @@ function betaeube(k: Kaempfer, dauer?: number): void {
 }
 
 export function unverwundbar(k: Kaempfer): boolean {
-  return k.phase === 'rolle'
-    && k.zeit >= k.werte.rolle.unverwundbarVon && k.zeit < k.werte.rolle.unverwundbarBis;
+  const r = k.phase === 'rolle' ? k.werte.rolle : k.phase === 'schritt' ? k.werte.schritt : undefined;
+  return !!r && k.zeit >= r.unverwundbarVon && k.zeit < r.unverwundbarBis;
 }
 
 /** Kann einer handeln oder sich bewegen? Die Szene sperrt das Gehen, solange nicht. */
@@ -880,7 +1049,7 @@ export interface Treffer {
   /** Haltung gebrochen — das Ziel ist betäubt. */
   gebrochen: boolean;
   toedlich: boolean;
-  /** Die Rolle hat den Schlag geschluckt. */
+  /** Das Schutzfenster von Rolle oder Schritt hat den Schlag abgefangen. */
   ausgewichen: boolean;
   /** Der Block hat ihn gefangen (D173) — kein Schaden, Ausdauer weg. */
   geblockt?: boolean;
@@ -1071,6 +1240,7 @@ function phasenDauer(k: Kaempfer): number {
     case 'aktiv': return k.schlag.aktiv;
     case 'erholung': return k.schlag.erholung;
     case 'rolle': return w.rolle.dauer;
+    case 'schritt': return schrittBahn(k.schrittSektor!, w.schritt).dauer;
     case 'betaeubt': return k.betaeubtFuer ?? w.betaeubt;
     case 'zucken': return w.zucken ?? 0;
     case 'trinken': return TRINKEN.bisSchluck + TRINKEN.absetzen;
@@ -1079,7 +1249,7 @@ function phasenDauer(k: Kaempfer): number {
 }
 
 const NAECHSTE: Partial<Record<Phase, Phase>> = {
-  vorlauf: 'aktiv', aktiv: 'erholung', erholung: 'bereit', rolle: 'bereit', betaeubt: 'bereit',
+  vorlauf: 'aktiv', aktiv: 'erholung', erholung: 'bereit', rolle: 'bereit', schritt: 'bereit', betaeubt: 'bereit',
   zucken: 'bereit', trinken: 'bereit',
 };
 
@@ -1098,6 +1268,7 @@ export const TRENN_TEMPO = 8;
  * je zur Hälfte, nur ein Betäubter gibt nicht nach (er stemmt sich nicht, aber er läuft auch nicht).
  * Nur für Gegner mit `koerperfest` in ihren Daten: Es ändert die Abstände und damit die Balance (Kampfbot: Wegelagerer
  * parierend 85 statt ≥ 90 % Siege), das ist je Gegner nachzumessen. Ausgenommen ist die Rolle: Unter dem Biss hindurch zu tauchen ist gewollt; danach drückt es sie weich hinaus.
+ * Beim aufrechten Ausweichschritt bleibt der Körperkontakt erhalten.
  */
 export function trenneKoerper(s: Kaempfer, g: Kaempfer, dt: number, schiebe?: Schieber): void {
   if (!g.werte.koerperfest || s.phase === 'gefallen' || g.phase === 'gefallen' || s.phase === 'rolle' || g.phase === 'rolle') return;
@@ -1128,8 +1299,11 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber, erh
   k.seitSchlag += dt;
   // Die Uhr des Puffers steht, solange der eigene Schwung läuft und noch nicht abbrechbar ist (D171,
   // im Bild gefunden): Bei der Axt lagen 0,77 s zwischen Druck und Abbruchpunkt — ein Druck im
-  // Durchzug verfiel, bevor er dran war. Wer beim Ausholen hämmert, verliert ihn weiter.
-  const haelt = k.phase === 'aktiv' || (k.phase === 'erholung' && k.zeit < k.schlag.erholung * KOMBO_AB);
+  // Durchzug verfiel, bevor er dran war. Beim Ausholen gilt das nur für Kimodos Ausweichen.
+  const haelt = k.phase === 'aktiv' || (k.phase === 'erholung' && k.zeit < k.schlag.erholung * KOMBO_AB)
+    // D1462: Auch früh im Schlag genau eine Ausweichabsicht behalten. Nicht über Zucken und Betäubung:
+    // Die verspätete Rolle nach dem Treffer kostete Ausdauer und den müden Bot 83,8 → 80,0 % seiner Siege.
+    || (k.werte.schritt && (k.puffer?.art === 'schritt' || k.puffer?.art === 'rolle') && k.phase === 'vorlauf');
   if (k.kampffluss) {
     const f = k.kampffluss;
     if (f.konter) f.konter = k.phase === 'block' && f.konter > dt + 1e-9 ? f.konter - dt : undefined;
@@ -1159,10 +1333,38 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber, erh
   if (k.seitTreffer >= w.haltungRuhe) k.haltung = Math.min(w.haltungMax, k.haltung + w.haltungErholung * dt);
   if (k.phase === 'gefallen') { k.zeit += dt; return; }
 
-  if (k.phase === 'rolle' && (k.rolleX !== 0 || k.rolleZ !== 0)) {
+  // Später Tastendruck im Ausklang. Bei durchgehend gehaltener Richtung
+  // wird bereits unten beim Erreichen von folgeAb freigegeben.
+  if (k.phase === 'schritt' && k.gehwunsch) geheAusSchritt(k);
+  // D1462 · Die Folgeaktion behält ihre eigene Uhr und ihren Vorschritt.
+  // Restweg = mittleres Tempo × Zeit bis zum Halt, auch im letzten Teilbild.
+  if (k.restschwung) {
+    const { x, z } = k.restschwung, v = Math.hypot(x, z), a = w.schritt!.bremsen;
+    const t = Math.min(dt, v / a), rest = Math.max(0, 1 - a * t / v);
+    const f = t * (1 + rest) / 2;
+    let nx = k.x + x * f, nz = k.z + z * f;
+    if (schiebe) [nx, nz] = schiebe(nx, nz);
+    // Die Wand nimmt die Normalkomponente auf. Ein Hinausschieben
+    // aus einer Überlappung darf den Restschwung nicht vergrößern.
+    const dx = nx - k.x, dz = nz - k.z;
+    const faktor = rest / Math.max(f, Math.hypot(dx, dz) / v);
+    k.restschwung = rest > 1e-9 && dx * x + dz * z > 0
+      ? { x: dx * faktor, z: dz * faktor } : undefined;
+    k.x = nx; k.z = nz;
+  }
+  if (k.phase === 'schritt') {
+    const r = schrittBahn(k.schrittSektor!, w.schritt);
+    const weg = schrittweg(r, k.zeit + dt) - schrittweg(r, k.zeit);
+    let nx = k.x + k.rolleX * weg, nz = k.z + k.rolleZ * weg;
+    if (schiebe) [nx, nz] = schiebe(nx, nz);
+    const dx = nx - k.x, dz = nz - k.z;
+    const faktor = dx * k.rolleX + dz * k.rolleZ > 0 ? 1 / Math.max(weg, Math.hypot(dx, dz)) : 0;
+    k.schrittX = dx * faktor; k.schrittZ = dz * faktor;
+    k.x = nx; k.z = nz;
+  } else if (k.phase === 'rolle' && (k.rolleX !== 0 || k.rolleZ !== 0)) {
     const t = Math.min(dt, Math.max(0, w.rolle.dauer - k.zeit));
     if (t > 0) {
-      const v = w.rolle.strecke / w.rolle.dauer;
+      const v = rolltempo(w.rolle, k.zeit, t);
       let nx = k.x + k.rolleX * v * t, nz = k.z + k.rolleZ * v * t;
       if (schiebe) [nx, nz] = schiebe(nx, nz);
       k.x = nx; k.z = nz;
@@ -1172,7 +1374,7 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber, erh
   // Vorschritt (D171): im letzten Drittel des Vorlaufs und im Aktiven, in Blickrichtung.
   const sw = k.schlag.schritt ?? 0;
   if (sw > 0 && (k.phase === 'vorlauf' || k.phase === 'aktiv')) {
-    const ab = k.schlag.vorlauf * (2 / 3);
+    const ab = k.schlag.vorlauf * (k.schlag.schrittAb ?? 2 / 3);
     const spanne = k.schlag.vorlauf - ab + k.schlag.aktiv;
     const t0 = k.phase === 'vorlauf' ? k.zeit : k.schlag.vorlauf + k.zeit;
     const anteil = Math.max(0, Math.min(t0 + dt, ab + spanne) - Math.max(t0, ab));
@@ -1185,6 +1387,21 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber, erh
   }
 
   k.zeit += dt;
+  // Auch 52 · 1/60 s kann knapp vor Bild 104 der schweren Axt
+  // liegen. Nur den numerischen Rest am Aufnahmefenster beseitigen.
+  if (w.holzhacken && k.phase === 'vorlauf' && k.schlag.clip?.startsWith('Auf_Axt_')
+      && Math.abs(k.zeit-k.schlag.vorlauf) < 1e-12) k.zeit = k.schlag.vorlauf;
+  // 96 · 1/120 s summiert sich knapp unter 0,8 s. Keine zusätzliche
+  // Sperre für den Puffer und kein zu spät beginnendes Schutzfenster.
+  if (k.phase === 'schritt' || (k.phase === 'rolle' && w.rolle.bremsen)) {
+    const r = k.phase === 'schritt' ? w.schritt! : w.rolle;
+    if (k.phase === 'schritt' && Math.abs(k.zeit - w.schritt!.folgeAb) < 1e-12) k.zeit = w.schritt!.folgeAb;
+    if (Math.abs(k.zeit-r.unverwundbarVon) < 1e-12) k.zeit = r.unverwundbarVon;
+    if (Math.abs(k.zeit-r.unverwundbarBis) < 1e-12) k.zeit = r.unverwundbarBis;
+    const dauer = phasenDauer(k);
+    if (Math.abs(k.zeit-dauer) < 1e-12) k.zeit = dauer;
+    if (k.phase === 'schritt' && k.gehwunsch) geheAusSchritt(k);
+  }
   for (;;) {
     const dauer = phasenDauer(k);
     if (k.zeit < dauer) break;
@@ -2038,6 +2255,7 @@ export function simuliere(w: Kampfwelt, dt: number, schiebe?: Schieber): Treffer
       const gang = g.einwirkung?.kalt ? h * BETRIEB.loescher.tempoAnteil : h;
       if (!w.friedlich) denkeGegner(g, w.spielerin, gang, schiebe, darf, plaetze?.get(g.id), w);
     }
+    const schrittZiel = w.spielerin.phase === 'schritt' && w.ziel ? w.gegner.find(g => g.id === w.ziel) : undefined;
     schrittKaempfer(w.spielerin, h, schiebe, w.gurt?.husten ? 0 : 1);
     if (w.gurt) {
       schrittGurt(w, w.gurt, h, WAFFEN.klinge.leicht[0].haltungsschaden, schiebe);
@@ -2047,6 +2265,10 @@ export function simuliere(w: Kampfwelt, dt: number, schiebe?: Schieber): Treffer
     } else if (w.geraet) schrittGeraet(w.spielerin, w.geraet);
     for (const g of w.gegner) schrittKaempfer(g, h, schiebe);
     for (const g of w.gegner) trenneKoerper(w.spielerin, g, h, schiebe);
+    if (schrittZiel) {
+      const s = w.spielerin;
+      drehe(s, blickAuf(s.x, s.z, schrittZiel.x, schrittZiel.z), ZIELEN.drehrate, h);
+    }
     const neu = loeseTreffer(w.spielerin, w.gegner, w.gurt);
     const gurt = w.gurt;
     if (gurt?.impuls?.eigenJ) {

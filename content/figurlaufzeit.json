@@ -49,6 +49,144 @@
     "fall": 0.15,
     "luft": 0.1
   },
+  "kimodo": {
+    "ausweichschritt": {
+      "folgeHub": 1.2, "folgeWinkel": 5,
+      "bindung": {
+        "drehzeit": 0.25, "rumpf": { "seite": 0.29, "schraeg": 0.27, "zurueck": 0.36 },
+        "vorgriff": 0.72, "neigung": { "seite": 15, "schraeg": 13, "radius": 4 },
+        "schlussfaktor": 1.32, "hebel": 0.7,
+        "flug": {
+          "seite": [0,1,5,8,16,23,28,26,12,2,0,0,0],
+          "schraeg": [0,1,3,4,4,6,8,11,11,4,1,0,0,0,0,0,0,3,0]
+        }
+      },
+      "nachlauf": { "flug": 1.65, "ruhe": 0.45, "zuwachs": 1.5, "ende": 0.15 },
+      "schliessen": {
+        "seite": { "weg": 0.093, "hub": [0,2,1,1,1,3,3,5,5,5,4,3,0] },
+        "schraeg": { "weg": 0.281, "hub": [0,11,17,34,40,44,46,36,36,32,21,0,0] },
+        "zurueck": { "weg": 0.524, "hub": [0,4,10,29,51,68,82,87,82,62,34,12,0] }
+      },
+      "schaft": { "klinge": [-0.765,0.135], "axt": [-0.35,0.65], "speer": [-1.81,0.45] },
+      "rumpf": 0.235,
+      "welt": { "tempo": 3.6, "beschleunigung": 54, "hub": 1.5, "glied": 9.6 },
+      "ein": 0.1, "seitGrad": 32, "anschluss": 0.45, "aus": 0.45, "spiel": 0.12, "seite": [22, 26, 38], "schraeg": [16, 22, 40], "zurueck": [35, 75, 78],
+      "warum": "D1462. Kimodo22, Folgehub 1,2 m/s aus Flos Grenze 2 cm je Bild bei 60 Hz, Folgewinkel 5 Grad je Bild² laut Auftrag. Körper und Arm übernehmen 0,32 s Auslauf und höchstens 0,20 s Wechsel aus bereit. Halber Ruhe-Nachlauf, 10 Prozent Winkelreserve vor der Wegbegrenzung und 5 Grad Suchraster sind numerische Setzungen zur Übertragung der Clips. Schaftenden in m entlang lokal Y ab Ursprung der gepackten Waffen auf Stufe 0, Rumpfabstand aus D1329. Einstieg der Bindung 0,1 s. Anschluss und Ausklang je 0,45 s als Übertragungswerte. Seitliche Ausrichtung 32 Grad nach der Hüftachse in 102_24 beim Abfangen, Drehpunkt am Becken. Weltgrenzen aus Flos Auftrag kimodo19 bei 60 Hz. 6 cm je Bild waagrecht, 2,5 cm senkrecht und 16 cm für Hand und Fuß ergeben 3,6, 1,5 und 9,6 m/s. 1,5 cm je Bild² ergeben 54 m/s² als Grenze der Übertragung, keine physikalische Bremskraft. Beim Abbruch aus vollem Lauf erzwingt die sofortige Umkehr der Regel für die ersten Bilder eine größere Verzögerung aus dem gemessenen Anlauftempo und dem verfügbaren Spiel. Spiel am Becken in m als Setzung für den Unterschied der Wege von Gruppe und Aufnahme. Kimodo20. Bildmarken ab null bei 60 Hz für Stützwechsel, Ende des Bodenkontakts und Aufsetzen, rückwärts beide Stützwechsel und Ende. Schließen mit horizontalem Ballenweg in m und 13 Hubwerten in mm nach Abzug der Geraden zwischen den Enden, Messpunkt tieferes Ende von Ballen und Knöchel minus 6 cm. CMU 102_24 rechts 276–294, 102_25 rechts 216–234, 76_11 links 48–114 bei 120 Hz. Hub an die verbleibende Entfernung und die Dauer des Übergangs angepasst. Nachlauf als technische Filterstärke je Bild bei 60 Hz, zur Freigabe über die letzten 0,15 s erhöht. Bindung als technische Anpassung der CMU-Aufnahmen an Stand und Hut. Drehzeit und Rumpfblende in s, Vorgriff als Anteil der Blende am Abdruck, Fenster und Radius der Neigung in Bildern bei 60 Hz. Schlussfaktor verkürzt den Fußwechsel innerhalb des Ausklangs für den Nachlauf. Hebel als technischer Anteil der Unterschenkellänge bei der Übertragung des Hubs auf das gebeugte Knie. Flug in mm ab der Ablösemarke bei 60 Hz aus den überblendeten Ballen und Knöcheln der jeweiligen CMU-Aufnahme, gleicher Messpunkt wie beim Schließen."
+    },
+    "scheide": {
+      "leder": 0.0035, "spiel": 0.0015, "riemen": 0.013, "stich": 0.010,
+      "warum": "D1338, Runde 17. Setzungen in m für die Lenker-Klinge aus tools/waffenentwurf.py, Stufe 3 nach tools/waffenspiel.py. Lederstärke nach Vorgabe, Spiel je Seite für den geraden Auszug, Breite der zwei Gürtelschlaufen und Schritt der Naht."
+    },
+    "tragen": {
+      "tasche": { "mitte": [0.0612, 0.992, 0.2238], "drehGrad": 159, "neigung": 30.5, "jacke": 7617, "woelbung": { "breite": 0.035, "tiefe": 0.003 } },
+      "klinge": { "mitte": [-0.067, 0.964, 0.1982], "dir": [-0.46, -1, 0.15], "auf": 0.09, "drehGrad": 53, "spielGrad": 3,
+        "drehfeder": 15.5, "hubfeder": 919, "knoechelAb": 0.6, "knoechelVoll": 0.4, "knoechelHinten": 0.10, "auslenkungGrad": 21,
+        "leerGrad": 8, "leerBogenGrad": 15, "leerHinten": 0.023,
+        "leerQuelle": "D1463. Laut Auftrag kimodo32 höchstens 8 Grad seitlich am Becken, kimodo31 insgesamt 15 Grad im Raum von vorn. Leere Scheide am Gurt um zug + spiel nach hinten versetzt, in m. Passmaß am gepackten Waldläufer, da bei 19 mm in Kim_Sprint noch 0,592 mm in der Kleidung liegen. Kritische Dämpfung mit dem vorhandenen Nachlauf bereit.halbwert in s als Näherung, keine gemessene Lederträgheit.",
+        "hubMax": 0.0015, "knauf": 0.132, "radius": 0.016, "spiel": 0.008, "kippen": 0.09, "zug": 0.015,
+        "zugAb": 0.815, "zugVoll": 0.59, "freiAb": 0.018, "freiVoll": 0.047,
+        "stau": { "bein": [0.75, 0.83], "knauf": [0.009, 0.017], "hub": 0.009, "kippen": 0.09 },
+        "saum": { "knauf": [0.04, 0.07], "hub": 0.004, "druck": 0.4 } },
+      "speer": { "mitte": [0.018, 1.30, 0.32], "dir": [-0.6, 0.8, 0] },
+      "axt": { "mitte": [-0.057, 1.28, 0.277], "dir": [0.73, 1, 0] },
+      "brenner": { "griff": [-0.056, 1.07, 0.281], "rohr": [1.9, -1.65, 0.3], "drehGrad": -53, "bogen": 0.25 },
+      "warum": "D1338, Runde 17. Setzungen am gepackten Waldläufernetz. Tragepunkte in m im Raum der stehenden Figur, +X rechts, +Z hinten. D1463 kimodo30. Nach dem Armweg von CMU 143_03 an der gepackten Jacke im Antritt (Bilder 26 und 53) die Tasche am Bund 9 mm zur Mitte und 3 mm zurück, um 3 Grad mitgedreht. Die Axtauflage am Rückengurt 3 mm zur Mitte. D1463 kimodo32, Anpassung an die Kontaktprobe mit 104_53 am selben Netz. Tasche weitere 21 mm zur Mitte, 10 mm nach hinten, Drehung um −3,5 Grad, Neigung um +3,5 Grad. Brennergriff 34 mm zur Mitte und 8 mm nach hinten, Rohr steiler. Klinge und Scheide um 0,47 Grad nach außen und 0,2 mm weiter hinten. Tasche hinten rechts mit den Gewichten der Jackenecke am Bund, Drehung um +Y und Neigung um lokales +X in Grad gegenüber der Bindepose. Auswölbung des Taschenleders über der Bundmitte gegen Durchdringung, Halbbreite und Tiefe in m. Klinge hinten links, Knaufhöhe und Radius in m vom gepackten Griff abgenommen. Zwei Lederschlaufen begrenzen den Hub längs des Gurts und geben unter Druck nach, Spiel und Zug in m, Kippen in rad. Zug bei angezogenem Bein nach Knöcheltiefe unter Becken, Entlastung bei freiem Knauf nach Abstand zur Jacke, jeweils in m. Stau bei gestrecktem Bein und dichtem Knauf sowie Spannung am Saum bei weit freiem Griff aus den Abständen der Aufnahme am Spielrig. Bein und Knauf sind Intervalle in m, Hub in m und Kippen in rad, Druck als Anteil der seitlichen Auslenkung. Speer 18 mm weiter rechts am Rücken gegen den Kontakt mit dem angezogenen rechten Knie. Waffenrichtung zur Spitze. Auflage am Blatt 9 cm ab Griff, Drehung um +Y, Spiel und Auslenkung in Grad. Die rote Kunststoffschale ist fest am Griff. Die Federwerte in Nm/rad und N/m bilden bei der Referenzklinge (1,1 kg und 0,109 kg m² um den Griff laut waffenkoerper) die bisherigen 1,9 und 4,6 Hz ab. Hinten hochgezogenes Bein drückt die Klinge über den Riemen nach außen, Abstand Knöchel unter und hinter dem Becken in m als Näherung am Laufsprung. Die Rückenwaffen liegen in zwei Ebenen mit Luft für beide Schäfte. Der Brenner hängt quer hinten links, Drehung um das Rohr in Grad gegen die Griffachse nach links unten, Bogen beim Ziehen in m."
+    },
+    "jacke": { "mehrweite": 0.07, "rumpf": 0.021, "aermel": 0.013, "seitlich": 0.06, "medianGrad": 6, "drehGrad": 15,
+      "luft": { "lauf": [1, 1], "sprint": [6, 8], "max": 16, "halten": 1.4, "loesen": 4, "feder": 18,
+        "warum": "D1463 kimodo33. Grundwinkel links/rechts in Grad bei 4,2 und 6,5 m/s. Für die freien Arme begrenzt medianGrad die Federanforderung, damit die enge Jacke im Antritt nicht die ganze Laufhaltung bestimmt. Der Waffenarm erhält den Bedarf aus den Netzpunkten als Winkel an der gestreckten Armlänge. max begrenzt das Federziel in Grad. Die restliche Durchdringung hat Vorrang vor der Handspur. halten in s ohne Kontakt, bevor der Winkel mit loesen in Grad/s nachgibt, feder als Kreisfrequenz in 1/s der kritisch gedämpften Nachführung." }, "warum": "D1463 kimodo30. Stoffspiel am Rumpf und Ärmel in m aus tools/gaengerschnitt.mjs feldjacke, luft bei armteil 0 und 1, Schnittweite 1,07. Winkelstufen aus Median und Maximum im Auftrag. Höchstens 6 cm seitlicher Ausweg bei Kontakt mit dem verformten Netz, laut Auftrag." },
+    "gelenke": {
+      "ebene": 12, "spitze": 15, "seite": 12, "senken": 50, "heben": 25, "ballen": 45,
+      "elle": 150, "drall": 80, "schritt": 8,
+      "warum": "D1338/1339. Setzungen von Flo am 27.12.2026 in Grad gegen die Bindepose, Scharniere ab Streckung. Schritt ist der Oberarmdrall je 1/60 s. Achse der Ellbogenbeuge aus Auf_Lauf. D1463 kimodo30 nutzt den vollen Umfang von Ellbogen, Unterarm und Handgelenk nach anatomie.json."
+    },
+    "sprung": {
+      "langsamBis": 2, "senken": 3.2, "ein": 0.09, "fall": 0.32,
+      "stand":   { "clip": "Kim_SprungStand", "ab": 1.85, "auf": 2.2833333333, "rate": 0.90, "druck": 0.125, "aus": 0.36 },
+      "langsam": { "clip": "Kim_SprungLangsam", "ab": 1.95, "auf": 2.4833333333, "rate": 1.10, "druck": 0.15, "aus": 0.28 },
+      "lauf":    { "clip": "Kim_SprungLauf", "ab": 0.3833333333, "auf": 0.85, "rate": 1, "druck": 0.16, "aus": 0.24 },
+      "warum": "D1338/1339. CMU 16_02, 16_07, 49_05. ab und auf in Clips, Sekunden seit Bild 5 der BVH. Setzungen nach Abdruck und Aufsatz am Stiefel des Spielrigs. Bis 2 m/s zweibeinig. Aus dem fliegenden Sprintschritt bis 3,2 m/s ins Einfedern absenken, Setzung analog zum Spielimpuls. Rate relativ zur Aufnahme, druck in s vom Spielimpuls bis zum Lösen. ein und aus in s für den Übergang in die Aufnahme und nach Landung zurück. fall in s für das Ausklingen der letzten Flugpose über Kanten. Schwerpunkt wie in der Standprobe ohne Gepäck. Die sichtbare Flugzeit ist kürzer als der Wurf des Spielankers, damit die Knie am Boden strecken und abfangen."
+    },
+    "bereit": {
+      "versatz": 0.13, "senken": 0.036, "seit": 0.355, "vor": 0.16, "tief": 0.415,
+      "neigung": { "klinge": 36, "axt": 48, "speer": 0 },
+      "halbwert": 0.046, "weg": 0.46, "wechsel": 0.20, "wechselAxt": 0.4, "nachsatz": {"weite": 0.12, "ab": 0.11, "dauer": 0.14, "hub": 0.035}, "auslauf": 0.32, "weichGrad": 1.5, "grenze": 7.2,
+      "warum": "D1338/1339. Setzungen am Spielrig in m für Fußversatz je Seite, Beckensenkung und Handgelenk rechts vom Becken, vor und unter der Schulter. Waffe um Grad nach vorn unten, Speer im Gang horizontal. Gegenschwung in rad/m Ellenbogenweg, begrenzt auf ±0,3 rad. Anteil am Armschwung, Halbwert in s bei 1 kg, skaliert mit √(Masse/kg) für eine kritisch gedämpfte Feder gleicher Steifigkeit. Wechsel und Auslauf nach Hieb in s. In den Axthieb 0,25 s (D1463), der Weg der Arme über den Kopf ist länger, die Hand bleibt unter 7,2 m/s. Begrenzung bei Übergängen nach Griff und Fußkorrektur in m/s relativ zum Becken aus 12 cm bei 60 Hz (Flo 27.12.2026)."
+    },
+    "antritt": {
+      "aufschub": 0.022, "hubBeschleunigung": 110, "hubTempo": 1.26,
+      "anschluss": { "nachlauf": 7, "nachlaufSprint": 3, "vorlaufLauf": -4.2, "vorlaufSprint": -6.73, "vorlaufGrob": 0.5, "aufsatzSprint": 2.75 },
+      "ausklangAbsprung": 0.05, "drehreserve": 0.036, "sprintreserve": 0.01,
+      "druck": [1.2,0.9], "vorlauf": 6, "versatz": 2, "stand": 5, "beschleunigung": 3, "weganteil": 1, "vorgriff": -0.048, "rateMin": 0.75, "rateMax": 1.2, "abbruch": 0.4,
+      "kniereserve": 0.04, "drehBeschleunigung": 110,
+      "warum": "D1338/1339. CMU 143_03 ab Bild 122, Weg und Ballenbahnen bei 60 Hz. Abspielgrenzen nach Vorgabe Flo, 28.12.2026. Setzungen am gepackten Rig. Beim Übergang in CMU 16_07 den Antritt an Becken und Oberkörper in 0,05 s ausklingen lassen, damit der erste Armschwung erhalten bleibt. Runde 18. Sprintanschluss am Spielrig an die vierte Stütze aus 143_03 und die Vorgabe 1,5 bis 1,75 Beinlängen angepasst. Nachlauf, Vorlauf und früheres Ende der Ballenblende (aufsatzSprint) in 60-Hz-Schlüsseln. Laut Fallprobe in .cache/referenz/cmu-lauf/QUELLEN.md nativ 60 Hz trotz 120 Hz im BVH. Rund 3 m/s² in der Vorlage, 3,6 m/s² im Spiel, damit anfangs etwa 1,1-fach. Voller Aufnahmeweg, 4,8 cm weniger Vorgriff am ersten Ballen wegen der Reichweite. Vorlauf ab Bild 122, Versatz des dritten Schwungs, Stand und Anschluss ab drittem Aufsatz in Schlüsseln bei 60 Hz, grob bei 30 Hz Spieltakt. Druck links/rechts als Faktoren des Stützversatzes der Zielschleife. Bei der Drehung bis zu 3,6 cm Streckreserve für das Standbein, vor dem Aufsatz in der Beschleunigung 1 cm Grundreserve für die Reichweite. Nachsetzen bei Abbruch bis 0,4 s. Streckreserve des Beins in m und Winkelbeschleunigung des Stiefels in rad/s². Wie bisher im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² für den aktiv bewegten Fuß. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen."
+    },
+    "rolle": {
+      "einstieg": 0.31666666666666665,
+      "zeiten": [[0,26],[19,37.7],[20,39.2],[21,40.6],[22,42.1],[23,43.7],[24,45.4],[26,49],[27,50.6],[28,51.9],[30,54.1],[33,57.7],[35,59.9],[36,61.1],[37,62.1],[38,63],[39,64.32],[40,66.1],[41,67.7],[43,70.7],[44,72.3],[47,78.6],[48,80.8],[60,107]],
+      "wegMax": 0.12, "vorlast": 0.02, "auftritt": 45, "bindung": 5.25, "hubMax": 0.059, "anlegen": 0.16,
+      "vorgriff": 0.47, "tiefe": 0.31, "aufstieg": 1.5, "bogen": 0.03, "loesen": 10,
+      "stange": 0.19, "hammer": 0.09, "seite": 0.085, "schulter": 0.6166666666666667, "eng": 0.053, "schraegGrad": 31, "neigungGrad": 18.5,
+      "warum": "D1338/1339. CMU 127_24 ab BVH-Bild 5. Gesetzte Zeiten in Bildpaaren bei 60 Hz (Spiel, Aufnahme), bis zum Handkontakt 19 Bilder Einstieg in s, Schulter und Rücken langsamer, durch die Hocke bis 2,2-fach. Zwölf Bilder Auslauf nach Ende der Regel. Weggrenze in Rollrichtung und Hubgrenze über Grund in m je 1/60 s. Linker Stützfuß nach dem gebremsten Weg der Regel, Auftritt, Bindung und Lösen in Bildern. Vorgriff, Tiefe, Vorlast und Bogen in m gegen die Hüfte der Kontaktmitte, Aufstieg in m/s. Waffen im Gurt diagonal zur Rückenachse und vorübergehend aus der Rückenebene geneigt, Winkel in Grad. Anlegen und Schulterzeit in s. Spielraum längs, seitwärts und zum Rücken in m. Gesetzte Gurtbewegung ohne Kraftmessung. Fester Regelweg auch bei kurzem Anlauf erzwingt Schlupf."
+    },
+    "stand": {
+      "breite": 0.25, "ausGrad": 11, "versatz": 0.043, "senken": 0.009, "kippenGrad": 3,
+      "schulterGrad": 8, "abGrad": 8, "armGrad": -6, "elleGrad": 20, "ferseGrad": 6,
+      "warten": [8, 15], "wechsel": [1, 1.5], "schwanken": 0.002, "schwankzeit": [1.4, 3.8],
+      "atemGrad": 1.9, "erholung": 6.7,
+      "warum": "D1338/1339. Setzungen für den freien Stand am Spielrig. Knöchelabstand, Beckenversatz, Senkung und langsame Unruhe in m. Winkel in Grad, Ferse um den Ballen. Zeit zwischen Beginn zweier Wechsel, Dauer und ungleiche Schwankzeiten in s, Seed aus der Laufhaltung. Atemhub der Brust in Grad, an den Schlüsselbeinen anteilig. Zeitkonstante der Erholung in s (nach 20 s rund 5 % Rest), Takt und Anstieg wie atem. Rennen kostet keine Ausdauer, deshalb zählen Sprintanteil und fehlende Ausdauer."
+    },
+    "kopf": { "hals": 0.5, "vorGrad": 10, "halbwert": 0.12, "warum": "D1338. Blick im Stand, Anteil Hals, Vorlage in Grad und Halbwert in s." },
+    "sprint": {
+      "weganteil": 0.6666666666666666, "mitte": 0.25833333333333336, "tempo": 3.9865084, "stuetze": 0.15416666666666667, "taktMax": 235, "aufsatzGrad": 45, "gegenseite": 0.35, "armAbGrad": 21, "loesen": 0.04, "vor": 0.03, "hoch": 0.01,
+      "ballenVor": 0.024, "spur": 0.05, "binden": 0.1667, "knieAnteil": 0.22, "frei": 0.12, "vorlageGrad": 8,
+      "glaettung": { "arme": 13, "ellen": 55, "rollen": 17, "nicken": 30, "hebel": 1.6, "waffenarm": 0.1, "schuh": [0.76, 0.18] },
+      "schwung": { "abstand": [0.008, 0.011], "loesen": 0.021, "halt": 0.009, "angleichen": 0.05 },
+      "beschleunigen": { "frei": 0.5, "ausklang": 0.16, "loesen": 0.0045, "vorgriff": 0.8 },
+      "bremsen": { "aufsatz": [0.17, 0.08], "einzug": 0.085, "loesen": [0.012, 0.026], "knie": [0.85, 0.52], "hub": 0.65, "warten": 1.4, "beschleunigung": 0.6 },
+      "beine": { "ruck": 6000, "beschleunigung": 1200, "gegenseite": 0.25, "knoechel": 3, "knie": 60, "schenkel": 30, "warum": "D1463. Anteil der um einen halben Doppelschritt versetzten Gegenseite aus derselben Aufnahme, damit beide Oberschenkel gleich hoch heben. Knöchel als Faktor auf Ruck und Beschleunigung. Gewichte der Beinrechnung bis 6,5 m/s, ohne Einheit. Die früheren 19000 und 4200 bügelten die Kniebeuge der Aufnahme von 110 auf 62 Grad." },
+      "warum": "D1463. Rumpf, Kopf und Beine aus 09_04 und 09_06 wie im Lauf, aus 104_53 nur Schulterblatt, Arm und Hand. Das Stützknie folgt dem Weg ab der Stützmitte von Auf_Lauf09. kimodo32: CMU 104_53, 120 Hz, ab Bild 209. Linke Stützmitte bei 31/120 s, Ballen unter 68 mm links 17 und rechts 20 Bilder, mittlere Stütze 18,5/120 s, Tempo in m/s auf Rig-Maß. Höchstens 235 Schritte/min laut Auftrag. Vorfuß beim Aufsatz bis 45 Grad wie D1338. Beim Übertragen 35 % der Seitendifferenz des Oberarms mit der gleichphasigen Gegenseite ausgleichen (10-%-Grenze der Spielprobe). Vor der Stoffkorrektur höchstens 21 Grad Abspreizung, 1 Grad Reserve bis zur 22-Grad-Grenze. Zwei Drittel des logarithmischen Tempoverhältnisses auf die Länge, ein Drittel auf den Takt. Bei 6,5 m/s bleibt der Stützweg erhalten. Anpassung am Spielstiefel aus der Kontaktprobe D1463. Längen in m, Zeiten in s, Winkel mit Grad im Namen in Grad. Vorgriff als Faktor der Sprintreserve. Beim Bremsen Ballenhub und Beschleunigung als Faktoren des Antritts, Wartezeit in Bilddauern. Glättung in Durchgängen des symmetrischen Dreipunktfilters bei 42 Schlüsseln, Hebel für die Verteilung der Rumpfneigung auf zwei Wirbel, Waffenarm als Filteranteil vor der Griffverzögerung. Schuh und Bremsaufsatz links/rechts nach den verschieden langen Kontakten von 104_53, Lösen und Knie vor/nach der Stützmitte. Abstand zur Sohle in m. Übertragungswerte an Reichweite und Prüfgrenzen angepasst, keine weiteren Aufnahmemaße."
+    },
+    "lauf": {
+      "vorlage": {
+        "schulterbreite": 0.3587, "oberarm": [0.317, 0.3357],
+        "warum": "D1463. Abstand Arm links–rechts und Länge Arm–ForeArm links und rechts in m aus CMU 09_04 und 09_06, skaliert auf 0,876 m linke Beinlänge (UpLeg–Leg–Foot) des Spielrigs."
+      },
+      "haltung": {
+        "vorGrad": 0.45, "schulterGrad": 16, "tiefGrad": [9, 0],
+        "blickGrad": [0, 21], "spiegeln": [0.22, 0.7], "hand": 0.25, "seed": 1338, "schritt": 0.0015,
+        "periode": { "schritt": 5.3 },
+        "anlauf": 0.75, "auslauf": 1, "wende": 0.1,
+        "warum": "D1463 kimodo33. Feste Winkel zur Mittelhaltung am Spielrig, Setzungen in Grad. Rumpfvorlage Hips bis Neck1, Median bei 120 Hz aus CMU 09_04 [30,118) und 09_06 [16,104) zusammen 12,88 Grad. Am Spielrig bei 60 Hz 13,07 Grad. Rückführung vorGrad aus der Differenz 0,19 Grad mal 0,5615 m Rumpflänge durch 0,2367 m zwischen erstem und drittem Wirbel, am dritten Wirbel gegendrehen. Die Person blickt in der Aufnahme 18 Grad hoch, blickGrad stellt den mittleren Blick waagerecht. Der rechte Arm schwingt offener als der linke: Anteil der um einen halben Doppelschritt versetzt gespiegelten Gegenseite links/rechts laut spiegeln, links 0,22, damit sich die Oberarme um höchstens 10 Prozent unterscheiden. Für die Schultern gilt weiter der Abgleich an 16_45/46: die Schlüsselbeine zeigen rund 30 Grad zurück und links 4 Grad aufwärts, rechts 6 Grad abwärts. Handfeder nur für die Finger. Langsame Streuung der Schrittweite, bei festem Tempo nur kleine Taktabweichung wegen des freien Falls. Perioden in s, Seed als Zeitversatz in s. Armschwung beim Anlauf über 0,75 und beim Auslauf über einen Doppelschritt ein- und ausblenden, Setzungen."
+      },
+      "mitten": [32.9, 53.9, 75.4, 95.9], "mitteKim": 18.5, "stand": 0.17, "sohle": 0.0131, "abheben": 0.006, "aufsatz": { "hoch": 0.016, "tempo": 0.45 },
+      "ab": 0.94, "hang": 0.08, "grenzeGrad": 6, "ruhe": 0.35, "nachgeben": 0.025,
+      "warum": "D1338. Stützmitten Auf_Lauf09 in Spielbildern bei 60 Hz (88 Quellschlüssel auf 84 Intervalle) aus dem Durchgang der Hüfte über den Knöchel und den Tiefpunkten des Beckens, Kim_Lauf links bei 30 Hz aus den Kontaktmarken. Standzeit in s im CMU-Bereich, Höhenabzug 13,1 mm am tiefsten Stützbild beider Zyklen für das Stiefelnetz, Ferse zwei Bilder vor Stützmitte freigeben. Setzungen zur Begrenzung der Kniekorrektur bei festem Ballen. Setzungen für Eintritt relativ zu GEHEN, Steigung in m/m, Korrekturgrenze in Grad, Ruhegrenze des Fußes in m/s und maximale Ankerabweichung in m."
+    },
+    "schrittFaktor": 1.24,
+    "wendeGrad": 90,
+    "kehranlauf": 0.1,
+    "vorschau": 0.14,
+    "beckenHalbwert": 0.055,
+    "beckenTempo": 0.72,
+    "beckenBeschleunigung": 12,
+    "winkelTempo": 10,
+    "winkelBeschleunigung": 95,
+    "kniereserve": 0.012,
+    "abrollenMax": 1.3,
+    "beckenWarum": "D1338, Setzungen am Spielrig. 0,14 s Vorschau (etwa eine Stützphase), 0,055 s Halbwert für die Beckenlage, halbe Zeit für die Drehung. Außerhalb der Laufschleife relativ zur Bahn bis 0,72 m/s und 12 m/s², 10 rad/s und 95 rad/s² im Raum. Beim Ausstieg die erreichte Geschwindigkeit übernehmen. Bei 4,2 m/s vertikal freier Fall mit g in der Flugphase, im Stand konstanter mittlerer Kraftüberschuss aus dem Gegenimpuls. Das Becken nähert hier den Schwerpunkt an. Vor dem Aufsetzen außerhalb der Schleife 1,2 cm Spiel für Kniebeugung und Sohlenlage. Stiefel bis 1,3 rad gegen die Waagerechte um den Ballen kippen. Setzungen zur Streckgrenze am Hang und beim Richtungswechsel.",
+    "wendefreiheit": 0.045,
+    "wendeBallen": [[0, 3, 8], [6, 12, 2], [17, 31, 8], [30, 46, 2], [46, 52, 8], [53, 63, 2], [66, 76, 8], [81, 87, 2]],
+    "halbwert": 0.075,
+    "kippVor": 0.35,
+    "kippZurueck": 0.1,
+    "segmente": [
+      ["pelvis","neck_01",0.48], ["neck_01","Head",0.08],
+      ["upperarm_","lowerarm_",0.03], ["lowerarm_","hand_",0.02],
+      ["thigh_","calf_",0.10], ["calf_","foot_",0.05], ["foot_","ball_",0.02]
+    ],
+    "warum": "D1338/1339. Setzungen für die Probe. Der ursprüngliche Kimodo-Trab mit 24 Bildern bei 30 Hz und 24 % längeren Schritten bleibt für den Hang und langsame Übergänge. In der Ebene zwei Doppelschritte mit je 42 Bildern bei 60 Hz aus Auf_Lauf, im Mittel 2,94 m je Doppelschritt bei 4,2 m/s. Wende ab 90 Grad Gegenkurs. wendeBallen ergänzt die Kontaktlücken der linken Aufnahme (erstes und letztes Bild ab null, Ballenbit, rechts gespiegelt). Setzung nach der Weltbahn im Clip mit Wegtabelle, z.B. links Bild 38 bis 46 um 0,20 m vor dem Scheitel. 4,5 cm freie Höhe für den Schwungfuß zwischen zwei Aufsätzen der Wende, Setzung gegen Streifen der Kappe. 75 ms Halbwert für die Gewichtsverlagerung. kippVor/kippZurueck: Anteil der fehlenden Neigung (a/g abzüglich Aufnahme), der den ganzen Körper kippt; voll gekippt lag der Rumpf beim Bremsen 22 Grad hinten und beim Antritt 30 Grad vorn. Im Auslauf setzt der Bremsfuß um die Rückneigung mal Beinlänge weiter vorn auf (Kleinwinkelnäherung). Schwerpunkt näherungsweise aus Segmentmitten mit Massenanteilen je Körperteil, Unterstrich für beide Seiten, Hände zum Unterarm gerechnet. Keine Körpermessung."
+  },
   "gang": {
     "gehen": 1.03,
     "rennen": 4.04,
@@ -167,7 +305,7 @@
       "quelle": "D1839. G150, brachgaengerin-studie-01, Zeilen 130 bis 300 vorn und hinten, 3,107 mm je Bildpunkt. Zusatzwinkel je Standclip auf dem Skelett der Frau gegen die Aussenkanten von Oberarm, Aermelbund und Hand eingepasst. Positiv vom Rumpf weg, an der Hand zurueck zum Oberschenkel. Auswaertsdrehung um die Oberarmachse nach Stellung der Ellenbeuge und sichtbarer Aermelbreite. Ab dem Gang Uebergang zu D1337."
     },
     "arme": { "immer": 0.1, "antritt": 0.35, "schulterVorGrad": 14, "abspreizGrad": 24, "einwaertsGrad": 24, "daumenGrad": 45, "vorGrad": 12, "unterarm": 0.7, "stand": 0.25, "imSprint": 0.5, "halbwert": 0.12, "auspendeln": 0.55 },
-    "warum": "D1335, nur ?lebendig=1, nur Darstellung. Masse folgt dem Koerper an einer Feder: ruecken (Speer, Axt), guertel (Klinge), hand (freie Haende). hz und daempfung sind Arbeitswerte fuer Last im Riemen; tief begrenzt das Kippen in den Koerper. neigung: Anteil von atan(a/g); bei 10 m/s2 verlangt die Physik 45 Grad, gezeigt werden hoechstens 14, weil die Figur das Tempo in 0,42 s erreicht (benannte Abweichung). Zurueckgelehnt wird nur zum Stehen hin; wer weiterlaeuft, bleibt mindestens aufrecht (imLaufGrad). laufhaltung: Flo, 26.12.2026, der Oberkoerper sei beim langsamen Laufen zu weit nach hinten geneigt. Der Laufclip biegt den oberen Ruecken gegen den unteren zurueck; der obere kommt um vorGrad nach vorn, der Kopf bleibt aufgerichtet. arme: Flo, 26.12.2026, die Schultern laegen zu eng an und seien zu weit zurueckgezogen. Schluesselbein nach vorn, Oberarm vom Koerper ab und nach vorn (dazu die Laufhaltung, sonst zoege der geneigte Rumpf die Ellbogen nach hinten), der Unterarm gibt anteilig nach; auspendeln: beim Stehenbleiben fielen beide Arme in 0,2 s herunter, jetzt sinken sie in dieser Zeit; Mass sind sechs Laeuferinnen von vorn (Fotos, von Hand abgemessen, etwa 5 Grad genau): Oberarm im Mittel 22 Grad nach aussen, Ellbogenabstand 1,5-mal Schulterabstand; einwaerts fuehrt die Haende wieder vor den Koerper, daumen dreht die Handflaeche zum Koerper. schritt: Laenge und Schrittzahl gleichen sich aus, das Tempo bleibt; bergauf kuerzer und schneller, uneben ungleicher. arme: Anteil der Sprintarme im Lauf und zusaetzlich beim Antritt."
+    "warum": "D1335, ?lebendig=1 und für Lasten und Hände auch ?kimodo=1, nur Darstellung. Masse folgt dem Koerper an einer Feder: ruecken (Speer, Axt), guertel (Klinge), hand (freie Haende). hz und daempfung sind Arbeitswerte fuer Last im Riemen; tief begrenzt das Kippen in den Koerper. neigung: Anteil von atan(a/g); bei 10 m/s2 verlangt die Physik 45 Grad, gezeigt werden hoechstens 14, weil die Figur das Tempo in 0,42 s erreicht (benannte Abweichung). Zurueckgelehnt wird nur zum Stehen hin; wer weiterlaeuft, bleibt mindestens aufrecht (imLaufGrad). laufhaltung: Flo, 26.12.2026, der Oberkoerper sei beim langsamen Laufen zu weit nach hinten geneigt. Der Laufclip biegt den oberen Ruecken gegen den unteren zurueck; der obere kommt um vorGrad nach vorn, der Kopf bleibt aufgerichtet. arme: Flo, 26.12.2026, die Schultern laegen zu eng an und seien zu weit zurueckgezogen. Schluesselbein nach vorn, Oberarm vom Koerper ab und nach vorn (dazu die Laufhaltung, sonst zoege der geneigte Rumpf die Ellbogen nach hinten), der Unterarm gibt anteilig nach; auspendeln: beim Stehenbleiben fielen beide Arme in 0,2 s herunter, jetzt sinken sie in dieser Zeit; Mass sind sechs Laeuferinnen von vorn (Fotos, von Hand abgemessen, etwa 5 Grad genau): Oberarm im Mittel 22 Grad nach aussen, Ellbogenabstand 1,5-mal Schulterabstand; einwaerts fuehrt die Haende wieder vor den Koerper, daumen dreht die Handflaeche zum Koerper. schritt: Laenge und Schrittzahl gleichen sich aus, das Tempo bleibt; bergauf kuerzer und schneller, uneben ungleicher. arme: Anteil der Sprintarme im Lauf und zusaetzlich beim Antritt."
   },
   "neigen": {
     "kurve": 0.4,

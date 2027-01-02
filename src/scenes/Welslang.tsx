@@ -5,6 +5,7 @@
 import { Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useGLTF, useTexture } from '@react-three/drei';
 import { AnimationMixer, BufferAttribute, BufferGeometry, Group as Gruppe, RepeatWrapping, Mesh, MeshStandardMaterial as Stoff, Quaternion, SkinnedMesh, Sphere, Vector3, type Bone, type Group, type MeshStandardMaterial, type Object3D } from 'three';
+import { FLUTKAMPF } from '../world/flutkampf.js';
 import { FELDOFFEN, FELDSTROM, FLUTPEGEL, WEHRUHR } from '../world/flutpegel.js';
 import { teileSkelett } from '../world/gelenktier.js';
 import { altwelsLiegt, ALTWELS, AUFTRITT, auftrittsstand, BRUCH, fadenfront, ZERFALL, zieheAuftritt } from '../world/welslang.js';
@@ -157,7 +158,7 @@ export function Welslang({ ort, lage, kampf, tot, gerastet = false, tafel = null
     // Im Tod hält kein Muskel mehr die Bartfäden: Sie sinken neben dem Kopf auf den Grund.
     if (s.tod > 11 && s.tod < BRUCH.bricht && hoeheAn) { const g = klemme((s.tod - 11) / 3.5, 0, 1); for (const L of ['L', 'R'] as const) { const b = s.griff[L]; bein.copy(b.spitze()); bein.y = hoeheAn(bein.x, bein.z) + .1; b.greife(bein, g * g * (3 - 2 * g)); } }
     // Fäden: heller, wenn er sich regt; im Tod erlöschen sie vom Kopf zum Schwanz.
-    const hell = stirbt ? 1.25 : auf.phase === 'steigt' ? 1.25 : tastet ? .6 : k ? .8 : .3; s.pilz.licht.value += (hell - s.pilz.licht.value) * (1 - Math.exp(-dt * 2)); s.pilz.uhr.value += dt; s.pilz.tod.value = s.tod; s.pilz.front.value = s.tod < 0 ? -3 : fadenfront(s.tod, s.mass.lang);
+    const hell = stirbt ? 1.25 : auf.phase === 'steigt' ? 1.25 : tastet ? .6 : k ? .8 + 1.0 * FLUTKAMPF[3] : .3; s.pilz.licht.value += (hell - s.pilz.licht.value) * (1 - Math.exp(-dt * 2)); s.pilz.uhr.value += dt; s.pilz.tod.value = s.tod; s.pilz.front.value = s.tod < 0 ? -3 : fadenfront(s.tod, s.mass.lang);
     const pegelstand = -FLUTPEGEL[1], frei = s.tod > BRUCH.bricht + BRUCH.fort; if (frei && !s.frei) { s.frei = true; freigeben?.(); }
     s.pegel.value = pegelstand; s.flocken.visible = s.tod > BRUCH.bricht && s.tod < s.schluss;
     // D1813: In der Stille nach dem letzten Aufschlag wird aus dem Leib mit Gelenken einer aus festen Stücken.

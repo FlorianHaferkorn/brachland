@@ -97,6 +97,7 @@ export interface Regentenbild {
   x: number; z: number; achse: number; ziel: number; phase: Kaempfer['phase']; anteil: number; move: string; zeit: number; dauer?: number;
   /** Nur mit regententakt. dt in Kampfsekunden, zeit und dauer weiter in Modellsekunden. */
   dt?: number; ansageziel?: number; hub?: number;
+  /** D1787: Abschnitt des Kampfs, 0 bis 2. */ stufe: number;
 }
 
 /** D905, aus Regentenort: Höhe in m und Zug pro Sekunde der gemeinsamen Platzhalterbewegung. */
@@ -117,7 +118,7 @@ export function regentenbild(l: Regentenlauf, g: Kaempfer,
   anteil = g.phase === 'vorlauf' ? Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0): Regentenbild {
   const takt = l.daten.takt ?? 1;
   const b: Regentenbild = {
-    x: g.x, z: g.z, achse: l.achse, ziel: l.ziel, phase: g.phase, anteil,
+    x: g.x, z: g.z, achse: l.achse, ziel: l.ziel, phase: g.phase, anteil, stufe: l.phase,
     move: l.laufend?.daten.move ?? '', zeit: g.zeit / takt,
     dauer: g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) / takt : undefined,
   };

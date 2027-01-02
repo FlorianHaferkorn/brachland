@@ -51,6 +51,7 @@ const HALTUNG: Record<string, { schraeg: number; rollt: number }> = {
  */
 const BEQUEM = { daumen: 0.2, klein: 0.42, beugen: 0.6, drehen: 1.3, schulter: 1.1 };
 
+const _rahmen = new THREE.Matrix4();
 const gerichtet = new WeakSet<THREE.Skeleton>();
 /**
  * Die Männerkleidung wurde für ein anderes Skelett gebaut (`heldbau.py` `binde`): Ihre Fingergelenke liegen 2–4 cm vor den Knöcheln der Haut. Hier rücken
@@ -249,7 +250,21 @@ class Halt {
 /** Mittelhand im Raum der Hand (vom Handgelenk zum Mittelfingeransatz) und grösster Schritt der Winkel je Bild, rad. */
 const MITTELHAND = new THREE.Vector3(0, 1, 0), SCHNELL = 0.24;
 
-export interface Griff { /** Vor dem Mixer: gibt die Bewegung des Clips zurück. */ loese(): void; /** Nach Mixer und Gleiten. Rückgabe: wie fest die linke Hand liegt, 0..1. */ schritt(): number; /** Stellt die Waffe zurück. */ weg(): void }
+export interface Griff {
+  readonly waffe: THREE.Object3D;
+  /** D1463. Dieselben Kontaktpunkte und Fingerglieder wie beim Greifen. */
+  readonly endeLinks: number;
+  readonly schraegLinks: number;
+  readonly schraegRechts: number;
+  readonly lagen: { r: Hand[]; l?: Hand[] };
+  readonly kimodoLagen: Griff['lagen'];
+  finger(rechts: number, links: number, gewicht: number, oeffnen?: number, maxWeg?: number, probe?: boolean): void;
+  /** Gibt dem Mixer die Bewegung des Clips zurück. */
+  loese(): void;
+  /** Liefert nach Mixer und Gleiten das Gewicht der linken Hand von 0 bis 1. */
+  schritt(einhaendig?:boolean, holz?:boolean, ebene?:readonly [number,number,number]): number;
+  weg(): void;
+}
 
 /** D1348: Schlüssel in `griffe.json` ist der Dateiname der Figur. Die feine Fassung hat andere Hände als die alte gleicher Gestalt. */
 export const griffgestalt = (pfad: string): string => pfad.replace(/^.*\/|\.glb$/g, '');
@@ -320,17 +335,77 @@ export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: str
   const vorRumpf = (mehr = 0) => { const zuviel = -schub.dot(_n) - platz0 - mehr; if (!(zuviel > 0)) return 0; schub.addScaledVector(_n, zuviel); return zuviel; };
   const _qW = new THREE.Quaternion(), pW = new THREE.Vector3(), schub = new THREE.Vector3();
 
+  // Erst bei Aufruf durch Kimodofuehrung die abweichenden Griffe laden.
+  const lagen = { r: g.r, l: g.l };
+  const offen = links.map((t, i) => DATEN.reihe[i].endsWith('_01') ? t.frei.clone().normalize() : new THREE.Quaternion());
+  let kimodo: { lagen: Griff['lagen']; rechts: Teil[]; links: Teil[]; zuletzt: THREE.Quaternion[] } | undefined;
+  function zusatz() {
+    if (kimodo) return kimodo;
+    const k = (DATEN as { kimodo?: typeof GRIFFE }).kimodo?.[gestalt]?.[art];
+    const ziel = k?.r ? { r: beide(k.r)!, l: beide(k.l) } : lagen;
+    const neu = (t: Teil[], h?: Hand[]) => t.map((teil, i) => ({
+      ...teil, soll: h!.map(l => new THREE.Quaternion().fromArray(l.finger[i]).normalize()),
+    }));
+    return kimodo = { lagen: ziel, rechts: neu(rechts, ziel.r), links: neu(links, ziel.l),
+      zuletzt: links.map(t => t.frei.clone().normalize()) };
+  }
   return {
+    waffe, lagen,
+    get kimodoLagen() { return zusatz().lagen; },
+    get endeLinks() { return sitz?.ende ?? 0; },
+    get schraegLinks() { return L?.schraeg ?? 0; },
+    get schraegRechts() { return R.schraeg; },
+    finger(r, l, w, oeffnen = 0, maxWeg = Infinity, probe = false) {
+      const k = zusatz();
+      for (const t of k.rechts) lege(t, r, 1);
+      for (const [i, t] of k.links.entries()) {
+        _q.slerpQuaternions(t.soll[0], t.soll[1], l);
+        const vorher = k.zuletzt[i];
+        t.q.slerpQuaternions(t.frei, offen[i], oeffnen).slerp(_q, w);
+        if (oeffnen > 0 && Number.isFinite(maxWeg)) {
+          // Die Kontaktprobe darf den Weg dieses Bilds nur einmal verbrauchen.
+          t.q.copy(_qe.copy(vorher).rotateTowards(t.q, maxWeg));
+        }
+        if (!probe) vorher.copy(t.q);
+        t.gesetzt.copy(t.q);
+      }
+    },
     loese() { for (const t of alle) if (t.q.equals(t.gesetzt)) t.q.copy(t.frei); zurueck(); },
-    schritt() {
+    schritt(einhaendig=false, holz=false, ebene=[1,0,0]) {
       if (!waffe.visible || waffe.parent !== handR) { R.neu = true; if (L) L.neu = true; return 0; }
       for (const t of alle) t.frei.copy(t.q);
       lage.p.copy(waffe.position); lage.q.copy(waffe.quaternion);
+      if (holz && L && art==='axt') {
+        // CMU hat beide Armspuren. Keine Arm-IK aus den alten Waffenclips.
+        // +Y zum Ende, −X schneidet in der Schlagebene. `ebene` ist deren Normale.
+        L.schraeg=R.schraeg=HALTUNG.axt.schraeg;
+        L.neu=R.neu=true;
+        const {r,l}=zusatz().lagen;
+        const punkt=(v:THREE.Vector3,h:Hand[])=>v.fromArray(h[0].ort).lerp(_v.fromArray(h[1].ort),R.schraeg);
+        punkt(_r,r);
+        // Von der linken zur rechten Faust, wie `vorn` zum Axtkopf hin.
+        handR.worldToLocal(L.hand.localToWorld(punkt(_l,l!))).sub(_r).negate();
+        const vor=_u.fromArray(r[0].vorn).lerp(_v.fromArray(r[1].vorn),R.schraeg).normalize();
+        const abstand=_l.dot(vor);
+        // Beim Anlegen und bei abweichenden Körpermaßen führt vor dem
+        // Schließen die rechte Faust. Nie die Klinge zur freien Hand reißen.
+        if (_l.angleTo(vor)*FAUSTBREITE<.001) vor.copy(_l).normalize();
+        const quer=_v.fromArray(ebene).applyQuaternion(figur.getWorldQuaternion(_q))
+          .applyQuaternion(handR.getWorldQuaternion(_qe).invert());
+        const y=_w.copy(vor).negate(),x=_e.crossVectors(y,quer).normalize();
+        waffe.quaternion.setFromRotationMatrix(_rahmen.makeBasis(x,y,quer.crossVectors(x,y)));
+        waffe.position.copy(_r).addScaledVector(y,Math.max(FAUSTBREITE,abstand)-sitz.ende*waffe.scale.y);
+        lage.pg.copy(waffe.position); lage.qg.copy(waffe.quaternion);
+        return 1;
+      }
       handR.updateWorldMatrix(true, false); waffe.updateWorldMatrix(true, false); waffe.getWorldQuaternion(_qW); waffe.getWorldPosition(pW); schub.set(0, 0, 0);
       // Griffstelle der rechten Hand am Stiel, wie im Clip.
       waffe.worldToLocal(_r.fromArray(g.r![0].ort).applyMatrix4(handR.matrixWorld)); const yR = _r.y;
       let w = 0;
-      if (L) {
+      // D1463. Das Kreuzen der Hände im aufgenommenen Ausweichschritt
+      // ist kein Griffbefehl. Die zweite Hand bleibt an ihrer Spur.
+      if (L && einhaendig) L.neu = true;
+      else if (L) {
         L.hand.updateWorldMatrix(true, false);
         waffe.worldToLocal(handR.getWorldPosition(_h)); waffe.worldToLocal(L.hand.getWorldPosition(_l));
         const w0 = Math.min(1, Math.max(0, (GREIFT.los - Math.hypot(_l.x - _h.x, _l.z - _h.z)) / (GREIFT.los - GREIFT.fest))); w = w0 * w0 * (3 - 2 * w0);

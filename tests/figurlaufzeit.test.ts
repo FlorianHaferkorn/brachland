@@ -319,7 +319,7 @@ pruefe('Schalter: Einstellung figurfein, Standard an, ?figurfein=0 schaltet ab',
   // Die Clips, wie sie am 23.11.2026 gemessen wurden (`held-clips.glb`): Walk 1,03 m/s bei 1,667 s, Run 2,07 m/s bei 1,0 s.
   const gehen = { tempo: 1.03, dauer: 1.667 }, rennen = { tempo: 2.07, dauer: 1.0 };
   const g = FIGUR.gang;
-  const lauf = gangMischung(BEWEGUNG.laufen.gehen, gehen, rennen, g), renn = gangMischung(BEWEGUNG.laufen.rennen, gehen, rennen, g);
+  const lauf = gangMischung(BEWEGUNG.laufen.gehen, gehen, rennen, g), renn = gangMischung(BEWEGUNG.laufen.rennen.standard, gehen, rennen, g);
   const fuss = (m: typeof lauf) => m.rate * m.weite * m.strecke;
   pruefe('Kein Gleiten im Laufschritt 4,2 m/s: Rate × Weite × Strecke je Zyklus = Tempo', Math.abs(lauf.gleiten) < 1e-9 && nah(fuss(lauf), BEWEGUNG.laufen.gehen, 1e-9), `${fuss(lauf)}`);
   pruefe('Laufschritt: Frequenz und Weite teilen sich den Faktor (rund 1,45 × 1,4), 170–180 Schritte/min wie ein Mensch bei 4,2 m/s',

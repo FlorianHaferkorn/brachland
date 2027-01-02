@@ -9,7 +9,7 @@ const FINGER = ['index', 'middle', 'ring', 'pinky'] as const, X = new Vector3(1,
 /** Zusätzliche Beugung je Finger (Zeige- bis kleiner Finger) und Glied, Grad: Eine lockere Hand rollt sich nach aussen hin ein. */
 const LOCKER = [[6, 10, 6], [10, 14, 8], [14, 18, 10], [18, 20, 12]] as const;
 /** Im Lauf schliessen sich die Finger locker (sechs Läuferinnen auf Fotos: halb offene Faust, Daumen oben), Grad je Glied zusätzlich. */
-const LAUFHAND = [32, 38, 24] as const;
+export const LAUFHAND = [32, 38, 24] as const;
 const ARM = ['clavicle', 'upperarm', 'lowerarm', 'hand'] as const;
 
 export const spiegle = (q: Quaternion): Quaternion => q.set(q.x, -q.y, -q.z, q.w);
@@ -37,4 +37,40 @@ export function leereHaende(clip: AnimationClip, spiegelarm = false, laufhand = 
     spuren.set(name, new QuaternionKeyframeTrack(name, zeiten, werte, InterpolateLinear));
   }
   return new AnimationClip(clip.name, clip.duration, [...spuren.values()]);
+}
+
+/** D1338: Kimodo hat keine Fingerkanäle. Aus der entspannten linken
+ * Standhand zwei symmetrische Haltungen für den Mixer gewinnen.
+ * D1463: Auf_Stand enthält links die Idle-Hand (Quaternius). Ihre
+ * bisherige lockere Fassung aus D1335 reicht auch für den freien Lauf.
+ * Erst Kim_Sprint schließt die Hand mit dem Sprintanteil des Mixers.
+ * Sprünge und Stütze in der Rolle behalten ihre bisherige Haltung. */
+export function kimodoHaende(clips: AnimationClip[], stand: string): AnimationClip[] {
+  const basis = clips.find(c => c.name === stand)!;
+  const finger = /^(index|middle|ring|pinky|thumb)_/;
+  function haltung(lauf: boolean) {
+    const spuren = leereHaende(basis, false, lauf).tracks.filter(t => finger.test(t.name) && !t.name.startsWith('thumb'));
+    for (const t of basis.tracks) {
+      if (!/^thumb_0[123]_l\.quaternion$/.test(t.name)) continue;
+      const q = new Quaternion().fromArray(t.values, 0);
+      // Etwas Platz für die eingerollte Zeigefingerspitze lassen.
+      if (lauf && t.name.startsWith('thumb_01')) q.multiply(new Quaternion().setFromAxisAngle(X, -3 * GRAD));
+      spuren.push(new QuaternionKeyframeTrack(t.name, [0], q.toArray()),
+        new QuaternionKeyframeTrack(t.name.replace('_l.', '_r.'), [0], spiegle(q).toArray()));
+    }
+    return spuren;
+  }
+  const locker = haltung(false), geschlossen = haltung(true);
+  return clips.map(c => {
+    // Beim Rückfall auf die normalen Gangstufen hätte Auf_Gang bzw.
+    // Auf_Lauf rechts noch die geschlossene Waffenhand aus Idle.
+    if (c.name !== stand && c.name !== 'Auf_Gang' && c.name !== 'Auf_Lauf'
+        && c.name !== 'Koerper_Sprint' && !c.name.startsWith('Kim_')
+        && !/^Koerper_(Sprung|Landung)_/.test(c.name)) return c;
+    const faust = /^(Kim_(Sprint|Sprung|Rolle)|Koerper_)/.test(c.name);
+    const neu = new AnimationClip(c.name, c.duration, [...c.tracks.filter(t => !finger.test(t.name)),
+      ...(faust ? geschlossen : locker)]);
+    neu.userData = c.userData;
+    return neu;
+  });
 }
