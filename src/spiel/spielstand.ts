@@ -312,7 +312,7 @@ const ablage: Ablage & { vorschau?: Platzvorschau } = {
 /** Die Spielseite bindet die Bildquelle in der neuen Oberfläche (Vorgabe, `oberflaeche=0` ohne). */
 interface Platzvorschau {
   lade: (stand: Spielstand) => void;
-  schreibe: (stand: Spielstand) => Spielstand;
+  schreibe: (stand: Spielstand, rast?: boolean) => Spielstand;
 }
 export function setzePlatzvorschau(vorschau: Platzvorschau) { ablage.vorschau = vorschau; }
 
@@ -556,7 +556,7 @@ export async function schreibeBestaetigt(stand: Spielstand, opt: { rast?: boolea
     try {
       if (platzbasis !== 'unbekannt' && platzbasis !== 'fremd') {
         const erwartet = platzbasis === 'leer' ? undefined : platzbasis;
-        const mitBild = ablage.vorschau?.schreibe(stand) ?? stand;
+        const mitBild = ablage.vorschau?.schreibe(stand, opt.rast) ?? stand;
         let r: SchreibungMitBeleg;
         try {
           r = await schreibeMitPlatzbeleg(platz, mitBild, opt, erwartet);

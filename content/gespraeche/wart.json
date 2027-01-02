@@ -51,18 +51,18 @@
         {
           "zeilen": [
             {
-              "sagt": "Grüß Gott! Der Bruch ist zu, seit achtzehn Jahren schon, aber anschauen können Sie ihn gern, da kommt ja sonst keiner."
+              "sagt": "Grüß Gott! Der Bruch ist zu, seit achtzehn Jahren schon, aber anschauen kannst du ihn gern, da kommt ja sonst keiner."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Und was machen Sie dann hier?“",
+          "text": "„Und was machst du dann hier?“",
           "nach": "wart"
         },
         {
-          "text": "„Haben Sie hier noch Werkzeug? Ein Seil?“",
+          "text": "„Hast du hier noch Werkzeug? Ein Seil?“",
           "nach": "seil"
         }
       ]
@@ -75,14 +75,14 @@
               "sagt": "Ich bin der Wart. In der Früh gehe ich einmal außen herum, dann mache ich Brotzeit, dann gehe ich noch einmal."
             },
             {
-              "sagt": "Und wenn ein Stein auf dem Weg liegt, dann tu ich den weg. Das glauben Sie gar nicht, was da im Frühjahr alles runterkommt."
+              "sagt": "Und wenn ein Stein auf dem Weg liegt, dann tu ich den weg. Das glaubst du gar nicht, was da im Frühjahr alles runterkommt."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Haben Sie hier noch Werkzeug? Ein Seil?“",
+          "text": "„Hast du hier noch Werkzeug? Ein Seil?“",
           "nach": "seil"
         },
         {
@@ -96,7 +96,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ach was, Sie halten mich nicht auf. Die zweite Runde geh ich eh erst nach der Brotzeit."
+              "sagt": "Ach was, du hältst mich nicht auf. Die zweite Runde geh ich eh erst nach der Brotzeit."
             }
           ]
         }
@@ -142,7 +142,7 @@
               "sagt": "Von da drüben hört man jetzt gar nichts mehr. Sonst hat er jeden zusammengeschrien, der durchwollte."
             },
             {
-              "sagt": "Schauen Sie halt einmal, ob die Mauer überhaupt noch hält. Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
+              "sagt": "Schau halt einmal, ob die Mauer überhaupt noch hält. Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
             }
           ]
         },
@@ -155,7 +155,7 @@
               "sagt": "Aber die Stange hat mein Vorarbeiter mitgenommen, der sitzt jetzt am Bruchweg und kassiert von jedem, der durchwill. Der hat mir früher die Schicht eingeteilt!"
             },
             {
-              "sagt": "Schauen Sie halt einmal, ob die Mauer überhaupt noch hält. Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
+              "sagt": "Schau halt einmal, ob die Mauer überhaupt noch hält. Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
             }
           ]
         }
@@ -194,7 +194,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Da sind Sie ja! Und, steht sie noch, die Mauer?"
+              "sagt": "Da bist du ja! Und, steht sie noch, die Mauer?"
             }
           ]
         }
@@ -249,7 +249,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann warten Sie einmal, das haben wir gleich."
+              "sagt": "Dann wart einmal, das haben wir gleich."
             },
             {
               "tut": "Es dauert dann doch. Als er zurückkommt, hinkt er und hat Seil, Geschirr und Eisen über der Schulter."
@@ -335,7 +335,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ja, wenn Sie das Seil schon haben! Der obere Stollen ist offen, der liegt gleich unterm Grat. Da hängt eine Tafel, und ich möchte wissen, ob man die noch lesen kann."
+              "sagt": "Ja, wenn du das Seil schon hast! Der obere Stollen ist offen, der liegt gleich unterm Grat. Da hängt eine Tafel, und ich möchte wissen, ob man die noch lesen kann."
             },
             {
               "sagt": "Entweder die Wand hinauf oder den alten Almweg außen herum."
@@ -436,7 +436,7 @@
               "sagt": "Die hab ich selber aufgehängt, mit vier Dübeln! Drei hätten auch gereicht."
             },
             {
-              "sagt": "Und die Ampulle da war noch in meiner Jacke, die ist aus dem oberen Stollen. Katalysator V3 steht drauf, das ist das Zeug, das ans Wehr gehört. Nehmen Sie die mit, und zwei Verbände."
+              "sagt": "Und die Ampulle da war noch in meiner Jacke, die ist aus dem oberen Stollen. Katalysator V3 steht drauf, das ist das Zeug, das ans Wehr gehört. Nimm die mit, und zwei Verbände."
             }
           ]
         }
@@ -450,7 +450,7 @@
       ],
       "antworten": [
         {
-          "text": "„Wie lange war die schon in Ihrer Jacke?“",
+          "text": "„Wie lange war die schon in deiner Jacke?“",
           "nach": "nach-tafel-jacke"
         },
         {
@@ -490,14 +490,14 @@
           "0": {
             "zeilen": {
               "3": {
-                "sagt": "Aber zum Nachschauen brauchen Sie die Stange nicht. Hält die Mauer überhaupt noch? Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
+                "sagt": "Aber zum Nachschauen brauchst du die Stange nicht. Hält die Mauer überhaupt noch? Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
               }
             }
           },
           "1": {
             "zeilen": {
               "2": {
-                "sagt": "Aber zum Nachschauen brauchen Sie die Stange nicht. Hält die Mauer überhaupt noch? Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
+                "sagt": "Aber zum Nachschauen brauchst du die Stange nicht. Hält die Mauer überhaupt noch? Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
               }
             }
           }
@@ -519,7 +519,7 @@
           "0": {
             "zeilen": {
               "1": {
-                "sagt": "In meiner Sonntagsjacke war noch die versiegelte Ampulle aus dem Stollenlager. Da, V3 steht drauf. Nehmen Sie die mit ans Wehr. Und die zwei Verbände."
+                "sagt": "In meiner Sonntagsjacke war noch die versiegelte Ampulle aus dem Stollenlager. Da, V3 steht drauf. Nimm die mit ans Wehr. Und die zwei Verbände."
               }
             }
           }

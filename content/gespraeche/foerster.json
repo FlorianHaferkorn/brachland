@@ -44,7 +44,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Sehen Sie die Stecken da? Da waren gestern überall Tannen dran."
+              "sagt": "Siehst du die Stecken da? Da waren gestern überall Tannen dran."
             }
           ]
         }
@@ -75,7 +75,7 @@
       ],
       "antworten": [
         {
-          "text": "„Dann schießen Sie sie doch.“",
+          "text": "„Dann schieß sie doch.“",
           "nach": "schiessen"
         },
         {
@@ -96,7 +96,7 @@
       ],
       "antworten": [
         {
-          "text": "„Dann schießen Sie sie doch.“",
+          "text": "„Dann schieß sie doch.“",
           "nach": "schiessen"
         },
         {
@@ -130,7 +130,7 @@
               "sagt": "Eine gesunde Sau wühlt auch, aber die geht irgendwann wieder. Die drei hören nicht auf, das kommt vom Befall."
             },
             {
-              "sagt": "Kriegt man den mit dem Ding da raus, das Sie am Arm haben?"
+              "sagt": "Kriegt man den mit dem Ding da raus, das du am Arm hast?"
             }
           ]
         }
@@ -207,10 +207,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann machen Sie das. Ich hab noch ein Halfter daheim hängen, das können Sie haben."
+              "sagt": "Dann mach das. Ich hab noch ein Halfter daheim hängen, das kannst du haben."
             },
             {
-              "sagt": "Und ich sage Ihnen auch, wo das Ross dazu herumläuft. Das ist das letzte vom Hof, aber das lässt keinen mehr hin."
+              "sagt": "Und ich sage dir auch, wo das Ross dazu herumläuft. Das ist das letzte vom Hof, aber das lässt keinen mehr hin."
             }
           ]
         }
@@ -241,7 +241,7 @@
               "sagt": "Dann waren das die zwei, die ich oben gesehen hab. Jeder für sich, da hab ich mich schon gewundert."
             },
             {
-              "sagt": "Ich hab da noch das Halfter vom letzten Ross vom Hof, das nehmen Sie. Bloß ist das Ross auch befallen, und vorher lässt es sich keins anlegen."
+              "sagt": "Ich hab da noch das Halfter vom letzten Ross vom Hof, das nimmst du. Bloß ist das Ross auch befallen, und vorher lässt es sich keins anlegen."
             }
           ]
         }
@@ -280,7 +280,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Haben Sie es gefunden, das am Felsband? Zeigt es irgendwo hin?"
+              "sagt": "Hast du es gefunden, das am Felsband? Zeigt es irgendwo hin?"
             }
           ]
         }
@@ -321,7 +321,7 @@
               "sagt": "Dann ist er aus meinem Revier draußen."
             },
             {
-              "sagt": "Da oben zieht es, nehmen Sie den Zunder mit. Und einen Verband."
+              "sagt": "Da oben zieht es, nimm den Zunder mit. Und einen Verband."
             }
           ]
         }
@@ -335,7 +335,7 @@
       ],
       "antworten": [
         {
-          "text": "„Wissen Sie, wer das war?“",
+          "text": "„Weißt du, wer das war?“",
           "nach": "nach-fels-wer"
         },
         {
@@ -349,7 +349,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Da müssten Sie wen anderen fragen."
+              "sagt": "Da müsstest du wen anderen fragen."
             }
           ]
         }
@@ -466,7 +466,7 @@
           "0": {
             "zeilen": {
               "1": {"sagt": "Das Ross ist auch befallen. Solang das so ist, lässt es keinen hin."},
-              "0": {"sagt": "Dann probieren Sie’s. Wenn die drei Ruhe geben, gehört Ihnen das Halfter bei mir daheim."}
+              "0": {"sagt": "Dann probier’s. Wenn die drei Ruhe geben, gehört dir das Halfter bei mir daheim."}
             }
           }
         }
@@ -477,7 +477,7 @@
             "zeilen": [
               {"sagt": "Dann waren das die zwei, die ich oben gesehen hab. Jeder für sich, da hab ich mich schon gewundert."},
               {
-                "sagt": "Ich hab da noch das Halfter vom letzten Ross vom Hof, das nehmen Sie. Bloß ist das Ross auch befallen, und vorher lässt es sich keins anlegen."
+                "sagt": "Ich hab da noch das Halfter vom letzten Ross vom Hof, das nimmst du. Bloß ist das Ross auch befallen, und vorher lässt es sich keins anlegen."
               }
             ],
             "wenn": [{"art": "nicht", "b": {"art": "heile", "regent": "flussvater"}}]
@@ -485,7 +485,7 @@
           {
             "zeilen": [
               {
-                "sagt": "Da ist das Halfter vom letzten Ross vom Hof. Jetzt, wo der Befall weg ist, können Sie’s ihm anlegen. Fetten sollt man’s halt noch."
+                "sagt": "Da ist das Halfter vom letzten Ross vom Hof. Jetzt, wo der Befall weg ist, kannst du’s ihm anlegen. Fetten sollt man’s halt noch."
               }
             ],
             "wenn": [{"art": "heile", "regent": "flussvater"}]
@@ -508,7 +508,7 @@
           {
             "zeilen": [
               {
-                "sagt": "Da ist das Halfter vom letzten Ross vom Hof. Jetzt, wo der Befall weg ist, können Sie’s ihm anlegen. Fetten sollt man’s halt noch."
+                "sagt": "Da ist das Halfter vom letzten Ross vom Hof. Jetzt, wo der Befall weg ist, kannst du’s ihm anlegen. Fetten sollt man’s halt noch."
               }
             ],
             "wenn": [{"art": "heile", "regent": "flussvater"}]

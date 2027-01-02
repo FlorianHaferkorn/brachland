@@ -1,4 +1,5 @@
 /** D1430: Torfstadel am Filzenrand bei Dämmerung (`?torfstadel=0` schaltet ihn ab): Bretterstadel, Laterne, Pfützen, Horste. Der Hausgenerator lässt das Haus dafür aus. */
+import { UNTERGRUND_AN } from '../spiel/fussspuren.js';
 import { useFrame } from '@react-three/fiber';
 import { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
@@ -26,7 +27,7 @@ export const laternenort = (): THREE.Vector3 => { const [x, z] = vorTor(LATERNE.
 export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Hausmass; hoehe: (x: number, z: number) => number }) {
   const mitSpuren = useContext(Spurkontext)?.uniformen;
   const bau = useMemo(() => {
-    const spuren: { probe?: Spurauflage } | undefined = mitSpuren ? {} : undefined;
+    const spuren: { probe?: Spurauflage } | undefined = mitSpuren || UNTERGRUND_AN ? {} : undefined;
     const haus = new THREE.Group(), nah = new THREE.Group(), weg: { dispose(): void }[] = [], ort = laternenort(), wind = { value: 0 };
     const werte: Laternenwerte = { ort: { value: ort }, licht: { value: new THREE.Color(0) }, wand: { value: new THREE.Vector2(TORWAND.nx, TORWAND.nz) }, zeit: wind };
     const netz = (in_: THREE.Group, g: THREE.BufferGeometry, m: THREE.Material, wirft: boolean, faengt = true) => { const n = new THREE.Mesh(g, m); n.castShadow = wirft; n.receiveShadow = faengt; n.matrixAutoUpdate = false; in_.add(n); weg.push(g, m); return n; };

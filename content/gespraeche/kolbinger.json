@@ -74,14 +74,14 @@
               "tut": "Er hat eine Kohlenschaufel in der Hand und feilt am Rand herum."
             },
             {
-              "sagt": "Bleiben Sie ruhig da, ich bin gleich fertig."
+              "sagt": "Bleib ruhig da, ich bin gleich fertig."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Was machen Sie mit der Schaufel?“",
+          "text": "„Was machst du mit der Schaufel?“",
           "nach": "schaufel"
         },
         {
@@ -95,7 +95,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Den Rand richte ich her. Wenn der stumpf ist, bleibt die Kohle liegen, und Sie schaufeln alles zweimal."
+              "sagt": "Den Rand richte ich her. Wenn der stumpf ist, bleibt die Kohle liegen, und du schaufelst alles zweimal."
             },
             {
               "sagt": "Brauchen tu ich sie ja nicht mehr. Aber den ganzen Tag bloß auf die Gleise schauen mag ich auch nicht."
@@ -105,7 +105,7 @@
       ],
       "antworten": [
         {
-          "text": "„Wo haben Sie die denn gebraucht?“",
+          "text": "„Wo hast du die denn gebraucht?“",
           "nach": "schicht"
         }
       ]
@@ -153,7 +153,7 @@
           "nach": "buch"
         },
         {
-          "text": "„Das bilden Sie sich ein.“",
+          "text": "„Das bildest du dir ein.“",
           "nach": "einbilden"
         }
       ]
@@ -184,7 +184,7 @@
         {
           "zeilen": [
             {
-              "sagt": "In der langen Halle hinterm Kesselhaus, ganz hinten. Ich hab noch eine Flasche Speisewasser von damals, die kriegen Sie, wenn Sie nachschauen."
+              "sagt": "In der langen Halle hinterm Kesselhaus, ganz hinten. Ich hab noch eine Flasche Speisewasser von damals, die kriegst du, wenn du nachschaust."
             }
           ]
         }
@@ -215,7 +215,7 @@
               "sagt": "Muss ja nicht heute sein."
             },
             {
-              "sagt": "Bleiben Sie halt noch ein bisschen da."
+              "sagt": "Bleib halt noch ein bisschen da."
             }
           ]
         }
@@ -226,7 +226,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er feilt. Nach einer Weile hält er Ihnen die Schaufel hin, damit Sie den Rand anschauen."
+              "tut": "Er feilt. Nach einer Weile hält er dir die Schaufel hin, damit du den Rand anschaust."
             }
           ]
         }
@@ -247,7 +247,7 @@
       ],
       "antworten": [
         {
-          "text": "„Wo haben Sie die denn gebraucht?“",
+          "text": "„Wo hast du die denn gebraucht?“",
           "nach": "schicht"
         }
       ]
@@ -281,11 +281,11 @@
       ],
       "antworten": [
         {
-          "text": "„Ja. Ihr letzter Eintrag ist vom 22. Oktober.“",
+          "text": "„Ja. Dein letzter Eintrag ist vom 22. Oktober.“",
           "nach": "nach-buch-eintrag"
         },
         {
-          "text": "„Nach Ihnen hat einer weitergeschrieben. Jeden Tag Druck 11.“",
+          "text": "„Nach dir hat einer weitergeschrieben. Jeden Tag Druck 11.“",
           "nach": "nach-buch-weiter"
         }
       ]
@@ -335,7 +335,7 @@
               "tut": "Er legt die Feile weg."
             },
             {
-              "sagt": "Das Speisewasser kriegen Sie, das hab ich versprochen. Das ist noch das gute, das hat keinen Kalk gemacht."
+              "sagt": "Das Speisewasser kriegst du, das hab ich versprochen. Das ist noch das gute, das hat keinen Kalk gemacht."
             }
           ]
         }
@@ -387,7 +387,7 @@
               "sagt": "Ein Dachs. Der hat unterm Kesselhaus gewohnt, wegen der Wärme, dem hab ich immer die Rinden hingelegt."
             },
             {
-              "sagt": "Sein Eingang müsste am Fuß der Halde sein, vom Werkstor aus am Zaun entlang. Wenn da noch Haare dranhängen, nehmen Sie eine Tüte mit. Nur so."
+              "sagt": "Sein Eingang müsste am Fuß der Halde sein, vom Werkstor aus am Zaun entlang. Wenn da noch Haare dranhängen, nimm eine Tüte mit. Nur so."
             }
           ]
         }
@@ -452,7 +452,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Waren Sie an der Halde?"
+              "sagt": "Warst du an der Halde?"
             }
           ]
         }
@@ -510,7 +510,7 @@
               "sagt": "Ich bin damals einfach heimgegangen. Dem hab ich ja nicht sagen können, dass jetzt keiner mehr heizt."
             },
             {
-              "sagt": "Haar war auch noch da, gell? Das behalten Sie. Ich hab bloß wissen wollen, ob es noch eins gibt."
+              "sagt": "Haar war auch noch da, gell? Das behältst du. Ich hab bloß wissen wollen, ob es noch eins gibt."
             }
           ]
         }
@@ -560,10 +560,10 @@
           ],
           "zeilen": [
             {
-              "sagt": "Gehen Sie hin und machen Sie das Feuer aus. Ich würde ja mitgehen, aber bis ich über die Gleise bin, ist es Abend."
+              "sagt": "Geh hin und mach das Feuer aus. Ich würde ja mitgehen, aber bis ich über die Gleise bin, ist es Abend."
             },
             {
-              "sagt": "Gesund wird der nicht mehr, gell? Dann machen Sie es wenigstens schnell."
+              "sagt": "Gesund wird der nicht mehr, gell? Dann mach es wenigstens schnell."
             }
           ]
         }
@@ -626,7 +626,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Sie waren drüben."
+              "sagt": "Du warst drüben."
             }
           ]
         }
@@ -691,7 +691,7 @@
               "tut": "Er macht die Werkzeugkiste auf und holt zwei Verbände heraus."
             },
             {
-              "sagt": "Die sind für Sie. Man verbrennt sich da drüben ja so leicht."
+              "sagt": "Die sind für dich. Man verbrennt sich da drüben ja so leicht."
             }
           ]
         }
@@ -716,7 +716,7 @@
           ]
         },
         {
-          "text": "„Dann schreiben Sie: am Abend.“",
+          "text": "„Dann schreib: am Abend.“",
           "nach": "nach-feuer-abend"
         }
       ]
@@ -762,7 +762,7 @@
               "sagt": "Dem hab ich versprochen, dass ich im Herbst wieder Rinden bringe. Das war halt so dahergeredet."
             },
             {
-              "sagt": "Wenn es drüben kalt bleibt, sagen Sie mir Bescheid."
+              "sagt": "Wenn es drüben kalt bleibt, sag mir Bescheid."
             }
           ]
         }
@@ -853,7 +853,7 @@
               "sagt": "Das zieht er rückwärts hinein, und die Hälfte bleibt ihm am Eingang liegen. Da hab ich ihm immer nachgekehrt."
             },
             {
-              "sagt": "Das Akkuherz ist für Sie. Und ich muss jetzt schauen, ob ich noch einen Käse daheim hab."
+              "sagt": "Das Akkuherz ist für dich. Und ich muss jetzt schauen, ob ich noch einen Käse daheim hab."
             }
           ]
         }
@@ -887,7 +887,7 @@
           "1": {
             "zeilen": {
               "1": {
-                "sagt": "Das Speisewasser, das Winterhaar und die Stammkarte heben Sie auf. Wenn er tot ist, werden die anderen Tiere damit wieder gesund."
+                "sagt": "Das Speisewasser, das Winterhaar und die Stammkarte hebst du auf. Wenn er tot ist, werden die anderen Tiere damit wieder gesund."
               }
             }
           }

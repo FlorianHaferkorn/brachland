@@ -126,8 +126,16 @@ export function legeSteg(feld: object): () => void {
   return () => { gelegt.delete(feld); };
 }
 
+const weitere = new WeakMap<object, Set<(x: number, z: number) => boolean>>();
+/** D1787: ein weiterer Steg auf diesem Gelände; die Rückgabe nimmt ihn wieder weg. */
+export function meldeSteg(feld: object, traegt: (x: number, z: number) => boolean): () => void {
+  let satz = weitere.get(feld); if (!satz) weitere.set(feld, satz = new Set()); satz.add(traegt);
+  return () => { satz.delete(traegt); };
+}
+
 /** Steht jemand auf den Bohlen? Dort ist der Fuß trocken, obwohl darunter Wasser läuft. */
 export function aufSteg(feld: object, x: number, z: number): boolean {
+  const satz = weitere.get(feld); if (satz) for (const traegt of satz) if (traegt(x, z)) return true;
   if (!gelegt.has(feld)) return false;
   const ex = x - STEG.x, ez = z - STEG.z;
   return Math.abs(ex * STEG.dx + ez * STEG.dz) <= STEG.lang / 2 && Math.abs(ex * STEG.dz - ez * STEG.dx) <= STEG.breit + STEG.fuge;

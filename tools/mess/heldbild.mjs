@@ -1,6 +1,8 @@
 /**
  * Gestalten so, wie das Spiel sie zeigt: Loader, `legeGestaltAn` und Clipbank wie in `RegionsSzene`, ohne Welt.
  *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
+ * D1845 · Die Brachgängerin mit Feldjacke trägt die Armweite des Spiels. Vorgabe Auf_Stand:0,
+ * mit SCHALTER='aufnahmen=0' Idle:0.5. Ein ausdrücklich angegebener Clip hat Vorrang.
  * Heisst ein Modell `mass-…`, trägt es menschliche Maße und Haltung (D1400, sonst `?koerper=1`); Mann oder Frau sagt der Dateiname.
  * `LICHT=foto` davor stellt das weisse Studiolicht der Vorlagen ein, für den Vergleich daneben (D1401).
  * `LICHT=dreh` ist dasselbe Licht, es steht aber zur Kamera statt zur Figur: So sieht auch die Rückseite aus wie im Studio, wenn sich die Person umdreht (D1818).
@@ -27,7 +29,9 @@ const { outputFiles } = await build({
     import { straehnenBereit } from '../../src/spieler/straehnen.ts';
     import { HAUTREZEPT_AN } from '../../src/spieler/hautrezept.ts';
     import { bewohnerClips } from '../../src/spieler/bewohnerclips.ts';
-    import { haltungFuer, menschlicheMasse } from '../../src/spieler/koerpermass.ts';
+    import { stelleGangarme } from '../../src/figur/laufzeit.ts';
+    import { STANDCLIP, AUFNAHMEN_HELD } from '../../src/spieler/aufnahmen.ts';
+    import { haltungFuer, menschlicheMasse, KOERPER_AN } from '../../src/spieler/koerpermass.ts';
     haengeAgxLookEin();
     const r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = T.CustomToneMapping; r.toneMappingExposure = 2 ** .55;
@@ -45,11 +49,19 @@ const { outputFiles } = await build({
       Object.assign(l.shadow.camera, { left: -1.3, right: 1.3, bottom: -1.3, top: 1.3, near: 1, far: 10 });
       szene.add(l, l.target); LAMPEN.push([l, l.position.clone()]);
     }
-    let figur, bank, clips, mixer;
+    let figur, bank, clips, mixer, gangkleid, aufnahmen;
     window.lade = async (pfad, haar, koerper) => {
       bank ??= (await lader.loadAsync('/clips.glb')).animations;
       if (figur) szene.remove(figur);
-      const modell = await lader.loadAsync(pfad); figur = modell.scene; const mass = pfad.startsWith('/mass-'); if (mass) menschlicheMasse(figur, koerper); clips = bewohnerClips(haltungFuer(bank, figur, koerper, mass), modell.animations);
+      const modell = await lader.loadAsync(pfad); figur = modell.scene;
+      gangkleid = koerper === 'w' && modell.parser.json.meshes.some(m => m.extras?.stuecke?.includes('Feldjacke'));
+      const mass = gangkleid ? KOERPER_AN : pfad.startsWith('/mass-');
+      if (mass) menschlicheMasse(figur, koerper);
+      clips = bewohnerClips(haltungFuer(bank, figur, koerper, mass), modell.animations);
+      if (gangkleid && !clips.some(c => c.name === 'Auf_Stand')) {
+        aufnahmen ??= (await lader.loadAsync(AUFNAHMEN_HELD)).animations;
+        clips = clips.concat(aufnahmen);
+      }
       // Kein Vergleich mit dem ungeschalteten Bau oder der falschen Standhand.
       if (pfad.includes('foerster')) {
         const probe = modell.parser.json.materials.some(m => m.extras?.foersterstoff === 5);
@@ -68,7 +80,7 @@ const { outputFiles } = await build({
       foto: [[0, 1.63, 0], [1.468, .05, -1.108], .40, 672, 848], links: [[0, 1.63, 0], [-1.468, .05, -1.108], .40, 672, 848], oben: [[0, 1.63, 0], [0, 1.5, -.9], .40, 672, 848], // foto: Schrägsicht wie die Profilvorlagen (53 Grad)
       hinten: [[0, 1.60, -.02], [0, .02, 1.65], .40, 672, 848], hals: [[0, 1.3, 0], [0, .35, -1.6], .26, 900, 700], halsl: [[0, 1.3, 0], [-1, .3, -1.2], .26, 900, 700], halsr: [[0, 1.3, 0], [1, .3, -1.2], .26, 900, 700], // Halsausschnitt, 16 cm unter dem Kopf (D1227)
       buste: [[0, 1.49, 0], [0, .02, -3.2], .56, 900, 1000],
-      ruecken: [[0, .90, 0], [0, .1, 5], 1.95, 640, 1100], seite: [[0, .90, 0], [5, .1, 0], 1.95, 640, 1100],
+      ruecken: [[0, .90, 0], [0, .1, 5], 1.95, 640, 1100], seite: [[0, .90, 0], [5, .1, 0], 1.95, 640, 1100], seiteb: [[0, .90, 0], [-5, .1, 0], 1.95, 640, 1100],
       ganz: [[0, .90, 0], [-3, .1, -4], 1.95, 640, 1100], // schräg von vorn, ganze Figur (D1351)
       halb: [[0, 1.25, 0], [-1.4, .2, -2.4], 1.0, 800, 800], schuh: [[0, .18, 0], [-.8, .35, -1.3], .5, 800, 600],
       hand: [[0, .8, 0], [-.45, .25, -1], .30, 800, 700], brust: [[0, 1.36, 0], [-.5, .1, -1.9], .62, 800, 800],
@@ -80,8 +92,13 @@ const { outputFiles } = await build({
       figur.traverse(o => { const i = o.morphTargetDictionary?.Lidschluss; if (i !== undefined) o.morphTargetInfluences[i] = lid; });
       const [mitte, weg, hoehe, b, h] = SICHT[name === 'ziel' ? 'stand' : name];
       mixer.stopAllAction();
+      if (!clip) {
+        clip = gangkleid ? STANDCLIP : 'Idle';
+        zeit = clip === 'Idle' ? .5 : 0;
+      }
       const c = clips.find(a => a.name === clip); if (!c) throw Error('Clip fehlt ' + clip);
       mixer.clipAction(c).reset().play(); mixer.setTime(zeit);
+      if (gangkleid && name !== 'ziel') stelleGangarme(figur, clip);
       if (name === 'ziel') figur.traverse(o => { const k = o.isBone && ZIEL.knochen[o.name]; if (k) { o.quaternion.fromArray(k); o.position.fromArray(k, 4); } });
       szene.updateMatrixWorld(true);
       // Der Kopf wandert mit der Pose; die Kopfansichten folgen ihm.
@@ -112,6 +129,7 @@ try {
   await s.route('**/*', async r => {
     const p = new URL(r.request().url()).pathname, m = liste.find(([n]) => p === '/' + n + '.glb');
     if (p === '/clips.glb') return r.fulfill({ body: await readFile(process.env.CLIPS ?? 'public/figuren/held/held-clips.glb') });
+    if (p === '/figuren/held/held-clips-aufnahmen.glb') return r.fulfill({ body: await readFile('public' + p) });
     if (m) return r.fulfill({ body: await readFile(resolve(m[1])) });
     // D1690: Stoffkarten der Schneiderei, `SCHNEIDER=1` davor.
     if (/^\/figuren\/held\/schneider\/[\w-]+\.webp$/.test(p)) return r.fulfill({ body: await readFile("public" + p), contentType: 'image/webp' });
@@ -127,8 +145,8 @@ try {
     await s.evaluate(([p, h, k]) => window.lade(p, h, k), ['/' + name + '.glb', haar, /(\/m-|foerster|wirt|bursche|brachgaenger\.)[^/]*$/.test(datei) ? 'm' : 'w']);
     if (process.env.SCHNEIDER === '1') await s.waitForTimeout(1500); // Stoffkarten laden nach
     for (const a of ansichten.split(',')) {
-      const [sicht, wann = 'Idle:0.5'] = a.split('@'), [clip, zeit, lid] = wann.split(':');
-      const [bild, dreiecke, aufrufe] = await s.evaluate(p => window.bild(...p), [sicht, clip, Number(zeit), Number(lid ?? 0)]);
+      const [sicht, wann = ''] = a.split('@'), [clip, zeit, lid] = wann.split(':');
+      const [bild, dreiecke, aufrufe] = await s.evaluate(p => window.bild(...p), [sicht, clip, Number(zeit ?? 0), Number(lid ?? 0)]);
       await writeFile(join(ziel, `${name}-${a.replace(/[@:]/g, '_')}.png`), Buffer.from(bild, 'base64'));
       console.log(name, a, dreiecke, 'Dreiecke', aufrufe, 'Aufrufe (Hauptbild und Schatten zusammen)');
     }

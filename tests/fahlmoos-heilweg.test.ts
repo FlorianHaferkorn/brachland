@@ -1,3 +1,4 @@
+import './alteregel.js';
 import { deepStrictEqual, equal, match, ok } from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -153,7 +154,7 @@ test('Der Wegtext führt vom Gelege zu fehlenden Proben und nach Abholung zurüc
   const bereit = { ...sieg, beutel };
   const rueckweg = fahlmoosHeilhinweis(hinterauer.id, bereit);
   ok(rueckweg);
-  match(rueckweg, /Reinkulturen.*Gelege.*nach Westen.*nach Süden.*Setzen Sie/);
+  match(rueckweg, /Reinkulturen.*Gelege.*nach Westen.*nach Süden.*Setz die Proben/);
   equal(fahlmoosHeilhinweis(hinterauer.id, { ...neustand, beutel }), undefined);
   equal(fahlmoosHeilhinweis(brutmutter.id, bereit), undefined);
   equal(fahlmoosHeilhinweis('terrasse-saal', bereit), undefined);

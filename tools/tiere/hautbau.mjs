@@ -45,7 +45,8 @@ const ACHSE = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
  * Wickelt `n` ab. `teil(p)` → [Kennung, Dichte]. Rückgabe: neues Netz mit `uv`, dazu die Karten für `backe`.
  * Verschmilzt Splitter mit dem Nachbarn, damit wenige Nähte bleiben.
  */
-export function abwickeln(n, G, { teil = () => [0, 1], rand = 5, klein = 24, /** Bildpunkte je Meter, ab denen gesucht wird; grosse Tiere liegen darunter. */ ab = 50 } = {}) {
+export function abwickeln(n, G, { lage, teil = () => [0, 1], rand = 5, klein = 24, /** Bildpunkte je Meter, ab denen gesucht wird; grosse Tiere liegen darunter. */ ab = 50 } = {}) {
+  if (lage) return hautatlas(n, G, lage, teil, rand);
   const T = n.idx.length / 3, ecke = new Map(), nr = new Int32Array(n.pos.length / 3);
   for (let i = 0; i < nr.length; i++) { const k = n.pos.slice(i * 3, i * 3 + 3).map(v => Math.round(v * 1e5)).join(); if (!ecke.has(k)) ecke.set(k, ecke.size); nr[i] = ecke.get(k); }
   const achse = new Int8Array(T), tl = new Int32Array(T), dichte = new Map(), nor = [], kante = new Map(), nachbar = Array.from({ length: T }, () => []);
@@ -90,6 +91,174 @@ export function abwickeln(n, G, { teil = () => [0, 1], rand = 5, klein = 24, /**
   return { netz: aus, karten, G };
 }
 
+// D1850. Die Spanten sind beim Anlegen schon verformt. In dieser Lage
+// zusammenhängende Flächen mit ähnlicher Normale suchen, die Karten an
+// ihren tatsächlichen Umrissen ineinanderschieben. Nur UV-Nähte verdoppeln.
+function hautatlas(n, G, P, teil, rand) {
+  const kanten = new Map(), paare = [], inseln = [], flaechen = [];
+  for (let t = 0; t < n.idx.length; t += 3) {
+    const e = n.idx.slice(t, t + 3), [a, b, c] = e.map(i => P[i]);
+    const v = b.clone().sub(a).cross(c.clone().sub(a)), f = v.length();
+    const [id, d] = teil(n.pos.slice(e[0] * 3, e[0] * 3 + 3));
+    const j = flaechen.length;
+    flaechen.push({ e, normal: v.clone().normalize() });
+    inseln.push({ id, d, f, v, liste: [j] });
+    for (let k = 0; k < 3; k++) {
+      const x = e[k], y = e[(k + 1) % 3], key = Math.min(x, y) * 65536 + Math.max(x, y);
+      if (kanten.has(key)) paare.push([j, kanten.get(key), P[x].distanceTo(P[y])]);
+      else kanten.set(key, j);
+    }
+  }
+  // Lange gemeinsame Kanten zuerst. Die kleinste zulässige Projektion
+  // sinkt erst für die Splitter an den Lippen und in engen Falten.
+  paare.sort((a, b) => b[2] - a[2]);
+  for (const grenze of [.997, .99, .97, .94, .9, .86, .78, .68, .49, .24]) {
+    const laengen = new Map();
+    for (const p of paare) {
+      const a = inseln[p[0]].liste[0], b = inseln[p[1]].liste[0], key = Math.min(a,b)*65536+Math.max(a,b);
+      p[3] = key;
+      laengen.set(key,(laengen.get(key) ?? 0)+p[2]);
+    }
+    for (const p of paare) p[4] = laengen.get(p[3]) / Math.sqrt(Math.min(inseln[p[0]].f, inseln[p[1]].f));
+    paare.sort((a,b)=>b[4]-a[4]);
+    const rest = [];
+    for (const paar of paare) {
+      let a = inseln[paar[0]], b = inseln[paar[1]];
+      if (a === b || a.id !== b.id) continue;
+      if (b.liste.length > a.liste.length) [a, b] = [b, a];
+      if (grenze < .6 && b.f > .06) continue;
+      const v = a.v.clone().add(b.v), achse = v.clone().normalize();
+      const passt = j => flaechen[j].normal.dot(achse) > grenze;
+      if (v.length() < (a.f + b.f) * .914 || !b.liste.every(passt) || !a.liste.every(passt)) {
+        rest.push(paar); continue;
+      }
+      a.v = v; a.f += b.f;
+      for (const j of b.liste) { inseln[j] = a; a.liste.push(j); }
+    }
+    paare.length = 0;
+    for (const paar of rest) paare.push(paar);
+  }
+  const karten = [...new Set(inseln)].map(({ v, liste, d, f }) => {
+    const ecken = [...new Set(liste.flatMap(j => flaechen[j].e))];
+    const achse = v.clone().normalize(), u = v.clone().set(0, 0, 1);
+    if (Math.abs(achse.z) > .9) u.set(1, 0, 0);
+    u.cross(achse).normalize();
+    const w = achse.clone().cross(u);
+    // Kleinste umschliessende Box, Drehung in der Tangentialebene.
+    let beste;
+    for (let i = 0; i < 18; i++) {
+      const t = i * Math.PI / 36, U = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w, Math.sin(t)), V = achse.clone().cross(U);
+      let x = Infinity, y = Infinity, r = -Infinity, s = -Infinity;
+      for (const j of ecken) {
+        const a = P[j].dot(U), b = P[j].dot(V);
+        x = Math.min(x, a); y = Math.min(y, b); r = Math.max(r, a); s = Math.max(s, b);
+      }
+      if (!beste || (r - x) * (s - y) < beste.b * beste.h) beste = { U, V, x, y, b: r - x, h: s - y };
+    }
+    if (beste.h > beste.b) {
+      const { U, V, x, y, b, h } = beste;
+      beste = { U: V, V: U.negate(), x: y, y: -x-b, b: h, h: b };
+    }
+    const uv = new Map();
+    for (const j of ecken) uv.set(j, [P[j].dot(beste.U) - beste.x, P[j].dot(beste.V) - beste.y]);
+    return { ...beste, uv, liste, d, fl: v.length() * .5 * d * d, gewicht: f * d * d };
+  }).sort((a, b) => b.gewicht - a.gewicht);
+
+  // Jede Zeile enthält die belegten Intervalle der Dreiecke samt Rand.
+  // Auch in die Einbuchtungen einer grossen Insel passen kleine Karten.
+  function packe(m) {
+    const frei = Array.from({ length: G }, () => [[0, G]]);
+    for (const k of karten) {
+      k.m = m * k.d;
+      let platz;
+      for (let quer = 0; quer < 2; quer++) {
+      const W = Math.ceil((quer ? k.h : k.b) * k.m) + 2 * rand, H = Math.ceil((quer ? k.b : k.h) * k.m) + 2 * rand;
+      if (W > G || H > G) return false;
+      const zeilen = Array.from({ length: H }, () => []);
+      for (const j of k.liste) {
+        const e = flaechen[j].e.map(i => {
+          const [a,b] = k.uv.get(i);
+          return quer ? [b*k.m, (k.b-a)*k.m] : [a*k.m, b*k.m];
+        });
+        const oben = Math.floor(Math.min(...e.map(p => p[1]))), unten = Math.floor(Math.max(...e.map(p => p[1])));
+        for (let r = oben; r <= unten; r++) {
+          let l = W, h = 0;
+          for (let i = 0; i < 3; i++) {
+            const [a,b] = e[i], [c,d] = e[(i+1)%3];
+            if (Math.max(b,d) < r || Math.min(b,d) > r+1) continue;
+            const x = a + (c-a)*klemme((r-b)/(d-b || 1e-8)), u = a + (c-a)*klemme((r+1-b)/(d-b || 1e-8));
+            l = Math.min(l,x,u); h = Math.max(h,x,u);
+          }
+          const streifen = [Math.max(0, Math.floor(l)), Math.min(W, Math.ceil(h)+2*rand)];
+          for (let y = Math.max(0, r); y < H && y <= r+2*rand; y++) zeilen[y].push(streifen);
+        }
+      }
+      const teile = [];
+      zeilen.forEach((liste, r) => {
+        let vor;
+        for (const [a,b] of liste.sort((p,q) => p[0]-q[0])) {
+          if (vor && vor[2] >= a) vor[2] = Math.max(vor[2], b);
+          else { vor = [r,a,b]; teile.push(vor); }
+        }
+      });
+      teile.sort((a,b) => (b[2]-b[1])-(a[2]-a[1]));
+      for (const dreh of [1,-1]) {
+        const form = dreh === 1 ? teile : teile.map(([r,a,b]) => [H-r-1,W-b,W-a]);
+        suche: for (let y=0; y+H<=G && (!platz || y+H<platz.y+platz.H); y+=2) {
+          let x=0;
+          while (x+W<=G) {
+            let weit=x;
+            for (const [r,a,b] of form) {
+              const l = frei[y+r];
+              let j=0;
+              while(j<l.length && (l[j][1]<x+b || l[j][1]-l[j][0]<b-a)) j++;
+              if (j===l.length) continue suche;
+              if (l[j][0]>x+a) { weit=l[j][0]-a; break; }
+            }
+            if (weit===x) { platz={x,y,dreh,form,quer,W,H}; break suche; }
+            x=weit;
+          }
+        }
+      }
+      }
+      if (!platz) return false;
+      const {x,y,dreh,form,W,H,quer} = platz;
+      k.quer = quer;
+      for (const [r,l,h] of form) {
+        const reihe = frei[y+r], i=reihe.findIndex(([a,b]) => a<=x+l && b>=x+h);
+        const [a,b] = reihe[i];
+        reihe.splice(i,1,...[[a,x+l],[x+h,b]].filter(([u,v])=>v>u));
+      }
+      k.x0 = x + (dreh<0 ? W-rand : rand); k.y0 = y+(dreh<0 ? H-rand : rand); k.richtung=dreh;
+    }
+    return true;
+  }
+  const fl = karten.reduce((s, k) => s + k.fl, 0);
+  console.log('Inseln', karten.length);
+  let belegung = .66;
+  while (!packe(G * Math.sqrt(belegung / fl))) {
+    belegung -= .02;
+    if (belegung < .25) throw Error('Zu viele Nahtzugaben für den Atlas');
+  }
+  const aus = netzUV();
+  for (const k of karten) {
+    const map = new Map();
+    k.ab = aus.idx.length;
+    for (const j of k.liste) for (const i of flaechen[j].e) {
+      if (!map.has(i)) {
+        map.set(i, aus.pos.length / 3);
+        for (const [feld, zahl] of [['pos', 3], ['nor', 3], ['col', 3], ['jo', 4], ['we', 4]]) aus[feld].push(...n[feld].slice(i * zahl, (i + 1) * zahl));
+        const [u, v] = k.uv.get(i), m = k.m * k.richtung;
+        aus.uv.push((k.x0 + (k.quer ? v : u) * m) / G, (k.y0 + (k.quer ? k.b-u : v) * m) / G);
+      }
+      aus.idx.push(map.get(i));
+    }
+    k.bis = aus.idx.length;
+  }
+  console.log('Hautatlas', G, karten.length, 'Karten', aus.pos.length / 3, 'Ecken', belegung.toFixed(2), 'belegt', (G * Math.sqrt(belegung / fl)).toFixed(1), 'px/m');
+  return { netz: aus, karten, G };
+}
+
 /** Bildfelder eines Atlas; `dehne` füllt den Rand der Karten gegen Nähte in den Mipstufen. */
 export const felder = (B, H = B) => ({ B, H, farbe: new Float32Array(B * H * 3), rau: new Float32Array(B * H), norm: new Float32Array(B * H * 3), da: new Uint8Array(B * H) });
 export function dehne(f, runden = 10) {
@@ -126,7 +295,13 @@ export function backe({ netz: N, karten, G }, stoff) {
   for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
     const s = y * G + x; if (zu[s] < 0) continue;
     const g = (dx, dy) => { const a = s + dx + dy * G, b = s - dx - dy * G, A = zu[a] === zu[s], B = zu[b] === zu[s]; return A && B ? (hoehe[a] - hoehe[b]) / 2 : A ? hoehe[a] - hoehe[s] : B ? hoehe[s] - hoehe[b] : 0; };
-    const k = karten[zu[s]]; let hu = g(1, 0) * k.m, hv = g(0, 1) * k.m; const N0 = V(s, nn), eu = [0, 0, 0], ev = [0, 0, 0]; eu[k.dreh ? k.V : k.U] = 1; ev[k.dreh ? k.U : k.V] = 1;
+    const k = karten[zu[s]];
+    // Im längentreuen Atlas sind die Ableitungen bereits metrisch.
+    if (k.richtung) {
+      f.norm.set(einheit([-g(1, 0) * k.m, -g(0, 1) * k.m, 1]), s * 3);
+      continue;
+    }
+    let hu = g(1, 0) * k.m, hv = g(0, 1) * k.m; const N0 = V(s, nn), eu = [0, 0, 0], ev = [0, 0, 0]; eu[k.dreh ? k.V : k.U] = 1; ev[k.dreh ? k.U : k.V] = 1;
     // Steigung auf der schrägen Fläche: `gu` liegt in der Ebene und erfüllt gu·(dP/du)=1, gu·(dP/dv)=0.
     const gu = eu.map((v, i) => v - N0[i] * mal(eu, N0)), gv = ev.map((v, i) => v - N0[i] * mal(ev, N0)), M = einheit([0, 1, 2].map(i => N0[i] - klemme(hu, -3, 3) * gu[i] - klemme(hv, -3, 3) * gv[i]));
     const len = 1 / Math.max(Math.hypot(...gu), Math.hypot(...gv), 1e-6), Tn = gu.map(v => v * len), Bn = gv.map(v => v * len);
@@ -193,7 +368,7 @@ function haarwurzeln(d, wurzeln, klassen, raster, acc) {
 export function schreibe(d, elter, skin, liste) {
   const puffer = d.getRoot().listBuffers()[0], acc = (typ, feld) => d.createAccessor().setBuffer(puffer).setType(typ).setArray(feld), tex = new Map(); let summe = 0;
   const bild = (b, n) => { if (!tex.has(b)) tex.set(b, d.createTexture(n).setImage(new Uint8Array(b)).setMimeType('image/webp')); return tex.get(b); };
-  for (const { name, netz: n, rau = 1, doppelt = false, bilder: b, maske, farben = true, raster = 8192, uvB, wurzeln, klassen } of liste) {
+  for (const { name, netz: n, rau = 1, doppelt = false, bilder: b, maske, farben = true, raster = 8192, uvB, uvRaster = 2048, wurzeln, klassen } of liste) {
     if (wurzeln) { const p = haarwurzeln(d, wurzeln, klassen, raster, acc).setMaterial(d.createMaterial(name).setRoughnessFactor(rau).setMetallicFactor(0).setDoubleSided(doppelt).setBaseColorTexture(bild(b.farbe, name + '_farbe')).setAlphaMode('MASK').setAlphaCutoff(maske)); elter.addChild(d.createNode(name).setMesh(d.createMesh(name).addPrimitive(p)).setSkin(skin)); const z = wurzeln.reduce((s, w) => s + (klassen[w.klasse].knick ? 4 : 2), 0); summe += z; console.log(`${name}: ${wurzeln.length} Wurzeln, im Browser ${z} Dreiecke`); continue; }
     const gedreht = windung(n, doppelt), ecken = n.pos.length / 3; assert(ecken < 65536 && n.idx.every(i => i < ecken) && [...n.pos.slice(0), ...n.nor.slice(0), ...n.we.slice(0)].every(Number.isFinite), name); assert(!b || n.uv.length === ecken * 2, name + ' uv');
     const m = d.createMaterial(name).setRoughnessFactor(rau).setMetallicFactor(0).setDoubleSided(doppelt);
@@ -202,7 +377,7 @@ export function schreibe(d, elter, skin, liste) {
     const p = d.createPrimitive().setMaterial(m).setIndices(acc('SCALAR', Uint16Array.from(n.idx))).setAttribute('POSITION', acc('VEC3', Float32Array.from(n.pos, v => Math.round(v * raster) / raster))).setAttribute('NORMAL', uvB === 8 ? acc('VEC3', Int8Array.from(n.nor, v => Math.round(127 * klemme(v, -1, 1)))).setNormalized(true) : acc('VEC3', Float32Array.from(n.nor)))
       .setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(n.jo))).setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(uvB === 8 ? grob(n.we) : n.we)));
     if (farben) p.setAttribute('COLOR_0', acc('VEC3', Uint8Array.from(n.col, v => Math.round(255 * klemme(v)))).setNormalized(true));
-    if (b && uvB === 8) p.setAttribute('TEXCOORD_0', acc('VEC2', Uint8Array.from(n.uv, v => Math.round(255 * klemme(v)))).setNormalized(true)); else if (b) p.setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(n.uv, v => Math.round(v * 2048) / 2048)));
+    if (b && uvB === 8) p.setAttribute('TEXCOORD_0', acc('VEC2', Uint8Array.from(n.uv, v => Math.round(255 * klemme(v)))).setNormalized(true)); else if (b) p.setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(n.uv, v => Math.round(v * uvRaster) / uvRaster)));
     elter.addChild(d.createNode(name).setMesh(d.createMesh(name).addPrimitive(p)).setSkin(skin)); summe += n.idx.length / 3; console.log(`${name}: ${n.idx.length / 3} Dreiecke, ${ecken} Ecken${gedreht ? `, ${gedreht} umgedreht` : ''}`);
   }
   return summe;

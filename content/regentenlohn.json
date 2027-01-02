@@ -2,7 +2,7 @@
   "gleiter": {
     "gegenstand": "gleiter",
     "von": "verhaertet:quelltopf",
-    "hinweis": "Im Geweih hängt ein Gleiter. Springen Sie damit von einer hohen Kante, dann öffnet er sich von selbst und trägt Sie."
+    "hinweis": "Im Geweih hängt ein Gleiter. Spring damit von einer hohen Kante, dann öffnet er sich von selbst und trägt dich."
   },
   "freigaben": [
     { "id": "wasser", "regent": "flussvater" }

@@ -250,7 +250,7 @@ export const RAEUME: Record<string, Raumbau> = {
       lege('tuch/kissen', 3, .56, .497, -.02, 1.4, 0x958467, { gewebe: 'leinen' }), lege('tuch/kissen', 4, -.66, .487, 0, -.08, 0x6e6050, { gewebe: 'leinen' }),
       ['raum/stuhl', -.03, 0, -1.82, -.06], ['raum/hocker', -.495, .003, -1.875], ['raum/leiterstuhl', -.48, .498, -1.845],
       ['raum/stiefel', -1.44, 0, 1.895, -.45], ['raum/stiefel', -1.42, 0, 1.612, -.3],
-      ...([[2.0975, 0x1b190f, 0x22232b], [1.9125, 0x16171f, 0x4d3a22], [1.7275, 0x2d1a0e, 0x2d1a0e]] as const).map(([z, farbe, flicken], i): Platz => ['tuch/mantel', WINDFANG.x + .108, [1.87, 1.865, 1.82][i]!, z, Math.PI / 2, farbe, { grob: 3, flicken, mass: [.75, [1.01, .97, .93][i]!, .47] }]),
+      ...([[2.0975, 0x1b190f, 0x22232b], [1.9125, 0x16171f, 0x4d3a22], [1.7275, 0x2d1a0e, 0x2d1a0e]] as const).map(([z, farbe, flicken], i): Platz => ['tuch/mantel', WINDFANG.x + .108, [1.87, 1.865, 1.82][i]!, z, Math.PI / 2, farbe, { grob: 3, flicken, mass: [1.05, [.87, .835, .80][i]!, .75] }]),
       ['tuch/vorhang', 1.15, 2.33, -2.03, 0, 0x5f5138, { gewebe: 'leinen', flicken: 0x5e2c22 }],
     ];
   },
@@ -373,7 +373,8 @@ export function* einrichtungsschritte(art: InnenArt, id: string, fenster: { mitt
 }
 
 /** Bilder und Modelle nachreichen; endet auch, wenn etwas fehlt. */
-export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung, signal: AbortSignal): Promise<void> {
+/** `gebaut` meldet, dass zusammengefasst und gealtert ist: Vorher darf niemand den Raum übersetzen. */
+export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung, signal: AbortSignal, gebaut?: () => void): Promise<void> {
   for (const arbeit of [...bau.nachher.splice(0), bau.buendelschritte(), rauschschritte()]) { await inHaeppchen(arbeit, signal); if (signal.aborted) return; }
   await naechstesBild(); if (signal.aborted) return;
   const netze = () => bau.gruppe.children.filter((o): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh));
@@ -386,6 +387,7 @@ export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung
   // In Blender gefallene Tücher (`tools/stubenstoffe.py`): Netz aus der Datei, Stoff und Alterung wie bei allem anderen Gewebe.
   const wuerfe = plaetze.map(([name, , , , , farbe = 0x8a7c66, wie = {}]) => name.startsWith('tuch/') ? { Tuch: tuch(bau, farbe, wie.gewebe ?? 'loden', wie.grob ?? 1.8, wie.muster), Flicken: tuch(bau, wie.flicken ?? 0x5e2c22, 'leinen', 1.4) } : null);
   for (const [i, w] of wuerfe.entries()) if (w) { const g = plaetze[i]![6]?.gewebe ?? 'loden'; w.Tuch.userData.streif = plaetze[i]![6]?.streif; tuecher.set(g, [...tuecher.get(g) ?? [], w.Tuch]); tuecher.set('leinen', [...tuecher.get('leinen') ?? [], w.Flicken]); }
+  gebaut?.();
   const foto = fotos.get(bau);
   const bild = (pfad: string, farbe: boolean) => ladeKarte(pfad, farbe, signal);
   const vorrat = new Map<string, Promise<THREE.Object3D | null>>();
@@ -412,7 +414,7 @@ export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung
       const wurf = wuerfe[i];
       if (wurf) netz.traverse(o => {
         if (!(o instanceof THREE.Mesh)) return;
-        const alt = o.material as THREE.Material; o.userData.flicken ??= alt.name === 'Flicken'; o.material = o.userData.flicken ? wurf.Flicken : wurf.Tuch; if (!erster) alt.dispose();
+        const alt = o.material as THREE.Material; o.userData.flicken ??= alt.name === 'Flicken' || alt.name === 'Naht'; o.material = o.userData.flicken ? wurf.Flicken : wurf.Tuch; if (!erster) alt.dispose();
       });
       else netz.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) { altere(m, ['kiste', 'regal', 'eimer', 'leiter'].includes(p[0]) || p[0].startsWith('raum/') ? 'matt' : 'lack', lage, rausch); } });
     })]);

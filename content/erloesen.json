@@ -1,4 +1,5 @@
 {
+  "liegegras": { "randM": [0.15, 0.30], "auflageM": [0.02, 0.06], "aufrichtenS": 20 },
   "abBefallstufe": 3,
   "ausgenommen": ["zuchtlinie"],
   "zaehltAls": "eigen",

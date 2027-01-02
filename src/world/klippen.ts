@@ -150,22 +150,30 @@ export function findeKlippen(
   const xVon = (i: number) => -halbB + RASTER + i * RASTER;
   const zVon = (j: number) => -halbT + RASTER + j * RASTER;
 
-  /** Neigung je Zelle, einmal gerechnet — die Nachbarschaftsprüfung liest sie mehrfach. */
+  /** Neigung je Zelle, einmal gerechnet — die Nachbarschaftsprüfung liest sie mehrfach. 0 heißt: flach oder ausgelassen. */
   const grade = new Float32Array(spalten * reihen);
   const gefaelleX = new Float32Array(spalten * reihen);
   const gefaelleZ = new Float32Array(spalten * reihen);
-  for (let i = 0; i < spalten; i++)
-    for (let j = 0; j < reihen; j++) {
-      const x = xVon(i), z = zVon(j);
-      const hx = hoeheAn(x + 2, z) - hoeheAn(x - 2, z);
-      const hz = hoeheAn(x, z + 2) - hoeheAn(x, z - 2);
-      const k = i * reihen + j;
-      gefaelleX[k] = hx; gefaelleZ[k] = hz;
-      grade[k] = Math.atan(Math.hypot(hx, hz) / 4) * 180 / Math.PI;
-    }
+  const miss = (i: number, j: number) => {
+    const x = xVon(i), z = zVon(j);
+    const hx = hoeheAn(x + 2, z) - hoeheAn(x - 2, z);
+    const hz = hoeheAn(x, z + 2) - hoeheAn(x, z - 2);
+    const k = i * reihen + j;
+    gefaelleX[k] = hx; gefaelleZ[k] = hz;
+    grade[k] = Math.atan(Math.hypot(hx, hz) / 4) * 180 / Math.PI;
+  };
 
   const steil = (i: number, j: number) =>
     i >= 0 && j >= 0 && i < spalten && j < reihen && grade[i * reihen + j] >= KLIPPE_AB_GRAD;
+
+  // D1806. Eine Wand braucht neben sich zwei steile Nachbarn, und die liegen immer auf der anderen Farbe des
+  // Schachbretts. Deshalb erst alle Felder einer Farbe, von der anderen nur die neben einem steilen Feld. Jedes
+  // ausgelassene Feld hat vier flache Nachbarn: Es trägt selbst keine Wand und zählt bei keiner mit.
+  for (let i = 0; i < spalten; i++)
+    for (let j = i % 2; j < reihen; j += 2) miss(i, j);
+  for (let i = 0; i < spalten; i++)
+    for (let j = 1 - i % 2; j < reihen; j += 2)
+      if (steil(i - 1, j) || steil(i + 1, j) || steil(i, j - 1) || steil(i, j + 1)) miss(i, j);
 
   for (let i = 0; i < spalten; i++)
     for (let j = 0; j < reihen; j++) {

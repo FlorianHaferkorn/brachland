@@ -1,0 +1,15 @@
+{
+  "id": "schieberhaus",
+  "region": "oental",
+  "name": "Schieberhaus",
+  "fund": "stauwehr",
+  "schluessel": "schluessel-schieberhaus",
+  "freigabe": "wasser",
+  "zu": {
+    "text": "Abgesperrt. Das Schloss trägt die Nummer 3 und braucht einen Vierkantschlüssel.",
+    "knopf": "Tür prüfen"
+  },
+  "huette": { "knopf": "Eintreten", "zurueck": "Hinausgehen" },
+  "vorraum": { "knopf": "Hinuntersteigen", "zurueck": "Hinaufsteigen" },
+  "kammer": { "knopf": "Tür öffnen", "zurueck": "Zurücktreten" }
+}

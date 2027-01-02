@@ -1,6 +1,6 @@
 /**
  * D1802: Regenten, Verhärtete und Tiere der Befallstufe 3 lassen sich nur noch erlösen. Dieser Prozess läuft mit
- * `?erloesen=1`; die Vorgabe prüfen die Aufrufe mit `an = false` und `erloesen-saetze.test.ts` in einem eigenen.
+ * `?erloesen=1`, das ist seit 01.01.2027 die Vorgabe; die alte Regel prüfen die Aufrufe mit `an = false` und `erloesen-saetze.test.ts` in einem eigenen.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

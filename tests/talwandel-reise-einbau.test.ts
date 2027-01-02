@@ -1,3 +1,4 @@
+import './alteregel.js';
 import { neueTauchluft } from '../src/spieler/tauchen.js';
 import { ausStand, mitVorrat, sturz, VOLL } from '../src/kampf/lebensvorrat.js';
 import { BEWEGUNG } from '../src/spieler/tempo.js';
@@ -28,6 +29,7 @@ import { spielstartAdresse } from '../src/spieler/controller.js';
 import { Aufwachwahl } from '../src/ui/aufwachbedienung.js';
 import { RegentenEingabe, regentenAktionen } from '../src/ui/regentenEingabe.js';
 import { entpackeWelt } from '../src/world/osm.js';
+import { saalgangAn } from '../src/world/saalgang.js';
 import { beiGeber, holeAb, nimmAn, werteZiel } from '../src/spiel/auftraege.js';
 import { fahlmoosNordhangweg } from '../src/spiel/fahlmoos-wegtext.js';
 import { fahlmoosKapitelweg } from '../src/spiel/fahlmoos-kapitelweg.js';
@@ -213,6 +215,7 @@ type Sicht = {
 async function profil(mitAltemStand = false, fremdeZuflucht = false, startstand = anfang) {
   const roh = new Map<string, unknown>();
   const schreibungen: string[] = [];
+  const bettrast: string[] = [];
   const ablage: Ablage = {
     lies: async key => structuredClone(roh.get(key)),
     schreibe: async (key, wert) => { roh.set(key, structuredClone(wert)); },
@@ -288,7 +291,10 @@ async function profil(mitAltemStand = false, fremdeZuflucht = false, startstand 
       REVIERWELT: revierwelt,
       REGION: undefined as typeof oental | undefined, AKTIVE_REGION: oental.id, REGENT_ID: regent.id,
       ORTE: new Map([[saal.id, saal], [torfstadel.id, torfstadel], [hinterauer.id, hinterauer]]), REGENTEN: new Map([[regent.id, regent]]),
-      MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, WETTER_AN: false, SPIELUHR_AN: false, OBERFLAECHE: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, ABSETZEN: undefined, ORTSPARAMETER: new URLSearchParams(location.search), LEERER_STAND,
+      MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, WETTER_AN: saalgangAn(location.search), SPIELUHR_AN: false, OBERFLAECHE: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, ABSETZEN: undefined, ORTSPARAMETER: new URLSearchParams(location.search), LEERER_STAND,
+      // D1849: Nur die Bettprobe läuft mit dem normalen Wetter und der Schlafzeit.
+      saalgehen: { current: saalgangAn(location.search) }, ANKUNFTSBLENDE: { schliesse: () => bettrast.push('dunkel') },
+      schlafe: () => 'Morgen', setTageszeit: (zeit: string) => bettrast.push(zeit),
       seitennavigation, ablage, location, sessionStorage, URL, URLSearchParams, console, performance, nachbarAn,
       REGIONEN: regionen, holeAb, nimmAn, AUFTRAEGE: moorauftraege, GEGENSTAENDE: proben,
       schliesseOrtsfenster: () => {}, lehrbeginn: () => undefined, setzeHeldWahl: () => {}, aktiverPlatz: () => 1,
@@ -348,7 +354,7 @@ async function profil(mitAltemStand = false, fremdeZuflucht = false, startstand 
   }
 
   return {
-    sperren, netzversuche, schreibungen, sitzung, oeffne,
+    sperren, netzversuche, schreibungen, bettrast, sitzung, oeffne,
     fremdSpeichern: (stand: Spielstand) => schreibePlatz(ablage, 1, stand),
     adresse: () => location,
     verlauf: () => structuredClone(verlauf),
@@ -378,6 +384,23 @@ async function raste(p: Profil, id: string) {
   await act(() => p.sicht().setOrtOffen(id));
   await act(async () => { p.sicht().raste(); await p.sicht().schreibende(); });
 }
+
+test('Bett im Saal: abblenden, genau eine bestätigte Rast bis zum Morgen, keine Erholung beim Schreibabbruch', async t => {
+  const p = await profil();
+  t.after(() => p.ende());
+  await p.oeffne('/?saal=1&saalgang=1');
+  const vorher = p.sicht().stand!.reviere.rasten;
+  p.sperren.commit = true;
+  await raste(p, saal.id);
+  deepStrictEqual(p.bettrast, ['dunkel']);
+  strictEqual(p.sicht().stand!.reviere.rasten, vorher);
+  p.sperren.commit = false;
+  await raste(p, saal.id);
+  deepStrictEqual(p.bettrast, ['dunkel', 'dunkel', 'Morgen']);
+  strictEqual(p.sicht().stand!.reviere.rasten, vorher + 1);
+  strictEqual((await p.laden()).reviere.rasten, vorher + 1);
+  strictEqual((await p.laden()).letzteZuflucht, saal.id);
+});
 
 async function fahre(p: Profil, id: string) {
   await act(async () => { strictEqual(await p.sicht().geheHinueber(id), true); });
@@ -581,7 +604,7 @@ for (const wehrwahl of ['unentschieden', 'sieg', 'reinigen'] as const) {
       match(kartenhinweis(nordstand, [-113.77, -1875.76])?.text ?? '', /Kirche am Nordhang/);
       const amMolch = kartenhinweis(nordstand, [-366.29, -1854.65])?.text ?? '';
       match(amMolch, /nordwestlich der Kirche.*1\/2/);
-      doesNotMatch(amMolch, /(Geht|Halten Sie sich) im Œntal vom Nordrand/);
+      doesNotMatch(amMolch, /(Geht|Halt dich) im Œntal vom Nordrand/);
       strictEqual(kartenhinweis(nordstand, [662, -694]), undefined);
       const gereinigt = vermerkeBegegnung({
         ...nordstand, gereinigt: [...nordstand.gereinigt, nordmolch.id],

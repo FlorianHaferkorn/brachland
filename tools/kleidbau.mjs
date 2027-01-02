@@ -117,7 +117,7 @@ function jacke(t) {
 
 /** Einmal glatt unterteilt, Gewichte und Bildkarte aus den Ecken der alten Fläche. */
 /** `masche`: neue Ecken mischen nur die Gewichte ihrer Masche. Die Suche im Raum greift am Innenbein auf das andere Bein über; Magd und Brachgängerin sind noch mit ihr gerechnet. */
-function verfeinere(k, P, masche = false) {
+export function verfeinere(k, P, masche = false) {
   const t = teile(k.F, P), nah = raster(P, .05), mitte = (...q) => [0, 1].map(a => q.reduce((s, e) => s + e[a], 0) / q.length), karte = [];
   assert.equal(t.F.length, 4 * k.F.length); k.karte.forEach((q, f) => { const m = mitte(...q); q.forEach((e, j) => { // Das Teilviereck j liegt an der Ecke j; seine Ecken folgen der Reihenfolge von `teile`.
     const alt = t.F[4 * f + j], orte = new Map([[0, e], [1, mitte(e, q[(j + 1) % 4])], [2, m], [3, mitte(q[(j + 3) % 4], e)]]); assert.equal(alt.length, 4); karte.push([0, 1, 2, 3].map(n => orte.get(n))); }); });
@@ -149,7 +149,11 @@ if (process.argv[1]?.endsWith('kleidbau.mjs')) (async () => { // Nicht am Module
   const [, , art, ordner, ziel] = process.argv, GAENGER = process.env.FIGUR === 'brachgaengerin', plan = GAENGER || !process.env.FIGUR || process.env.FIGUR === 'magd' ? null : (await import('./bewohnerschnitt.mjs')).BEWOHNER[process.env.FIGUR]; assert(plan !== undefined, 'Unbekannte Figur ' + process.env.FIGUR);
   const s = await ladeSkelett(plan?.skelett), t = traeger(s.orte, plan?.koerper ?? (GAENGER ? GAENGERKOERPER : MAGDKOERPER)), teileliste = {}; let fallkoerper = t;
   if (plan) { const b = await import('./bewohnerschnitt.mjs'); t.mass = b.masse(s.orte); t.G = b.trenneBeine(t.P, t.G, t.mass); fallkoerper = b.fallkoerper(t); Object.assign(teileliste, plan.baue(t)); } else
-  if (GAENGER) { const { AERMELFORM, feldjacke, haengekoerper, kapuze, schultertuch } = await import('./gaengerschnitt.mjs'); fallkoerper = haengekoerper(t); teileliste.feldjacke = feldjacke(t, process.env.AERMEL === 'form' ? AERMELFORM : undefined); /* D1818 */ teileliste.schultertuch = schultertuch(teileliste.feldjacke); teileliste.kapuze = kapuze(teileliste.feldjacke); } else { teileliste.jacke = jacke(t); teileliste.schuerze = schuerze(t, teileliste.jacke); }
+  if (GAENGER) { const { AERMELFORM, feldjacke, haengekoerper, kapuze, schultertuch } = await import('./gaengerschnitt.mjs'); fallkoerper = haengekoerper(t); const form = process.env.AERMEL === 'form' ? AERMELFORM : undefined;
+    teileliste.feldjacke = feldjacke(t, form);
+    teileliste.schultertuch = schultertuch(teileliste.feldjacke, form);
+    teileliste.kapuze = kapuze(teileliste.feldjacke, form);
+   } else { teileliste.jacke = jacke(t); teileliste.schuerze = schuerze(t, teileliste.jacke); }
   // D929: Mit 24 Bildern bewegt sich der Körper bis 42 mm je Bild. Bei den Bewohnern schlug das rechte Bein so durch die Hose, der Arm durch den Ärmel.
   const B = plan ? 48 : BILDER, bilder = Array.from({ length: B }, (_, i) => s.haltung('Idle', stufe(0, B - 1, i) * +(process.env.SENKEN ?? plan?.senken ?? .92))); // `senken`: wie weit die Arme sinken, 1 = ganz
   /** Die Vorgabe steckt an Schritt und Achsel bis 12 mm im Körper, dort verfängt sich der Stoff. Je Ecke rückt sie 5 mm vor die Haut, am Anfang und am Ende gemessen, dazwischen gemischt. */

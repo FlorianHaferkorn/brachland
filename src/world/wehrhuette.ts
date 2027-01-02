@@ -7,13 +7,13 @@
  * liegt deshalb höher, und Betonstufen führen von jeher durch die Böschung zum Seegrund. Bei Flut schaut nur das Podest heraus, die Stufen darunter sind der
  * Ausstieg für Schwimmer; nach dem Ablaufen tragen sie Schlamm und Algen, und man kommt trocken zur Tür (Leitung, 31.12.2026).
  *
- * Der Platz für den Abgang bleibt frei (`abgang`, gerechnet, nicht gebaut): Öffnung 1,5 × 0,8 m an der Nordwand, hinter dem Fensterfeld.
+ * Der Platz für den Abgang bleibt frei (`abgang`): Öffnung 1,5 × 0,8 m an der Nordwand, hinter dem Fensterfeld. Innen zeigt ihn das Raumbild (`wehrkammer.ts`, D1808), begehbar ist er nicht.
  */
 import * as THREE from 'three';
 import type { Hauskoerper } from './hauslage.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
-import type { Treibstamm } from './treibholz.js';
+import { treibbahn, type Treibstamm } from './treibholz.js';
 import { recht, type P } from './wehrbau.js';
 import { Zielnetz } from './wehrziel.js';
 
@@ -38,6 +38,8 @@ export interface Wehrhuette {
   /** Mitte des Türblatts im Raum, halbe Breite samt Zarge, Unterkante: Dort ist der Stahl lackiert. */ tuer: readonly [x: number, z: number, halb: number, unten: number];
   beton: THREE.BufferGeometry; stahl: THREE.BufferGeometry; putz: THREE.BufferGeometry; dach: THREE.BufferGeometry; teile: THREE.BufferGeometry; glas: THREE.BufferGeometry; schilder: THREE.BufferGeometry; anzeige: THREE.BufferGeometry;
   /** Unsichtbar: Podest und Stufen als Trittfläche der Figuren. */ tritt: THREE.BufferGeometry;
+  /** Südgiebel in der Welt: Dort sitzt das Moos am Ortgang. */ sued: number;
+  /** D1788: Hier geht die Seeseite in die Talseite über, und so hoch liegt der Erdboden an der Rückwand. */ mitte: number; fuss: number;
   koerper: Hauskoerper[]; /** Fussboden, für den Werkstoff. */ boden: number;
 }
 
@@ -83,7 +85,12 @@ export function raeumeHuette(feld: HoehenFeld, holz: readonly Treibstamm[]): Tre
   const X = becken.plan.damm.linie[0]![0], x0 = X + H.vorn - H.frei.tief, x1 = X + H.hinten + .3, z0 = H.nord - H.frei.nord, z1 = H.tuer.z + H.frei.sued, gruppen: Treibstamm[][] = [];
   for (const h of holz) if (h.art === 'bruch' || h.art === 'moder' || !gruppen.length) gruppen.push([h]); else gruppen.at(-1)!.push(h);
   const drin = (h: Treibstamm) => { for (let i = 0; i <= 12; i++) { const t = i / 12, x = h.a[0] + (h.b[0] - h.a[0]) * t, z = h.a[2] + (h.b[2] - h.a[2]) * t; if (x > x0 - h.r && x < x1 + h.r && z > z0 - h.r && z < z1 + h.r) return true; } return false; };
-  return gruppen.filter(g => !g.some(drin)).flat();
+  // D1788: Vor der Seeseite treibt nichts: weder was dort ankommt (Mitte) noch was auf seiner Fahrt dort durchkommt (Leib). Äste gehen mit ihrem Stamm.
+  const frei = becken.plan.wehr!.ziel!.umgebung.treibgut, [fx, fz] = frei.ort;
+  const quert = ([ax, az, bx, bz]: [number, number, number, number]) => { const lx = bx - ax, lz = bz - az, t = Math.max(0, Math.min(1, ((fx - ax) * lx + (fz - az) * lz) / (lx * lx + lz * lz || 1))); return Math.hypot(ax + lx * t - fx, az + lz * t - fz) < frei.fahrt; };
+  const vorn = ([h]: Treibstamm[]) => h!.schwimmt && (Math.hypot((h!.a[0] + h!.b[0]) / 2 - fx, (h!.a[2] + h!.b[2]) / 2 - fz) < frei.radius
+    || !!h!.weg && treibbahn(h!.weg, (h!.b[0] - h!.a[0]) / 2, (h!.b[2] - h!.a[2]) / 2, 200).some(quert));
+  return gruppen.filter(g => !g.some(drin) && !vorn(g)).flat();
 }
 /** Grundriss samt Treppe und einem Meter Luft: Hier bleibt kein angeschwemmtes Uferholz liegen, es ragte sonst durch Boden und Wände. */
 export function huettenplatz(feld: HoehenFeld): ((x: number, z: number) => boolean) | undefined {
@@ -182,7 +189,7 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
     beton.prisma(recht(H.vorn - .04, H.vorn + w, l, r), u - .09, u + .01, undefined, true); }
 
   // Pegellatte neben der Tür: weisse Latte, schwarze Teilung alle zehn Zentimeter, jede fünfte breit.
-  { const z = (H.fenster.z + H.fenster.breit / 2 + H.tuer.z - H.tuer.breit / 2) / 2, ab = H.vorn - .045, y0 = S - 1.4, y1 = S + 1.25; teile.setze('#b9b5a4').kasten(ab, H.vorn - .005, y0, y1, z - .06, z + .06); teile.setze('#1d1c1a');
+  { const z = (H.fenster.z + H.fenster.breit / 2 + H.tuer.z - H.tuer.breit / 2) / 2, ab = H.vorn - .045, y0 = S - 1.4, y1 = S + 1.25; teile.setze('#918d7f').kasten(ab, H.vorn - .005, S + .15, y1, z - .06, z + .06); teile.setze('#5b5843').kasten(ab, H.vorn - .005, y0, S + .15, z - .06, z + .06); teile.setze('#1d1c1a');
     for (let k = Math.ceil(y0 * 10); k < y1 * 10 - 1; k++) { const y = k / 10, b = k % 5 ? .05 : .09; if (k % 2 || !(k % 5)) flaeche(teile, [ab - .003, y, z - .055], [ab - .003, y, z - .055 + b], [ab - .003, y + (k % 5 ? .05 : .03), z - .055 + b], [ab - .003, y + (k % 5 ? .05 : .03), z - .055], [-1, 0, 0]); } }
 
   // Schilder: Blechtafel mit umgebogenem Rand, Klemmbrett mit Bleistift an der Schnur.
@@ -201,6 +208,7 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
   const g = (ab: number, m: Schildmass, bogen: readonly [number, number, number, number]) => ({ ab, m, S, bogen });
   return {
     tuer: [X + H.vorn + .09, H.tuer.z, H.tuer.breit / 2 + .01, S + H.tuer.unten], beton: beton.fertig(), stahl: stahl.fertig(), putz: putz.fertig(), dach: dach.fertig(), teile: teile.fertig(), glas: glas.fertig(), boden, koerper: huettenkoerper(feld), tritt: trittflaeche(feld, H, X, S),
+    sued, mitte: X + .6, fuss: (grund(H.hinten + .1, nord) + grund(H.hinten + .1, (nord + sued) / 2) + grund(H.hinten + .1, sued)) / 3,
     schilder: schildnetz(X, [g(H.vorn - .023, H.tafel, BOGEN.tafel), g(H.vorn - .027, H.zaehlung, BOGEN.zaehlung), g(H.vorn + .086, H.welle, BOGEN.welle)]),
     anzeige: schildnetz(X, [g(H.anzeige.ab + .004, H.anzeige, BILDFELD), g(H.anzeige.ab + .016, { z: H.anzeige.z - H.anzeige.breit * .25, y: H.anzeige.y - H.anzeige.hoch / 2 - .16, breit: .24, hoch: .02 }, DIODENFELD)]),
   };

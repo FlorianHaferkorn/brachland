@@ -109,22 +109,66 @@ export function fasseAn(gruppe: THREE.Object3D): () => void {
   };
 }
 
+/** D1338 · Nur die Kopie in der Scheide. Die gezogene Waffe und der
+ * Ladespeicher teilen sich weiter die ursprünglichen Netze und Stoffe. */
+export function klingeInScheide(kopie: THREE.Object3D): () => void {
+  const aufraeumen: (() => void)[] = [];
+  kopie.traverse(o => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const netz: THREE.BufferGeometry = o.geometry.clone();
+    const stoff: THREE.MeshStandardMaterial = o.material.clone();
+    // Nach Meshopt-Normalenquantisierung erst auf Einheitslänge bringen.
+    // Der abgeleitete Tangentenrahmen des Shaders schrumpft an schmalen
+    // UV-Inseln. computeTangents lässt kollabierte UV-Flächen an der
+    // Blattspitze aus und nutzt dort die angrenzenden Dreiecke.
+    const alt = netz.attributes.normal, normal = new THREE.Float32BufferAttribute(3 * alt.count, 3);
+    const n = new THREE.Vector3();
+    for (let i = 0; i < alt.count; i++) {
+      n.fromBufferAttribute(alt, i).normalize();
+      normal.setXYZ(i, n.x, n.y, n.z);
+    }
+    netz.setAttribute('normal', normal);
+    if (!netz.attributes.tangent) {
+      netz.computeTangents();
+      // GLTFLoader kehrt Y nur bei abgeleiteten Tangenten um.
+      stoff.normalScale.y *= -1;
+    }
+    // Ungeschliffene Beschläge wie baueWaffen in RegionsSzene. Untere
+    // Rauheitsgrenze erst hinter der ORM-Karte, auch bei Verkleinerung.
+    if (stoff instanceof THREE.MeshPhysicalMaterial) stoff.anisotropy = 0;
+    stoff.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>',
+        `#include <metalnessmap_fragment>
+        roughnessFactor = max(roughnessFactor, 0.45);
+        metalnessFactor = min(metalnessFactor, 0.6);`);
+    };
+    o.geometry = netz;
+    o.material = stoff;
+    stoffe.add(stoff);
+    haengeSpiegelEin(stoff);
+    aufraeumen.push(() => { stoffe.delete(stoff); stoff.dispose(); netz.dispose(); });
+  });
+  return () => { for (const weg of aufraeumen) weg(); };
+}
+
 /**
  * Legt die feine Waffe in Hand und Körperkopie und blendet die einfachen Modelle aus. Rückgabe räumt wieder auf.
  * `versatz`: Verschiebung längs der Waffe je Träger (die Axt am Rücken sitzt wie vor D429).
  */
-export function legeFein(art: string, stufe: number, hand: THREE.Object3D, koerper: THREE.Object3D | undefined, versatz = { hand: 0, koerper: 0 }): () => void {
+export function legeFein(art: string, stufe: number, hand: THREE.Object3D, koerper: THREE.Object3D | undefined, versatz = { hand: 0, koerper: 0 }, scheide = false): () => void {
   if (!WAFFENFEIN || FEIN[art] === undefined) return () => {};
-  let lebt = true, zurueck = () => {};
+  let lebt = true, zurueck = () => {}, loeseKlinge = () => {};
   const eigene: THREE.Object3D[] = [], verdeckt: THREE.Object3D[] = [];
   ladeFein(art, stufe).then(modell => {
     if (!lebt) return;
     for (const [g, y] of [[hand, versatz.hand], [koerper, versatz.koerper]] as const) {
       if (!g) continue;
       for (const c of g.children) if (c.visible) { c.visible = false; verdeckt.push(c); }
-      const k = modell.clone(); k.position.y += y; g.add(k); eigene.push(k);
+      const k = modell.clone();
+      if (scheide && art === 'klinge' && g === koerper) loeseKlinge = klingeInScheide(k);
+      k.position.y += y; g.add(k); eigene.push(k);
     }
     if (!hand.userData.griff) zurueck = fasseAn(hand);   // D1327: mit gerechnetem Griff liegt der Stiel schon im Handteller
   }).catch(() => { /* ohne Datei bleibt das einfache Modell */ });
-  return () => { lebt = false; zurueck(); for (const k of eigene) k.removeFromParent(); for (const c of verdeckt) c.visible = true; };
+  return () => { lebt = false; zurueck(); loeseKlinge(); for (const k of eigene) k.removeFromParent(); for (const c of verdeckt) c.visible = true; };
 }

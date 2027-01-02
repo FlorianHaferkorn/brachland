@@ -1,5 +1,6 @@
 /** D1635. Ein Instanzpuffer je Entfernung. Die Standortdaten bleiben
  * beim Gehen auf der GPU, nur die Auswahl der Rasenstücke wandert mit. */
+import { mitLiegegras } from '../world/grasfluss.js';
 import * as T from 'three';
 import dorf from '../../content/dorfheute.json';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
@@ -115,7 +116,7 @@ function halmlicht(stufe:number, feld:T.DataTexture, zeit:{value:number},dorfwei
         #endif`);
   };
   mitKameralaub(m);
-  return dorfweit ? mitRegenfilm(m,'gras') : m;
+  return mitLiegegras(dorfweit ? mitRegenfilm(m,'gras') : m, 'rasen', EINSTAND);
 }
 
 export function baueRasen({stuecke,daten}:ReturnType<typeof rasenfeld>,zeit:{value:number}) {

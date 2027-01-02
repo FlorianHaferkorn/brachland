@@ -4,9 +4,12 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import * as T from 'three';
 import { gangkleidGewaehlt, gestaltPfad } from '../src/spieler/held.js';
-import { griffgestalt } from '../src/kampf/griff.js';
+import { Klingenarm } from '../src/figur/laufzeit.js';
+import { MIT_MASS } from '../src/spieler/koerpermass.js';
+import { legeAnHeldHand } from '../src/kampf/waffenhand.js';
+import { baueGriff, griffgestalt } from '../src/kampf/griff.js';
 import { heldGrenze } from '../tools/figurentor.js';
-import { GLIEDER, inStudienhaltung, missGlieder } from '../tools/mess/gliedmass.js';
+import { GLIEDER, GROESSE, gangstand, inStudienhaltung, missAermelkontakt, missGlieder, missSchulter, missStandbreiten, stelleGangarme } from '../tools/mess/gliedmass.js';
 import { GRENZE } from '../tools/mess/koerperbild.js';
 import { ladeHeld } from '../tools/mess/standmasse.js';
 
@@ -24,10 +27,128 @@ test('D1818: eigener Schalter, gleiche Griffe, gleicher Deckel', () => {
   assert.match(readFileSync('vite.config.ts', 'utf8'), /held\/gangkleid\/\*\.glb/, 'nicht im Vorabspeicher');
 });
 
+test('D1839: Die freien Arme treffen die Vorder- und Rückansicht der Studie im echten Standclip', async () => {
+  const fehler: string[] = [];
+  for (const clip of ['Auf_Stand', 'Idle']) {
+    const { scene } = await gangstand(NEU, clip);
+    const breiten = missStandbreiten(scene);
+    assert.deepEqual(breiten.map(m => m.zeile), [130, 160, 190, 220, 250, 280, 300]);
+    for (const { zeile, ist, vorn, hinten } of breiten) {
+      for (const soll of [vorn, hinten]) if (soll !== undefined && !(Math.abs(ist - soll) <= 20)) {
+        fehler.push(`${clip} Z. ${zeile}: ${ist.toFixed(1)} statt ${soll} mm`);
+      }
+    }
+    if (clip === 'Auf_Stand') {
+      const rumpf = missStandbreiten(scene, true);
+      assert.deepEqual(rumpf.map(m => m.zeile), [155,180,200,220,250]);
+      // Vom Arm und der Umhängetasche verdeckte Kanten sind nur
+      // angenähert. Den sichtbar eingeschnürten Schnitt von D1839
+      // an der freien Taille gegen beide Ansichten absichern.
+      for (const { zeile, ist, vorn, hinten } of rumpf) {
+        if (process.env.ZEIG) console.log('Rumpf', zeile, ist, vorn, hinten);
+        assert(Number.isFinite(ist));
+        if (zeile === 200) for (const soll of [vorn, hinten!]) assert(Math.abs(ist-soll) <= 20, 'Taille ' + ist);
+      }
+    }
+    const belegt = await gangstand(NEU, clip, false);
+    assert(missStandbreiten(belegt.scene).find(m => m.zeile === 280)!.ist < 599 - 20, 'Gegenprobe ohne Zusatzhaltung');
+  }
+  assert(!fehler.length, fehler.join('\n'));
+});
+
+test('D1841: Der Zwickel hält beide Ärmel im freien Stand aus der Seitenbahn', async () => {
+  for (const clip of ['Auf_Stand','Idle']) {
+    const { scene } = await gangstand(NEU,clip);
+    const { links, rechts } = missAermelkontakt(scene);
+    assert(Math.max(links,rechts)<=1, clip+' Durchtritt in mm '+links+' / '+rechts);
+  }
+});
+
+test('D1845: Freier Stand mit Klinge behält Armweite und Griff, Kampfpose bleibt beim Clip', async () => {
+  const { scene, clips } = await ladeHeld('w', false, NEU, true);
+  const mixer = new T.AnimationMixer(scene), klinge = new T.Group(), hand = scene.getObjectByName('hand_r')!;
+  hand.add(klinge); legeAnHeldHand(klinge);
+  const griff = baueGriff(scene, klinge, 'klinge', griffgestalt(gestaltPfad(WAHL, true)) + MIT_MASS);
+  assert(griff);
+  const arm = new Klingenarm(scene);
+  for (const clip of ['Auf_Stand', 'Idle', 'Klinge_Stand']) {
+    mixer.stopAllAction(); mixer.clipAction(clips.find(c => c.name === clip)!).play(); mixer.setTime(0);
+    const roh = scene.getObjectByName('upperarm_r')!.quaternion.clone();
+    arm.vorPose(); stelleGangarme(scene, clip);
+    if (clip === 'Klinge_Stand') {
+      assert(roh.equals(scene.getObjectByName('upperarm_r')!.quaternion));
+      continue;
+    }
+    arm.vorGriff(); griff.schritt();
+    const griffpose = () => [klinge.position.toArray(), klinge.quaternion.toArray(), ...hand.children.map(k => k.quaternion.toArray())];
+    const sitz = griffpose(), gelenk = hand.quaternion.clone();
+    arm.nachGriff(); scene.updateMatrixWorld(true);
+    assert.deepEqual(griffpose(), sitz, 'Klinge oder Finger verrutscht');
+    const mitKlinge = missStandbreiten(scene);
+    if (process.env.ZEIG) console.log(clip, 'Klinge', mitKlinge.map(m => Math.round(m.ist)).join('/'));
+    for (const { zeile, ist, vorn, hinten } of mitKlinge) {
+      for (const ziel of [vorn, hinten]) if (ziel !== undefined) assert(Math.abs(ist - ziel) <= 20, clip + ' mit Klinge Z. ' + zeile + ': ' + ist);
+    }
+    arm.loese(); assert(hand.quaternion.equals(gelenk)); griff.loese();
+    assert(scene.getObjectByName('upperarm_r')!.quaternion.equals(roh), 'Armkorrektur ins nächste Bild verschleppt');
+  }
+});
+
+test('D1839: Gang und Lauf lassen die Füße auf dem Clip, der Oberarm öffnet im Lauf nach D1337', async () => {
+  const { scene, clips } = await gangstand(NEU, 'Auf_Stand'), mixer = new T.AnimationMixer(scene);
+  const ort = (k: string) => scene.getObjectByName(k)!.getWorldPosition(new T.Vector3());
+  for (const name of ['Auf_Gang', 'Auf_Lauf', 'Koerper_Gang', 'Koerper_Laufschritt']) {
+    const clip = clips.find(c => c.name === name)!;
+    let winkel = 0;
+    // Zwölf Phasen decken die zwei Lauf- und drei Gangzyklen gleichmäßig ab.
+    const phasen = 12;
+    for (let i = 0; i < phasen; i++) {
+      mixer.stopAllAction(); mixer.clipAction(clip).play(); mixer.setTime(clip.duration * i / phasen);
+      const links = ort('foot_l'), rechts = ort('foot_r');
+      stelleGangarme(scene, name);
+      assert(links.equals(ort('foot_l')) && rechts.equals(ort('foot_r')), name + ' verändert die Fußbahn');
+      for (const [seite, vorzeichen] of [['l', -1], ['r', 1]] as const) {
+        const richtung = ort('lowerarm_' + seite).sub(ort('upperarm_' + seite)).normalize();
+        winkel += T.MathUtils.radToDeg(Math.asin(vorzeichen * richtung.x)) / (2 * phasen);
+      }
+    }
+    if (name.includes('Lauf')) assert(Math.abs(winkel - 22) <= 5, name + ' öffnet um ' + winkel.toFixed(1) + '°');
+  }
+});
+
 test('D1818: Ärmel und Hosenbein messen wie in der Studie', async () => {
   for (const e of missGlieder(await inStudienhaltung(id, NEU), stellen)) {
     assert(e.kante <= GRENZE, `${e.name} ${e.seite}: Kante ${(100 * e.kante).toFixed(2)} % der Körpergrösse daneben`);
     assert(Math.abs(e.umfang) <= UMFANG, `${e.name} ${e.seite}: Umfang ${(100 * e.umfang).toFixed(1)} % daneben`);
+  }
+});
+
+const SCHULTER = GLIEDER.brachgaengerin!.schulter!;
+test('D1836: Kragen, Kapuze, Mittelnaht und Tuch treffen die Studie von vorn, seitlich und hinten', async () => {
+  const f = await inStudienhaltung(id, NEU), rand = missSchulter(f, SCHULTER);
+  const quer = SCHULTER.kapuze.querschnitte.map(([zeile]) => 'Kapuze Z. ' + zeile);
+  assert(new Set(quer).size >= 4, 'Mindestens vier Schnitte vom Umschlag bis zur Spitze');
+  assert.equal(rand.length, 26 + 2 * quer.length + SCHULTER.profil.kragen.length, 'Umriss, Naht, Profil und Querschnitte');
+  assert(Math.abs(f.ort('upperarm_r').distanceTo(f.ort('upperarm_l')) - .306) < .001, 'Schulterachse verändert');
+  const daneben = rand.filter(e => !(e.anteil <= GRENZE));
+  assert(!daneben.length, daneben.map(e => `${e.name} bei ${e.ist.map(Math.round)}, Studie ${e.soll.map(Math.round)} – ${e.mm.toFixed(1)} mm daneben`).join('\n'));
+  for (const name of ['Kragen', 'Tuch vorn', 'Kapuze', 'Tuch hinten', ...quer]) {
+    const breite = (feld: 'ist' | 'soll') => SCHULTER.mm * (rand.find(e => e.name === name + ' rechts')![feld][0] - rand.find(e => e.name === name + ' links')![feld][0]);
+    assert(Math.abs(breite('ist') - breite('soll')) <= GROESSE * GRENZE, `${name} ist ${breite('ist').toFixed(0)} mm breit, Studie ${breite('soll').toFixed(0)} mm`);
+  }
+});
+
+test('D1836: Gegenprobe mit Kragen, Tuchbogen und Kapuzenspitze aus D1825', async () => {
+  // Gepacktes gangkleid aus 59771ed9. In CI ohne historischen Checkout gelten
+  // die auf Bildpunkte gerundeten Messwerte. GANGKLEID_ALT misst die Datei neu.
+  const alt = process.env.GANGKLEID_ALT, rand = alt && missSchulter(await inStudienhaltung(id, alt), SCHULTER);
+  for (const [name, vorher, soll] of [
+    ['Halsausschnitt', [240, 104], SCHULTER.kragen.offen],
+    ['Tuch innen rechts', [268, 152], SCHULTER.tuchVorn.innenRechts],
+    ['Kapuze Spitze', [927, 170], SCHULTER.kapuze.spitze],
+  ] as const) {
+    if (rand) assert.deepEqual(rand.find(e => e.name === name)?.ist.map(Math.round), vorher, name);
+    assert(Math.hypot(vorher[0] - soll[0], vorher[1] - soll[1]) * SCHULTER.mm > GROESSE * GRENZE, name);
   }
 });
 
@@ -59,6 +180,33 @@ test('D1825: Beim Ausholen, Gehen und Laufen steckt der Ärmel nicht in der Jack
     let drin = 0; for (const i of arm) { const p = new T.Vector3(...P[i]!); p.x -= Math.sign(p.x) * schub; let nah = D[0]!, d = 9; for (const e of D) { const w = e.o.distanceToSquared(p); if (w < d) { d = w; nah = e; } } if (d < .0064 && p.sub(nah.o).dot(nah.n) < -.012) drin++; } return drin / arm.size;
   };
   for (const [name, t] of [['Koerper_Gang', .1], ['Koerper_Gang', .6], ['Koerper_Laufschritt', .3], ['Koerper_Laufschritt', .8], ['Koerper_Rolle', .4], ['Koerper_Sprint', .7], ['Axt_Hieb', .3], ['Axt_Hieb', .6], ['Axt_Quer', .3], ['Axt_Schwer', .45], ['Axt_Schwer', .6]] as const) { const a = steckt(name, t); if (process.env.ZEIG) console.log(name, t, (100 * a).toFixed(1)); assert(a < STECKT, `${name} ${t}: ${(100 * a).toFixed(1)} % der Ärmelecken in der Jacke`); }
+  // D1836 · Das Gelenk allein trifft die Ausbuchtung nicht. 45 mm
+  // weiter am Unterarm bei gleicher Beugung quer zur Winkelhalbierenden
+  // schneiden. Die beiden Schritte des Gangclips liegen eine halbe Periode
+  // auseinander. Vorher standen links bis 11 mm mehr Stoff nach außen.
+  const gang = clips.find(c => c.name === 'Koerper_Gang')!;
+  const rand = (s: 'l' | 'r', t: number) => {
+    mixer.stopAllAction(); mixer.clipAction(gang).play(); mixer.setTime(gang.duration * t);
+    scene.updateMatrixWorld(true); m!.skeleton.update();
+    const ort = (k: string) => scene.getObjectByName(k + '_' + s)!.getWorldPosition(new T.Vector3());
+    const ell = ort('lowerarm'), a = ell.clone().sub(ort('upperarm')).normalize(), b = ort('hand').sub(ell).normalize();
+    const achse = a.clone().add(b).normalize(), quer = new T.Vector3(0, 0, 1).cross(achse).normalize().multiplyScalar(s === 'r' ? 1 : -1);
+    const p = Array.from({ length: n }, (_, i) => g.attributes._saum!.getX(i) > .99 && namen[J.getX(i)]!.endsWith('arm_' + s)
+      ? m!.getVertexPosition(i, new T.Vector3()).applyMatrix4(m!.matrixWorld).sub(ell) : null);
+    let weit = -Infinity;
+    for (let i = 0; i < I.count; i++) {
+      const u = p[I.getX(i)], w = p[I.getX(i % 3 === 2 ? i - 2 : i + 1)];
+      if (!u || !w) continue;
+      const x = u.dot(achse) - .045, y = w.dot(achse) - .045;
+      if (x*y < 0) weit = Math.max(weit, u.clone().lerp(w, x/(x-y)).dot(quer));
+    }
+    return { mm: 1000*weit, grad: T.MathUtils.radToDeg(a.angleTo(b)) };
+  };
+  for (const t of [.25, .30, .75, .80]) {
+    const l = rand('l', t), r = rand('r', (t + .5) % 1);
+    assert(Math.abs(l.grad - r.grad) < 1, 'Beugung ungleich');
+    assert(Math.abs(l.mm - r.mm) <= 2 * SCHULTER.mm, `Außenrand im Gang ${t}: links ${l.mm.toFixed(1)}, rechts ${r.mm.toFixed(1)} mm`);
+  }
   const tief = steckt('Koerper_Gang', .1, .1); assert(tief > STECKT, `Gegenprobe, zehn Zentimeter weiter innen: ${(100 * tief).toFixed(1)} %`);
 });
 const STECKT = .05;
@@ -119,4 +267,52 @@ test('D1818: Der Hemdsaum schaut rundum unter der Jacke hervor', async () => {
   };
   for (const [k, mm] of (await miss(NEU)).entries()) assert(mm > 40 && mm < 95, `${45 * k} Grad: Hemd ${mm.toFixed(0)} mm unter der Jacke`);
   assert((await miss('public' + gestaltPfad(WAHL, false))).filter(mm => mm < 10).length >= 6, 'Gegenprobe');
+});
+
+/** D1836 · Das gemeinsame Blatt muss auch nach dem Packen durchgehend
+ * verbunden sein. Die Kappnaht ist ein eigenes Band auf der Außenseite. */
+test('D1836: Umschlag und Sack bleiben in den acht Bewegungen ein Stück', async () => {
+  const { scene, clips } = await ladeHeld('w', false, NEU), mixer = new T.AnimationMixer(scene);
+  let m: T.SkinnedMesh | undefined;
+  scene.traverse(o => { const s = o as T.SkinnedMesh; if (s.isSkinnedMesh && s.geometry.attributes._saum) m = s; });
+  assert(m);
+  const { uv, _lage } = m.geometry.attributes, I = m.geometry.index!;
+  const blatt = (i: number) => !_lage.getX(i) && uv.getX(i) * .15 > 4 && uv.getX(i) * .15 < 5;
+  const nachbarn = new Map<number, Set<number>>();
+  // Beim Umlegen beginnt die UV-Karte an einigen Stellen neu. Die
+  // geometrische Naht zählt als verbunden, wenn der Ort in jeder Pose hält.
+  const orte = new Map<string, number>(), pos = m.geometry.attributes.position;
+  const verbinde = (a: number, b: number) => {
+    if (!nachbarn.has(a)) nachbarn.set(a, new Set());
+    nachbarn.get(a)!.add(b);
+  };
+  for (let j = 0; j < I.count; j++) {
+    const a = I.getX(j), b = I.getX(j % 3 === 2 ? j - 2 : j + 1);
+    if (!blatt(a) || !blatt(b)) continue;
+    verbinde(a, b); verbinde(b, a);
+    const k = [pos.getX(a), pos.getY(a), pos.getZ(a)].join(',');
+    const gleich = orte.get(k);
+    if (gleich === undefined) orte.set(k, a);
+    else if (gleich !== a) { verbinde(a, gleich); verbinde(gleich, a); }
+  }
+  const start = [...nachbarn.keys()].find(i => uv.getX(i) * .15 > 4.81);
+  assert(start !== undefined, 'Vordere Öffnung fehlt');
+  const verbunden = new Set([start]);
+  for (const i of verbunden) for (const j of nachbarn.get(i)!) verbunden.add(j);
+  assert.equal(verbunden.size, nachbarn.size);
+  assert([...verbunden].some(i => Math.abs(uv.getX(i) * .15 - 4.5) < .02 && uv.getY(i) * .15 > .18), 'Spitze fehlt');
+  const ort = new Map([...verbunden].map(i => [i, new T.Vector3()]));
+  const laengen = (name: string, t: number) => {
+    const c = clips.find(c => c.name === name)!;
+    mixer.stopAllAction(); mixer.clipAction(c).play(); mixer.setTime(t * c.duration); scene.updateMatrixWorld(true);
+    for (const [i, p] of ort) m!.getVertexPosition(i, p).applyMatrix4(m!.matrixWorld);
+    const l: number[] = [];
+    for (const [i, ring] of nachbarn) for (const j of ring) l.push(ort.get(i)!.distanceTo(ort.get(j)!));
+    return l;
+  };
+  const vorher = laengen('Idle', 0);
+  // Die Kapuze ist am Rumpf befestigt. Die 1-mm-Grenze lässt Rundung beim Packen zu.
+  for (const name of ['Koerper_Gang', 'Koerper_Laufschritt', 'Koerper_Sprint', 'Koerper_Rolle', 'Koerper_Landung_Hart', 'Axt_Hieb', 'Axt_Quer', 'Axt_Schwer']) {
+    for (let i = 0; i <= 10; i++) assert(laengen(name, i / 10).every((l, j) => Math.abs(l - vorher[j]) < .001), name + ' bei ' + i / 10);
+  }
 });

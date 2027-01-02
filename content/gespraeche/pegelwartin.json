@@ -190,7 +190,7 @@
               "sagt": "Wenn das Wehr bricht, reißt die Flut unsere Stadt weg."
             },
             {
-              "sagt": "Und solange der Flussvater lebt, werden immer neue Tiere krank. Bitte machen Sie, dass das aufhört."
+              "sagt": "Und solange der Flussvater lebt, werden immer neue Tiere krank. Bitte mach, dass das aufhört."
             }
           ]
         }
@@ -248,7 +248,7 @@
               "tut": "Sie dreht die Kreide zwischen den Fingern."
             },
             {
-              "sagt": "Sie sehen ja, was da steht."
+              "sagt": "Du siehst ja, was da steht."
             }
           ]
         }
@@ -279,6 +279,10 @@
       ],
       "antworten": [
         {
+          "text": "„Wie ist er da hingekommen?“",
+          "nach": "s1-flut"
+        },
+        {
           "text": "„Wie komme ich da hin?“",
           "nach": "s1-weg"
         },
@@ -288,12 +292,63 @@
         }
       ]
     },
+    "s1-flut": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Im Frühjahr ist schon einmal eine Flut durch unsere Stadt gegangen. Danach ist er im Wehr stecken geblieben, und seitdem staut er den ganzen Fluss auf."
+            },
+            {
+              "sagt": "Wenn das Wehr bricht, kommt die nächste. Darum schlafen wir alle hier oben im Saal."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Und was hat er mit den kranken Tieren zu tun?“",
+          "nach": "s1-tiere"
+        },
+        {
+          "text": "„Wie komme ich da hin?“",
+          "nach": "s1-weg"
+        }
+      ]
+    },
+    "s1-tiere": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Der Pilz, der in ihnen wächst, kommt von ihm. Wir können hundert Tiere erschlagen, und im nächsten Frühjahr sind hundert neue krank."
+            },
+            {
+              "tut": "Sie zeigt auf die Klammer an deinem Arm."
+            },
+            {
+              "sagt": "So eine hat hier sonst keiner. Bitte geh zum Wehr."
+            }
+          ]
+        }
+      ],
+      "antworten": [
+        {
+          "text": "„Wie komme ich da hin?“",
+          "nach": "s1-weg"
+        },
+        {
+          "text": "„Ich überlege es mir.“",
+          "nach": "ende"
+        }
+      ]
+    },
     "s1-weg": {
       "fassungen": [
         {
           "zeilen": [
             {
-              "sagt": "Hinunter und dann am Hang entlang, bis das alte Gleis kommt. Am Bahnhof sehen Sie das Wehr dann schon."
+              "sagt": "Hinunter und dann am Hang entlang, bis das alte Gleis kommt. Am Bahnhof siehst du das Wehr dann schon."
             }
           ]
         }
@@ -304,7 +359,7 @@
           "nach": "ende"
         },
         {
-          "text": "„Kommen Sie mit?“",
+          "text": "„Kommst du mit?“",
           "nach": "s1-mit"
         }
       ]
@@ -342,7 +397,7 @@
               "tut": "Sie hört mitten in der Zahl auf."
             },
             {
-              "sagt": "Wer schickt Sie da hin?"
+              "sagt": "Wer schickt dich da hin?"
             }
           ]
         }
@@ -455,7 +510,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann sagen Sie es halt. Ich schreibe morgen trotzdem wieder."
+              "sagt": "Dann sag es halt. Ich schreibe morgen trotzdem wieder."
             }
           ]
         }
@@ -466,7 +521,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Gehen Sie ein Stück auf die Seite, Sie stehen mir im Licht."
+              "sagt": "Geh ein Stück auf die Seite, du stehst mir im Licht."
             }
           ]
         }
@@ -514,7 +569,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Sie schon wieder. Haben Sie es herumerzählt?"
+              "sagt": "Du schon wieder. Hast du es herumerzählt?"
             }
           ]
         },
@@ -553,7 +608,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Sie schon wieder. Haben Sie es ihm gesagt?"
+              "sagt": "Du schon wieder. Hast du es ihm gesagt?"
             }
           ]
         },
@@ -569,7 +624,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Gehen Sie nicht so nah hin, das verwischt."
+              "sagt": "Geh nicht so nah hin, das verwischt."
             }
           ]
         }
@@ -637,7 +692,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dem Wirt! Da hätten Sie es auch gleich an die Wand schreiben können."
+              "sagt": "Dem Wirt! Da hättest du es auch gleich an die Wand schreiben können."
             }
           ]
         }
@@ -688,8 +743,12 @@
           "nach": "s1-tot"
         },
         {
-          "text": "„Schreiben Sie heute nichts.“",
+          "text": "„Schreib heute nichts.“",
           "nach": "s1-nichts"
+        },
+        {
+          "text": "„Das Wehr hat gehalten.“",
+          "nach": "s1-schlafen"
         }
       ]
     },
@@ -718,12 +777,29 @@
         }
       ]
     },
+    "s1-schlafen": {
+      "fassungen": [
+        {
+          "zeilen": [
+            {
+              "sagt": "Seit dem Frühjahr bin ich jede Nacht wach gelegen und hab Angst gehabt, dass es bricht."
+            },
+            {
+              "tut": "Sie nimmt deine Hand in beide Hände. An ihren Fingern ist noch Kreide."
+            },
+            {
+              "sagt": "Heute schlafe ich."
+            }
+          ]
+        }
+      ]
+    },
     "s2": {
       "fassungen": [
         {
           "zeilen": [
             {
-              "tut": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken vom Flussvater, wenn er sich dreht."
+              "tut": "Sie ist dir vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken vom Flussvater, wenn er sich dreht."
             },
             {
               "sagt": "Der wird nicht mehr gesund."
@@ -740,7 +816,7 @@
           "nach": "s2-kalb"
         },
         {
-          "text": "„Haben Sie Angst vor ihm?“",
+          "text": "„Hast du Angst vor ihm?“",
           "nach": "s2-angst"
         },
         {
@@ -764,7 +840,7 @@
       ],
       "antworten": [
         {
-          "text": "„Und Ihr Mann?“",
+          "text": "„Und dein Mann?“",
           "nach": "s2-mann"
         },
         {
@@ -784,7 +860,7 @@
               "tut": "Sie schaut am Wehr vorbei den Bach hinunter, dorthin, wo das alte Dorf liegt."
             },
             {
-              "sagt": "Passen Sie auf die Schwellen auf, die sind rutschig."
+              "sagt": "Pass auf die Schwellen auf, die sind rutschig."
             }
           ]
         }
@@ -798,14 +874,14 @@
               "sagt": "Nein."
             },
             {
-              "sagt": "Wenn er sich umdreht, schon. Da krieg ich eine Gänsehaut, schauen Sie, bis zum Ellbogen."
+              "sagt": "Wenn er sich umdreht, schon. Da krieg ich eine Gänsehaut, schau, bis zum Ellbogen."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Gehen Sie heim, ich mache das.“",
+          "text": "„Geh heim, ich mache das.“",
           "nach": "s2-heim"
         },
         {
@@ -833,7 +909,7 @@
               "tut": "Der Rücken kommt hoch und geht wieder hinunter. Sie hält sich am Prellbock fest."
             },
             {
-              "sagt": "Jetzt gehen Sie halt."
+              "sagt": "Jetzt geh halt."
             }
           ]
         }
@@ -847,7 +923,7 @@
               "sagt": "Mit dem Ding da am Arm, gell? Bei den kleinen Tieren hilft das, das hab ich schon gesehen."
             },
             {
-              "sagt": "Aber der Flussvater hat zu viel davon in sich. Dem können Sie nur noch helfen, dass er sterben darf."
+              "sagt": "Aber der Flussvater hat zu viel davon in sich. Dem kannst du nur noch helfen, dass er sterben darf."
             }
           ]
         }
@@ -871,7 +947,7 @@
               "sagt": "Dann ist es recht."
             },
             {
-              "sagt": "Brauchen Sie was zum Essen? Ein Ei hab ich noch."
+              "sagt": "Brauchst du was zum Essen? Ein Ei hab ich noch."
             }
           ]
         }
@@ -932,7 +1008,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis über ihre Knie."
+              "tut": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter."
             },
             {
               "sagt": "Da hat der Briefkasten gehangen."
@@ -947,14 +1023,14 @@
               "tut": "Sie putzt den Schlüssel am Ärmel ab."
             },
             {
-              "sagt": "Gehen Sie da drüben, da ist es trockener."
+              "sagt": "Geh da drüben, da ist es trockener."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Ist das Ihr Haus?“",
+          "text": "„Ist das dein Haus?“",
           "nach": "s3-haus"
         },
         {
@@ -991,11 +1067,11 @@
       ],
       "antworten": [
         {
-          "text": "„Ihr Mann?“",
+          "text": "„Dein Mann?“",
           "nach": "s3-mann"
         },
         {
-          "text": "„Wollen Sie nicht hinein?“",
+          "text": "„Willst du nicht hinein?“",
           "nach": "s3-hinein"
         }
       ]
@@ -1012,7 +1088,7 @@
       ],
       "antworten": [
         {
-          "text": "„Wollen Sie nicht hinein?“",
+          "text": "„Willst du nicht hinein?“",
           "nach": "s3-hinein"
         },
         {
@@ -1029,7 +1105,7 @@
               "sagt": "Ja."
             },
             {
-              "sagt": "Haben Sie nasse Füße? Da holt man sich gleich was."
+              "sagt": "Hast du nasse Füße? Da holt man sich gleich was."
             }
           ]
         }
@@ -1106,7 +1182,7 @@
           "nach": "s3-bleibt"
         },
         {
-          "text": "„Wollen Sie nicht hinein?“",
+          "text": "„Willst du nicht hinein?“",
           "nach": "s3-hinein"
         }
       ]
@@ -1151,7 +1227,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Nein, nein. Lassen Sie. Morgen vielleicht."
+              "sagt": "Nein, nein. Lass. Morgen vielleicht."
             }
           ]
         }
@@ -1187,7 +1263,7 @@
       ],
       "antworten": [
         {
-          "text": "„Sie schreiben nicht mehr.“",
+          "text": "„Du schreibst nicht mehr.“",
           "nach": "s4-strich"
         },
         {
@@ -1218,11 +1294,11 @@
       ],
       "antworten": [
         {
-          "text": "„Fehlt es Ihnen?“",
+          "text": "„Fehlt es dir?“",
           "nach": "s4-fehlt"
         },
         {
-          "text": "„Waren Sie noch einmal bei Ihrem Haus?“",
+          "text": "„Warst du noch einmal bei deinem Haus?“",
           "wenn": [
             {
               "art": "merker",
@@ -1277,7 +1353,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ja, das haben Sie gesagt."
+              "sagt": "Ja, das hast du gesagt."
             },
             {
               "tut": "Sie wartet, ob noch etwas kommt."
@@ -1326,7 +1402,7 @@
               "tut": "Sie trägt einen Eimer ums Haus. Es ist nichts drin."
             },
             {
-              "sagt": "Ich hab zu tun, das sehen Sie doch."
+              "sagt": "Ich hab zu tun, das siehst du doch."
             }
           ]
         }
@@ -1365,7 +1441,7 @@
             "zeilen": {"1": {"sagt": "Die Latte hab ich schon zweimal abgelesen."}, "2": {"sagt": "Was schreib ich denn jetzt hin?"}}
           }
         },
-        "antworten": {"0": {"text": "„Der Flussvater ist tot. Das können Sie hinschreiben.“"}}
+        "antworten": {"0": {"text": "„Der Flussvater ist tot. Das kannst du hinschreiben.“"}}
       },
       "s1-tot": {
         "fassungen": {"0": {"zeilen": {"1": {"sagt": "Sobald der Weg frei ist, muss ich hinunter. Im alten Dorf ist noch was von mir."}}}}
@@ -1377,7 +1453,7 @@
             "wenn": [{"art": "heile", "regent": "flussvater", "direkt": true}]
           },
           {
-            "zeilen": [{"sagt": "Haben Sie ja auch. Warum sind Sie nachher mit den Proben noch einmal hin?"}],
+            "zeilen": [{"sagt": "Hast du ja auch. Warum bist du nachher mit den Proben noch einmal hin?"}],
             "wenn": [{"art": "nicht", "b": {"art": "heile", "regent": "flussvater", "direkt": true}}]
           }
         ],

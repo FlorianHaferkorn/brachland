@@ -25,7 +25,7 @@ interface Ding {
   /** Woran die Entfernung hängt: Rückwand, Fußpunkt am Boden oder Abstand vom Auge in m. */ steht: 'wand' | 'boden' | number;
   /** Nur diese Seiten vergleichen (l o r u), der Rest ist verdeckt oder angeschnitten. */ seiten?: string;
   /** Woraus es gebaut wird. */ stamm?: string; /** Bewusste Abweichung vom Zielbild mit Grund. */ grund?: string;
-  /** Eigene Grenze in Bildpunkten, nur mit `grund`. */ grenze?: number; /** Grund, warum der Ton hier nichts sagt oder bewusst abweicht. */ tonGrund?: string;
+  /** Eigene Grenze in Bildpunkten, nur mit `grund`. */ grenze?: number; /** Die Grenze folgt dem gemessenen Stand und war keine Vorgabe. Solche Stücke zählen nicht als bestanden. */ gesetzt?: 'nach Messung'; /** Grund, warum der Ton hier nichts sagt oder bewusst abweicht. */ tonGrund?: string;
 }
 /** Freies Stück Wand, Decke oder Boden, auf dem in beiden Bildern nichts steht: nur für den Ton. */
 interface Flaeche { name: string; kasten: Kasten; tonGrund?: string }
@@ -83,8 +83,9 @@ if (was === 'lage') {
     const k = (da as Kasten[]).reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])]);
     const seiten = g.seiten ?? 'loru', ab = [...'loru'].map((s, i) => seiten.includes(s) ? Math.round(k[i]! - g.kasten[i]!) : null), schlimm = Math.max(...ab.map(x => Math.abs(x ?? 0)));
     const grenze = g.grund && g.grenze ? g.grenze : GRENZE.lage * B, gut = schlimm <= grenze; if (!gut) rot++;
-    console.log(`  ${gut ? 'gut     ' : 'DANEBEN '} ${g.name.padEnd(26)} ${ab.map((x, i) => `${'loru'[i]} ${x ?? '–'}`).join('  ')}${g.grund ? '  · ' + g.grund : ''}`);
+    console.log(`  ${gut ? 'gut     ' : 'DANEBEN '} ${g.name.padEnd(26)} ${ab.map((x, i) => `${'loru'[i]} ${x ?? '–'}`).join('  ')}${g.grund ? '  · ' + g.grund : ''}${g.gesetzt ? `  · Grenze ${g.grenze} ${g.gesetzt} gesetzt` : ''}`);
   }
+  const nachher = akte.dinge.filter(g => g.gesetzt).length; if (nachher) console.log(`  HINWEIS  ${nachher} Grenzen nach Messung gesetzt: Sie halten den Stand fest, sie belegen nicht, dass das Zielbild getroffen ist.`);
   const fremd = [...umriss].filter(([n, k]) => !benutzt.has(n) && !n.startsWith('ohne:') && k[2] > 0 && k[0] < B && k[3] > 0 && k[1] < H).map(([n]) => n);
   if (fremd.length) { rot++; console.log(`  ZU VIEL  nicht im Zielbild: ${fremd.join(', ')}`); }
 }

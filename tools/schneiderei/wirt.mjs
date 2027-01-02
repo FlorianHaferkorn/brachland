@@ -341,7 +341,7 @@ async function tresenzug(d, datei) {
   } else {
     await writeFile(join(ziel,'schnitt.json'),schnittDaten);
     await writeFile(join(ziel,'wechsel.bin'),folge);
-    execFileSync(process.env.PYTHON ?? 'python3',['-B','tools/schneiderei/fall.py',ziel],{stdio:'inherit'});
+    execFileSync(process.env.PYTHON ?? 'python3',['-B','tools/schneiderei/fall.py',ziel,'--haltung'],{stdio:'inherit'});
   }
   const aus=await readFile(join(ziel,'fall.bin')), neu = new Float32Array(aus.buffer,aus.byteOffset,aus.length/4);
   assert.equal(neu.length,3*zahl);

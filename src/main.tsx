@@ -53,7 +53,8 @@ import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, revier
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
-import { hatEinblick, OBERFLAECHE, ORTSBLICK, verdecktWelt } from './ui/oberflaeche.js';
+import { hatEinblick, OBERFLAECHE, ORTSBLICK, verdecktWelt, wirksameRaumart } from './ui/oberflaeche.js';
+import { saalgangAn } from './world/saalgang.js';
 import { Einblick } from './ui/einblick.js';
 import { mitPlatzvorschau, uebernimmSpielzeit } from './ui/Spielbildspeicher.js';
 import { vermerkeWeg } from './ui/kartendruck.js';
@@ -63,6 +64,7 @@ import { BEWOHNER_AN, LAGE } from './bewohner/gang.js';
 import { TAG_SEKUNDEN, type Warteziel } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
 import { Ankunftsblende } from './ui/Ankunftsblende.js';
+import { ANKUNFTSBLENDE } from './scenes/ankunftsblende.js';
 import { Ladebild, Ladegrund } from './ui/Ladebild.js';
 import { Aufwachdialog } from './ui/Aufwachdialog.js';
 import { starteAufwachPad } from './ui/aufwachbedienung.js';
@@ -122,6 +124,8 @@ import { aktionenVon, tastenVon } from './spieler/eingabe.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { naechsterLiegender, nimmVomLiegenden } from './spiel/liegende.js';
 import { LOHN, LOHN_AN, gleiterNachLohn } from './spiel/regentenlohn.js';
+import type { Kammersteuerung } from './ui/Wehrkammer.js';
+import { huetteOffen, kammerOffen, nimmSchluessel, SCHIEBERHAUS, SCHIEBERHAUS_AN, schluesselLiegt } from './spiel/schieberhaus.js';
 import { istVerhaertet, verhaerteteIn, verhaerteterZu } from './spiel/verhaertete.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
 import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './kampf/kampfabschluss.js';
@@ -206,6 +210,9 @@ const AUFNAHMEBRUECKE = brueckeAktiv(typeof location === 'undefined' ? '' : loca
 /** D801: Ort der Entscheidung, Vorgabe aus (`content/enden.json` `aktiv`, zur Probe `?enden=1`). */
 const ENDORT: Ort | null = endenAktiv(ENDEN, typeof location === 'undefined' ? '' : location.search) && ENDEN.ort.region === AKTIVE_REGION
   ? { id: ENDEN.ort.id, region: ENDEN.ort.region, art: 'bewohner', name: ENDEN.ort.name, ort: ENDEN.ort.ort, blick: ENDEN.ort.blick, text: ENDEN.ort.still } : null;
+/** D1786: Tür der Hütte am Wehr. Kein Ort im Register, sie steht weder auf der Karte noch im Heft. */
+const SCHIEBERORT: Ort | null = SCHIEBERHAUS_AN && AKTIVE_REGION === SCHIEBERHAUS.region
+  ? { id: SCHIEBERHAUS.id, region: SCHIEBERHAUS.region, art: 'bewohner', name: SCHIEBERHAUS.name, ort: FRAGMENTE.get(SCHIEBERHAUS.fund)!.ort, text: SCHIEBERHAUS.zu.text } : null;
 /**
  * Kampf Stufe 1 (ADR-0007): `?kampf=1` stellt zwei Übungsgegner vor den
  * Startpunkt. Hinter einem Schalter, bis Fassade und Gegnerbestand stehen.
@@ -288,6 +295,9 @@ function lagerOffen(st: Spielstand, id: string): boolean {
 const LAGER_PROBE = new URLSearchParams(location.search).has('lager');
 /** D181: Messadresse `?zuflucht=<ort>` — gilt als letzte Zuflucht, damit das Aufwachen prüfbar ist. */
 const ZUFLUCHT_PROBE = LAGER_PROBE ? new URLSearchParams(location.search).get('zuflucht') : null;
+/** D1786: lädt erst mit der offenen Tür. */
+const ladeWehrkammer = () => import('./ui/Wehrkammer.js');
+const Wehrkammer = lazy(ladeWehrkammer);
 const Figureneditor = FIGURENEDITOR ? lazy(() => import('./ui/Figureneditor.js')) : HeldEditor;
 const HELD_EDITOR = new URLSearchParams(location.search).get('held') === 'editor';
 
@@ -304,7 +314,7 @@ const WEGELAGER: {
   { id: 'lager-bruchweg', name: 'Klinge am Bruchweg', bei: 'steinbruch-wart', versatz: [55, 40], aufstellung: ['wegelagerer', 'wolf'],
     meldung: 'Ein Mann mit Klinge tritt auf den Weg. Sein Hund knurrt.', beute: { kraeutersud: 1, harzverband: 1 }, stufe: 8 },
   { id: 'lager-hofgraben', name: 'Die Frau hinter der Hecke', bei: 'hof-tremmel', versatz: [-60, 35], aufstellung: ['speermann', 'fuchs'],
-    meldung: 'Hinter der Hecke steht eine mit einem Speer. Sie hat auf jemanden wie Sie gewartet.', beute: { koeder: 2, netzschlinge: 1 }, stufe: 10 },
+    meldung: 'Hinter der Hecke steht eine mit einem Speer. Sie hat auf jemanden wie dich gewartet.', beute: { koeder: 2, netzschlinge: 1 }, stufe: 10 },
   { id: 'lager-almsteig', name: 'Zwei am Almsteig', bei: 'almhuette', versatz: [45, -50], aufstellung: ['wegelagerer', 'axtmann', 'wolf'],
     meldung: 'Eine Klinge, eine Axt am Steig, und ein Wolf dazwischen. Das ist kein Zufall.', beute: { kraeutersud: 2, herzfunke: 1 }, stufe: 16 },
 ];
@@ -471,6 +481,8 @@ function App() {
   const [erstsatz, setErstsatz] = useState<string>();
   const ortknopf = useRef<HTMLButtonElement>(null);
   const ortdialog = useRef<HTMLDivElement>(null);
+  /** D1786: Räume unter der Hütte am Wehr. Esc und B gehen dort einen Raum zurück. */
+  const kammersteuerung = useRef<Kammersteuerung>(null);
   const aufwachdialog = useRef<HTMLDivElement>(null);
   const protokollknopf = useRef<HTMLButtonElement>(null);
   const eimerknopf = useRef<HTMLButtonElement>(null);
@@ -492,6 +504,9 @@ function App() {
   const [reist, setReist] = useState(false);
   const ortRueckkehr = useRef<string | null>(null);
   const [orttasten] = useState(() => new OrtsEingabe());
+  /** D1832: Man geht gerade im langen Saal (Vorgabe, aus mit `?saalgang=0`). */
+  const saalgehen = useRef(false);
+  const bettknopf = useRef<HTMLButtonElement>(null);
   const [ortfokus] = useState(() => ortsFokus(
     () => Array.from((aufwachdialog.current ?? ortdialog.current)
       ?.querySelectorAll<HTMLElement>('button, a[data-aufwachaktion], summary[data-stubensatz]') ?? []),
@@ -573,14 +588,16 @@ function App() {
       fundAktiv: () => !aufwachdialog.current && fundtasten.istAktiv(),
       kannOeffnen: () => !!aktionsknopf(),
       oeffne: () => aktionsknopf()?.click(),
-      ueberspringe: () => { const lief = einblick.beende(); if (lief) endeEinblick(); return lief; },
+      ueberspringe: () => { if (kammersteuerung.current?.ueberspringe()) return true; const lief = einblick.beende(); if (lief) endeEinblick(); return lief; },
       schliesse: () => {
         if (aufwachdialog.current) return;
         if (regententasten.aktiv()) schliesseRegentenwahl();
         else if (reisetasten.aktiv()) brichReiseAb();
-        else schliesseOrtsfenster();
+        else if (!kammersteuerung.current?.zurueck()) schliesseOrtsfenster();
       },
       fokus: ortfokus,
+      geht: () => saalgehen.current,
+      imRaum: () => bettknopf.current?.click(),
       regentenPad: {
         runter: (code, bereit) => regentenPad.runter(code, bereit, regentenangebot),
         hoch: code => regentenPad.hoch(code),
@@ -698,7 +715,7 @@ function App() {
     const nach = nachbarAn(REGION, seite);
     const text = nach
       ? `Hier endet das ${REGION.name}. Dahinter liegt das ${REGIONEN.get(nach)?.name ?? nach}.`
-      : `Hier endet das ${REGION.name}. Weiter kommen Sie nicht.`;
+      : `Hier endet das ${REGION.name}. Weiter kommst du nicht.`;
     setUebergang(nach ? { nach, text } : null);
     setHinweis(text);
   }, []);
@@ -746,7 +763,7 @@ function App() {
           try {
             suche = vermerkeReise(sessionStorage, ziel, { platz, von: AKTIVE_REGION, nach, quellbeleg }, neueNavigationskennung());
           } catch {
-            setHinweis('Die Reise braucht freien Sitzungsspeicher. Sie bleiben hier.');
+            setHinweis('Die Reise braucht freien Sitzungsspeicher. Du bleibst hier.');
             return false;
           }
           if (!seitennavigation.fahreAb()) return false;
@@ -831,7 +848,7 @@ function App() {
         if (!bestaetigt) return;
         if (punkt && zuflucht) {
           setLehrblick(punkt[2]);
-          setHinweis(`Sie wachen in ${zuflucht.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat Sie hergebracht.'}`);
+          setHinweis(`Du wachst in ${zuflucht.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat dich hergebracht.'}`);
           return;
         }
         const einstieg = fahlmoosAnkunftshinweis(stand.region, geschrieben.region, geschrieben.orte);
@@ -945,7 +962,7 @@ function App() {
    * die Ausdehnung der Region — die kommt aus derselben Formel wie das Terrain.
    */
   const regentErledigt = !!stand && regentAbgeschlossen(REGENT_ID, stand);
-  // Der direkt gereinigte Flussvater lebt. Nach einem Kampfsieg und immer mit `erloesen=1`
+  // Der direkt gereinigte Flussvater lebt. Nach einem Kampfsieg und in der Vorgabe (D1802)
   // hört man am leeren Wehr das Protokoll statt ihn anzusprechen.
   const amWehrGeblieben = REGENT_ID === 'flussvater' && !!stand && regentLebt(REGENT_ID, stand);
   const regent = useMemo(() => {
@@ -999,7 +1016,7 @@ function App() {
     [`wanderfigur-${f.id}`, { name: f.name, gespraech: f.gespraech, platz: `station-${i + 1}` }])), [figurStationen]);
   /** Ort oder Wanderfigur zu einer ID aus der Szene. */
   const ortVon = useCallback((id: string | null): Ort | undefined =>
-    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) ?? (ENDORT?.id === id ? ENDORT : undefined) : undefined), [figurOrte]);
+    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) ?? (ENDORT?.id === id ? ENDORT : SCHIEBERORT?.id === id ? SCHIEBERORT : undefined) : undefined), [figurOrte]);
 
   /**
    * Zufluchten und Bewohner in Weltkoordinaten.
@@ -1193,7 +1210,7 @@ function App() {
     spielerSprung.current = punkt;
     lebensvorrat.current = VOLL;
     if (!MESSADRESSE) sichereRef.current?.({}, teamRef.current);
-    setHinweis(`${zusatz}Sie wachen in ${z.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat Sie hergebracht.'}${liegt}`);
+    setHinweis(`${zusatz}Du wachst in ${z.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat dich hergebracht.'}${liegt}`);
     return true;
   }, []);
   useEffect(() => {
@@ -1262,16 +1279,16 @@ function App() {
     if (alt.wild) {
       if (meldung.art === 'rueckzug') {
         sichereFolgen();
-        setHinweis('Sie haben den Kampf verlassen.');
+        setHinweis('Du hast den Kampf verlassen.');
         return;
       }
-      if (!sieg) nachNiederlage(zusatz, zusatz || 'Sie haben sich zurückgezogen.');
+      if (!sieg) nachNiederlage(zusatz, zusatz || 'Du hast dich zurückgezogen.');
       else {
         sichereFolgen();
         // Der Wolf des Stücks bleibt nicht im Revier, er geht mit (D798). Die kurze Meldung verschwindet von selbst.
         if (folgen?.gereinigt && alt.id === STUECK?.wolf.id) setQuittung({ text: 'Der Wolf ist gereinigt.' });
         else setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? ['Das Tier ist gereinigt und bleibt im Revier.', folgen.hinweis].filter(Boolean).join(' ')
-          : [folgen?.hinweis, funde(material) && `Sie nehmen: ${funde(material)}.`].filter(Boolean).join(' ') || null);
+          : [folgen?.hinweis, funde(material) && `Du nimmst: ${funde(material)}.`].filter(Boolean).join(' ') || null);
       }
       return;
     }
@@ -1299,7 +1316,7 @@ function App() {
     const liste = funde(erbeutet);
     // D416 → D417: je Gegner eine Begegnung an die Reviere — nach dem Sichern, damit die Updater aufeinander aufbauen.
     for (const e of folgen?.ereignisse ?? []) meldeBegegnungRef.current(e);
-    setHinweis(`Das Lager ist still.${reinText} ${liste ? `Sie nehmen: ${liste}.` : 'Es bleibt nichts zu nehmen.'}`);
+    setHinweis(`Das Lager ist still.${reinText} ${liste ? `Du nimmst: ${liste}.` : 'Es bleibt nichts zu nehmen.'}`);
   }, [wacheAuf]);
   /**
    * D412: Folgen für den Körper aus der Bewegung (`spieler/bewegung.ts`) — Sturz und Kälte. Leben
@@ -1310,7 +1327,7 @@ function App() {
    * Arbeitswerte, nicht am M1 gespielt.
    */
   const koerperFolgeMelden = useCallback((art: 'sturz' | 'kaelte', leben: number, szenenkampf: Weltkampf | null) => {
-    const grund = art === 'sturz' ? 'Der Sturz war zu tief.' : 'Das Wasser hat Sie ausgekühlt.';
+    const grund = art === 'sturz' ? 'Der Sturz war zu tief.' : 'Das Wasser hat dich ausgekühlt.';
     const kampf = weltKampfRef.current;
     if (szenenkampf && (szenenkampf.abschluss.durchUmweltBeendet() || (kampf && kampf !== szenenkampf))) return;
     // D780: Der Sturz zieht vom Vorrat ab; `leben` ist bei ihm, was ein voller Körper davon übrig hätte.
@@ -1472,14 +1489,14 @@ function App() {
       if (neu && neu !== alt) void speichereStand(neu);
       return neu;
     });
-    return neues && neues.length > (vorher?.length ?? 0) ? ` Wo Sie gefallen sind, liegt noch: ${mengentext(neues.at(-1)!.inhalt)}.` : '';
+    return neues && neues.length > (vorher?.length ?? 0) ? ` Wo du gefallen bist, liegt noch: ${mengentext(neues.at(-1)!.inhalt)}.` : '';
   } : null;
   const hebeBuendelAuf = useCallback(() => {
     const s = standRef.current, p = spielerRef.current?.position;
     if (!s || !p || rastSchreibt.current || !menueFrei.current()) return;
     const fund = hebeAuf(s, { region: AKTIVE_REGION, x: p.x, z: p.z }, GEGENSTAENDE.values());
     if (fund) sichere(fund.stand, teamRef.current);
-    setQuittung({ text: fund ? `Ihr Bündel: ${mengentext(fund.genommen)}` : 'Der Beutel ist voll.' });
+    setQuittung({ text: fund ? `Dein Bündel: ${mengentext(fund.genommen)}` : 'Der Beutel ist voll.' });
   }, [sichere]);
   const nimmVomTier = () => {
     const s = standRef.current, p = spielerRef.current?.position;
@@ -1518,13 +1535,21 @@ function App() {
     sichere(fund.stand, teamRef.current);
     if (Object.keys(fund.genommen).length) setQuittung(alt => ({ text: `${alt ? `${alt.text} · ` : ''}Mitgenommen: ${mengentext(fund.genommen)}` }));
   }, [fragment, stand?.fragmente, stand?.beutel, sichere]);
+  // D1786: Schlüssel Nummer 3, beim Fund am Stauwehr. Auch ohne `?funde=1`.
+  const nimmSchieberschluessel = useCallback(() => {
+    const s = standRef.current, fund = s && nimmSchluessel(s, GEGENSTAENDE);
+    if (!fund) return;
+    standRef.current = { ...s!, ...fund.stand };
+    sichere(fund.stand, teamRef.current);
+    if (Object.keys(fund.genommen).length) setQuittung(alt => ({ text: `${alt ? `${alt.text} · ` : ''}Mitgenommen: ${mengentext(fund.genommen)}` }));
+  }, [sichere]);
   // Der Träger ist getötet oder gereinigt: Die Meldung an die Reviere sagt, wo.
   const begegnungen = stand?.begegnungen, draussen = stand?.buendel;
   useEffect(() => {
     const fund = BUENDEL_AN && !MESSADRESSE && standRef.current ? vomTraeger(standRef.current, GEGENSTAENDE.values()) : null;
     if (!fund) return;
     sichere(fund.stand, teamRef.current);
-    setQuittung({ text: `Es trug Ihr Bündel: ${mengentext(fund.genommen) || 'kein Platz, es liegt am Boden'}` });
+    setQuittung({ text: `Es trug dein Bündel: ${mengentext(fund.genommen) || 'kein Platz, es liegt am Boden'}` });
   }, [begegnungen, draussen, sichere]);
 
   const umbau = useCallback((auftrag: Umbau) => {
@@ -1571,6 +1596,8 @@ function App() {
    * seinen Wert.
    */
   const oeffneOrt = useCallback((id: string) => {
+    // Eine Tür ist kein besuchter Ort: nichts im Stand vermerken.
+    if (id === SCHIEBERORT?.id) { setErstsatz(undefined); setBlicktHinein(false); setOrtOffen(id); return; }
     const bisher = standRef.current;
     setErstsatz(bisher && !MESSADRESSE && !STUECK ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
     setBlicktHinein(beginneEinblick(id));
@@ -1785,7 +1812,7 @@ function App() {
       // sonst steht man mit 0 KP in der Welt und jede Begegnung endet sofort.
       const geheilt = team.map(k => { k.kp = k.maxKp; return k; });
       setTeam([...geheilt]);
-      setHinweis('Das Team ist erschöpft. Sie haben sich zurückgezogen.');
+      setHinweis('Das Team ist erschöpft. Du hast dich zurückgezogen.');
       sichere({}, geheilt);
       return;
     }
@@ -1818,6 +1845,8 @@ function App() {
     const wartebeginn = wartenBis ? UHR.stand : undefined;
     const vorher = standMit(stand, {}, teamRef.current);
     const voll = teamRef.current.map(k => ({ ...k, kp: k.maxKp }));
+    // D1849: Vor dem Wechsel nach draußen abblenden. Die Ankunftsblende hält auch die Weltfigur an.
+    if (saalgehen.current) ANKUNFTSBLENDE.schliesse(performance.now());
     schliesseOrtsfenster();
     // D417: Die Marke füllt sich an der Zuflucht. Team, Marke und Aufwachort
     // gehen bis zur Bestätigung ausschließlich in die Paar-Schreibung.
@@ -2076,7 +2105,7 @@ function App() {
     if (!FLASCHE_AN || !s || !menueFrei.current() || menueSchalter.aktiv() || rastSchreibt.current || gleitet || tauchlage.current !== 'land') return;
     const schluck = trinke(s, lebensvorrat.current);
     if (schluck.art !== 'getrunken') {
-      setQuittung({ text: schluck.art === 'heil' ? 'Sie sind unverletzt.' : 'Die Sudflasche ist leer. Bei der nächsten Rast wird sie voll.' });
+      setQuittung({ text: schluck.art === 'heil' ? 'Du bist unverletzt.' : 'Die Sudflasche ist leer. Bei der nächsten Rast wird sie voll.' });
       return;
     }
     lebensvorrat.current = schluck.leben;
@@ -2168,6 +2197,9 @@ function App() {
   const ortAngebot = ortHudFrei && !ortOffen
     ? nah && typeof nah !== 'string' && !gelesen.has(nah.id) ? { art: 'fund' as const, id: nah.id } : ortVon(ortNah)
     : undefined;
+  // D1786: Vor der offenen Hüttentür entsteht der erste Raum schon nebenher.
+  const vorWehrtuer = ortAngebot === SCHIEBERORT && !!ortAngebot && !!stand && huetteOffen(stand);
+  useEffect(() => { if (!vorWehrtuer) return; const ab = new AbortController(); void ladeWehrkammer().then(m => { if (!ab.signal.aborted) m.bereiteVor(ab.signal); }); return () => ab.abort(); }, [vorWehrtuer]);
   const vorladeOrt = ortAngebot?.art === 'fund' ? undefined : ortAngebot;
   useEffect(() => { if (vorladeOrt) ladeStubeVor(vorladeOrt); }, [vorladeOrt]);
   // Ein eingerichteter Raum entsteht verborgen, sobald sein Knopf steht, und bleibt, bis man weggeht. So wartet beim Eintreten niemand.
@@ -2338,7 +2370,7 @@ function App() {
   }
   if (fehler && !ankunftOffen && !ankunftFehler) return <div ref={ausweg} className={OBERFLAECHE ? 'of-fehler' : undefined} role="alert"
     style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
-    <p>{REGION.name} konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.</p>
+    <p>{REGION.name} konnte nicht geladen werden. Prüf die Verbindung und versuch es noch einmal.</p>
     <button type="button" onClick={() => location.reload()} style={{
       border: '1px solid #61e2b1', background: '#152720', color: '#dcf4e7', padding: '10px 16px', cursor: 'pointer',
     }}>Erneut laden</button>
@@ -2387,11 +2419,13 @@ function App() {
   const drinnen = !!innenOrt?.innen;
   const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
   const stubenbild = zeigtRaum && verdecktWelt(innenOrt?.id);
+  // D1832, D1849: Im begehbaren Saal geht man zum freien Bett.
+  saalgehen.current = zeigtRaum && !!innenOrt && saalgangAn(location.search) && wirksameRaumart(innenOrt) === 'saal-lang';
   const stubenort = zeigtRaum ? innenOrt : ortVon(vorbau);
   // Schon vor der Tür derselbe Spind wie drinnen, sonst baute das Eintreten den Raum neu.
   const stubenspind = spindImSpiel && stand ? tauchzeugSpind(stubenort?.id, stand) : undefined;
   // D1748: Bei einer Person im Freien läuft das Bild weiter wie im Gespräch, sonst könnte sich der Blick nicht drehen.
-  const blickort = ORTSBLICK && innenOrt?.art === 'bewohner' && !bewohner.offen && !zeigtRaum ? innenOrt.id : null;
+  const blickort = ORTSBLICK && innenOrt !== SCHIEBERORT && innenOrt?.art === 'bewohner' && !bewohner.offen && !zeigtRaum ? innenOrt.id : null;
   const kalendertag = SONNENSTAND_AN ? (SPIELUHR_AN ? Math.floor(UHR.stand) : lichttag.current) : 0;
   const kampfTeam: Team = { kaempfer: team, aktiv: Math.max(0, team.findIndex(k => k.kp > 0)) };
 
@@ -2439,6 +2473,7 @@ function App() {
         tauchluft={tauchluft} tauchlage={tauchlage}
         onKoerper={(art, leben) => koerperFolgeMelden(art, leben, weltKampf)}
         fundstellen={fundstellen}
+        schluesselLiegt={!MESSADRESSE && !!stand && schluesselLiegt(stand)} onSchluessel={nimmSchieberschluessel}
         gelesen={gelesen}
         onFund={findeFragment}
         orte={marken}
@@ -2614,7 +2649,7 @@ function App() {
                   {fundtext?.text ?? '…'}
                 </div>
                 {istErsterLehrfund(fragment) && <p style={{ color: 'var(--brach-matt)', fontSize: '0.875rem', margin: '12px 0 0' }}>
-                  Nach dem Lesen finden Sie Kampf, Sprint und Kamera im Feldbuch unter „Steuerung“.
+                  Nach dem Lesen findest du Kampf, Sprint und Kamera im Feldbuch unter „Steuerung“.
                 </p>}
                 <div className="brach-matt" style={{ fontSize: 12, marginTop: 14, textAlign: 'right' }}>
                   {fundtext && `${gelesen.size} von ${FUNDTEXTE.size} Fundstücken · ${pad ? 'A weiter · LT / RT blättern' : 'Eingabe / Esc / Pad A'}`}{' '}
@@ -2760,13 +2795,13 @@ function App() {
               if (!orttasten.beginne()) return;
               ortRueckkehr.current = ortAngebot.id;
               oeffneOrt(ortAngebot.id);
-              if (!eintreten) bewohner.sprichAn(ortAngebot.id);
+              if (!eintreten && ortAngebot !== SCHIEBERORT) bewohner.sprichAn(ortAngebot.id);
             }} className="brach-knopf haupt" style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
             }}>
               {AKTIONSBLICK_AN && ortAngebot.art === 'bewohner' && ortAngebot.name + ' · '}
-              {eintreten ? 'Eintreten' : ortAngebot.art === 'fund' ? 'Lesen' : ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
+              {ortAngebot === SCHIEBERORT ? (huetteOffen(stand) ? SCHIEBERHAUS.huette : SCHIEBERHAUS.zu).knopf : eintreten || (saalgangAn(location.search) && wirksameRaumart(ortAngebot) === 'saal-lang') ? 'Eintreten' : ortAngebot.art === 'fund' ? 'Lesen' : ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
               <span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
             </button>
           )}
@@ -2775,12 +2810,14 @@ function App() {
             onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
           {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
           {stubenort && <Stube key={stubenort.id} gezeigt={zeigtRaum} ort={stubenort} standhaltung={STAND_AN ? BEWOHNER.get(stubenort.id)?.standhaltung : undefined} tageszeit={tageszeit} kalendertag={kalendertag}
+            bettrast={saalgehen.current ? { knopf: bettknopf, taste: pad ? padTaste('interagieren') : ortsTastenhinweis(), raste } : undefined}
             geheilt={regionGeheilt} spindOffen={stubenspind?.offen} einblick={hatEinblick(stubenort.id) ? einblick : undefined} nah={endeEinblick} />}
           {blickort !== null && <Ortsblick id={blickort} />}
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
             onSchliessen={schliesseOrtsfenster} />}
-          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && !blicktHinein && (
+          {ortOffen && innenOrt && innenOrt === SCHIEBERORT && <Suspense fallback={null}><Wehrkammer ref={ortdialog} steuerung={kammersteuerung} huette={huetteOffen(stand)} kammer={kammerOffen(stand)} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={regionGeheilt} onSchliessen={schliesseOrtsfenster} /></Suspense>}
+          {ortOffen && innenOrt && innenOrt !== ENDORT && innenOrt !== SCHIEBERORT && !bewohner.offen && !blicktHinein && !saalgehen.current && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}

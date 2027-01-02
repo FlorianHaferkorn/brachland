@@ -111,10 +111,17 @@ export function uferholzLagen(feld: HoehenFeld, baeche: Bandsatz['baeche']) {
   return gruppen;
 }
 
-/** `gesperrt`: Haufen, von denen ein Stück dort läge, entfallen ganz (D1786: Hütte am Wehr). */
-export function baueUferholz(feld: HoehenFeld, baeche: Bandsatz['baeche'], gesperrt?: (x: number, z: number) => boolean) {
+/** D1788: Steckt ein Ast in der Wehrmauer oder käme auf ihrer Talseite heraus? Die Haufen gehören zum alten Erdriegel, der in der Mauer verschwunden ist. */
+export function inWehrmauer(feld: HoehenFeld): ((stueck: THREE.Matrix4) => boolean) | undefined {
+  const plan = feld.staubecken?.plan, W = plan?.wehr; if (!plan || !W) return;
+  const X = plan.damm.linie[0]![0], vorn = X - W.dick / 2 - W.anlauf * .6;
+  return ({ elements: e }) => { const r = Math.hypot(e[0], e[1], e[2]), x = e[12] + Math.abs(e[4]) / 2 + r, hinten = e[12] - Math.abs(e[4]) / 2 - r; return x > vorn && hinten < X + 3 && e[14] > W.nord - 1 && e[14] < W.sued + 1; };
+}
+/** `gesperrt`: Haufen, von denen ein Stück dort läge, entfallen ganz (D1786: Hütte am Wehr). `fort`: einzelne Stücke, die entfallen. */
+export function baueUferholz(feld: HoehenFeld, baeche: Bandsatz['baeche'], gesperrt?: (x: number, z: number) => boolean, fort?: (stueck: THREE.Matrix4) => boolean) {
   const alle = uferholzLagen(feld,baeche);
-  const gruppen = gesperrt ? alle.filter(g => !g.teile.some(t => gesperrt(t.matrix.elements[12], t.matrix.elements[14]))) : alle;
+  const frei = gesperrt ? alle.filter(g => !g.teile.some(t => gesperrt(t.matrix.elements[12], t.matrix.elements[14]))) : alle;
+  const gruppen = fort ? frei.map(g => ({ ...g, teile: g.teile.filter(t => !fort(t.matrix)) })) : frei;
   const form = new THREE.CylinderGeometry(.69,1,1,7);
   const pos = form.getAttribute('position');
   const farben = [];

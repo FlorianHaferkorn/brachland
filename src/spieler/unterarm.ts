@@ -5,6 +5,7 @@
  * Die Ecken werden beim Laden umgehängt, die Figurdateien bleiben, wie sie sind. In der Ruhelage ändert sich keine Ecke.
  */
 import * as THREE from 'three';
+import { schosshub, sprinthub } from './lagenstoff.js';
 import { legeAermelAn } from './aermel.js';
 
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3();
@@ -169,12 +170,206 @@ function saumAnlegen(m: THREE.SkinnedMesh): void {
   m.skeleton = new THREE.Skeleton(neu, invers);
 }
 
+function kontaktdruck(hand: THREE.Object3D, bezug: THREE.Matrix4, punkt: THREE.Vector3, seite: number, angriff?: THREE.Vector3): number {
+  let druck=0;
+  for(let i=1;i<=5;i++) {
+    const p=punkt.copy(hand.position).multiplyScalar(i/5).applyMatrix4(bezug);
+    const innen=Math.min(.235-seite*p.x,.202-Math.abs(p.z-.022));
+    const trifft=THREE.MathUtils.smoothstep(p.y,.92,1.055)*(1-THREE.MathUtils.smoothstep(p.y,1.32,1.41));
+    if (innen*trifft>druck) {
+      druck=innen*trifft;
+      angriff?.copy(p);
+    }
+  }
+  return Math.min(.082,druck);
+}
+
+const gefuehrt = new WeakSet<THREE.Object3D>();
+/** Restweg am Kontaktpunkt über eine Drehung im Schultergelenk. Die
+ * Aufnahme bleibt in den lokalen Quaternionen erhalten. Die Korrektur
+ * wirkt in der Gelenkmatrix auch auf Hand und Griff. */
+function armabstand(arm: THREE.Bone, seite: number, bindung: THREE.Matrix4): void {
+  const oben=arm.parent, hand=arm.children.find(o=>o.name===(seite>0?'hand_r':'hand_l'));
+  if (!oben || !hand || gefuehrt.has(oben)) return;
+  let rumpf: THREE.Object3D | null=oben.parent;
+  while (rumpf && rumpf.name!=='spine_02') rumpf=rumpf.parent;
+  if (!rumpf) return;
+  const bezug=rumpf, lokal=oben.updateMatrix.bind(oben);
+  const lage=new THREE.Matrix4(), ell=new THREE.Matrix4(), punkt=new THREE.Vector3();
+  const richtung=new THREE.Vector3(), achse=new THREE.Vector3(), drehung=new THREE.Matrix4();
+  oben.updateMatrix=()=>{
+    lokal();
+    lage.multiplyMatrices(bezug.matrixWorld,bindung).invert().multiply(oben.parent!.matrixWorld).multiply(oben.matrix);
+    ell.compose(arm.position,arm.quaternion,arm.scale).premultiply(lage);
+    const rest=kontaktdruck(hand,ell,punkt,seite,richtung)-.041;
+    if(rest<=0) return;
+    richtung.applyMatrix4(lage.invert());
+    punkt.set(seite,0,0).transformDirection(lage);
+    achse.crossVectors(richtung,punkt);
+    const hebel=achse.length();
+    if(hebel>.041) oben.matrix.multiply(drehung.makeRotationAxis(achse.normalize(),Math.asin(rest/hebel)));
+  };
+  gefuehrt.add(oben);
+}
+
+/** D1845. Druck des Unterarms auf die lose Seitenbahn. Wie am
+ * Hosensaum folgt die Bindung der aufgenommenen Gelenklage, der
+ * Stoff weicht bis 41 mm aus. Den Rest übernimmt die Schulter.
+ * Maße am gepackten Auf_Stand im Raum von spine_02. Taille bis
+ * Achsel 163–182 mm Halbmesser, vorne 105, hinten 159 mm,
+ * halber Ärmel 45–55 mm. Quasistatische Kontaktannahme ohne Trägheit. */
+class Seitenbahn extends THREE.Bone {
+  readonly bindung = new THREE.Matrix4();
+  readonly zurueck = new THREE.Matrix4();
+  readonly mitte = new THREE.Matrix4();
+  readonly punkt = new THREE.Vector3();
+  quelle = '';
+  seite = 1;
+
+  override copy(vor: this, tief?: boolean): this {
+    super.copy(vor,tief);
+    this.bindung.copy(vor.bindung);
+    this.quelle=vor.quelle;
+    this.seite=vor.seite;
+    return this;
+  }
+  override updateMatrixWorld(): void {
+    // Der Hilfsknochen hängt zuletzt unter dem Unterarm, dadurch sind
+    // Rumpf und Ellbogen bereits in der aktuellen Aufnahme angekommen.
+    let traeger=this.parent, rumpf=this.parent;
+    while (traeger && traeger.name!==this.quelle) traeger=traeger.parent;
+    while (rumpf && rumpf.name!=='spine_02') rumpf=rumpf.parent;
+    const hand=geschwister(this,this.seite>0?'hand_r':'hand_l');
+    if (!rumpf || !traeger || !hand || !this.parent) return;
+    this.mitte.multiplyMatrices(rumpf.matrixWorld,this.bindung);
+    this.zurueck.copy(this.mitte).invert().multiply(this.parent.matrixWorld);
+    const druck=kontaktdruck(hand,this.zurueck,this.punkt,this.seite);
+    this.matrixWorld.copy(traeger.matrixWorld);
+    const weg=-this.seite*Math.min(.041,druck);
+    for(let j=0;j<3;j++) this.matrixWorld.elements[12+j]+=weg*this.mitte.elements[j];
+  }
+}
+
+const abgesteckt = new WeakSet<THREE.BufferGeometry>();
+function bindeSeitenbahn(m: THREE.SkinnedMesh): void {
+  const g=m.geometry,{position,skinWeight:w,skinIndex:j,_stueck,uv}=g.attributes;
+  const {bones,boneInverses}=m.skeleton, neu=[...bones], invers=[...boneInverses];
+  const bezug=bones.findIndex(b=>b.name==='spine_02');
+  const namen=m.userData.stuecke as string[];
+  for(const s of [-1,1]) {
+    const ende=s>0?'r':'l', arm=bones.find(b=>b.name==='lowerarm_'+ende)!;
+    const ziel=new Map<number,number>();
+    for(const quelle of ['spine_01','spine_02','spine_03','pelvis']) {
+      const i=bones.findIndex(b=>b.name===quelle);
+      const name=quelle+'_seitenbahn_'+ende;
+      let bahn=arm.children.find(b=>b.name===name) as Seitenbahn | undefined;
+      if (!bahn) {
+        bahn=new Seitenbahn();
+        bahn.name=name; bahn.quelle=quelle; bahn.seite=s;
+        bahn.bindung.multiplyMatrices(boneInverses[bezug],m.bindMatrix);
+        arm.add(bahn);
+      }
+      armabstand(arm,s,bahn.bindung);
+      ziel.set(i,neu.length);
+      neu.push(bahn); invers.push(boneInverses[i]);
+    }
+    if(abgesteckt.has(g)) continue;
+    for(let i=0;i<position.count;i++) {
+      const name=namen[_stueck.getX(i)];
+      if(!/^(Feldjacke|Belege|Tasche|Klappe|Naehte|Knoepfe|Knopfloecher|Strickpullover|Rippbund|Hemdschoss|Stiche)/.test(name)) continue;
+      // Am eingesetzten Zwickel bleiben die getrennten UV-Ecken
+      // der beiden Bahnen auch unter Druck am selben Punkt.
+      if(name==='Feldjacke' && uv.getX(i)*.15>.7 && !m.userData.grundhaut) continue;
+      const x=s*position.getX(i), y=position.getY(i);
+      if(x<=.025 || y<.91 || y>1.41) continue;
+      const f=Math.min(1,(x-.025)/.108)*THREE.MathUtils.smoothstep(y,.91,1.045)*
+        (1-THREE.MathUtils.smoothstep(y,1.31,1.41));
+      // Die Beiträge aller Wirbel müssen denselben Weg mitgehen.
+      // Bei gemischter Bindung würde sonst die Seitennaht aufklaffen.
+      let rest=f;
+      for(let k=0;k<4 && rest>0;k++) {
+        const quelle=j.getComponent(i,k), bahn=ziel.get(quelle), anteil=w.getComponent(i,k);
+        if(!anteil || bahn===undefined) continue;
+        if(rest>=anteil) {
+          j.setComponent(i,k,bahn);
+          rest-=anteil;
+        } else if(!w.getW(i)) {
+          j.setW(i,bahn); w.setW(i,rest); w.setComponent(i,k,anteil-rest);
+          break;
+        } else if(rest>=anteil/2) {
+          j.setComponent(i,k,bahn);
+          break;
+        }
+      }
+    }
+  }
+  abgesteckt.add(g);
+  m.skeleton=new THREE.Skeleton(neu,invers);
+}
+
+// D1845 · Die Schenkelachse in Beckenkoordinaten ist unabhängig
+// von der Weltneigung, auch in der Rolle. Zwei Stützwerte je Seite.
+// Die Bewegung selbst bleibt vollständig in der Aufnahme.
+const mitSchoss=new WeakSet<THREE.SkinnedMesh>();
+function bindeSchoss(m:THREE.SkinnedMesh):void {
+  const formen=m.geometry.attributes._schoss;
+  if(!formen||mitSchoss.has(m)) return;
+  const anteil=new THREE.Vector2(), sprint=new THREE.Vector2();
+  const {_sprint_l:l,_sprint_r:r}=m.geometry.attributes;
+  const {bones,boneInverses}=m.skeleton;
+  const becken=boneInverses[bones.findIndex(b=>b.name==='pelvis')].clone().invert();
+  const seiten=['l','r'].map(s=>({
+    knie:bones.find(b=>b.name==='calf_'+s)!,
+    bein:bones.find(b=>b.name==='thigh_'+s)!,
+    nr:s==='l'?0:1
+  }));
+  const weiter=m.updateMatrixWorld;
+  m.updateMatrixWorld=function(force){
+    for(const s of seiten){
+      _p.copy(s.knie.position).applyQuaternion(s.bein.quaternion).transformDirection(becken);
+      const grad=Math.atan2(-_p.z,-_p.y)*THREE.MathUtils.RAD2DEG;
+      anteil.setComponent(s.nr,THREE.MathUtils.clamp((grad-25)/55,0,1));
+      // Am waagerechten Schenkel greift die Auflage bereits weitgehend.
+      // Bei 110° läuft die Stütze mit waagerechter Tangente aus.
+      const t=THREE.MathUtils.clamp((110-grad)/30,0,1);
+      sprint.setComponent(s.nr,1-t*t*t*t);
+    }
+    if(!Array.isArray(m.material)) {
+      schosshub(m.material).copy(anteil);
+      if(l) sprinthub(m.material).copy(sprint);
+    }
+    weiter.call(this,force);
+  };
+  // Dieselbe Reihenfolge wie im Vertexshader, auch für die Steuerpunkte.
+  m.getVertexPosition=function(i,p){
+    THREE.Mesh.prototype.getVertexPosition.call(this,i,p);
+    p.y+=(formen.getX(i)*anteil.x+formen.getZ(i)*anteil.y)/4096;
+    p.z+=(formen.getY(i)*anteil.x+formen.getW(i)*anteil.y)/4096;
+    if(l && r){
+      p.x+=(l.getX(i)*sprint.x+r.getX(i)*sprint.y)/512;
+      p.y+=(l.getY(i)*sprint.x+r.getY(i)*sprint.y)/512;
+      p.z+=(l.getZ(i)*sprint.x+r.getZ(i)*sprint.y)/320;
+    }
+    return this.applyBoneTransform(i,p);
+  };
+  mitSchoss.add(m);
+}
+
 /** Setzt die Zwischenknochen in alle Skelette unter `figur`. Mehrfach aufgerufen geschieht nichts. Netze gleicher Knochen behalten ihr gemeinsames Skelett. */
 export function drehtMit(figur: THREE.Object3D): void {
   const neu = new Map<THREE.Skeleton, { sk: THREE.Skeleton; arme: Parameters<typeof haengeUm>[1] } | null>();
   figur.traverse(o => {
     const m = o as THREE.SkinnedMesh;
-    if (!m.isSkinnedMesh || m.skeleton.bones.some(b => b instanceof Drallknochen)) return;
+    if (!m.isSkinnedMesh) return;
+    if (m.userData.grundhaut) bindeSchoss(m);
+    if (m.skeleton.bones.some(b => b instanceof Drallknochen)) {
+      // SkeletonUtils übernimmt die Knochen, aber keine Methoden,
+      // die nur auf der jeweiligen Schulter eingerichtet sind.
+      if(m.geometry.attributes._falte) for(const b of m.skeleton.bones) {
+        if(b instanceof Seitenbahn && b.parent instanceof THREE.Bone) armabstand(b.parent,b.seite,b.bindung);
+      }
+      return;
+    }
     let e = neu.get(m.skeleton);
     if (e === undefined) {
       const { bones, boneInverses } = m.skeleton, b2 = [...bones], i2 = [...boneInverses], arme: Parameters<typeof haengeUm>[1] = [];
@@ -200,6 +395,7 @@ export function drehtMit(figur: THREE.Object3D): void {
     }
     if (!e) return;
     haengeUm(m, e.arme); m.skeleton = e.sk;
+    if (m.geometry.attributes._falte && m.userData.stuecke) bindeSeitenbahn(m);
     if (geschneidert(m) && m.name === 'SchneiderKleid') saumAnlegen(m);
     if (m.userData.aermelstand && m.skeleton.bones.some(b => b.userData.menschlich)) legeAermelAn(m, m.userData.aermelstand);
   });

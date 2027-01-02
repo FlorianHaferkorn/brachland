@@ -31,7 +31,7 @@ const nimm = (s: Spielstand): Spielstand => ({ ...s, ...nimmVomLiegenden(s, { re
 
 test('Vorgabe aus: Sieg und Grathorn schreiben, was sie immer schrieben', () => {
   assert.equal(LOHN_AN, false);
-  assert.deepEqual(regentenfortschritt(FLUSSVATER, stand(), 'sieg'), { regenten: ['flussvater'], besiegt: ['regent:flussvater'] });
+  assert.deepEqual(regentenfortschritt(FLUSSVATER, stand(), 'sieg'), { regenten: ['flussvater'], besiegt: ['regent:flussvater'], erloest: ['regent:flussvater'] });
   const f = folgenDerBegegnung(stand(), bericht('getoetet'), { begegnung: QUELLTOPF, vorkommen: QUELLTOPF, region: 'oental', zeit: 1 });
   assert.deepEqual([f.stand.beutel, 'hinweis' in f], [stand().beutel, false]);
   assert.match(readFileSync('src/main.tsx', 'utf8'), /LOHN_AN \? gleiterNachLohn\(taten\.regenten, stand \?\? \{\}\) : gleiterOffen\(taten\.regenten\)/);
@@ -53,7 +53,7 @@ test('Mit der Regel gibt der Regent keinen Gleiter, das Grathorn schon, in jeder
 });
 
 test('Was der Fund verspricht, stimmt: Der Gleiter trägt sofort, öffnet sich von selbst, und Springen klappt ihn zusammen', () => {
-  assert.equal(LOHN.gleiter.hinweis, 'Im Geweih hängt ein Gleiter. Springen Sie damit von einer hohen Kante, dann öffnet er sich von selbst und trägt Sie.');
+  assert.equal(LOHN.gleiter.hinweis, 'Im Geweih hängt ein Gleiter. Spring damit von einer hohen Kante, dann öffnet er sich von selbst und trägt dich.');
   const nachSieg = sieg(stand(), true), fund = nimm(treffe(nachSieg, 'erloest', true).stand);
   const falle = (s: Spielstand, tief: number, falten = false) =>
     gleitSchritt(neuerFall(100), { y: 100 - tief, steigen: -12, amBoden: false, gesperrt: false, frei: frei(s), falten });
@@ -66,7 +66,7 @@ test('Was der Fund verspricht, stimmt: Der Gleiter trägt sofort, öffnet sich v
 });
 
 for (const [adresse, soll] of [['?', 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.'],
-  ['?regentenlohn=1', 'Öffnet sich von selbst, wenn Sie tief fallen. Springen klappt ihn wieder zusammen.']] as const) {
+  ['?regentenlohn=1', 'Öffnet sich von selbst, wenn du tief fällst. Springen klappt ihn wieder zusammen.']] as const) {
   test(`Der Beutel sagt mit der Adresse ${adresse}, wann der Gleiter aufgeht`, () => {
     const aus = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
       Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/' + process.argv[1]) });

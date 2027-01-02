@@ -7,7 +7,7 @@
  * 23.12.2026: je bis 2.700, nach der Kleidung auf Messwert plus 5 % senken), D1343: Brachgänger. Seit D1346 Vorgabe. Deckel in KB. Lädt nur bei Bedarf und steht nicht im Precache.
  */
 export const HELD_NAH: ReadonlyMap<string, number> = new Map([
-  ['w-waldlaeufer-fein.glb', 2550], ['gangkleid/w-waldlaeufer-fein.glb', 2550], // D1818: gleicher Deckel wie die Fassung, die sie hinter `?gangkleid=1` ersetzt
+  ['w-waldlaeufer-fein.glb', 2550], ['gangkleid/w-waldlaeufer-fein.glb', 3539], // D1845 · 3.370 KiB mit 5 % Reserve
   ['m-waldlaeufer-fein.glb', 2500], ['w-magd-fein.glb', 2580],
   ['m-bursche-fein.glb', 2460], ['m-wirt-fein.glb', 2460], ['w-alte-fein.glb', 2490],
   ['m-foerster-fein.glb', 2700], ['w-schmiedin-fein.glb', 2530], // D1353, D1354: Grenze wie zu Beginn bei Bursche, Wirt und Alter, wird auf den Messwert gesenkt
@@ -24,7 +24,8 @@ export const HELD_NAH: ReadonlyMap<string, number> = new Map([
  */
 export const HELD_STRAEHNEN: ReadonlyMap<string, { figur: string; kb: number; nah: number; spiel: number }> = new Map([
   ['w-waldlaeufer-straehnen.bin', { figur: 'w-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
-  ['gangkleid/w-waldlaeufer-straehnen.bin', { figur: 'gangkleid/w-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }], // D1825: dieselbe Figur hinter `?gangkleid=1`, lockerer Dutt, gleiche Grenzen
+  // D1841 · 120.000 sichtbare Dreiecke plus bisherige 241.346 der Nahsträhnen nach Kartentausch. 3.665 KiB plus 1.015 KiB unveränderte Strähnen.
+  ['gangkleid/w-waldlaeufer-straehnen.bin', { figur: 'gangkleid/w-waldlaeufer-fein.glb', kb: 4680, nah: 361_346, spiel: 150_000 }],
   // D1343: Der Brachgänger trägt ihre Frisur und dieselben Grenzen. Freigegeben hat Flo sie für sie; für ihn ist es die Übertragung auf die zweite Fassung derselben Spielfigur, es steht immer nur eine von beiden im Bild.
   ['m-waldlaeufer-straehnen.bin', { figur: 'm-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
   // D1233: Ausnahme nur für die Magd, technische Entscheidung der Leitung vom 25.12.2026; seit D1346 (Auftrag der Leitung) auch als Vorgabe.
@@ -52,7 +53,7 @@ export const SKELETT: ReadonlyMap<string, { kb: number; bilder: boolean; haar?: 
   ['myzelmolch-fein.glb', { kb: 930, bilder: true }],        // 920 KB, D842, D1308, wie oben
   ['wurzelkeiler-fein.glb', { kb: 1180, bilder: true }],     // 1.147 KB, D1369, wie oben
   ['flussvater-fein.glb', { kb: 1280, bilder: true }],       // 1.279 KB, D843, D1313, wie oben
-  ['flussvater-lang.glb', { kb: 1280, bilder: true }],       // 1.220 KB, D1781, lädt nur hinter `?flut=1&welslang=1`
+  ['flussvater-lang.glb', { kb: 1250, bilder: true }],       // 1.176 KB, D1812, lädt nur hinter `?flut=1&welslang=1`
   ['flussvater-wehr.glb', { kb: 1430, bilder: true }],       // 1.356 KB
   ['myzelmolch-gelenk.glb', { kb: 600, bilder: false }],     //   562 KB
   ['k7-wolf-gelenk.glb', { kb: 1110, bilder: false }],       // 1.051 KB

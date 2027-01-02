@@ -36,6 +36,36 @@ const q0 = last.quaternion.clone(), p0 = last.position.clone(), t = new Traglast
   figur.position.x += 500; figur.updateMatrixWorld(true); t.schritt(1 / 60, 1); pruefe(achse().angleTo(a0) < 1e-4, 'nach einem Ortswechsel kein Ausschlag');
   for (let i = 0; i < 180; i++) t.schritt(1 / 60, 1); pruefe(achse().angleTo(a0) < .1 * GRAD, 'im Stand ruhig');
 }
+// D1338: Anregung im Schritt- und Doppelschritttakt. Winkel und Hub sind Testvorgaben,
+// die Ebenen liegen wie in trageAmKoerper am Rücken und an der linken Hüfte.
+for (const [ort, richtung, auf] of [
+  ['ruecken', [-.60, .80, 0], .44], ['ruecken', [.42, .90, 0], .36], ['guertel', [.1, -.94, .32], .25],
+] as const) {
+  const wurzel = new THREE.Group(), knochen = new THREE.Bone(), waffe = new THREE.Group();
+  wurzel.add(knochen, waffe);
+  knochen.rotation.set(.3, -.2, .4);
+  waffe.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...richtung).normalize());
+  knochen.attach(waffe);
+  const feder = new Traglast(waffe, wurzel, auf, N[ort], ort);
+  const normale = (ort === 'ruecken' ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0)).applyQuaternion(knochen.quaternion.clone().invert());
+  const anfang = waffe.quaternion.clone(), ort0 = waffe.position.clone();
+  const abstand = () => new THREE.Vector3(.05, -1, .05).applyQuaternion(waffe.quaternion).add(waffe.position).dot(normale);
+  const start = abstand();
+  for (const [tempo, weite] of [[4.2, 1.44], [8.5, 1.92]]) {
+    let gross = 0, fehler = 0;
+    for (let i = 0; i < 180; i++) {
+      const s = i / 60 * Math.PI * tempo / weite;
+      wurzel.rotation.set(-.2 + .05 * Math.sin(s * 2), .16 * Math.cos(s), .08 * Math.sin(s));
+      wurzel.position.set(0, .025 * Math.sin(2 * s), -tempo * i / 60);
+      feder.schritt(1 / 60, 1);
+      gross = Math.max(gross, waffe.quaternion.angleTo(anfang) / GRAD);
+      fehler = Math.max(fehler, Math.abs(abstand() - start));
+    }
+    pruefe(gross > .5 && gross < 7 && fehler < 1e-8, `${ort} bei ${tempo} m/s: ${gross.toFixed(2)}° parallel zur Trageebene, Abstandsfehler ${fehler} m`);
+    feder.schritt(1 / 60, 0);
+    pruefe(waffe.quaternion.angleTo(anfang) < 1e-6 && waffe.position.distanceTo(ort0) < 1e-9, 'im Stand am Tragepunkt');
+  }
+}
 { // Hand
   const arm = new THREE.Bone(), hand = new THREE.Bone(), fg = ['index_01_l', 'middle_01_l'].map(n => { const b = new THREE.Bone(); b.name = n; b.position.set(0, .09, 0); return b; }); arm.add(hand); hand.position.y = .25; hand.add(...fg);
   const h = new Handschwung(hand, N.hand); let gross = 0;

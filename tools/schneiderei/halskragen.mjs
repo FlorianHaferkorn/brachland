@@ -5,6 +5,10 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { gewichte, raster, spannweite, verfeinere } from '../kleidbau.mjs';
+import { kapuze, schossgewichte, schultertuch } from '../gaengerschnitt.mjs';
+import { saum } from '../magdkleid.mjs';
+import { falle, Grund, STOFF } from '../stofffall.mjs';
 
 const v = () => new T.Vector3(), stufe = (a, b, x) => T.MathUtils.smoothstep(x, a, b);
 const MARKEN = [0, 2, 4, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 68, 70, 72];
@@ -295,4 +299,292 @@ export function halskragen({ P, N, bahnen, faden, farbe, haut, eigen = false }) 
   for (const n of hemd.filter(n => /vorderteil|passe|ruecken/.test(n))) for (let k = 0; k < bahnen[n].length; k += 3) { const e = bahnen[n].slice(k, k + 3), t = new T.Triangle(...e.map(i => P[i])), q = t.getNormal(v()).multiplyScalar(t.getArea()); if (eigen && /vorderteil/.test(n) && q.z > 0 && P[e[0]].z < -.03) continue; for (const i of e) { const o = ort(P[i]); if (!summe.has(o)) summe.set(o, v()); summe.get(o).add(q); } }
   for (const i of bewegt) { const n = summe.get(ort(P[i])); if (n) N[i].copy(n).normalize(); }
   return { umkehren, leiste, knopf, zweiter, gitter, umbruch: umbruch.map(p => p.y), naht };
+}
+
+/** D1839 · Brachgängerin, g150-brachgaengerin-studie-01.png. Zuschnitt in m.
+ * Die Vorderbahnen laufen beidseits bis hinter die offenen Leisten.
+ * Die von der Jacke stets verdeckten Strickflächen entfallen.
+ * Leinen wie schnitt.py (180 g/m²), Strick wie kleidbau.py (420 g/m²).
+ * Für den XPBD-Fall gelten als Näherung die Nachgiebigkeiten des gewobenen
+ * Schultertuchs bzw. der weichen Kapuze. Luft zur Unterlage wie kleidbau.py.
+ */
+const LEINEN = { ...STOFF.schultertuch, masse: .18, dick: .005 };
+const STRICK = { ...STOFF.kapuze, masse: .42, dick: .006, selbst: 0 };
+const hoehe = zeile => (577 - zeile) * .003107 - .004;
+const abstand = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+const radial = (w, y, r) => [r * Math.sin(w), y, .02 - r * Math.cos(w)];
+const winkel = ([x,,z]) => Math.atan2(x, .02 - z);
+const weite = ([x,,z]) => Math.hypot(x, .02 - z);
+const lage = () => ({ P: [], G: [], F: [], karte: [], halt: [], schnitt: [] });
+
+/** Flachschnitt und Startlage teilen die Maschen. Der Fadenlauf in der
+ * Karte bleibt beim Fallen an derselben Stelle, auch am offenen Schlitz. */
+function bahn(breite, tiefe, punkt) {
+  const k = lage();
+  for (let j = 0; j <= tiefe; j++) for (let i = 0; i <= breite; i++) {
+    const { p, u, v, halt } = punkt(i / breite, j / tiefe, i, j);
+    const e = k.P.length;
+    k.P.push(p); k.schnitt.push([u, v, 0]); k.halt.push(halt);
+    if (!i || !j) continue;
+    const q = [e - breite - 2, e - breite - 1, e, e - 1];
+    k.F.push(q); k.karte.push(q.map(a => k.schnitt[a].slice(0, 2)));
+  }
+  return k;
+}
+
+function auflegen(name, k, stoff, darunter, geheftet = false) {
+  const grund = new Grund();
+  for (const t of darunter) if (t) grund.dazu(t.F, t.P.flat());
+  const info = { F: k.F, schnitt: k.schnitt, halt: k.halt, z: k.P.length };
+  const ende = falle(name, { info, P: Float64Array.from(k.P.flat()) }, grund,
+    { ...stoff, imStand: geheftet ? stoff.imStand : 0 }, stoff.fein.dauer);
+  k.P = k.P.map((_, i) => [ende[3*i], ende[3*i+1], ende[3*i+2]]);
+  return k;
+}
+
+/** Die Kantenmaße vom Träger in den Flachschnitt übertragen. Die
+ * Diagonalen verhindern das Scheren auf dem Zuschneidetisch. Bei den
+ * gekrümmten Teilen ist keine exakte Abwicklung möglich. Die Mehrweite
+ * gehört in die Schnittlängen und fehlt deshalb an der Startlage. */
+function abwickeln(k, mehr) {
+  const kanten = [];
+  for (const q of k.F) for (let j = 0; j < 4; j++) {
+    const a = q[j];
+    for (const b of [q[(j+1)%4],q[(j+2)%4]]) {
+      kanten.push([k.schnitt[a], k.schnitt[b], abstand(k.P[a],k.P[b]) * mehr]);
+    }
+  }
+  for (let n = 0; n < 80; n++) for (const [a,b,l] of kanten) {
+    const x = b[0]-a[0], y = b[1]-a[1], d = Math.hypot(x,y);
+    if (d < 1e-8) continue;
+    const w = .2 * (1-l/d);
+    a[0]+=w*x; a[1]+=w*y; b[0]-=w*x; b[1]-=w*y;
+  }
+}
+
+function trageflaeche(k) {
+  const netz = new T.BufferGeometry().setFromPoints(k.P.map(p => v().fromArray(p)));
+  netz.setIndex(k.F.flatMap(([a,b,c,d]) => d === undefined ? [a,b,c] : [a,b,c,a,c,d]));
+  return new MeshBVH(netz);
+}
+
+/** Bis unter die offene Leiste, dort den Abstand zur tatsächlichen
+ * Jackenfläche statt zur Hülle messen. Die Hülle überspannt die Öffnung. */
+function begrenzeRadius(jacke, p, luft) {
+  const r = weite(p), ray = new T.Ray(v().set(0, p[1], .02), v().set(p[0], 0, p[2]-.02).normalize());
+  const h = jacke.raycastFirst(ray, T.DoubleSide, Math.max(.02, r-.035), r+luft);
+  return h ? radial(winkel(p), p[1], h.distance-luft) : p;
+}
+
+/** G150 vorn, Sp. 167–292: Saum Z. 302 links außen bis 314 am Schlitz,
+ * rechts 312 bis 307, hinten Z. 310. Die verwaschenen kurzen Einrisse
+ * neben der Öffnung bleiben auf der Bahn; der Schlitz selbst ist offen.
+ * Breite aus der gespannten Hülle über beiden Beinen, 25 mm Mehrweite
+ * aus schnitt.py, zwei Vorderkanten. Die obere Kante sitzt im Bund. */
+function leinenschoss(koerper, hose, jacke) {
+  const haut = spannweite(rumpf(koerper)), beine = spannweite(hose?.P ?? []);
+  const radius = (y, a) => Math.max(haut(y,a), beine(y,a)) + LEINEN.dick;
+  const n = 112, umfang = [1.035, .96, .90, .85, .82].map(y => {
+    const ring = Array.from({length:n}, (_, i) => {
+      const a = i * 2 * Math.PI / n;
+      return radial(a, y, radius(y, a));
+    });
+    const weg = [0];
+    for (let i = 1; i <= n; i++) weg.push(weg.at(-1) + abstand(ring[i-1], ring[i%n]));
+    return weg;
+  });
+  const linie = [[0,314],[.025,314],[.045,312],[.065,309],[.095,307],[.16,304],
+    [.24,302],[.36,308],[.5,310],[.64,309],[.75,307],[.85,308],[.92,310],
+    [.935,312],[.95,310],[.975,312],[1,312]];
+  const k = bahn(n, 18, (s,t,i,j) => {
+    // Die äußere Jackenbahn endet vorn schon bei 925 mm. Die gleichen
+    // Bögen am Bund 8 Bildpunkte vorn, 5 hinten höher anschlagen,
+    // so dass 12–15 cm Leinen unter dem Strick bleiben.
+    const einzug = 5 + 6 * (1-stufe(0,.25,Math.min(s,1-s)));
+    const y = T.MathUtils.lerp(1.035, hoehe(kurve(linie,s)-einzug), t);
+    const schlitz = stufe(0, .8, t) * .012;
+    const a = s * 2 * Math.PI + (1-2*s) * schlitz / radius(y,0);
+    const r = Math.max(radius(y,a), radius(.96,a) - .002) + t * .005;
+    // Ausgestellte Bahn als Kreissektor. Die Bogenlängen an Bund und
+    // Saum bestimmen seinen Winkel. Dadurch kippt keine Seitennaht.
+    const bogen = (umfang[4][n]-umfang[0][n]) / (1.035-.82);
+    const radiusFlach = umfang[0][n] / bogen + 1.035-y;
+    const phi = bogen * (umfang[2][i]/umfang[2][n] - .5);
+    const p = radial(a, y, r);
+    return {p,u:radiusFlach*Math.sin(phi),v:radiusFlach*Math.cos(phi),
+      halt:!j || !i || i===n ? 1 : j===18 ? .3 : 0};
+  });
+  abwickeln(k,1+.025/umfang[2][n]);
+  auflegen('Leinenhemd', k, LEINEN, [koerper,hose]);
+  k.P = k.P.map(p => begrenzeRadius(jacke, p, .006));
+  return k;
+}
+
+const rumpf = k => k.P.filter((_,i) => !k.G[i].some(([n,w]) => /arm|hand|finger/.test(n) && w > .2));
+
+/** G150 vorn am Hals Z. 113, Strick sichtbar bis zur Hüfte Z. 261.
+ * Der dunkle Einsatz reicht bis unter den tieferen runden Strickausschnitt.
+ * Vor der Brust überbrückt der Zuschnitt die Vertiefungen der Unterlage. */
+function brust(koerper, darunter, jacke, strick) {
+  const innen = spannweite([...rumpf(koerper), ...darunter.flatMap(k => k.P)]);
+  const stoff = strick ? STRICK : LEINEN, breite = strick ? 28 : 18, tiefe = strick ? 40 : 7;
+  const unten = hoehe(strick ? 244 : 134);
+  const k = bahn(breite, tiefe, (s,t,i,j) => {
+    const a = (2*s-1) * (strick ? .93 : .75);
+    const oben = hoehe((strick ? 123 : 113) - (strick ? 18 : 10) * (2*s-1)**2);
+    const y = T.MathUtils.lerp(oben,unten,t);
+    const r = innen(y,a) + stoff.dick + (strick ? .003 : 0);
+    // Erste Radien vom Träger im Stand, anschließend mit abwickeln
+    // auf die wirklichen Längen jeder einzelnen Masche übertragen.
+    const u = a * (strick ? kurve([[1,.126],[1.14,.122],[1.30,.141],[1.36,.121],[1.43,.085],[1.46,.075]],y) : .084);
+    return {p:radial(a,y,r),u,v:1.46-y,halt:!j || j===tiefe || !i || i===breite ? 1 : 0};
+  });
+  abwickeln(k,1);
+  auflegen(strick ? 'Strickpullover' : 'Unterhemd', k, stoff, [koerper,...darunter]);
+  k.P = k.P.map(p => begrenzeRadius(jacke, p, strick ? .010 : .015));
+  return k;
+}
+
+/** Der Bund sitzt enger als der Oberstoff. G150, Z. 242–261,
+ * etwa zehn sichtbare Rippen auf dem 80 mm breiten Abschnitt zwischen
+ * den Leisten. Ein Maschenpaar pro Rippe. Die untere Kante schlägt um. */
+function strickbund(pullover, hemd, jacke) {
+  const h = spannweite(hemd.P), ab = hoehe(242), bis = hoehe(261);
+  const rand = pullover.P.slice(-29);
+  return bahn(56, 6, (s,t,i,j) => {
+    const y = T.MathUtils.lerp(ab,bis,t), a = (2*s-1)*.92;
+    const radius = kurve(rand.map(p => [winkel(p),weite(p)]), a);
+    const r = Math.max(radius - .003, h(y,a) + .006) + (i % 2 ? .0016 : 0);
+    const p = begrenzeRadius(jacke, radial(a,y,r), .006);
+    return {p, u:.224*s, v:ab-y, halt:1};
+  });
+}
+
+export function innenlagen({koerper,J,hose}) {
+  const jacke = trageflaeche(J), nah = raster(J.P);
+  const unter = brust(koerper, [], jacke, false);
+  const hemdroh = leinenschoss(koerper, hose, jacke);
+  const pull = brust(koerper, [unter,hemdroh], jacke, true);
+  const bund = strickbund(pull,hemdroh,jacke);
+  for (const k of [unter,hemdroh,pull,bund]) {
+    k.G = k.P.map(p => {
+      const g = gewichte(nah(p, 8), J.G);
+      return k === hemdroh ? schossgewichte(p,g) : g;
+    });
+  }
+  return {unterhemd:saum(unter,.0014,.006), pullover:saum(pull,.003,.008),
+    rippe:saum(bund,.003,.008), hemd:saum(hemdroh,.0014,.006), hemdroh};
+}
+
+/** Handgelenk nach D1351, x in der Bindepose. Der Aufschlag reicht bis
+ * 10 mm vor die Handwurzel. 216 mm Umfang im Hemdschnitt, eine Rippe
+ * wie am Hüftbund ungefähr 8 mm. Der Umschlag läuft nach innen zurück. */
+export function buendchen(t, seite) {
+  const arm = t.P.filter(([x,y]) => x*seite > .53 && x*seite < .645 && y > 1.25);
+  const profil = [[.592,.001],[.599,.003],[.609,.0048],[.619,.0052],[.628,.0044],
+    [.630,.0026],[.625,.0012],[.613,.0008]];
+  const ringe = profil.map(([x,d]) => {
+    const haut = arm.filter(p => Math.abs(p[0]*seite - x) < .014);
+    const mitte = v();
+    for (const p of haut) mitte.add(v().fromArray(p));
+    mitte.divideScalar(haut.length);
+    return (s,i) => {
+      const a = s*2*Math.PI, ey = Math.cos(a), ez = Math.sin(a);
+      let r = 0, g = 0;
+      for (const [,y,z] of haut) {
+        const u = y-mitte.y, w = z-mitte.z, l = Math.hypot(u,w);
+        const q = Math.max(0, (u*ey + w*ez)/l)**24;
+        r += l*q; g += q;
+      }
+      r = r/g + d + (i%2 && d >= .003 ? .0016 : 0);
+      return [seite*x, mitte.y + r*ey, mitte.z + r*ez];
+    };
+  });
+  const k = bahn(54, ringe.length-1, (s,t,i,j) =>
+    ({p:ringe[j](s,i),u:.216*s,v:.055*t,halt:1}));
+  if (seite < 0) { k.F.forEach(q => q.reverse()); k.karte.forEach(q => q.reverse()); }
+  return k;
+}
+
+/** Halsbogen und Ansatzpunkte wie in der Messung D1836 (PASSE und
+ * UMSCHLAG). Beide Hälften teilen ihre Mittelnaht schon beim Zuschnitt.
+ * G150 vorn Sp. 161–316 und hinten 868–1024. Keine aufgepolsterte
+ * Saumlinie: die Rückseite des Saums legt der Aufrufer nach innen. */
+export function schulterlagen({koerper,J,umschlag}) {
+  const jacke = trageflaeche(J), nah = raster(J.P);
+  const anlage = (p, ab, an) => {
+    const q = v().fromArray(p), h = jacke.closestPointToPoint(q);
+    if (!h || h.distance > .036) return p;
+    const g = jacke.geometry, i = 3*h.faceIndex;
+    const dreieck = new T.Triangle(...[0,1,2].map(j =>
+      v().fromBufferAttribute(g.attributes.position, g.index.getX(i+j))));
+    const n = dreieck.getNormal(v()), d = q.clone().sub(h.point).dot(n);
+    return q.addScaledVector(n, T.MathUtils.clamp(T.MathUtils.clamp(d, ab, an) - d,-.006,.006)).toArray();
+  };
+  const bahnorte = k => {
+    const uv = [];
+    k.F.forEach((q,f) => q.forEach((i,j) => { uv[i] = k.karte[f][j]; }));
+    return uv;
+  };
+  const pass = schultertuch(null,true);
+  const tuch = verfeinere(pass, pass.start, true), uv = bahnorte(tuch);
+  tuch.schnitt = []; tuch.halt = [];
+  tuch.P = tuch.P.map(([x,y,z],i) => {
+    const [u,h] = uv[i], a = Math.abs(u), t = (1.505-h)/.192;
+    // Am Ansatz schmal, am Saum weit. Nach dem Aufklappen bemisst
+    // sich die Öffnung aus dem Abstand der beiden Vorderkanten.
+    const phi = u/.418 * (Math.PI - Math.atan2(.085,.126)), r = .100 + .192*t;
+    tuch.schnitt.push([r*Math.sin(phi),r*Math.cos(phi),0]);
+    tuch.halt.push(t < .01 ? 1 : t > .99 ? .3 : 0);
+    // Einrisse am inneren Bogen, Sp. 196/205 und 276/285. Die
+    // äußere Schulterkante bleibt ganz, vorne zwei ungleiche Bögen.
+    const riss = u > 0 ? [[.361,.018],[.391,.014]] : [[.359,.018],[.389,.014]];
+    const zacke = riss.reduce((s,[u0,d]) => s + d*(1-stufe(0,.011,Math.abs(a-u0))),0);
+    const innen = stufe(.33,.418,a);
+    y += stufe(.70,1,t) * (zacke + (x < 0 ? .013 : -.005)*innen);
+    x += .006*stufe(.18,.24,-x);
+    return anlage([x,y,z],.005,.009);
+  });
+  abwickeln(tuch, STOFF.schultertuch.imStand);
+  // Das um die Schulter gebogene, am Hals bereits geheftete Teil
+  // benutzt wie D923 die Kanten der Heftform mit Schnittzugabe. Eine
+  // einzige in die Ebene gezwungene Kapuzenbahn kürzte die Spitze um
+  // 50 mm. Die flachen Schnittlängen begrenzen die Stauchung (faeden).
+  auflegen('Schultertuch', tuch, STOFF.schultertuch, [koerper,J], true);
+  const Tuch = verfeinere(tuch, tuch.P, true);
+  // Der erste Fall lief bei Z. 144 zu weit über die vordere
+  // Armkugel und ließ den Innenbogen auf Z. 124 sinken. Kürzere
+  // Saumlinie nach G150, vorn 139/142, im Profil 124/142.
+  const ortT = bahnorte(Tuch);
+  Tuch.P = Tuch.P.map((p,i) => {
+    const [u,h] = ortT[i], a = Math.abs(u), frei = 1-stufe(1.313,1.39,h);
+    // Tuchansatz innen am Hals. Bei der Rückrechnung in Idle
+    // gehen dort gut 1 mm Auflage verloren.
+    const q = anlage(p,.006+.002*stufe(1.435,1.5,h),.010);
+    q[0] -= .006*(1-stufe(-.24,-.19,q[0]));
+    q[1] += frei * (.015*stufe(.23,.31,a) + .014*(1-stufe(.31,.345,a))*stufe(.12,.22,a)
+      + .009*stufe(.36,.40,a) - .011*stufe(.32,.34,a)*(1-stufe(.34,.36,a)));
+    // D1845. Die hintere Mitte war in Seitenansicht zugleich
+    // der äußerste Punkt. Den tiefen Saum (Rücken Z. 150)
+    // an die Jacke legen, an den Seiten zum Arm hochführen.
+    q[1] += frei*.017*(1-stufe(.09,.17,a));
+    q[2] += frei*.010*(1-stufe(.09,.18,a));
+    return q;
+  });
+  Tuch.G = Tuch.P.map(p => gewichte(nah(p, 9), J.G));
+  // Nachbarbahnen an der Achsel würden bei der Dreiecksreduktion
+  // sonst sprunghaft zwischen Arm- und Rumpfgewicht wechseln.
+  const nachbar = Tuch.P.map(() => new Set());
+  for (const q of Tuch.F) for (const i of q) for (const e of q) nachbar[i].add(e);
+  for (let r=0; r<6; r++) Tuch.G = nachbar.map(g => gewichte([...g].map(e => [0,e]),Tuch.G));
+
+  // G150 Detail unten links: durchgehender Innenbeleg, zwei große
+  // Umschläge, dasselbe Stück läuft über die hintere Mittelnaht.
+  const kap = kapuze(null,true), sack = verfeinere(kap, kap.start, true), ort = bahnorte(sack);
+  sack.schnitt = ort.map(([u,h]) => [u-4.5,h,0]);
+  sack.halt = ort.map(([u,h]) => !h || Math.abs(u-4.5) > .321 ? 1 :
+    h > .189 || Math.abs(h-.038) < .001 ? .32 : 0);
+  abwickeln(sack, STOFF.kapuze.imStand);
+  auflegen('Kapuze', sack, STOFF.kapuze, [koerper,J,Tuch], true);
+  return {T:Tuch,K:umschlag(sack)};
 }

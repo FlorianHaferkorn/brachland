@@ -9,17 +9,24 @@ import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import { stammlage, treibtempo } from '../engine/wasserphysik.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
+import { anWeidenplatz, WEIDENPLATZ } from './bauwerke.js';
 
 export type Punkt3 = [x: number, y: number, z: number];
 /** `bruch` und `moder`: Stamm; `wurzel`: Wurzelteller am dicken Ende `a`; `ast`: Geäst; `stab`: dünner Zweig. */
 export type Holzart = 'bruch' | 'moder' | 'wurzel' | 'ast' | 'stab';
 export interface Treibstamm {
+  /** D1788: Helligkeit gegenüber trockenem Holz (nur Bild). */
+  ton?: number;
   art: Holzart; /** Dickes Ende. */ a: Punkt3; b: Punkt3; r: number; /** Drehung um die Längsachse. */ rolle: number;
   /** So hoch über dem Grund kommen die Enden zu liegen, wenn das Wasser weg ist. */ ruht: [number, number];
   /** Er liegt im Wasser und wiegt sich. */ schwimmt: boolean;
+  /** D1788: Klemmt in einem Wehrfeld und reisst mit ihm. Teile desselben Stamms teilen sich den Eintrag: Feld wie in `FELDOFFEN`, Mitte des Stamms, zwei Würfel. */
+  bricht?: Holzbruch;
   /** Alle Teile desselben Baums teilen sich eine Fahrt. */
   weg?: { von: [number, number]; nach: [number, number]; dauer: number; versatz: number; fahrt?: Treibfahrt };
 }
+
+export interface Holzbruch { feld: number; mitte: Punkt3; los: number; quer: number }
 
 /** Zwangsführung längs der freien Bahn. Restweg in m, Tempo in m/s, Masse in kg. */
 interface Treibfahrt {
@@ -106,12 +113,18 @@ export function beimTier(feld: HoehenFeld, x: number, z: number, luft: number): 
   return Math.hypot(x - rinne.von[0] - ux * t, z - rinne.von[1] - uz * t) < 3.1 + luft || Math.hypot(x - wende.ort[0], z - wende.ort[1]) < wende.radius * .62 + luft;
 }
 
-/** D1786: Schräge Stämme je Aussenfeld, wie auf der Rückseite des Zielbilds. Anteile: `s` quer von −1 (Nord) bis 1 (Süd), `h` Meter unter dem Spiegel, `ab` hinter der Achse. Das tiefe Ende
- * bleibt dicht am alten Verhau, weiter vor ragt nur, was über Kopf liegt: Die Trefferkörper ändern sich nicht. */
-const SCHRAEG = [
-  { a: [-1, -.55, 1.25], b: [1, .75, 1.75], r: .27 }, { a: [-.35, -.35, 1.7], b: [1, .2, 1.35], r: .22 }, { a: [-.62, .8, 1.95], b: [1, 1.95, 1.2], r: .3, wurzel: true },
-  { a: [-1, 1.75, 1.35], b: [.9, 2.75, 1.1], r: .24 }, { a: [1, 1.15, 1.5], b: [-1, 2.9, 1.05], r: .19 }, { a: [-1, 3.0, 1.2], b: [.5, 3.75, 1.1], r: .21 },
-] as const;
+/**
+ * D1786, D1788: Stämme je Aussenfeld, kreuz und quer wie auf der Rückseite des Zielbilds. Anteile: `s` quer von −1 (Nord) bis 1 (Süd), `h` Meter unter dem Spiegel, `ab` hinter der Achse.
+ * Vier Lagen hintereinander, damit sich Stämme kreuzen, ohne sich zu durchdringen; jeder klemmt an einer Pfeilerwange, steht am Grund oder liegt an einem anderen an.
+ * Was unter Kopfhöhe liegt, bleibt dicht am alten Verhau: Die Trefferkörper ändern sich nicht.
+ */
+const KREUZ: readonly { a: Punkt3; b: Punkt3; r: number; wurzel?: true; /** Im Nordfeld reicht das Ufer höher hinauf, unten ist weniger Platz. */ nur?: 'sued' | 'nord' }[] = [
+  { a: [-1, 1.05, .64], b: [1, -.4, .64], r: .25 }, { a: [-1, 2.2, .66], b: [1, .95, .66], r: .27, nur: 'sued' }, { a: [-1, 1.66, .66], b: [1, 1.45, .66], r: .25, nur: 'nord' },
+  { a: [-1, 3.35, .66], b: [1, 2.35, .66], r: .26, nur: 'sued' }, { a: [-.35, 2.95, .66], b: [1, 2.3, .66], r: .24, nur: 'nord' },
+  { a: [-1, -.5, 1.12], b: [1, 1.4, 1.12], r: .23 }, { a: [-1, 1.55, 1.15], b: [1, 3.3, 1.15], r: .25 },
+  { a: [-.58, .15, 1.98], b: [1, 2.05, 1.64], r: .29, wurzel: true }, { a: [1, -.5, 1.42], b: [.1, .3, 1.42], r: .15, nur: 'sued' }, { a: [.1, .3, 1.42], b: [1, -.5, 1.42], r: .15, wurzel: true, nur: 'nord' }, { a: [.1, -.55, 2.15], b: [.28, 9, 2.12], r: .16 },
+  { a: [-1, 3.55, 1.6], b: [.9, 2.95, 1.6], r: .22, nur: 'sued' }, { a: [-.15, 3.1, 1.6], b: [1, 2.45, 1.6], r: .2, nur: 'nord' }, { a: [-.25, 1.75, 1.53], b: [-1, 2.55, 1.53], r: .15, wurzel: true, nur: 'sued' },
+];
 
 /**
  * D1786: Angeschwemmtes auf dem Verhau vor dem Südfeld, beides starr. `ort`: ab, Höhe über dem Spiegel, Abstand von der Feldmitte; `quer` und `hoch` spannen die Platte auf.
@@ -140,6 +153,34 @@ function dachlatten(feld: HoehenFeld): Treibstamm[] {
   const p = treibplatte(feld, 'dach'); if (!p) return [];
   const { breit, lang } = PLATTE.dach, am = (a: number, b: number): Punkt3 => p.ort.map((v, i) => v + p.quer[i]! * a * breit + p.hoch[i]! * b * lang + (i === 1 ? -.07 : 0)) as Punkt3, ruht = (q: Punkt3) => q[1] - p.sinkt - hoeheAufFlaeche(feld, q[0], q[2]);
   return ([[-.38, -.1, -.38, 1.12, .05], [.06, -.06, .06, 1.2, .05], [.44, .02, .44, 1.06, .05], [-.6, .3, .58, .3, .025], [-.55, .72, .7, .72, .025]] as const).map(([a0, b0, a1, b1, r]) => { const a = am(a0, b0), b = am(a1, b1); return { art: 'stab', a, b, r, rolle: 0, ruht: [ruht(a), ruht(b)], schwimmt: false }; });
+}
+
+/** Kürzester Abstand in der Draufsicht vom Punkt zur Strecke a–b. */
+const zurStrecke = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => { const lx = bx - ax, lz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * lx + (z - az) * lz) / (lx * lx + lz * lz || 1))); return Math.hypot(ax + lx * t - x, az + lz * t - z); };
+
+/** Ohne Physikprobe pendelt ein treibender Stamm: Drehwinkel beim Anteil `s` der Fahrt, `rest` des Wegs noch vor sich. Auch `scenes/Flutholz.tsx` zeichnet so. */
+export const pendel = (versatz: number, s: number, rest: number): number => rest * 1.4 * Math.sin(versatz * 20 + s * 3);
+
+/** Mittellinie eines treibenden Stamms (halb `dx`, `dz`) über seine ganze Fahrt: wie gezeichnet (pendelnd) und wie mit Physikprobe (ab `versatz`, gerade). */
+export function treibbahn(weg: NonNullable<Treibstamm['weg']>, dx: number, dz: number, stufen = 1000): [number, number, number, number][] {
+  const { von, nach, versatz } = weg, aus: [number, number, number, number][] = [];
+  for (let i = 0; i <= stufen; i++) {
+    const rest = i / stufen, x = nach[0] + (von[0] - nach[0]) * rest, z = nach[1] + (von[1] - nach[1]) * rest, w = pendel(versatz, 1 - rest ** .8, rest), c = Math.cos(w), s = Math.sin(w), ex = dx * c - dz * s, ez = dx * s + dz * c;
+    aus.push([x - ex, z - ez, x + ex, z + ez]);
+    if (rest <= 1 - versatz) aus.push([x - dx, z - dz, x + dx, z + dz]);
+  }
+  return aus;
+}
+
+/** D1817: Kein treibender Stamm fährt durch die Weide. Nur der Anfang des Wegs rückt quer, gerade so weit, dass auf dem ganzen Weg 5 cm Luft bleiben;
+ * Ziel, Dauer und Versatz bleiben. Gibt es keinen freien Weg, fällt der Stamm weg (an seiner Ruhelage steckte er in drei anderen). `dx`, `dz`: halber Stamm. `frei` prüft den neuen Weg wie beim Erzeugen. */
+function umDieWeide(weg: NonNullable<Treibstamm['weg']>, dx: number, dz: number, r: number, frei: (vx: number, vz: number) => boolean): Treibstamm['weg'] {
+  const W = WEIDENPLATZ!.stamm, [mx, mz] = W.mitte, [nx, nz] = weg.nach;
+  const luft = (vx: number, vz: number) => { let kurz = Infinity; for (const [ax, az, bx, bz] of treibbahn({ ...weg, von: [vx, vz] }, dx, dz)) kurz = Math.min(kurz, zurStrecke(mx, mz, ax, az, bx, bz)); return kurz - r - W.r; };
+  const [x, z] = weg.von, lang = Math.hypot(nx - x, nz - z), qx = (z - nz) / lang, qz = (nx - x) / lang;
+  if (luft(x, z) >= .05) return weg;
+  for (let k = .05; k < 40; k += .05) for (const s of [k, -k]) { const vx = x + qx * s, vz = z + qz * s; if (luft(vx, vz) >= .05 && frei(vx, vz)) return { ...weg, von: [vx, vz] }; }
+  return undefined;
 }
 
 /** `ohneFeld`: In diesem Durchlass des Wehrs klemmt kein Holz, weil dort der lange Flussvater steckt (D1781). `ziel`: dazu die schrägen Stämme nach dem Zielbild (D1786). */
@@ -188,25 +229,34 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
     const wandert = n % 3 === 0, vorn = ax - V.tief - 1, x = wandert ? vorn - 5 * zuf() : ax - (ax - x0) * zuf() ** 2.6 - 2, z = z0 + (z1 - z0) * zuf(), r = .13 + .2 * zuf() ** 1.5, l = 3.4 + 14 * (r - .13) + 2.5 * zuf(), w = wandert ? Math.PI / 2 + (zuf() - .5) * 1.2 : zuf() * 6.28, dx = Math.cos(w) * l / 2, dz = Math.sin(w) * l / 2;
     const tiefgang = r * tiefgangJeRadius, zielTiefe = Math.max(.5, tiefgang), mindesttiefe = Math.max(.45, tiefgang);
     if ([-1, -.5, 0, .5, 1].some(t => !tief(x + dx * t, z + dz * t, zielTiefe, 1.4))) continue;
-    let weg: Treibstamm['weg'];
+    let weg: Treibstamm['weg'], faellt = false;
+    /** Auf ganzer Länge Wasser unter dem Stamm, und nicht über das Tier. */
+    const fahrbar = (vx: number, vz: number): boolean => {
+      let gut = true;
+      for (let t = 0; t <= 1 && gut; t += .025) {
+        const mx = x + (vx - x) * t, mz = z + (vz - z) * t;
+        gut = tief(mx, mz, mindesttiefe, l / 2 + .4);
+        if (PHYSIK_AKTIV && gut) gut = tief(mx-dx, mz-dz, mindesttiefe, r) && tief(mx+dx, mz+dz, mindesttiefe, r);
+      }
+      return gut;
+    };
     if (wandert) {
       // Der Weg herunter braucht auf ganzer Länge Wasser unter dem Stamm und führt nicht über das Tier.
       for (let k = 0; k < 30 && !weg; k++) {
         const f = 45 + 35 * zuf(), q = 2.6 + .5 * zuf(), vx = x + Math.cos(q) * f, vz = z + Math.sin(q) * f;
-        let gut = true;
-        for (let t = 0; t <= 1 && gut; t += .025) {
-          const mx = x + (vx - x) * t, mz = z + (vz - z) * t;
-          gut = tief(mx, mz, mindesttiefe, l / 2 + .4);
-          if (PHYSIK_AKTIV && gut) gut = tief(mx-dx, mz-dz, mindesttiefe, r) && tief(mx+dx, mz+dz, mindesttiefe, r);
-        }
+        const gut = fahrbar(vx, vz);
         const tempo = PHYSIK_AKTIV ? treibtempo(x-vx,z-vz) : .19;
         if (gut && tempo > 0) weg = { von: [vx, vz], nach: [x, z], dauer: f / tempo, versatz: zuf() };
       }
       if (!weg) continue;
+      if (WEIDENPLATZ) { const um = umDieWeide(weg, dx, dz, r, fahrbar); faellt = !um; weg = um ?? weg; }
     }
     n++;
     // Ohne Physikprobe liegt das Wurzelende tiefer.
+    const vorher = aus.length;
     baum([x - dx, S - r * .34, z - dz], [x + dx, S - r * .16, z + dz], r, zuf() < .42, true, weg);
+    // D1817: Ein Stamm ohne freien Weg wird trotzdem gewürfelt und dann samt Wurzel und Geäst verworfen, damit alles andere gleich bleibt.
+    if (faellt) aus.length = vorher;
   }
   // D1780: Verklausung. In jedem Durchlass klemmen Stämme zwischen den Pfeilern übereinander; sie bleiben auch ohne Wasser stehen.
   const W = becken.plan.wehr, wurf = mulberry(172_602), vorher = aus.length;
@@ -220,18 +270,63 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
   // Gewürfelt wird auch das freie Feld, damit die anderen bleiben, wie sie sind.
   const holz = ohneFeld === undefined ? aus : aus.filter((h, i) => i < vorher || Math.abs(h.a[2] - ohneFeld) > W!.weite / 2);
   if (!ziel || !W) return holz;
+  // D1788: Dreizehn gleich dicke Stämme übereinander lasen sich als Stroh. Im Bild liegen an ihrer Stelle die Stämme aus `KREUZ`, dahinter dichtet der dunkle Pfropf; die Sperren rechnet die Szene weiter aus dem vollen Stapel.
+  holz.length = vorher;
   const wz = mulberry(178_630), halb = W.weite / 2 - .06, mitte = [...W.felder].sort((a, b) => a - b)[Math.floor(W.felder.length / 2)];
   // Das Nordfeld liegt gespiegelt, damit nicht zweimal derselbe Stapel steht.
-  for (const m of W.felder) if (m !== mitte && m !== ohneFeld) for (const s of SCHRAEG) {
-    const um = m > mitte ? 1 : -1, r = s.r * (.88 + .24 * wz()), ende = (e: readonly [number, number, number]): Punkt3 => { const z = m + Math.max(-1, Math.min(1, e[0] * um + (Math.abs(e[0]) < 1 ? (wz() - .5) * .2 : 0))) * halb, x = ax + e[2] + (wz() - .5) * .14; return [x, Math.max(boden(x, z) + r * .7, S - e[1] + (wz() - .5) * .3), z]; };
+  for (const m of W.felder) if (m !== mitte && m !== ohneFeld) for (const s of KREUZ) if (s.nur !== (m > mitte ? 'nord' : 'sued')) {
+    const um = m > mitte ? 1 : -1, r = s.r * (.95 + .1 * wz()), /* Schräg geschnitten stünde die Stirn sonst in der Pfeilerwange. */ luft = halb - r * Math.min(1, Math.abs(s.a[1] - s.b[1]) / 5), ende = (e: Punkt3): Punkt3 => { const z = m + Math.max(-1, Math.min(1, e[0] * um + (Math.abs(e[0]) < 1 ? (wz() - .5) * .08 : 0))) * luft, x = ax + e[2] + (wz() - .5) * .05; return [x, Math.max(boden(x, z) + r * .7, S - e[1] + (wz() - .5) * .14), z]; };
     const a = ende(s.a), b = ende(s.b), fest = (p: Punkt3) => Math.max(0, p[1] - boden(p[0], p[2])) + .01, ruht: [number, number] = [fest(a), fest(b)];
     holz.push({ art: wz() < .6 ? 'bruch' : 'moder', a, b, r, rolle: wz() * 6.28, ruht, schwimmt: false });
-    if ('wurzel' in s) { const k = r * 3.1 / HOLZMASS.wurzel.r, t = k * .35 / Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); holz.push({ art: 'wurzel', a: auf(a, b, -t), b: auf(a, b, t), r: k * HOLZMASS.wurzel.r, rolle: wz() * 6.28, ruht: [ruht[0], ruht[0]], schwimmt: false }); }
+    if (s.wurzel) { const k = r * 3.1 / HOLZMASS.wurzel.r, t = k * .35 / Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); holz.push({ art: 'wurzel', a: auf(a, b, -t), b: auf(a, b, t), r: k * HOLZMASS.wurzel.r, rolle: wz() * 6.28, ruht: [ruht[0], ruht[0]], schwimmt: false }); }
     // Zweige und Halme hängen talwärts an den Stämmen.
     for (let i = 0; i < 9; i++) { const c = auf(a, b, .06 + .88 * wz()), l = .4 + 1 * wz(), d: Punkt3 = [c[0] + .1 + .35 * wz(), c[1] - l * (.2 + .7 * wz()), Math.max(m - halb, Math.min(m + halb, c[2] + (wz() - .5) * l))]; holz.push({ art: 'stab', a: c, b: d, r: .01 + .02 * wz() ** 2, rolle: 0, ruht: [fest(c), fest(d)], schwimmt: false }); }
   }
+  // D1788: Was in den äusseren Feldern klemmt, reisst mit ihnen. Eigener Würfel, damit kein Stamm anders liegt.
+  const bruch = mulberry(178_820); let teil: Holzbruch | undefined;
+  for (let i = vorher; i < holz.length; i++) {
+    const h = holz[i]!, x = (h.a[0] + h.b[0]) / 2, z = (h.a[2] + h.b[2]) / 2;
+    if (h.art === 'bruch' || h.art === 'moder' || !teil) teil = { feld: W.felder.reduce((n, m, k) => (Math.abs(m - z) < Math.abs(W.felder[n]! - z) ? k : n), 0), mitte: [x, (h.a[1] + h.b[1]) / 2, z], los: bruch(), quer: bruch() };
+    h.bricht = teil;
+  }
+  // D1788: Zaunpfosten am Südufer. Sie stehen im Boden und bleiben stehen, wenn das Wasser fällt.
+  for (const [x, z, hoch, ost, sued] of W.ziel?.umgebung.pfosten.stehend ?? []) {
+    const g = boden(x, z), a: Punkt3 = [x - ost * .5, g - .5, z - sued * .5], b: Punkt3 = [x + ost * hoch, g + hoch, z + sued * hoch];
+    holz.push({ art: 'moder', a, b, r: .085 + .03 * bruch(), rolle: bruch() * 6.28, ruht: [a[1] - boden(a[0], a[2]), b[1] - boden(b[0], b[2])], schwimmt: false });
+  }
   holz.push(...gatter(feld), ...dachlatten(feld));
   return holz;
+}
+
+/** D1817: Was die Flut in die Weide am Ufer getrieben hat. Vor dem Stamm liegt stromauf ein Geniste und bleibt dort hängen, wenn das Wasser fällt;
+ * zwischen den Ruten stecken kleine Bündel aus Zweigen, die mit dem Spiegel sinken. Die Kronenmitte ist die der alten Lage in Weltmetern. */
+export function weidentreibgut(feld: HoehenFeld, holz: readonly Treibstamm[] = []): Treibstamm[] {
+  const becken = feld.staubecken; if (!becken?.plan.verhau || !WEIDENPLATZ) return [];
+  const S = becken.spiegel, wurf = mulberry(181_700), aus: Treibstamm[] = [], [mx, mz] = anWeidenplatz(1069.35, 858.8), [fx, fz] = WEIDENPLATZ.nach;
+  // Liegt stromauf ein Stamm an der Weide, fängt sich das Geniste vor ihm und sinkt mit ihm.
+  const { mitte: [sx, sz], r: sr } = WEIDENPLATZ.stamm, davor = holz.find(h => (h.art === 'bruch' || h.art === 'moder') && h.schwimmt && !h.weg && zurStrecke(sx, sz, h.a[0], h.a[2], h.b[0], h.b[2]) < h.r + sr + .1);
+  /** Um so viel rückt ein Zweig nach Westen, damit er vor dem Stamm liegt; `immer`: auch wenn er ihn gar nicht berührt. */
+  const vorDenStamm = (a: Punkt3, b: Punkt3, immer: boolean): number => {
+    if (!davor) return 0;
+    const { a: p, b: q, r } = davor, lx = q[0] - p[0], lz = q[2] - p[2], luft = r + .02;
+    if (!immer && ![0, .25, .5, .75, 1].some(t => zurStrecke(a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t, p[0], p[2], q[0], q[2]) < luft)) return 0;
+    return Math.max(0, ...[a, b].map(e => e[0] - (p[0] + lx * (e[2] - p[2]) / lz - luft * Math.hypot(lx, lz) / Math.abs(lz))));
+  };
+  const buendel = (x: number, z: number, zahl: number, weit: number, hoch: number, haelt: boolean) => {
+    // Im Bündel liegen die Zweige grob gleich, weil sie der Strom ausrichtet.
+    const richtung = wurf() * Math.PI;
+    for (let i = 0; i < zahl; i++) {
+      const w = richtung + (wurf() - .5) * 1.5, l = .25 + .75 * wurf() ** 1.5, px = x + (wurf() - .5) * weit, pz = z + (wurf() - .5) * weit, y = S + .01 + hoch * wurf() ** 2, dx = Math.cos(w) * l / 2, dz = Math.sin(w) * l / 2, nick = (wurf() - .4) * .3 * l;
+      const a: Punkt3 = [px - dx, Math.max(S - .02, y - nick), pz - dz], b: Punkt3 = [px + dx, Math.max(S - .02, y + nick), pz + dz], west = vorDenStamm(a, b, haelt);
+      a[0] -= west; b[0] -= west;
+      const ruht = (q: Punkt3) => haelt && !davor ? Math.max(.03, q[1] - hoeheAufFlaeche(feld, q[0], q[2])) : .03;
+      aus.push({ art: 'stab', a, b, r: .006 + .012 * wurf() ** 2, rolle: wurf() * 6.28, ruht: [ruht(a), ruht(b)], schwimmt: false });
+    }
+  };
+  // Das Wasser zieht nach Osten zum Wehr: Vor dem Stamm heißt westlich davon.
+  for (let k = 0; k < 5; k++) { const w = Math.PI + (wurf() - .5) * 1.9; buendel(fx + Math.cos(w) * .85, fz + Math.sin(w) * .85, 12, .5, .22, true); }
+  for (let k = 0; k < 16; k++) { const w = wurf() * 6.28, r = 2.2 + 2.2 * wurf(); buendel(mx + Math.cos(w) * r, mz + Math.sin(w) * r, 7, .42, .1, false); }
+  return aus;
 }
 
 /** Höhe eines Endes, wenn das Wasser hier um `gefallen` Meter tiefer steht. */

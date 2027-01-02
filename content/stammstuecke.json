@@ -273,6 +273,7 @@
         }
       ],
       "fremd": [
+        "src/world/saalgang.ts#amFreienBett",
         "tools/szenenbau.py#glaette_bett",
         "src/world/hausrat.ts#pritsche",
         "tools/stubenmodelle.py#pritsche",
@@ -294,6 +295,7 @@
         "Streifen längs oder quer",
         "Falten nach Startwert",
         "glatt oder zerwühlt",
+        "Lange flache Falten auf dem Strohsack",
         "Abnutzung",
         "Flicken"
       ],
@@ -576,7 +578,8 @@
         }
       ],
       "fremd": [
-        "tools/schneiderei/wirt.mjs#setzeTaschen"
+        "tools/schneiderei/wirt.mjs#setzeTaschen",
+        "tools/kimodonetz.ts#tasche"
       ]
     },
     {
@@ -589,7 +592,16 @@
         "Anzahl und Orte",
         "Garn"
       ],
-      "alt": [{"wo": "tools/schneiderei/besatz.py#knopfloch", "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."}, {"wo": "tools/schneiderei/weste.py#knopfloch", "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."}],
+      "alt": [
+        {
+          "wo": "tools/schneiderei/besatz.py#knopfloch",
+          "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/schneiderei/weste.py#knopfloch",
+          "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."
+        }
+      ],
       "fremd": []
     },
     {
@@ -620,7 +632,8 @@
       "fremd": [
         "tools/schneiderei/halskragen.mjs#halskragen",
         "tools/schneiderei/schnitt.py#_kragen",
-        "tools/schneiderei/tragbar.py#kragen_innen", "tools/stubenstoffe.py#kragen",
+        "tools/schneiderei/tragbar.py#kragen_innen",
+        "tools/stubenstoffe.py#kragen",
         "tools/schneiderei/tresen/kleid.py#kragen_anlegen"
       ]
     },
@@ -846,7 +859,8 @@
       "varianten": [
         "Farbe",
         "Flicken",
-        "Maße"
+        "Maße",
+        "Gebunden mit zwei roten Bändern und Fransen"
       ],
       "alt": [
         {
@@ -886,7 +900,8 @@
         "Gewebe",
         "Weite",
         "Abnutzung",
-        "Falten nach Startwert"
+        "Falten nach Startwert",
+        "Flicken und geraffte Weite am Haken"
       ],
       "alt": [
         {
@@ -976,7 +991,8 @@
       "stamm": "src/world/hausrat.ts#buecher",
       "varianten": [
         "Zahl und Farben",
-        "Drehung"
+        "Drehung",
+        "Einband mit Rücken, Deckeln und Papierschnitt"
       ],
       "alt": [],
       "fremd": []
@@ -989,7 +1005,7 @@
       ],
       "stamm": "src/world/hausrat.ts#aushang",
       "varianten": [
-        "Karte, Kalender, Zettel oder Zeichnung",
+        "Karte, Kalender, Zettel, Liste in Schreibschrift oder Zeichnung",
         "Breite und Höhe",
         "Startwert",
         "Drehung"
@@ -1903,6 +1919,21 @@
       "fremd": []
     },
     {
+      "id": "gitterleuchte",
+      "auch": [
+        "ovalleuchte",
+        "schiffsarmatur",
+        "kellerleuchte"
+      ],
+      "stamm": "src/scenes/Flutkampf.tsx#gitterleuchte",
+      "varianten": [
+        "Ort",
+        "Helligkeit"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
       "id": "rohrgelaender",
       "auch": [
         "gelaender"
@@ -2005,6 +2036,55 @@
       "fremd": []
     },
     {
+      "id": "stahltuer",
+      "auch": [
+        "kammertuer"
+      ],
+      "stamm": "src/world/wehrkammer.ts#stahltuer",
+      "varianten": [
+        "Öffnungswinkel"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "leitpult",
+      "auch": [
+        "bedienpult"
+      ],
+      "stamm": "src/world/wehrkammer.ts#leitpult",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "netzschrank",
+      "auch": [
+        "serverschrank"
+      ],
+      "stamm": "src/world/wehrkammer.ts#netzschrank",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "netzstuhl",
+      "auch": [
+        "drehstuhl",
+        "buerostuhl"
+      ],
+      "stamm": "src/world/wehrkammer.ts#netzstuhl",
+      "varianten": [
+        "Lage"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
       "id": "jacke",
       "auch": [],
       "stamm": "public/stuben/tuch/jacke.glb",
@@ -2043,7 +2123,8 @@
       "stamm": "src/world/hausrat.ts#blechschild",
       "varianten": [
         "Maß",
-        "Drehung"
+        "Drehung",
+        "Gewölbtes Email mit rostigem Falz"
       ],
       "alt": [],
       "fremd": [
@@ -2070,7 +2151,8 @@
       ],
       "stamm": "src/world/hausrat.ts#brotlaib",
       "varianten": [
-        "Ort und Drehung"
+        "Ort und Drehung",
+        "Schneidebrett und eingeschnittene Kruste"
       ],
       "alt": [],
       "fremd": []
@@ -2083,7 +2165,8 @@
       "stamm": "src/world/hausrat.ts#emailschale",
       "varianten": [
         "Ort und Drehung",
-        "Maß"
+        "Maß",
+        "Gebördelter Rand, Suppenhöhe und flacher Löffelstiel"
       ],
       "alt": [],
       "fremd": []

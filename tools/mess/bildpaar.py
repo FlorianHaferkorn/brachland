@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 def schrift(groesse):
-    for name in ('DejaVuSans.ttf', '/System/Library/Fonts/Helvetica.ttc', 'Arial.ttf'):
+    for name in ('DejaVuSans.ttf', '/System/Library/Fonts/Helvetica.ttc', 'Arial.ttf', 'arial.ttf'):
         try: return ImageFont.truetype(name, groesse)
         except OSError: pass
     return ImageFont.load_default()

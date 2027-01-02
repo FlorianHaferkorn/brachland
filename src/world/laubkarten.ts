@@ -24,11 +24,13 @@ import * as THREE from 'three';
 import { mitKameralaub } from './kameralaub.js';
 import { hangVerdeckt, setzeHangsicht } from './hangsicht.js';
 import { FesteNetzgruppe } from './kachelgruppen.js';
-import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, VORLAGELAUB_AN, WALDWUCHS_AN, WEHRUFER_AN, WEIDENTON_AN } from './echt.js';
+import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, VORLAGELAUB_AN, WALDWUCHS_AN, WEHRUFER_AN, WEHRZIEL_AN, WEIDENTON_AN } from './echt.js';
 import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
 import { nurAufDerKarte } from './bildspeicher.js';
 import { pinselTextur, PINSEL_BAND_GLSL } from './pinsel.js';
 import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
+import { mitWindfeld, WIND_GLSL } from './windfeld.js';
+import { PHYSIK_AKTIV } from '../engine/physik.js';
 
 export type KartenArt = 'laub' | 'nadel' | 'weide';
 
@@ -120,6 +122,94 @@ export function anteilFuer(meter: number): number {
   if (meter >= 180) return 0.2;
   const t = (meter - 35) / 145;
   return 1 - 0.8 * t * (2 - t);
+}
+
+/** D1817, nur mit `?wehrziel=1`; `?weidenruten=0` zeigt die geschlossene Kuppel davor. */
+export const WEIDENRUTEN_AN = WEHRZIEL_AN && (typeof location === 'undefined' || new URLSearchParams(location.search).get('weidenruten') !== '0');
+/** Das Astholz der Wehrweiden liegt in `bauten`; ohne Ruten bleibt es bei der Datei des Teils. */
+export const weidenholzteil = <T extends string>(bauwerk: string, teil: T): T | 'bauten' => (WEIDENRUTEN_AN && bauwerk === 'stauwehr' ? 'bauten' : teil);
+/** Setzungen nach Fotos alter Hängeweiden, Längen in m. `aeste` Büschel je Krone, `ruten` lange Ruten, `ab` Höhenanteil der Krone,
+ * ab dem sie ansetzen, `triebe` kurze Triebe rund um die Äste, davon der Anteil `dach` über den Bögen, `glied` Länge einer Karte. Anstellung `biegung`: Ausschlag am Ende einer 4 m langen Rute bei Bezugswind. */
+export const WEIDENWUCHS = { aeste: 20, abstand: 1.1, buschel: .45, ruten: 360, ab: .66, laenge: [1.1, 6.4], triebe: 1000, dach: .8, trieb: [.5, 1.25], glied: .82, biegung: .42,
+  /** Gelbgrün im Gegenlicht wie die Weide im Zielbild, statt des Graugrüns der Silberweide (D748). */
+  laub: { ton: [1.06, 1.02, .80] as [number, number, number], durchlass: .75 } } as const;
+type Ort = readonly [number, number, number];
+export interface Rutenglied { x: number; y: number; z: number; drehung: number; breite: number; hoehe: number; haengt: number; tiefe: number }
+
+/** D1817: Eine Hängeweide ist kein Klumpen. Von den überhängenden Ästen fallen lange Ruten senkrecht herab, in Büscheln mit Lücken,
+ * durch die man Stamm, Äste und Himmel sieht. Jede Rute ist eine Kette von Karten übereinander mit derselben Drehung.
+ * `punkte` liegen auf der Blattmasse des Asts (x, y, z in m), die Höhe zählt nach oben. */
+export function weidenruten(punkte: readonly Ort[], zuf: () => number, /** Stücke der Äste über dem Schnitt, gleiche Achsen. */ holz?: readonly Ort[]): Rutenglied[] {
+  const w = WEIDENWUCHS;
+  let unten = Infinity, oben = -Infinity, mx = 0, mz = 0;
+  for (const [x, y, z] of punkte) { unten = Math.min(unten, y); oben = Math.max(oben, y); mx += x / punkte.length; mz += z / punkte.length; }
+  const ansatz = punkte.filter(p => p[1] > unten + w.ab * (oben - unten));
+  const kuppe = punkte.filter(p => p[1] > unten + .6 * (oben - unten));
+  const weit = ansatz.reduce((r, p) => Math.max(r, Math.hypot(p[0] - mx, p[2] - mz)), .01);
+  const aeste: { ort: readonly [number, number, number]; nah: (readonly [number, number, number])[]; lang: number }[] = [];
+  for (let v = 0; v < 400 && aeste.length < w.aeste; v++) {
+    const ort = ansatz[Math.floor(zuf() * ansatz.length)];
+    if (aeste.some(a => Math.hypot(a.ort[0] - ort[0], a.ort[2] - ort[2]) < w.abstand)) continue;
+    aeste.push({ ort, nah: ansatz.filter(p => Math.hypot(p[0] - ort[0], p[1] - ort[1], p[2] - ort[2]) < w.buschel), lang: .55 + .45 * zuf() });
+  }
+  const glieder: Rutenglied[] = [];
+  for (let r = 0; r < w.ruten + w.triebe; r++) {
+    // Erst die langen Ruten in Büscheln, dann kurze Triebe, die Äste und Kronendach bekleiden.
+    const kurz = r >= w.ruten, ast = aeste[Math.floor(zuf() * aeste.length)], dach = kurz && zuf() < w.dach, wahl = kurz ? kuppe : ast.nah;
+    // Die Blattmasse liegt rund um den Ast. Angesetzt wird am nächsten Stück Holz, damit keine Rute in der Luft beginnt.
+    let [x, y0, z] = wahl[Math.floor(zuf() * wahl.length)];
+    if (holz?.length) {
+      let nah = Infinity, fund = holz[0];
+      for (const h of holz) { const d = (h[0] - x) ** 2 + (h[1] - y0) ** 2 + (h[2] - z) ** 2; if (d < nah) { nah = d; fund = h; } }
+      x = fund[0] + (zuf() - .5) * .14; y0 = fund[1]; z = fund[2] + (zuf() - .5) * .14;
+    }
+    const y = y0 + (dach ? .1 + .25 * zuf() : 0), boden = y - unten; if (boden < .3) continue;
+    const laenge = Math.min(boden, kurz ? w.trieb[0] + (w.trieb[1] - w.trieb[0]) * zuf() : Math.min(w.laenge[1], Math.max(w.laenge[0], boden * ast.lang * (.55 + .45 * zuf()))));
+    const drehung = zuf() * Math.PI * 2, breite = .26 + .12 * zuf(), zahl = Math.max(1, Math.round(laenge / w.glied)), hoehe = laenge / zahl;
+    const tiefe = Math.min(1, Math.hypot(x - mx, z - mz) / weit);
+    // 6 % Überlappung, damit die Rute am Kartenrand nicht abreißt.
+    for (let k = 0; k < zahl; k++) glieder.push({ x, y: y - (k + .5) * hoehe, z, drehung: drehung + .35 * k, breite, hoehe: hoehe * 1.06, haengt: (k + .5) * hoehe, tiefe });
+  }
+  // Zufallsfolge: Die Entfernungsstufe zeichnet nur die ersten Karten.
+  for (let i = glieder.length - 1; i > 0; i--) { const j = Math.floor(zuf() * (i + 1)); [glieder[i], glieder[j]] = [glieder[j], glieder[i]]; }
+  return glieder;
+}
+
+/** D1817: Die Äste der Vorlage laufen als kahle Stangen bis zum Boden. Dort hängen jetzt Ruten, darum endet das Holz
+ * bei `rest` der Baumhöhe, knapp unter dem tiefsten Ansatz (`WEIDENWUCHS.ab`, Triebe ab .6): Keine Rute hängt ohne Ast in der Luft.
+ * Das größte Stück ist der Stamm und bleibt ganz. Gibt eine Kopie mit neuem Index zurück. */
+export function kuerzeWeidenaeste(geo: THREE.BufferGeometry, rest = .56): THREE.BufferGeometry {
+  const pos = geo.attributes.position, ix = geo.index; if (!ix) return geo;
+  const eltern: number[] = [], ecke = new Uint32Array(pos.count), orte = new Map<string, number>();
+  const wurzel = (i: number) => { while (eltern[i] !== i) i = eltern[i] = eltern[eltern[i]]; return i; };
+  for (let i = 0; i < pos.count; i++) {
+    const k = `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+    let e = orte.get(k); if (e === undefined) { e = eltern.length; orte.set(k, e); eltern.push(e); } ecke[i] = e;
+  }
+  for (let i = 0; i < ix.count; i += 3) { const a = wurzel(ecke[ix.getX(i)]); eltern[wurzel(ecke[ix.getX(i + 1)])] = a; eltern[wurzel(ecke[ix.getX(i + 2)])] = a; }
+  let unten = Infinity, oben = -Infinity; for (let i = 0; i < pos.count; i++) { unten = Math.min(unten, pos.getY(i)); oben = Math.max(oben, pos.getY(i)); }
+  const teile = new Map<number, number>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < ix.count; i += 3) {
+    a.fromBufferAttribute(pos, ix.getX(i)); b.fromBufferAttribute(pos, ix.getX(i + 1)); c.fromBufferAttribute(pos, ix.getX(i + 2));
+    const w = wurzel(ecke[ix.getX(i)]), flaeche = b.sub(a).cross(c.sub(a)).length() / 2;
+    teile.set(w, (teile.get(w) ?? 0) + flaeche);
+  }
+  const stamm = [...teile].reduce((g, t) => t[1] > g[1] ? t : g)[0], neu: number[] = [];
+  for (let i = 0; i < ix.count; i += 3) {
+    const y = (pos.getY(ix.getX(i)) + pos.getY(ix.getX(i + 1)) + pos.getY(ix.getX(i + 2))) / 3;
+    if (wurzel(ecke[ix.getX(i)]) === stamm || y > unten + rest * (oben - unten)) neu.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2));
+  }
+  const kopie = geo.clone(); kopie.setIndex(neu);
+  return kopie;
+}
+
+/** D1817: Mitten der Astdreiecke in Metern auf den Achsen der Krone; beide Knoten stammen aus derselben, unversetzten Szene. */
+export function weidenholz(holz: THREE.Mesh, krone: THREE.Object3D, skala: number): Ort[] {
+  holz.updateWorldMatrix(true, false); krone.updateWorldMatrix(true, false);
+  const m = krone.matrixWorld.clone().invert().multiply(holz.matrixWorld), geo = kuerzeWeidenaeste(holz.geometry), pos = geo.attributes.position, ix = geo.index, aus: Ort[] = [], p = new THREE.Vector3(), s = new THREE.Vector3();
+  for (let i = 0; ix && i < ix.count; i += 3) { s.set(0, 0, 0); for (let j = 0; j < 3; j++) s.add(p.fromBufferAttribute(pos, ix.getX(i + j))); s.divideScalar(3).applyMatrix4(m).multiplyScalar(skala); aus.push([s.x, s.y, s.z]); }
+  geo.dispose();
+  return aus;
 }
 
 /** Deterministischer Zufall (Mulberry32) — gleiche Hülle, gleiche Karten. */
@@ -261,10 +351,21 @@ export function waldtriebTextur(art: 'buche' | 'fichte' | 'weisstanne'): THREE.T
 
 // D572. Die Karte liegt in XY. Zwei Achsen und der Ort reichen für alle
 // vier Ecken. Projektions- und Schattenpass verwenden denselben Zwischenwert.
-function kartenProjektion(quelle: string): string {
+function kartenProjektion(quelle: string, ruten = false): string {
   return quelle.replace('#include <common>', '#include <common>\nattribute mat3 aKarte;')
     .replace('#include <project_vertex>', `
       vec4 kartenOrt = vec4(aKarte * vec3(transformed.xy, 1.0), 1.0);
+      ${ruten && PHYSIK_AKTIV ? `
+      // Eine hängende Rute schwingt wie ein Pendel: oben fest, unten am weitesten, gleiche Kurve für alle Karten der Kette.
+      float massstab = length(modelMatrix[0].xyz);
+      float haengt = max(0., fract(aKachel)*8. - transformed.y*length(aKarte[1])*massstab);
+      vec3 rutenort = (modelMatrix*vec4(aKarte[2],1.)).xyz;
+      float last = windlast(rutenort.xz), takt = dot(rutenort.xz,vec2(1.7,2.3));
+      float bogen = min(1.6,haengt*haengt/16.);
+      vec3 zug = vec3(${WIND_GLSL}.x,0.,${WIND_GLSL}.y)*(last+.22*sin(1.75*uWindzeit+takt)*sqrt(last))
+        + vec3(-${WIND_GLSL}.y,0.,${WIND_GLSL}.x)*.16*sin(1.3*uWindzeit+1.9*takt)*sqrt(last);
+      zug.y = -.18*dot(zug,zug)*bogen;
+      kartenOrt.xyz += zug*mat3(modelMatrix)*(${WEIDENWUCHS.biegung.toFixed(2)}*bogen/(massstab*massstab));` : ''}
       vec4 mvPosition = modelViewMatrix * kartenOrt;
       gl_Position = projectionMatrix * mvPosition;`)
     .replace('#include <worldpos_vertex>', 'vec4 worldPosition = modelMatrix * kartenOrt;');
@@ -277,7 +378,7 @@ const kartenSonne = THREE.ShaderChunk.lights_fragment_begin.replace(
   /getDirectionalLightInfo\( directionalLight, directLight \);[\s\S]*?RE_Direct\( directLight, [^;]+;/,
   'if (dot(geometryNormal, directionalLight.direction) > 0.0) {\n$&\n}');
 
-function baueKartenMaterial(art: ArtWerte, vorausrechnen: boolean, paket = false, vergleich = false): THREE.MeshStandardMaterial {
+function baueKartenMaterial(art: ArtWerte, vorausrechnen: boolean, paket = false, vergleich = false, ruten = false): THREE.MeshStandardMaterial {
   const wahl = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('kronenlicht') : null;
   const kartenlicht = paket && !vergleich && (wahl === '1' || (WEHRUFER_AN && wahl !== '0'));
   const m = new THREE.MeshStandardMaterial({
@@ -291,13 +392,14 @@ function baueKartenMaterial(art: ArtWerte, vorausrechnen: boolean, paket = false
   });
   const uDurchlass = { value: art.durchlass };
   m.onBeforeCompile = (shader) => {
-    if (paket) shader.vertexShader = kartenProjektion(shader.vertexShader);
+    if (paket) shader.vertexShader = kartenProjektion(shader.vertexShader, ruten);
+    if (paket && ruten) mitWindfeld(shader);
     shader.uniforms.uDurchlass = uDurchlass;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aHuelle;' + (art.atlas ? '\nattribute float aKachel;' : ''))
       // D282: Kachel des Büschelatlas je Instanz.
       .replace('#include <uv_vertex>', art.atlas
-        ? `#include <uv_vertex>\n  vMapUv = (vMapUv + vec2(mod(aKachel, ${art.atlas[0]}.0), floor(aKachel / ${art.atlas[0]}.0))) / vec2(${art.atlas[0]}.0, ${art.atlas[1]}.0);`
+        ? `#include <uv_vertex>\n  vMapUv = (vMapUv + vec2(mod(floor(aKachel), ${art.atlas[0]}.0), floor(aKachel / ${art.atlas[0]}.0))) / vec2(${art.atlas[0]}.0, ${art.atlas[1]}.0);`
         : '#include <uv_vertex>')
       // Hüllnormale, schon in den Kartenraum zurückgedreht (CPU), damit `instanceMatrix` sie wieder
       // auf die Hülle bringt.
@@ -334,7 +436,7 @@ function baueKartenMaterial(art: ArtWerte, vorausrechnen: boolean, paket = false
   }
 #endif${LAUB_FEIN ? '\n  reflectedLight.directSpecular *= 0.15;\n  reflectedLight.indirectSpecular *= 0.15;' : ''}`);
   };
-  m.customProgramCacheKey = () => 'brachland-laubkarten-v1' + (kartenlicht ? '-kartenlicht' : '') + (paket ? '-paket' : '') + (vorausrechnen ? '-feldnormale' : '') + (PINSEL_AN ? '-pinsel' : '') + (LAUB_FEIN ? '-fein' + (art.atlas ?? []).join('x') : '');
+  m.customProgramCacheKey = () => 'brachland-laubkarten-v1' + (ruten ? '-ruten' : '') + (kartenlicht ? '-kartenlicht' : '') + (paket ? '-paket' : '') + (vorausrechnen ? '-feldnormale' : '') + (PINSEL_AN ? '-pinsel' : '') + (LAUB_FEIN ? '-fein' + (art.atlas ?? []).join('x') : '');
   mitKameralaub(m);
   return m;
 }
@@ -365,6 +467,8 @@ export function baueLaubkarten(
    */
   skala = 1,
   vorausrechnen = KRONENFARBE,
+  /** D1817: Astholz der Weide aus `weidenholz`, daran setzen die Ruten an. */
+  holz?: readonly Ort[],
 ): Laubkarten {
   const art = (PINSEL_AN ? ARTEN_PINSEL : LAUB_FEIN ? ARTEN_FEIN : ARTEN)[artName];
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
@@ -384,9 +488,13 @@ export function baueLaubkarten(
     kum[t] = flaeche;
   }
   flaeche *= skala * skala;
-  const anzahl = Math.min(KARTEN_MAX, Math.round(flaeche * art.dichte * faktor));
   const kumSkala = skala * skala;
   const zuf = zufall(saat * 7919 + 17);
+  const ruten = artName === 'weide' && WEIDENRUTEN_AN && !PINSEL_AN && art.atlas ? weidenruten(Array.from({ length: 2400 }, () => {
+    const i = Math.floor(zuf() * pos.count);
+    return [pos.getX(i) * skala, pos.getY(i) * skala, pos.getZ(i) * skala] as const;
+  }), zuf, holz) : undefined;
+  const anzahl = ruten?.length ?? Math.min(KARTEN_MAX, Math.round(flaeche * art.dichte * faktor));
 
   const matrizen = new Float32Array(anzahl * 16);
   const farben = new Float32Array(anzahl * 3);
@@ -399,7 +507,22 @@ export function baueLaubkarten(
   const vorne = new THREE.Vector3(0, 0, 1), hoch = new THREE.Vector3(0, 1, 0), achse = new THREE.Vector3();
   const qRoll = new THREE.Quaternion(), qKipp = new THREE.Quaternion();
 
-  for (let i = 0; i < anzahl; i++) {
+  let achseX = 0, achseZ = 0;
+  if (ruten) for (const r of ruten) { achseX += r.x / anzahl; achseZ += r.z / anzahl; }
+  if (ruten) ruten.forEach((r, i) => {
+    q.setFromAxisAngle(hoch, r.drehung);
+    m.compose(p.set(r.x, r.y, r.z).divideScalar(skala), q, s.set(r.breite / skala, r.hoehe / skala, 1)).toArray(matrizen, i * 16);
+    // Beleuchtet wie der Vorhang als Ganzes: nach außen und etwas nach oben. Innere Ruten hängen im Schatten der äußeren.
+    n.set(r.x - achseX, 0, r.z - achseZ).normalize().setY(.45).normalize();
+    n.applyQuaternion(qInv.copy(q).invert()).toArray(huelle, i * 3);
+    const h = (.85 + zuf() * .25) * (.42 + .58 * r.tiefe * r.tiefe);
+    // Zur Spitze hin junges, gelberes Laub (Zielbild ort-wehr.jpg).
+    const jung = Math.min(1, r.haengt / 4.5);
+    farbe.setRGB(h * (.92 + .38 * jung + zuf() * .12), h * (1 + .12 * jung), h * (.88 - .30 * jung + zuf() * .1)).toArray(farben, i * 3);
+    // Ganzzahl = Kachel, Rest = Abstand der Kartenmitte vom Ansatz, 8 m = 1.
+    kachel[i] = Math.floor(zuf() * art.atlas![0] * art.atlas![1]) + Math.min(.98, r.haengt / 8);
+  });
+  for (let i = ruten ? anzahl : 0; i < anzahl; i++) {
     // Dreieck per Bisektion, Punkt gleichverteilt darin.
     const ziel = zuf() * flaeche / kumSkala;
     let lo = 0, hi = dreiecke - 1;
@@ -467,7 +590,7 @@ export function baueLaubkarten(
   const paket = vorausrechnen && !KRONENVERGLEICH && (wahl === '1' || (WEHRUFER_AN && wahl !== '0'));
   const pufferWahl = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('laubpuffer') : null;
   const verbund = paket && (pufferWahl === '1' || (WEHRUFER_AN && pufferWahl !== '0'));
-  const material = baueKartenMaterial(art, vorausrechnen, paket);
+  const material = baueKartenMaterial(ruten ? { ...art, ...WEIDENWUCHS.laub } : art, vorausrechnen, paket, false, !!ruten);
   // Nur im Messmodus beide Programme mit denselben Puffern und Karten testen.
   const lichtprobe = paket && typeof location !== 'undefined'
     && new URLSearchParams(location.search).get('kronenlichtprobe') === '1'
@@ -477,14 +600,18 @@ export function baueLaubkarten(
   const tiefe = maske || paket ? new THREE.MeshDepthMaterial() : undefined;
   if (tiefe) {
     tiefe.onBeforeCompile = shader => {
-      if (paket) shader.vertexShader = kartenProjektion(shader.vertexShader);
+      if (paket) shader.vertexShader = kartenProjektion(shader.vertexShader, !!ruten);
+      if (paket && ruten) mitWindfeld(shader);
+      if (art.atlas && ruten) shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKachel;')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>
+  vMapUv = (vMapUv + vec2(mod(floor(aKachel), ${art.atlas[0]}.0), floor(aKachel / ${art.atlas[0]}.0))) / vec2(${art.atlas[0]}.0, ${art.atlas[1]}.0);`);
       if (!maske) return;
       shader.uniforms.uKronenAlpha = { value: maske };
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <map_pars_fragment>', 'uniform highp sampler2D uKronenAlpha;')
         .replace('#include <map_fragment>', 'diffuseColor.a *= texture2D(uKronenAlpha, vMapUv).r;');
     };
-    tiefe.customProgramCacheKey = () => 'brachland-kronenalpha' + (maske ? '-r8' : '') + (paket ? '-paket' : '');
+    tiefe.customProgramCacheKey = () => 'brachland-kronenalpha' + (ruten ? '-ruten' : '') + (maske ? '-r8' : '') + (paket ? '-paket' : '');
   }
   const gruppe = WEHRUFER_AN ? new FesteNetzgruppe() : new THREE.Group();
   gruppe.userData.ohneSpiegelEmpfang = true;

@@ -1,3 +1,4 @@
+import './alteregel.js';
 import { deepStrictEqual, equal, match, ok } from 'node:assert/strict';
 import { test } from 'node:test';
 import { Auftrag, Fragment, Ort, Regent } from '../src/data/schema.js';
@@ -61,7 +62,7 @@ test('Der Weg nach Hinterauer übernimmt erst beim Besuch und führt über die D
   equal(fahlmoosKapitelweg(region, start), undefined);
   ok(fahlmoosWegtext(region, start.orte));
   equal(fahlmoosWegtext(region, beiHinterauer.orte), undefined);
-  match(aufKarte(beiHinterauer).text, /Nehmen Sie bei Hinterauer.*Die Karte hinter Glas/);
+  match(aufKarte(beiHinterauer).text, /Nimm bei Hinterauer.*Die Karte hinter Glas/);
   deepStrictEqual(karte.ziel, { art: 'finde', fragment: hochrunst.id });
   ok(hochrunst.ort[0] > hinterauer.ort[0] && hochrunst.ort[1] < hinterauer.ort[1]);
 
@@ -70,8 +71,8 @@ test('Der Weg nach Hinterauer übernimmt erst beim Besuch und führt über die D
   const gelesen = laden({ ...gefragt, fragmente: [hochrunst.id] });
   match(aufKarte(gelesen).text, /Südosten.*Süden.*Torfhütte.*Regelkarte/);
   const vorher = { ...beiHinterauer, fragmente: gelesen.fragmente };
-  match(aufKarte(vorher).text, /Nachweis haben Sie schon.*Auftrag.*an/);
-  match(aufKarte(abholen(gelesen, karte)).text, /Nehmen Sie bei Hinterauer.*Ein Gelege ohne Fahl/);
+  match(aufKarte(vorher).text, /Nachweis hast du schon.*Auftrag.*an/);
+  match(aufKarte(abholen(gelesen, karte)).text, /Nimm bei Hinterauer.*Ein Gelege ohne Fahl/);
 });
 
 test('Früh gelesene Dienstkarte führt von Hochrunst zur ersten Ansprache und weiter zur Eiprobe', () => {
@@ -108,7 +109,7 @@ test('Reguläre Reihenfolge: Eiprobe holen, Brutmutter stellen, Torfkern holen u
   const einMolch = laden({ ...jagd, gereinigt: [molche[0], molche[0]], gefangen: [molche[1]] });
   match(aufKarte(einMolch).text, /1\/2 gereinigt/);
   const zweiMolche = laden({ ...einMolch, gereinigt: molche });
-  match(aufKarte(zweiMolche).text, /Holen Sie bei Hinterauer die unbefallene Eiprobe ab/);
+  match(aufKarte(zweiMolche).text, /Hol bei Hinterauer die unbefallene Eiprobe ab/);
 
   const angenommen = annehmen(abholen(zweiMolche, eiprobe), torfkern);
   match(aufKarte(angenommen).text, /Brutmutter.*Westen.*Gräben.*Süden.*Moor/);
@@ -117,7 +118,7 @@ test('Reguläre Reihenfolge: Eiprobe holen, Brutmutter stellen, Torfkern holen u
   ok(sieg);
   const besiegt = laden({ ...angenommen, ...sieg });
   equal(regentenlage(brutmutter, besiegt), 'unvollstaendig');
-  match(aufKarte(besiegt).text, /Norden.*Gräben.*rechts.*Holen Sie bei Hinterauer den Torfkern ab/);
+  match(aufKarte(besiegt).text, /Norden.*Gräben.*rechts.*Hol bei Hinterauer den Torfkern ab/);
   const mitSatz = abholen(besiegt, torfkern);
   equal(aufKarte(mitSatz).text, fahlmoosHeilhinweis(hinterauer.id, mitSatz));
   equal(aufKarte(mitSatz).titel, 'Reinkulturen am Gelege einsetzen');
@@ -143,9 +144,9 @@ test('Früher Sieg und frühe Reinigungen behalten ihren Wert über Annahme und 
     gereinigt: molche,
   });
   const mitKarte = abholen(annehmen(frueh, karte), karte);
-  match(aufKarte(mitKarte).text, /unbefallene Eiprobe ab.*Nachweis haben Sie schon/);
+  match(aufKarte(mitKarte).text, /unbefallene Eiprobe ab.*Nachweis hast du schon/);
   const mitEiprobe = abholen(annehmen(mitKarte, eiprobe), eiprobe);
-  match(aufKarte(mitEiprobe).text, /Torfkern ab.*Nachweis haben Sie schon/);
+  match(aufKarte(mitEiprobe).text, /Torfkern ab.*Nachweis hast du schon/);
   const bereit = abholen(annehmen(mitEiprobe, torfkern), torfkern);
   equal(aufKarte(bereit).titel, 'Reinkulturen am Gelege einsetzen');
   deepStrictEqual(bereit.regenten, []);
@@ -157,7 +158,7 @@ test('Ein vorbereiteter voller Beutel bietet Stellen und Reinigen (D807); bestä
   const vorbereitet = { ...beiHinterauer, beutel };
   equal(regentenlage(brutmutter, vorbereitet), 'wahl');
   deepStrictEqual(regentenAktionen(brutmutter, vorbereitet, false), ['stellen', 'reinigen', 'vorbereiten']);
-  match(aufKarte(vorbereitet).text, /Brutmutter mit den Reinkulturen reinigen oder sich ihr stellen.*Nach einem Sieg.*später/);
+  match(aufKarte(vorbereitet).text, /Brutmutter mit den Reinkulturen reinigen oder dich ihr stellen.*Nach einem Sieg.*später/);
 
   const geheilt = laden({ ...start, geheilt: [brutmutter.id] });
   equal(aufKarte(geheilt).titel, 'Das Fahlmoos ist geheilt');

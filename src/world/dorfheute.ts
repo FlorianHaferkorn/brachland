@@ -5,6 +5,8 @@ const parameter = new URLSearchParams(typeof location === 'undefined' ? '' : loc
 /** Vorgabe an seit 27.12.2026 (Flos Ja). `dorfheute=0` zeigt den früheren Ort. */
 export const dorfheuteAn = (suche: URLSearchParams) => suche.get('dorfheute') !== '0';
 export const DORFHEUTE_AN = dorfheuteAn(parameter);
+export const dachfeinAn = (suche: URLSearchParams) => dorfheuteAn(suche) && suche.get('dachfein') === '1';
+export const DACHFEIN_AN = dachfeinAn(parameter);
 
 type Tempogruppe = 'sicht' | 'stufen' | 'tiefe' | 'schatten' | 'graslast' | 'laub' | 'pfannen' | 'puffer' | 'nachlauf';
 type Messgruppe = 'gras' | 'putzpom' | 'ranken' | 'dach' | 'block' | 'halle' | 'kleinteile'

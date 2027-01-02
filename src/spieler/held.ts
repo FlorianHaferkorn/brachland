@@ -797,7 +797,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;
       if (SCHNEIDER_AN && mn === 'Schneider') { schneiderShader(mat, undefined, SCHNEIDER_TOENE[w.eigen ?? '']); continue; }
-      if (mn === 'Brachland Lagenstoff') { lagenShader(mat); faerbeOberteil(mat, w.eigen ?? `${w.koerper}-${w.kleid}`, w.kleidfarbe); continue; }
+      if (mn === 'Brachland Lagenstoff') { lagenShader(mat,!!m.geometry.attributes._schoss,!!m.geometry.attributes._sprint_l); faerbeOberteil(mat, w.eigen ?? `${w.koerper}-${w.kleid}`, w.kleidfarbe); continue; }
       if (/Superhero|Regular/.test(mn)) {
         const kopflicht = KOPFLICHT && HELDFEIN && !w.eigen && w.koerper === 'w' && w.kleid === 'waldlaeufer'
           && n === 'Kopf' && mn === 'MI_Superhero_Kopfatlas';
@@ -838,5 +838,5 @@ export function setzeHeldWahl(w: HeldWahl): void { aktuell = FIGURENEDITOR ? ent
 export function heldWahl(): HeldWahl | null { return aktuell; }
 export function abonniereHeld(f: () => void): () => void { hoerer.add(f); return () => { hoerer.delete(f); }; }
 export function useHeldWahl(): HeldWahl | null {
-  return useSyncExternalStore(abonniereHeld, heldWahl);
+  return useSyncExternalStore(abonniereHeld, heldWahl, heldWahl);
 }

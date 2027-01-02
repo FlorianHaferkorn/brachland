@@ -19,6 +19,7 @@
  * `--programme 1`  zählt die Grafikprogramme statt der Zeit und nennt, welche sich nur in einem Schalter unterscheiden
  * Unter Windows das installierte Chrome über Direct3D 11, auf dem Mac Metal. Kein Teil von `make check`.
  */
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -51,19 +52,21 @@ export function teileAuf(profil) {
 
 /** Läuft in der Seite: merkt sich zu jedem verknüpften Programm die beiden Texte. */
 function merkeProgramme() {
-  const G = WebGL2RenderingContext.prototype, texte = new WeakMap(), teile = new WeakMap(), alt = { s: G.shaderSource, a: G.attachShader, l: G.linkProgram }; window.__verknuepft = [];
+  const G = WebGL2RenderingContext.prototype, texte = new WeakMap(), teile = new WeakMap(), alt = { s: G.shaderSource, a: G.attachShader, l: G.linkProgram, u: G.useProgram }, nummer = new WeakMap(); window.__verknuepft = []; window.__gezeichnet = [];
   G.shaderSource = function (s, t) { texte.set(s, t); return alt.s.call(this, s, t); };
   G.attachShader = function (p, s) { teile.set(p, [...teile.get(p) ?? [], texte.get(s)]); return alt.a.call(this, p, s); };
-  G.linkProgram = function (p) { window.__verknuepft.push([Math.round(performance.now()), ...teile.get(p) ?? []]); return alt.l.call(this, p); };
+  // three ruft `useProgram` erst beim Zeichnen auf, nicht beim Vorübersetzen.
+  G.useProgram = function (p) { if (p && nummer.has(p)) window.__gezeichnet[nummer.get(p)] = true; return alt.u.call(this, p); };
+  G.linkProgram = function (p) { nummer.set(p, window.__verknuepft.length); window.__verknuepft.push([Math.round(performance.now()), ...teile.get(p) ?? []]); return alt.l.call(this, p); };
 }
 /** Schalter stehen als `#define` im Text. Der Rest ohne sie ist der Bauplan; Zahlen im Text (Lichter, Knochen) bleiben als eigener Unterschied stehen. */
-export function vergleicheProgramme(liste) {
-  const p = liste.map(([t, ...texte]) => {
+export function vergleicheProgramme(liste, gezeichnet = []) {
+  const p = liste.map(([t, ...texte], nr) => {
     const alles = texte.join('\n//----\n'), schalter = new Set([...alles.matchAll(/^[ \t]*#define[ \t]+(\w+)(?:[ \t]+([^\n(]{1,40}))?$/gm)].map(m => m[2] ? `${m[1]} ${m[2].trim()}` : m[1])), name = [...schalter].find(s => s.startsWith('SHADER_NAME'))?.slice(12) || 'ohne Namen';
     for (const s of schalter) if (/^SHADER_(NAME|TYPE)/.test(s)) schalter.delete(s);
-    return { t, name, alles, schalter };
+    return { t, name, alles, schalter, benutzt: gezeichnet[nr] === true };
   }), einzeln = new Map(), paare = [];
-  for (const x of p) { const e = einzeln.get(x.alles); if (e) e.mal++; else einzeln.set(x.alles, { ...x, mal: 1 }); }
+  for (const x of p) { const e = einzeln.get(x.alles); if (e) { e.mal++; e.benutzt ||= x.benutzt; } else einzeln.set(x.alles, { ...x, mal: 1 }); }
   const u = [...einzeln.values()];
   for (let i = 0; i < u.length; i++) for (let j = i + 1; j < u.length; j++) {
     if (u[i].name !== u[j].name) continue;
@@ -76,7 +79,7 @@ export function vergleicheProgramme(liste) {
   // Paare ohne abweichenden Schalter: die erste Zeile, in der sie sich trennen.
   const zeilen = []; for (let i = 0; i < u.length; i++) for (let j = i + 1; j < u.length; j++) if (u[i].name === u[j].name && [...u[i].schalter].every(s => u[j].schalter.has(s)) && u[i].schalter.size === u[j].schalter.size) { const a = u[i].alles.split('\n'), b = u[j].alles.split('\n'), k = a.findIndex((z, n) => z !== b[n]); zeilen.push(`${a[k]?.trim()} <> ${b[k]?.trim()}`.slice(0, 160)); }
   const zaehle = f => [...f.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
-  return { verknuepft: p.length, verschieden: u.length, doppelt: p.length - u.length, jeName: zaehle(u.map(x => x.name)), sparen, zeilen: zaehle(zeilen), jeSchalter: zaehle(paare.map(x => `${x.name}: ${x.schalter}`)), paare };
+  return { verknuepft: p.length, verschieden: u.length, doppelt: p.length - u.length, unbenutzt: u.filter(x => !x.benutzt).length, jeName: zaehle(u.map(x => x.name)), sparen, zeilen: zaehle(zeilen), jeSchalter: zaehle(paare.map(x => `${x.name}: ${x.schalter}`)), paare, einzeln: u.map(x => ({ name: x.name, benutzt: x.benutzt, kennung: createHash('sha1').update(x.alles).digest('hex').slice(0, 12), schalter: [...x.schalter].sort(), merkmale: [...new Set([...x.alles.matchAll(/^[ \t]*(?:attribute|uniform|varying)[ \t]+\w+[ \t]+([^;\n]{1,60})/gm)].map(m => m[1].trim()))] })) };
 }
 /** Sprünge der Helligkeit von Bild zu Bild, dazu ein Bogen mit Bildern im gleichen Abstand. */
 async function werteFilm(bilder, uhr, name) {
@@ -126,7 +129,7 @@ async function lauf(name, zusatz, profilordner, mitProfil) {
       rest.laeuft = Math.round(von); await seite.keyboard.up('w');
     }
     if (wahl.film === '1') { await cdp.send('Page.stopScreencast'); rest.film = await werteFilm(film, uhr, name); }
-    if (wahl.programme === '1') { const v = vergleicheProgramme(await seite.evaluate(() => window.__verknuepft)); writeFileSync(`${wahl.ablage}/programme-${name}.json`, JSON.stringify(v, null, 1)); rest.programme = { verknuepft: v.verknuepft, verschieden: v.verschieden, doppelt: v.doppelt }; }
+    if (wahl.programme === '1') { const v = vergleicheProgramme(...await seite.evaluate(() => [window.__verknuepft, [...window.__gezeichnet]])); writeFileSync(`${wahl.ablage}/programme-${name}.json`, JSON.stringify(v, null, 1)); rest.programme = { verknuepft: v.verknuepft, verschieden: v.verschieden, doppelt: v.doppelt, unbenutzt: v.unbenutzt }; }
     let aufteilung; if (mitProfil) { const { profile } = await cdp.send('Profiler.stop'); writeFileSync(`${wahl.ablage}/laden-${name}.cpuprofile`, JSON.stringify(profile)); aufteilung = teileAuf(profile); }
     await seite.screenshot({ path: `${wahl.ablage}/laden-${name}.png` });
     return { szene, da, ...rest, fehler, aufteilung };

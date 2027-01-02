@@ -32,7 +32,7 @@ function normalen(F, P) {
   return N;
 }
 /** Grund, auf dem ein Teil liegt: verdichtete Punkte mit Normale in einem Gitter. */
-class Grund {
+export class Grund {
   constructor(zelle = .025) { this.zelle = zelle; this.gitter = new Map(); this.p = []; this.n = []; }
   key(x, y, z) { const c = this.zelle; return (Math.floor(x / c) + 512) * 1048576 + (Math.floor(y / c) + 512) * 1024 + Math.floor(z / c) + 512; }
   dazu(F, P) {
@@ -61,7 +61,7 @@ export function faeden(F, R, z, flach) {
   const mische = f => { let s = 7; for (let i = f.length - 1; i > 0; i--) { s = (s * 1103515245 + 12345) & 0x7fffffff; const j = s % (i + 1); [f[i], f[j]] = [f[j], f[i]]; } return f; };
   return { zug: packe(mische(zug), 1), schraeg: packe(mische(schraeg), 1), bieg: packe(mische(bieg), 1), weit: packe(mische(weit), 1), nachbar };
 }
-function falle(name, teil, grund, s = STOFF[name], sek = SEK) {
+export function falle(name, teil, grund, s = STOFF[name], sek = SEK) {
   const { info: { F, schnitt, halt, z }, P } = teil, f = faeden(F, s.imStand ? Array.from({ length: z }, (_, i) => [0, 1, 2].map(k => P[3 * i + k] * s.imStand)) : schnitt, z, s.imStand && schnitt), start = Float64Array.from(P), V = new Float64Array(P.length), A = new Float64Array(P.length), E = new Float64Array(6 * z).fill(NaN), W = new Float64Array(z);
   let flaeche = 0; for (const q of F) { const [a, b, c, d = q[2]] = q.map(i => schnitt[i]), u = [0, 1, 2].map(k => c[k] - a[k]), v = [0, 1, 2].map(k => d[k] - b[k]); flaeche += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; }
   const m = s.masse * flaeche / z; for (let i = 0; i < z; i++) W[i] = halt[i] > .95 ? 0 : 1 / m;

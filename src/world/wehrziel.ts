@@ -2,7 +2,7 @@
  * BRACHLAND — Betonwehr nach den Zielbildern (D1786, `?flut=1&wehrziel=1`, Vorgabe aus)
  *
  * Vorlagen: `docs/bilder/zielbild/ort-wehr.jpg` (Seeseite) und `ort-wehr-hinten.jpg` (trockene Rückseite), Freigabe D1785. Achse, Felder, Pfeilerbreite,
- * Krone und Steg kommen unverändert aus `wehrbau.ts` (D1780), ebenso alle Sperren: Hier entsteht nur das Bild.
+ * Krone und Sperren kommen unverändert aus `wehrbau.ts` (D1780): Hier entsteht nur das Bild. Der Steg liegt seit D1788 höher, eigenes Mass in `ziel.steg`.
  *
  * Bauart nach Schützenwehren: Die Tafel gleitet in Führungen an den Pfeilern und hängt an einer Zahnstange, auf dem Steg steht die Winde mit Handrad,
  * Ritzel und grossem Zahnrad. Benannte Abweichung (D398): eine Stange in der Mitte wie im Zielbild; üblich sind bei dieser Breite zwei. Einseitig
@@ -11,13 +11,15 @@
 import * as THREE from 'three';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
-import { treibplatte } from './treibholz.js';
+import { treibholz, treibplatte } from './treibholz.js';
 import { baueWehr, Netz, recht, type P, type Tafelmass, type Wehrbau } from './wehrbau.js';
 
-export interface Strahl { /** Austritt zwischen den Stämmen und Auftreffen am Bett. */ von: P; nach: P; breit: number }
+export interface Strahl { /** Letzte Lücke zwischen den Stämmen und Auftreffen auf Bach oder Kies. */ von: P; nach: P; /** Geschwindigkeit am Austritt in m/s, Flugzeit in s. */ v: P; zeit: number; breit: number; /** Läuft erst über dieses Stück Stamm, ehe es fällt: nicht der Druck des Sees, sondern das Gefälle treibt es. */ stamm?: P[]; /** Endet auf dem nächsten Stamm statt im Bach. */ trifft?: boolean }
+/** Beiwert der Austrittsgeschwindigkeit: kurzes Rohrstück, nicht scharfkantiges Loch (0,97). Der Weg durch das Holz kostet Druck. */
+export const AUSTRITT = .82;
 /** Triebe in den Fugen, aus dem Strauchbestand der Region: `art` zählt ab `STRAUCH_BEGINN` (Hasel, je Art drei Grössen), `lage` steht in der Welt. */
 export interface Bewuchs { art: number; lage: THREE.Matrix4 }
-export interface Wehrziel extends Wehrbau { steine: THREE.BufferGeometry; dach: THREE.BufferGeometry; /** So weit sinkt das Dachstück mit dem Wasser. */ dachsinkt: number; bewuchs: Bewuchs[]; /** Alte Ziegelflicken im Beton: Mitte in der Welt, halbe Breite und Höhe. */ flicken: [x: number, y: number, z: number, breit: number, hoch: number][]; /** Oberkante des Stegs in der Welt, darauf sitzt das Moos. */ deck: number; strahlen: THREE.BufferGeometry; strahl: Strahl[]; /** Rücken frei: Unterkante der mittleren Tafel an der Stelle `z`. */ unterkante: (z: number) => number }
+export interface Wehrziel extends Wehrbau { /** Mitte der beiden mittleren Pfeiler in z, Süd und Nord: trennt die Felder in der Reihenfolge von `FELDOFFEN`. */ feldgrenzen: readonly [number, number]; steine: THREE.BufferGeometry; dach: THREE.BufferGeometry; /** So weit sinkt das Dachstück mit dem Wasser. */ dachsinkt: number; bewuchs: Bewuchs[]; /** Alte Ziegelflicken im Beton: Mitte in der Welt, halbe Breite und Höhe. */ flicken: [x: number, y: number, z: number, breit: number, hoch: number][]; /** Oberkante des Stegs in der Welt, darauf sitzt das Moos. */ deck: number; strahlen: THREE.BufferGeometry; strahl: Strahl[]; /** Rücken frei: Unterkante der mittleren Tafel an der Stelle `z`. */ unterkante: (z: number) => number }
 
 const klemme = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), weich = (a: number, b: number, v: number) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const misch = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -134,7 +136,7 @@ export function dachstueck(am: (a: number, b: number, h: number) => P, reihen = 
 export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
   const alt = baueWehr(feld), becken = feld.staubecken, W = becken?.plan.wehr, Z = W?.ziel; if (!alt || !becken || !W || !Z) return;
   const S = becken.spiegel, X = becken.plan.damm.linie[0]![0], halb = W.dick / 2, beton = new Zielnetz(X, 2.4), stahl = new Zielnetz(X, 1.6), stein = new Zielnetz(X, 2.4), zuf = mulberry(178_601);
-  const grund = (ab: number, z: number) => hoeheAufFlaeche(feld, X + ab, z), krone = S + W.krone, steg = S + W.steg, deck = steg + .28, p = W.pfeiler / 2, b = W.weite / 2;
+  const grund = (ab: number, z: number) => hoeheAufFlaeche(feld, X + ab, z), krone = S + W.krone, steg = S + Z.steg, deck = steg + .28, p = W.pfeiler / 2, b = W.weite / 2;
   const felder = [...W.felder].sort((a, c) => c - a), mitte = Math.floor(felder.length / 2), kanten = [...new Set(felder.flatMap(m => [m + b + p, m - b - p]).map(z => Math.round(z * 100) / 100))].sort((a, c) => c - a);
   const rau = (a: number, c: number, d: number) => { const s = Math.sin(a * 12.9898 + c * 78.233 + d * 37.719) * 43758.5453; return s - Math.floor(s); };
 
@@ -151,19 +153,38 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
       else for (let z = z0 + .3; z < z1; z += .45) stahl.stab([-.1 + .2 * zuf(), hoehe - .1, z], [-.25 + .5 * zuf(), hoehe + .2 + .25 * zuf(), z + (zuf() - .5) * .3], .016, .016);
     }
   };
-  mauer(W.sued, kanten[0]! + p); mauer(Z.huette ? Z.huette.nord + .25 : kanten.at(-1)! - p, W.nord); // Im Schieberhaus ersetzt dessen Fundament die Mauer.
+  // D1788: Seitenmauer. Bis zur alten Krone dasselbe Profil mit Anlauf, darüber senkrecht, damit sie nirgends weiter vorsteht als ihre Sperre.
+  const seite = (von: number, bis: number) => {
+    const { fuss, stufen, auftritt } = Z.seitenmauer, kopf = von - stufen * auftritt, hub = (deck - S - fuss) / stufen, fuge = (kopf + bis) / 2 + .6;
+    for (const [z1, z0] of [[von, fuge], [fuge - .024, bis]] as const) {
+      let tief = Infinity; for (const z of [z0, (z0 + z1) / 2, z1]) for (const ab of [-1.2, 0, 1.2, 2.4]) tief = Math.min(tief, grund(ab, z));
+      const y0 = tief - .8; beton.prisma(recht(-halb, halb, z0, z1), y0, krone, recht(-halb, halb + W.anlauf * (krone - y0), z0, z1));
+    }
+    for (const [z1, z0] of [[kopf, fuge], [fuge - .024, bis]] as const) { const platte = recht(-halb - .09, halb + .12, z0, z1); beton.prisma(recht(-halb, halb, z0, z1), krone, deck - .22); beton.prisma(platte, deck - .22, deck, platte, true); }
+    for (let i = 0; i < stufen; i++) { const z = von - i * auftritt; beton.prisma(recht(-halb, halb, z - auftritt, z), krone, S + fuss + i * hub); }
+    const tritt = (z: number) => (z < kopf ? deck : S + fuss + (von - z) / auftritt * hub - .06);
+    for (const [ab, saat] of [[-halb + .07, 178_613], [halb - .07, 178_614]] as const) { rohrgelaender(stahl, ab, bis - .06, kopf, tritt, saat); rohrgelaender(stahl, ab, kopf, von - .12, tritt, saat + 2); stahl.rohr([[ab, tritt(von - .12) - .1, von - .12], [ab, tritt(von - .12) + 1.1, von - .12]], .035, 5); }
+    // Alte Kette am Fuss der Treppe: Hier geht niemand mehr hinauf.
+    const glieder = 14, y = tritt(von) + .92, am = (t: number): P => [(-halb + .07) * (1 - 2 * t), y - .26 * 4 * t * (1 - t), von - .12];
+    for (let k = 0; k < glieder; k++) { const a = am(k / glieder), c = am((k + 1) / glieder); stahl.stab(a, c, k % 2 ? .05 : .016, k % 2 ? .016 : .05, true); }
+  };
+  seite(W.sued, kanten[0]! + p); mauer(Z.huette ? Z.huette.nord + .25 : kanten.at(-1)! - p, W.nord); // Im Schieberhaus ersetzt dessen Fundament die Mauer.
 
   // Pfeiler: runder Vorkopf gegen den Strom, bis auf Höhe des Stegs. Talseitig hat das Wasser den Fuss ausgespült, Zuschlag und Stahl liegen frei.
   const kopf = -2.8 + p, hinten = 2.5, umriss: [ab: number, z: number][] = [];
   for (let i = 0; i <= 8; i++) { const w = Math.PI / 2 + i / 8 * Math.PI; umriss.push([kopf + p * Math.cos(w), p * Math.sin(w)]); }
   for (const ab of [.2, 1.1, 1.75, 2.28]) umriss.push([ab, -p]); umriss.push([hinten, -p + .2], [hinten + .02, 0], [hinten, p - .2]); for (const ab of [2.28, 1.75, 1.1, .2]) umriss.push([ab, p]);
   kanten.forEach((z, nr) => {
-    let tief = Infinity; for (const ab of [-2.1, 0, hinten]) tief = Math.min(tief, grund(ab, z)); const bett = grund(hinten + .3, z), H = Z.fuss.hoch, aussen = nr === 0 || nr === kanten.length - 1;
+    let tief = Infinity; for (const ab of [-2.1, 0, hinten]) tief = Math.min(tief, grund(ab, z)); /* D1788: Die Sohle nebenan liegt tiefer als der Grund unter dem Pfeiler. */ for (const s of [-p, p]) for (const ab of [-1.2, -.65, 0, .65, 1.2, 2]) tief = Math.min(tief, grund(ab, z + s)); const bett = grund(hinten + .3, z), H = Z.fuss.hoch, aussen = nr === 0 || nr === kanten.length - 1;
     const stufen = [tief - .8, bett + .05, bett + H * .22, bett + H * .42, bett + H * .62, bett + H * .82, bett + H, Math.max(bett + H + .5, S + .3), deck - .22, deck - .1, deck - .04];
     const wunde = (i: number, j: number) => { const [ab] = umriss[j]!, y = stufen[i]!, t = (y - bett) / H; return ab < .6 || i < 1 || t >= 1 ? 0 : weich(.6, 1.6, ab) * weich(1.02, .62, t) * (.35 + .65 * weich(-.1, .3, t)) * (.55 + .6 * rau(i, j, nr)) * (aussen ? .7 : 1); };
     const ringe = stufen.map((y, i) => umriss.map(([ab, dz], j): P => { const e = wunde(i, j) * Z.fuss.tief * 1.25, l = Math.hypot(ab > 1.9 ? ab - 1.4 : 0, dz) || 1, fase = i === stufen.length - 1 ? .07 : 0, nx = ab > 1.9 ? (ab - 1.4) / l : ab < kopf ? (ab - kopf) / p : 0, nz = dz / (ab < kopf ? p : l), sockel = (ab < kopf + .01 && y < Math.min(bett + 1.2, S - 2.5) ? .14 * Math.max(0, -nx) : 0) + (i === stufen.length - 2 ? .03 + .07 * rau(j, nr, 3) : 0); return [ab - nx * (e + fase) + nx * sockel, y + (i === stufen.length - 1 ? .06 * rau(j, nr, 9) : 0) + (i > 1 && i < 7 ? (rau(j, i, nr + 5) - .5) * .16 * wunde(i, j) + (i > 4 && ab > .6 ? (rau(j, nr, 11) - .5) * .5 : 0) : 0), z + dz - nz * (e + fase) + (i === stufen.length - 2 ? nz * sockel : 0)]; }));
     beton.gitter(ringe, true, (i, j) => klemme(wunde(i, j) * 1.5));
     const deckel = ringe.at(-1)!, mp: P = [-.2, deck + .15, z]; for (let j = 0; j < deckel.length; j++) { const c = deckel[j]!, d = deckel[(j + 1) % deckel.length]!; beton.ecke(mp, [0, 1, 0], mp[0], z); beton.ecke(d, [0, 1, 0], d[0], d[2]); beton.ecke(c, [0, 1, 0], c[0], c[2]); }
+    // Moospolster um die Krone: wulstig, mit Fransen, die bis zu 45 cm über die Kante hängen.
+    { const zm = mulberry(178_650 + nr), am = (t: number): P => { const q = t * deckel.length, j = Math.floor(q) % deckel.length, f = q - Math.floor(q), c = deckel[j]!, d = deckel[(j + 1) % deckel.length]!; return [c[0] + (d[0] - c[0]) * f, 0, c[2] + (d[2] - c[2]) * f]; }, n = 48, zotte = Array.from({ length: n }, () => .06 + .39 * zm() ** 2.6), wulst = Array.from({ length: n }, () => .5 + .5 * zm());
+      const reihe = (aus: (j: number) => number, y: (j: number) => number) => Array.from({ length: n }, (_, j): P => { const c = am(j / n), l = Math.hypot(c[0] + .2, c[2] - z), k = 1 + aus(j) / l; return [-.2 + (c[0] + .2) * k, y(j), z + (c[2] - z) * k]; });
+      beton.gitter([reihe(() => .006, j => deck - .06 - zotte[j]!), reihe(j => .02 + .03 * wulst[j]!, j => deck - .05 - zotte[j]! * .55), reihe(j => .03 + .05 * wulst[j]!, () => deck - .03), reihe(j => .01 + .03 * wulst[j]!, j => deck + .05 + .05 * wulst[j]!), reihe(() => -.42, () => deck + .03)], true, () => 3); }
     // Bewehrung vor der Wunde, vom Wasser verbogen.
     for (let k = 0; k < 4; k++) { const s = k < 2 ? -1 : 1, ab = 1.35 + .72 * (k % 2), e: P = [ab + .1, bett + H * (.62 + .25 * zuf()), z + s * (p - .1)], a: P = [ab, bett + .1, z + s * (p - .16 + .1 * zuf())]; stahl.rohr([a, [ab + .12 * zuf(), (a[1] + e[1]) / 2, z + s * (p - .05 * zuf())], e], .013, 3); }
   });
@@ -207,25 +228,71 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
   };
   for (const z of kanten.slice(1, -1)) for (let k = 0; k < 4; k++) brocken(hinten + .15 + 1.1 * zuf(), z + (zuf() - .5) * 2.1, .14 + .2 * zuf() ** 2, .8);
 
-  // Strahlen: zwischen den Stämmen heraus, im Wurf auf das Bett.
-  const strahl: Strahl[] = [], w = mulberry(178_620);
-  felder.forEach((m, i) => { if (i !== mitte) [-1.9, -1.05, -.2, .8, 1.75].forEach((dz, k) => { const y = S - .35 - 1.35 * w(), ab = 1.35 + .5 * w(), z = m + dz + (w() - .5) * .5, t = Math.sqrt(2 * (y - grund(3.2, z)) / 9.81), v = 1.6 + 1.3 * w(), e = z + (w() - .5) * .5; strahl.push({ von: [ab, y, z], nach: [ab + v * t, grund(ab + v * t, e), e], breit: k % 2 ? .13 + .1 * w() : .26 + .2 * w() }); brocken(ab + v * t + (w() - .3) * .9, e + (w() - .5) * 1.1, .2 + .32 * w(), 2); }); });
+  // Strahlen: Der See drückt durch den Verhau. Jeder Austritt sitzt in der letzten Lücke zwischen den gezeichneten Stämmen, danach fällt das Wasser frei.
+  // v = Beiwert · √(2 g h) mit h = Wasser über dem Austritt: Tiefe Austritte springen weiter als hohe. Die Bahn darf keinen Stamm schneiden.
+  const strahl: Strahl[] = [], w = mulberry(178_620), stamm = treibholz(feld, felder[mitte]!, true).filter(h => h.bricht && (h.art === 'bruch' || h.art === 'moder')).map(h => ({ a: [h.a[0] - X, h.a[1], h.a[2]] as P, b: [h.b[0] - X, h.b[1], h.b[2]] as P, r: h.r }));
+  const luft = (q: P) => Math.min(...stamm.map(({ a, b: e, r }) => { const d = [0, 1, 2].map(i => e[i]! - a[i]!), t = klemme(d.reduce((s, v, i) => s + v * (q[i]! - a[i]!), 0) / d.reduce((s, v) => s + v * v, 0)); return Math.hypot(...d.map((v, i) => q[i]! - a[i]! - v * t)) - r; }));
+  const ziel = (ab: number, z: number) => { const g = grund(ab, z), t = ab > 1.3 ? feld.wasserTiefe(X + ab, z) : 0; return t > 0 ? g + t - .04 : g; };
+  felder.forEach((m, i) => { if (i === mitte) return; /* Wenige kräftige Strahlen, viele Rinnsale. */ const stark = 5, n = 16, tief = .58 * (S - ziel(2.6, m)) - .35;
+    for (let k = 0; k < n; k++) for (let versuch = 0; versuch < 240; versuch++) {
+      // Quer gleichmässig verteilt, die Höhen gewürfelt: keine gemeinsame Oberkante.
+      const z = m + (((k * 5 + .15 + .7 * w()) % n) / n * 2 - 1) * (b - .3), h = .25 + (tief - .25) * ((k * .618 + .3 * w()) % 1), y = S - h, kopf = stamm.reduce((q, s) => { const t = (z - s.a[2]) / (s.b[2] - s.a[2]); return t < 0 || t > 1 || Math.abs(s.a[1] + (s.b[1] - s.a[1]) * t - y) > s.r + .3 ? q : Math.max(q, s.a[0] + (s.b[0] - s.a[0]) * t); }, .45);
+      const von: P = [kopf, y, z], v0 = AUSTRITT * Math.sqrt(2 * 9.81 * h), gier = (w() - .5) * .6, nick = (w() - .6) * .35, breit = k < stark ? .24 + .14 * w() : .012 + .03 * w() ** 1.5;
+      if (luft(von) < .03) continue;
+      // Ein Austritt zerfällt in Strähnen, die etwas auseinanderlaufen.
+      const buendel: Strahl[] = [];
+      for (let j = 0, zahl = k < stark ? 2 : 1; j < zahl; j++) {
+        const g = gier + (j - (zahl - 1) / 2) * .17, e = nick + (j ? (w() - .5) * .14 : 0), v: P = [v0 * Math.cos(e) * Math.cos(g), v0 * Math.sin(e), v0 * Math.cos(e) * Math.sin(g)], am = (t: number): P => [von[0] + v[0] * t, y + v[1] * t - 4.905 * t * t, z + v[2] * t];
+        let zeit = 0, frei = true; for (; zeit < 2; zeit += .02) { const q = am(zeit); if (q[1] <= ziel(q[0], q[2])) break; if (luft(q) < .02) { frei = false; break; } }
+        if (!frei) { if (j) continue; break; } for (let q = am(zeit); zeit > 0 && q[1] < ziel(q[0], q[2]); q = am(zeit)) zeit -= .002;
+        buendel.push({ von, nach: am(zeit), v, zeit, breit: breit * (j ? .6 : 1) });
+      }
+      if (buendel.length && Math.abs(buendel[0]!.nach[2] - m) < b + .6) { strahl.push(...buendel); break; }
+    }
+    // Schleier: Was oben durch den Verhau sickert, hat seinen Druck verloren. Es läuft ein Stück am Stamm hinab, löst sich von seiner Rundung und fällt auf den nächsten, bis es unten ist.
+    const hier = stamm.filter(s => Math.abs((s.a[2] + s.b[2]) / 2 - m) < b && Math.abs(s.a[2] - s.b[2]) > .8);
+    const am = (s: (typeof stamm)[number], t: number): P => [s.a[0] + (s.b[0] - s.a[0]) * t + .82 * s.r + .012, s.a[1] + (s.b[1] - s.a[1]) * t + .6 * s.r, s.a[2] + (s.b[2] - s.a[2]) * t];
+    for (let k = 0, versuch = 0; k < 7 && versuch < 400; versuch++) {
+      let s = hier[Math.floor(w() * hier.length)]!, t = .08 + .84 * w(); const kette: Strahl[] = [], breit = .16 + .34 * w() ** 1.5; if (strahl.some(o => o.stamm && Math.abs(o.von[2] - am(s, t)[2]) < .22 && Math.abs(o.von[1] - am(s, t)[1]) < .5)) continue;
+      for (let stufe = 0; stufe < 4; stufe++) {
+        const ab = s.a[1] > s.b[1] ? 1 : -1, lang = Math.hypot(...[0, 1, 2].map(i => s.b[i]! - s.a[i]!)), neigt = Math.abs(s.a[1] - s.b[1]) / lang, weg = Math.min(.25 + 1.1 * w(), 1.6 * neigt + .12) * (stufe ? .4 : 1), t1 = Math.max(.03, Math.min(.97, t + ab * weg / lang)), p0 = am(s, t), von = am(s, t1);
+        if (p0[1] > S - .12 || [0, .5, 1].some(u => luft(am(s, t + (t1 - t) * u)) < .004)) break;
+        // Am Stamm schneller, je steiler er liegt; Reibung an der Rinde hält es langsam.
+        const tempo = .5 + 1.3 * Math.sqrt(neigt), v: P = [.55 + .35 * w(), 0, ab * Math.sign(s.b[2] - s.a[2]) * tempo * .55]; let zeit = 0, trifft = false;
+        const fall = (u: number): P => [von[0] + v[0] * u, von[1] - 4.905 * u * u, von[2] + v[2] * u];
+        for (; zeit < 2; zeit += .01) { const q = fall(zeit); if (q[1] <= ziel(q[0], q[2])) break; if (zeit > .04 && luft(q) < .015) { trifft = true; break; } } zeit -= .01; if (zeit < .09 || Math.abs(fall(zeit)[2] - m) > b - .12) break;
+        kette.push({ von, nach: fall(zeit), v, zeit, breit: breit * (1 + .25 * stufe), stamm: [p0, am(s, (t + t1) / 2), von], trifft }); if (!trifft) break;
+        const q = fall(zeit), naechster = hier.map(n => { const c = Math.max(.03, Math.min(.97, (q[2] - n.a[2]) / (n.b[2] - n.a[2]))); return { n, c, d: Math.hypot(...am(n, c).map((x, i) => x - q[i]!)) }; }).sort((x, y) => x.d - y.d)[0]!; if (naechster.d > .45) break; s = naechster.n; t = naechster.c;
+      }
+      if (kette.length) { strahl.push(...kette); k++; }
+    } });
   // Büsche auf den Köpfen der mittleren Pfeiler, kleine Triebe an den Flanken und aussen.
   const busch = (art: number, ab: number, y: number, z: number, h: number, breit: number, dreh: number, neig = 0): Bewuchs => ({ art, lage: new THREE.Matrix4().compose(new THREE.Vector3(X + ab, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, dreh, neig)), new THREE.Vector3(h * breit, h, h * breit)) });
   const [k0, k1, k2, k3] = kanten as [number, number, number, number], bewuchs = [busch(1, -1.7, deck, k2 + .1, 2.2, .62, .4), busch(1, -1.45, deck, k1 - .1, 2.4, .58, 2.2), busch(0, -2.55, S + 1.7, k2 + .5, .95, .9, 1.1, .7), busch(0, 1.9, deck - .02, k2, .95, .9, .2), busch(0, 1.7, deck - .02, k1 + .2, 1.1, .8, 3), busch(0, -1.9, deck - .02, k0 - .3, .8, .9, 2.9), busch(0, -1.6, deck - .02, k3, .7, .9, 4)];
   const platte = treibplatte(feld, 'dach')!, dn = new THREE.Vector3().crossVectors(new THREE.Vector3(...platte.quer), new THREE.Vector3(...platte.hoch)).normalize(); if (dn.y < 0) dn.negate();
   const dach = dachstueck((a, c, h) => [platte.ort[0] + platte.quer[0] * a + platte.hoch[0] * c + dn.x * h, platte.ort[1] + platte.quer[1] * a + platte.hoch[1] * c + dn.y * h, platte.ort[2] + platte.quer[2] * a + platte.hoch[2] * c + dn.z * h]);
   const flicken: Wehrziel['flicken'] = [[X - 2.75, S + .85, k1 + .05, .7, .24], [X - 2.7, S + .95, k2 - .2, .5, .3]];
-  return { dach, dachsinkt: platte.sinkt, bewuchs, flicken, deck, beton: beton.fertig(), stahl: stahl.fertig(), steine: stein.fertig(), sperren: alt.sperren, strahl, strahlen: strahlnetz(strahl, X), unterkante: z => S + Z.tafelmitte.unten - Z.tafelmitte.kipp * (z - M) / (2 * (b - .03)) };
+  return { feldgrenzen: [M + W.weite / 2 + W.pfeiler / 2, M - W.weite / 2 - W.pfeiler / 2], dach, dachsinkt: platte.sinkt, bewuchs, flicken, deck, beton: beton.fertig(), stahl: stahl.fertig(), steine: stein.fertig(), sperren: alt.sperren, strahl, strahlen: strahlnetz(strahl, X, felder.filter((_, i) => i !== mitte)), unterkante: z => S + Z.tafelmitte.unten - Z.tafelmitte.kipp * (z - M) / (2 * (b - .03)) };
 }
 
-/** Je Strahl zwei gekreuzte Bahnen im Wurf und ein Fächer aus Gischt am Fuss. `uv`: quer 0 bis 1, längs in Metern; `lauf`: Höhe des Austritts, Art (0 Strahl, 1 Gischt), Weg 0 bis 1. */
-function strahlnetz(strahl: readonly Strahl[], X: number): THREE.BufferGeometry {
-  const ort: number[] = [], uv: number[] = [], lauf: number[] = [], n = 7, ecke = (p: P, u: number, v: number, l: [number, number, number]) => { ort.push(X + p[0], p[1], p[2]); uv.push(u, v); lauf.push(...l); };
-  strahl.forEach(({ von, nach, breit }, nr) => {
-    const am = (t: number): P => [von[0] + (nach[0] - von[0]) * t, von[1] + (nach[1] - von[1]) * t * t, von[2] + (nach[2] - von[2]) * t], hoch = von[1] - nach[1];
-    for (const [qa, qz] of [[0, 1], [.8, .35]] as const) for (let i = 0; i < n; i++) { const r = [i / n, (i + 1) / n].map(t => { const m = am(t), h = breit * (.45 + 1.1 * t); return { t, a: [m[0] - qa * h, m[1], m[2] - qz * h] as P, b: [m[0] + qa * h, m[1], m[2] + qz * h] as P }; }); const [o, u] = r as [typeof r[0], typeof r[0]]; for (const [q, s] of [[o, 0], [u, 0], [u, 1], [o, 0], [u, 1], [o, 1]] as const) ecke(s ? q.b : q.a, s, nr * 3.7 + q.t * hoch, [von[1], 0, q.t]); }
-    for (const w of [.2, 1.25, 2.3]) { const r = .55 + breit * 1.6, c = Math.cos(w) * r, s = Math.sin(w) * r, h = .5 + breit * 1.5; for (const [k, g] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]] as const) ecke([nach[0] + c * k, nach[1] - .06 + h * g, nach[2] + s * k], (k + 1) / 2, g, [von[1], 1, nr * .37 + w]); }
+/**
+ * Alle Strähnen, ihre Spritzer und der Sprühnebel in einem Netz. `position` ist die Mitte, der Eckenschattierer zieht jede Bahn quer zum Blick auf: `zug` trägt Laufrichtung (Null: steht aufrecht)
+ * und Breite. `uv`: quer 0 bis 1, längs bei Strähnen die Flugzeit in Sekunden, sonst die Höhe 0 bis 1. `lauf`: Höhe des Austritts, Art (0 Strähne, 0,25 Schleier am Stamm, 1 Spritzer, 2 Nebel), Weg 0 bis 1 oder Würfel.
+ */
+function strahlnetz(strahl: readonly Strahl[], X: number, felder: readonly number[]): THREE.BufferGeometry {
+  const ort: number[] = [], uv: number[] = [], lauf: number[] = [], zug: number[] = [], n = 8, w = mulberry(178_621);
+  const ecke = (p: P, u: number, v: number, l: P, z: readonly [number, number, number, number]) => { ort.push(X + p[0], p[1], p[2]); uv.push(u, v); lauf.push(...l); zug.push(...z); };
+  const tafel = (p: P, breit: number, hoch: number, l: P) => { for (const [s, g] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const) ecke([p[0], p[1] + hoch * g, p[2]], s, g, l, [0, 0, 0, breit]); };
+  strahl.forEach(({ von, nach, v, zeit, breit, stamm, trifft }, nr) => {
+    // Im ersten Drittel bleibt der Strahl geschlossen und wird mit dem Tempo schmaler, dann reisst er auf und fächert weit aus.
+    const faechert = (t: number, u: number) => breit * (1 - .25 * Math.min(1, u * 3)) + (.10 + Math.min(3.2 * breit, .5 + .9 * breit)) * Math.max(0, u - .28) ** 1.25 * Math.sqrt(t / .6);
+    const m = stamm || breit < .06 ? Math.max(3, Math.min(6, Math.ceil(zeit * 10))) : n, reihe = Array.from({ length: m + 1 }, (_, i) => { const t = zeit * i / m; return { p: [von[0] + v[0] * t, von[1] + v[1] * t - 4.905 * t * t, von[2] + v[2] * t] as P, z: [v[0], v[1] - 9.81 * t, v[2], stamm ? breit + (.16 + .9 * breit) * t ** 1.3 : faechert(t, i / m)] as const, t: t + nr * 3.7, w: i / m }; });
+    // Am Stamm liegt das Band quer zum Weg über die Rundung; mit 1 m/s gerechnet.
+    if (stamm) { const weg = Math.hypot(...stamm[0]!.map((x, i) => x - stamm[2]![i]!)), z = [v[0] * .5, -.35, v[2] * 1.6] as const, l = Math.hypot(...z); reihe.forEach(r => { r.w = .3 + .7 * r.w; }); reihe[0]!.z = [v[0], -.3, v[2], breit]; reihe.unshift(...stamm.slice(0, 2).map((p, i) => ({ p, z: [z[0] / l, z[1] / l, z[2] / l, breit * (.45 + .3 * i)] as const, t: nr * 3.7 - weg * (1 - i / 2), w: .15 * i }))); }
+    const art = stamm ? .25 : breit < .06 ? .12 : 0;
+    for (let i = 0; i < reihe.length - 1; i++) for (const [k, s] of [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]] as const) { const r = reihe[k]!; ecke(r.p, s, r.t, [von[1], art, r.w], r.z); }
+    if (!trifft) tafel([nach[0], nach[1] - .05, nach[2]], .34 + 4 * Math.min(.16, breit), .3 + 2.6 * Math.min(.16, breit), [von[1], 1, nr * .37]);
   });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('lauf', new THREE.Float32BufferAttribute(lauf, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(ort.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.computeBoundingSphere(); return g;
+  for (const m of felder) { const hier = strahl.filter(s => !s.trifft && Math.abs(s.von[2] - m) < 2.8); for (let k = 0; k < 6 && hier.length; k++) { const s = hier[Math.floor((k + w()) / 6 * hier.length)]!; tafel([s.nach[0] + .5 * w(), s.nach[1] - .1, s.nach[2] + (w() - .5)], 2.3 + 1.2 * w(), 1.3 + 1.1 * w(), [s.von[1], 2, k + w()]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('lauf', new THREE.Float32BufferAttribute(lauf, 3)); g.setAttribute('zug', new THREE.Float32BufferAttribute(zug, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(ort.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.computeBoundingSphere(); g.boundingSphere!.radius += 2; return g;
 }

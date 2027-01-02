@@ -4,8 +4,8 @@
   "region": "oental",
   "ortstexte": {
     "begegnung": "Am mittleren Feld vom Wehr hebt sich ein breiter Kopf aus dem Wasser. Der lange Körper dahinter steckt im Beton fest.",
-    "rueckzug": "Sie sind ans Ufer zurückgegangen. Der Flussvater legt den Kopf wieder ins Wasser.",
-    "sieg": "Er schlägt noch einmal gegen das Wehr, dann verlässt ihn die Kraft. Das ganze Tal dröhnt: Neben ihm schießt das Wasser durch, und der Fluss läuft wieder. Hinter dem Fenster vom Schieberhaus springt die Anzeige um: BESTAND 0 KG. PERSONAL ERWARTET.",
+    "rueckzug": "Du bist ans Ufer zurückgegangen. Der Flussvater legt den Kopf wieder ins Wasser.",
+    "sieg": "Er schlägt noch einmal gegen das Wehr, dann verlässt ihn die Kraft. An den Seiten schießt Wasser durch, bis sein Leib im Durchlass zerbricht. Das ganze Tal dröhnt, und der Fluss läuft wieder. Hinter dem Fenster vom Schieberhaus springt die Anzeige um: BESTAND 0 KG. PERSONAL ERWARTET.",
     "protokoll": "Das Protokoll des Flussvaters",
     "heilung": "Der Dunst über dem Stau reißt auf, und zum ersten Mal seit dem Frühjahr sieht man wieder durchs ganze Tal. Die Tiere hier werden gesund. Hinter dem Fenster vom Schieberhaus springt die Anzeige noch einmal um: ANWESEND 1.",
     "geheilt": "Das Tal ist geheilt",

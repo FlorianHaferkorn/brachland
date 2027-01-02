@@ -2,7 +2,8 @@
  * D923: Schnitt der Brachgängerin für die Stoffsimulation: offene Feldjacke aus Segeltuch bis über die Hüfte und ein ausgefranstes Schultertuch
  * darüber. Vorbild ist das eigene Zielbild G-150. Gleicher Weg wie bei der Magd (`kleidbau.mjs`, `FIGUR=brachgaengerin`). Meter, Bindepose, vorn −z.
  */
-import { gewichte, normalen, raster, spannweite, verdichte } from './kleidbau.mjs';
+import { gewichte, normalen, raster, spannweite, verdichte, verfeinere } from './kleidbau.mjs';
+import { Grund, falle, STOFF } from './stofffall.mjs';
 import { krume } from './magdkleid.mjs';
 
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -77,7 +78,8 @@ export function feldjacke(t, form) {
 }
 
 /** Schultertuch: ein Stück der Jackenfläche, 1 cm darüber, unten ausgefranst, unter den Achseln offen. Es ruht am Hals und fällt über die Schultern. */
-export function schultertuch(jacke) {
+export function schultertuch(jacke, form) {
+  if (form) return schulterbahn(PASSE, false);
   const N = normalen(jacke.F, jacke.start), P = jacke.start, tief = p => { const s = Math.abs(p[0]), f = krume(p, .03, 4) - .5; return Math.max((p[2] < MITTE ? 1.335 : 1.29) + .028 * f - p[1], s - .232 - .02 * f, stufe(.13, .18, s) * (1.392 + .02 * f) + (1 - stufe(.13, .18, s)) * 1.2 - p[1], p[2] < 0 ? .062 + .01 * f - s : -1); };
   const wahl = jacke.F.map((_, i) => i).filter(i => tief([0, 1, 2].map(k => jacke.F[i].reduce((s, e) => s + P[e][k], 0) / 4)) < 0), nr = new Map(), von = [], F = wahl.map(i => jacke.F[i].map(e => nr.get(e) ?? (nr.set(e, von.length), von.push(e), von.length - 1)));
   const start = von.map(e => P[e].map((v, k) => v + N[e][k] * .011)), s0 = von.map(e => jacke.schnitt[e]);
@@ -85,7 +87,8 @@ export function schultertuch(jacke) {
 }
 
 /** Abgelegte Kapuze: ein leerer Beutel, oben flach an den Kragen geheftet, unten mit einer Naht geschlossen. In der Rechnung sackt er in sich zusammen. */
-export function kapuze(jacke) {
+export function kapuze(jacke, form) {
+  if (form) return schulterbahn(UMSCHLAG, true);
   const RUND = 40, TIEF = 17, OBEN = 1.488, LANG = .185, HALBBREIT = .15, nah = raster(jacke.start), start = [], schnitt = [], halt = [], F = [], karte = [];
   /** Rücken der Jacke an der Stelle (x, y): der hinterste Punkt in der Nähe. */
   const ruecken = (x, y) => { let z = -9; for (const p of jacke.start) if (p[2] > 0 && Math.abs(p[0] - x) < .03 && Math.abs(p[1] - y) < .025) z = Math.max(z, p[2]); return z > -9 ? z : .12; };
@@ -101,4 +104,225 @@ export function kapuze(jacke) {
   }
   for (let j = 0; j < TIEF; j++) for (let i = 0; i < RUND; i++) { const n = (i + 1) % RUND, q = [reihen[j][i], reihen[j][n], reihen[j + 1][n], reihen[j + 1][i]], e = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => [4 + a * .0155, b * LANG / TIEF]); if (new Set(q).size < 4) { const k = [0, 1, 2, 3].filter(a => q.indexOf(q[a]) === a); if (k.length < 3) continue; F.push(k.map(a => q[a])); karte.push(k.map(a => e[a])); } else { F.push(q); karte.push(e); } }
   return { F, start, schnitt, halt, G: start.map(p => gewichte(nah(p, 5), jacke.G)), karte };
+}
+
+/**
+ * D1836 · G150 Ganzfigur, Draufsicht aus Vorder-, Rücken- und rechtem Seitenriss.
+ * Halbe Querschnitte vom Rücken zur vorderen Öffnung. Je Punkt [Abstand von der
+ * Mitte in mm, Bildzeile, Tiefe in mm]. Profilspalte 572 an der Schulterachse
+ * z=54 mm, 3,107 mm/px. Verdeckte Tiefen folgen der gefallenen Jacke (D1825).
+ * Die Bindeschulter liegt bei 1418 mm, in Studienhaltung 1421 mm über der Sohle.
+ * Beide Lagen ruhen zuerst am Rumpf. Erst nach dem Fall übernimmt das Tuch
+ * die Gewichte der Jacke, damit die hochgestellten Arme die Vorlage nicht spreizen.
+ */
+const UMSCHLAG = [
+  // Halsansatz, nach innen sichtbarer Rand, Bruch, Außenblatt bis zur stumpfen Spitze und Rückschlag.
+  [[0,94,129],[49,94,119],[78,94,92],[87,94,62],[87,94,30],[76,96,-12],[53,103,-43],[14,113,-62]],
+  [[0,82,119],[53,81,114],[88,79,91],[104,78,66],[103,78,25],[91,82,-18],[61,95,-52],[12,112,-68]],
+  [[0,80,150],[62,80,143],[104,80,123],[122,79,87],[126,81,40],[111,86,-10],[69,97,-56],[12,112,-73]],
+  [[0,83,180],[72,83,174],[122,84,145],[144,85,109],[145,87,48],[129,92,-14],[81,101,-57],[11,113,-77]],
+  [[0,91,212],[79,91,202],[137,92,170],[163,93,119],[157,95,54],[141,96,-15],[87,103,-62],[12,114,-80]],
+  [[0,100,232],[80,100,222],[138,100,187],[170,98,133],[162,98,66],[144,98,-9],[89,105,-61],[12,115,-80]],
+  [[0,112,251],[78,111,240],[132,109,203],[163,106,146],[160,100,81],[142,100,2],[90,106,-57],[13,116,-78]],
+  [[0,125,249],[71,124,238],[121,119,205],[152,112,154],[153,102,97],[137,100,21],[88,106,-50],[15,116,-74]],
+  [[0,138,232],[60,136,221],[108,129,196],[136,118,163],[142,104,115],[127,99,42],[84,105,-43],[18,115,-70]],
+  [[0,148,204],[46,145,197],[86,137,184],[115,124,170],[126,107,132],[112,98,64],[77,104,-37],[21,114,-66]],
+  [[0,152,179],[38,148,179],[73,140,175],[100,126,167],[106,110,151],[94,97,87],[67,102,-31],[25,112,-61]],
+];
+const PASSE = [
+  [[0,95,132],[33,95,129],[60,95,120],[82,94,111],[96,93,95],[100,92,75],[100,92,51],[97,93,25],[90,95,4],[80,97,-14],[67,100,-32],[49,104,-48]],
+  [[0,106,150],[44,106,153],[86,105,150],[116,102,136],[137,100,114],[150,98,89],[153,97,53],[144,98,20],[128,101,-9],[111,104,-31],[87,106,-48],[59,109,-60]],
+  [[0,120,151],[57,120,157],[107,119,154],[146,115,140],[176,110,121],[191,106,95],[197,105,51],[185,107,14],[162,111,-19],[140,116,-49],[105,115,-64],[71,113,-67]],
+  [[0,135,152],[68,135,158],[127,132,147],[167,129,135],[200,124,120],[220,116,94],[224,114,52],[215,117,12],[192,122,-18],[155,128,-56],[114,124,-75],[80,116,-70]],
+  [[0,150,155],[76,148,160],[143,145,149],[181,142,135],[211,136,118],[233,130,92],[244,125,54],[231,129,10],[208,135,-18],[166,141,-54],[125,132,-80],[85,118,-72]],
+];
+/** Zwischen den Messquerschnitten kubisch interpolieren. Die beiden Hälften teilen die ganze Mittelkante. */
+function schulterbahn(reihen, kapuze) {
+  const start = [], halt = [], F = [], karte = [], G = [], uv = [];
+  const halb = 2 * (reihen[0].length - 1), breit = 2 * halb + 1, tief = (reihen.length - 1) * (kapuze ? 1 : 2);
+  const zwischen = (liste, t) => {
+    const i = Math.floor(t), f = t - i, [a,b,c,d] = [-1,0,1,2].map(j => liste[klemme(i + j, 0, liste.length - 1)]);
+    return b.map((x, k) => x + .5 * f * (c[k] - a[k] + f * (2*a[k] - 5*x + 4*c[k] - d[k] + f * (3*(x-c[k]) + d[k]-a[k]))));
+  };
+  for (let j = 0; j <= tief; j++) for (let i = -halb; i <= halb; i++) {
+    const [x, zeile, z] = zwischen(reihen.map(r => zwischen(r, Math.abs(i) / 2)), j * (reihen.length - 1) / tief);
+    const bogen = kapuze ? 0 : (i > 0 ? 1 : -1) * stufe(halb - 6, halb, Math.abs(i)) * stufe(.5, 1, j/tief) * 2;
+    const p = [Math.sign(i) * x / 1000, (577 - zeile + bogen) * .003107 - .003, z / 1000], e = start.length;
+    start.push(p); G.push([['spine_03', 1]]);
+    // Am Hals eingenäht. Der Umbruch und die abgelesene Saumlinie führen den Fall weich
+    // (Rückstellterm des vorhandenen Lösers), die Felder dazwischen sind frei.
+    halt.push(!j || kapuze && Math.abs(i) === halb ? 1 :
+      kapuze ? j === 2 || j === 10 ? .32 : 0 : j === tief ? .3 : 0);
+    uv.push(kapuze ? [4.5 + i * .023, j * .019] : [i * .019, 1.505 - j * .024]);
+    if (i > -halb && j) {
+      const q = [e - breit - 1, e - 1, e, e - breit];
+      F.push(q); karte.push(q.map(k => uv[k]));
+    }
+  }
+  return { F, start, schnitt: start, halt, G, karte };
+}
+
+/** D1839. G150, Z. 142–282. Vorn 4 Bildpunkte Luft, zum Schoß hin
+ * rund 35. Die beiden Belege liegen neben dieser offenen Kante. */
+export const leiste = y => .013 + .019 * stufe(1.31,1.08,y) + .023 * stufe(1.07,.914,y);
+
+/** Die alte Passe ist der Grundschnitt für Armloch und Schulter. Vom
+ * Passenschnitt an drei neue Bahnen bis zum Saum. Die Nahtpunkte werden
+ * geteilt, auch zwischen Vorder- und Rückenbahn sowie den Ärmelhälften.
+ * Maße in m im Stand, Fadenlängen im geschlossenen, unbelasteten Schnitt. */
+export function feldbahnen(form, darunter, gelenk) {
+  const { P, G } = form, uv = [], F = [], karte = [];
+  form.F.forEach((q,i) => {
+    const feld = form.karte[i];
+    q.forEach((e,j) => uv[e] = feld[j]);
+    if (feld.some(([u,v]) => u > .7 || v > 1.31)) {
+      F.push(q); karte.push(feld);
+    }
+  });
+  const rand = kanten(F), anschluss = [...rand.keys()].filter(i => uv[i][1] > 1.29 && uv[i][1] <= 1.31);
+  const an = anschluss.find(i => P[i][0] < 0 && !anschluss.some(j => rand.get(j) === i));
+  const ring = [an];
+  while (anschluss.includes(rand.get(ring.at(-1)))) ring.push(rand.get(ring.at(-1)));
+  if (ring.length < 100) throw Error('Passenschnitt nicht durchgehend');
+  // Bogenlänge über beide Seitennähte. Die Stufen des alten Quadnetzes
+  // werden in der Zugabe der Passe ausgeglichen.
+  const lauf = [0], ende = ring.length-1;
+  for (let j=1; j<=ende; j++) lauf.push(lauf[j-1]+Math.hypot(...P[ring[j]].map((v,c)=>v-P[ring[j-1]][c])));
+  // D1841. An der ausgestellten Hüfte ist der nächste Punkt oft
+  // eine Manschette. Die Seitenbahnen hängen an Taille und Becken.
+  const rumpf = P.map((_,i)=>i).filter(i=>uv[i]?.[0]<.7 &&
+    G[i].every(([name])=>!/arm|hand/.test(name)));
+  const nah = raster(rumpf.map(i=>P[i])), traeger = rumpf.map(i=>G[i]);
+  const neu = verdichte(F,P);
+  const g = neu.von.map(i=>G[i]), p = neu.von.map(i=>[...P[i]]);
+  const id = new Map(neu.von.map((e,i)=>[e,i]));
+  const zugabe = [], halt = [];
+
+  for (let i=0; i<p.length; i++) {
+    const [u,v] = uv[neu.von[i]], q = p[i], s = Math.sign(q[0]), arm = u > .7;
+    // Mehrweite der Armkugel aus der fehlenden Breite bei Z. 160.
+    const a = gelenk('upperarm_'+(s>0?'r':'l')), b = gelenk('lowerarm_'+(s>0?'r':'l'));
+    const o = q.reduce((w,x,c)=>w+(x-a[c])*(b[c]-a[c]),0) / b.reduce((w,x,c)=>w+(x-a[c])**2,0);
+    const armloch = stufe(.12,.17,Math.abs(q[0]))*stufe(.12,.35,o)*stufe(.91,.55,o);
+    q[0] += .017*s*armloch;
+    // G150 Detail Ellenbogen. Die rückwärtige Bahn ist länger als
+    // der innere Bogen. Die Zugabe staut sich über dem Umschlag.
+    const hinten = arm ? stufe(.035,.16,Math.abs(u-2-s)) : 0;
+    const beuge = arm ? stufe(.32,.405,v)*stufe(.59,.53,v) : 0;
+    // Die Falte an der Beuge braucht die Zugabe längs des Ärmels.
+    // Quer nahm sie im ersten Fall auch 7 % Umfang am Ellenbogen zu.
+    const mehr = beuge*(.009+.016*hinten);
+    if (arm) {
+      const h = gelenk('hand_'+(s>0?'r':'l'));
+      const achse = h.map((x,j)=>x-a[j]), l = Math.hypot(...achse);
+      const weg = q.reduce((w,x,j)=>w+(x-b[j])*achse[j]/l,0);
+      const ell = stufe(.058,.024,Math.abs(weg)), unter = stufe(.065,.024,Math.abs(weg-.093));
+      q[0] -= (q[0]-b[0]-weg*achse[0]/l)*(.045*ell+(s<0?.075:0)*unter);
+      q[2] -= (q[2]-b[2]-weg*achse[2]/l)*(.025*ell+(s>0?.047:0)*unter);
+    }
+    zugabe.push(q.map((x,c)=>x+mehr*(x-b[c])));
+    halt.push(arm ? Math.max(stufe(.57,.61,v),1-.76*beuge) : 1);
+  }
+  const breite = a => .17 * (a>Math.PI ? a-2*Math.PI : a);
+  let vorher = ring.map(e=>id.get(e));
+  const zeilen = 42;
+  for (let z=1; z<=zeilen; z++) {
+    const r = z/zeilen, reihe = [], y = 1.31-(1.31-.914)*r;
+    const tafel = j => {
+      const t = lauf[j]/lauf[ende], winkel = leiste(y)/.17;
+      return winkel + t*(2*Math.PI-2*winkel);
+    };
+    for(let j=0; j<=ende; j++) {
+      const a = tafel(j), v = Math.min(a,2*Math.PI-a);
+      // Taille und ausgestellte Hüfte, Profilspalten 531–615.
+      const taille = stufe(1.13,1.31,y), huefte = stufe(1.13,.914,y);
+      // G150 Z. 155/180/200/220/250. Die Seitenkante liegt im
+      // Bild nur 3–4 px weiter innen als unter der Achsel.
+      // An der Achsel berührt die Seitenbahn den hängenden
+      // Ärmel. Der äußere Bogen von G150 Z. 155–180 ist dort
+      // vom Ärmel verdeckt. Die Falte läuft zur Taille hin aus.
+      const achsel = stufe(1.17,1.255,y)*stufe(1.32,1.29,y)*stufe(.75,.98,Math.abs(Math.sin(a)));
+      // D1841. Fehlende halbe Weite D1845 im Stand Z. 220/250
+      // (21/37 mm). Keile ab der Taille, die Zugabe endet an der
+      // Hüfte, damit der untere Rand nicht weiter absteht.
+      const keil = .064*stufe(1.19,1.064,y);
+      const x = .165+.003*taille+.037*huefte-.013*achsel+keil;
+      const tief = .130+.004*taille+.024*huefte;
+      const q = [-Math.sin(a)*x, y+.014*stufe(.55,.36,v)*huefte**3,
+        .023+.021*huefte-tief*Math.cos(a)-.009*stufe(.82,.24,v)*huefte];
+      const oben = p[id.get(ring[j])], f = stufe(0,.47,r);
+      q[0] += (oben[0]+Math.sin(tafel(j))*.168)*(1-f);
+      q[1] += (oben[1]-1.31)*(1-r);
+      q[2] += (oben[2]-.023+.134*Math.cos(a))*(1-f);
+      // Lange Züge unter der Passe bei Sp. 201, 211 und 271.
+      // Die Zugabe läuft vor dem Taschenansatz aus.
+      const zug = (mitte,b) => Math.exp(-(((v-mitte-.11*r)/b)**2));
+      q[2] -= stufe(.0,.17,r)*stufe(.75,.49,r)*(.006*zug(.62,.085)+.004*zug(.89,.095));
+      reihe.push(p.length); p.push(q);
+      zugabe.push(q.map((w,c)=> w+(w-[0,1.13,.023][c])*.018*f));
+      halt.push(.055+.26*stufe(.7,.28,v));
+      g.push(schossgewichte(q,gewichte(nah(q,6),traeger)));
+      if(j) {
+        neu.F.push([vorher[j],vorher[j-1],reihe[j-1],reihe[j]]);
+        const feld = [j,j-1,j-1,j].map((e,k)=>{
+          const h = k<2 ? y+.396/zeilen : y, w = leiste(h)/.17;
+          return [-breite(w+lauf[e]/lauf[ende]*(2*Math.PI-2*w)),h];
+        });
+        if(feld[0][0]*feld[1][0]<0) for(const v of feld) if(v[0]<0) v[0]+=2*Math.PI*.17;
+        karte.push(feld);
+      }
+    }
+    vorher = reihe;
+  }
+  const grund = new Grund();
+  for (const k of darunter) grund.dazu(k.F,Float64Array.from(k.P.flat()));
+  const fall = falle('feldjacke',{info:{F:neu.F,schnitt:zugabe,halt,z:p.length},P:Float64Array.from(p.flat())},
+    grund,{...STOFF.feldjacke,imStand:0},.20);
+  const jacke = {F:neu.F,G:g,karte,P:p.map((_,i)=>Array.from(fall.subarray(3*i,3*i+3)))};
+  jacke.fein = aermelfall(jacke);
+  return jacke;
+}
+
+
+/** D1845. Zweiter Fall nur im Ärmel. Die abgelesenen Querzüge in
+ * G150 (Z. 172, 183, 191, 197, 201, 208, 216, 223, 229, 236, 242,
+ * 246, 251) bestimmen Lage und Schräglauf der Stauchung. In der
+ * Ellenbeuge und über dem Aufschlag sind die Abstände am kleinsten.
+ * Maße auf der Ärmelbahn in mm, Steigung je Meter Umfang. */
+function aermelfall(k) {
+  const brueche = [[274,.10],[309,-.11],[339,.16],[354,-.07],[373,.11],[390,-.10],
+    [421,.15],[450,-.11],[467,-.045],[489,.105],[512,-.12],[527,.08],[546,.05]];
+  const wahl=k.karte.flatMap((q,f)=>q.every(([u,v])=>u>.7 && v>.225 && v<.592)?[f]:[]);
+  const v=verdichte(wahl.map(i=>k.F[i]),k.P);
+  const a=verfeinere({...v,G:v.von.map(i=>k.G[i]),karte:wahl.map(i=>k.karte[i])},v.P,true);
+  const N=normalen(a.F,a.P), uv=[], halt=[], schnitt=[];
+  a.F.forEach((q,f)=>q.forEach((e,j)=>uv[e]=a.karte[f][j]));
+  // Die Ärmelinnenseite liegt zwischen Rumpf und Arm. Beim zweiten
+  // Fall wechselte die nächstgelegene Fläche vom Arm zum Brustkorb.
+  // Auf der schon gefallenen Bahn bleiben, mit einer halben Stoffdicke
+  // Spielraum nach innen. Der Index der Kontaktstelle folgt der Masche.
+  const auflage = a.P, dick = STOFF.feldjacke.dick;
+  const grund = { ebene(x,y,z,E,j) {
+    const i=j/6, p=auflage[i], n=N[i];
+    for(let c=0;c<3;c++) { E[j+c]=p[c]-1.5*dick*n[c]; E[j+3+c]=n[c]; }
+  }};
+  a.P=a.P.map((p,i)=>{
+    const [u,y]=uv[i], x=Math.abs(u-Math.round(u)), innen=stufe(.15,.035,x);
+    const frei=stufe(.252,.31,y)*stufe(.565,.54,y);
+    const falte=brueche.reduce((z,[ort,m])=>{
+      const d=(y-.001*ort-(x-.10)*m)/.007;
+      return z+(1-2*d*d)*Math.exp(-d*d);
+    },0);
+    // Fadenlänge aus den Querschnitten der Falten (etwa 1 px
+    // Hub auf 5–9 px Weg). Quer bleibt das Maß am Arm erhalten.
+    const zugabe=.055;
+    schnitt.push([p[0],p[1]+(p[1]-1.15)*zugabe,p[2]]);
+    halt.push(1-.70*frei);
+    return p.map((w,j)=>w+N[i][j]*frei*(.0028+.0012*innen)*falte);
+  });
+  const P=falle('Ärmel',{info:{F:a.F,schnitt,halt,z:a.P.length},P:Float64Array.from(a.P.flat())},
+    grund,{...STOFF.feldjacke,...STOFF.feldjacke.fein,selbst:0,imStand:0},.12);
+  // Der erste Fall trägt den Ärmel im Spiel, der zweite liefert
+  // nur die Falten für die Differenzkarte gegen das Spielnetz.
+  return {steh:P,uv:uv.flat(),idx:a.F.flatMap(([i,j,l,m])=>[i,j,l,i,l,m])};
 }

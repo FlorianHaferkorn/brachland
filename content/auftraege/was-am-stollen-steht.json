@@ -3,13 +3,13 @@
   "region": "oental",
   "geber": "steinbruch-wart",
   "titel": "Was am Stollen steht",
-  "text": "Den unteren Stollen haben wir zugemauert, den oberen nicht, der liegt gleich unterm Grat. Entweder Sie steigen die Wand hinauf, oder Sie gehen den alten Almweg außen herum. Da hängt eine Tafel. Was draufsteht, brauchen Sie mir nicht sagen. Bloß, ob man sie noch lesen kann.",
+  "text": "Den unteren Stollen haben wir zugemauert, den oberen nicht, der liegt gleich unterm Grat. Entweder du steigst die Wand hinauf, oder du gehst den alten Almweg außen herum. Da hängt eine Tafel. Was draufsteht, brauchst du mir nicht sagen. Bloß, ob man sie noch lesen kann.",
   "ziel": { "art": "finde", "fragment": "oberstollen" },
   "belohnung": {
     "harzverband": 2,
     "katalysator-v3": 1
   },
   "questsprache": {
-    "text": "Den unteren Stollen haben wir zugemauert. Der obere liegt gleich unterm Grat, überm Mundloch hängt meine Tafel. Sie können die Wand hinauf oder von Brannburg aus auf dem alten Almweg außen herum. Ich möcht bloß wissen, ob man die Tafel noch lesen kann."
+    "text": "Den unteren Stollen haben wir zugemauert. Der obere liegt gleich unterm Grat, überm Mundloch hängt meine Tafel. Du kannst die Wand hinauf oder von Brannburg aus auf dem alten Almweg außen herum. Ich möcht bloß wissen, ob man die Tafel noch lesen kann."
   }
 }

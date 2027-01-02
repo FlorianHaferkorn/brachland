@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { AnimationMixer, Mesh, SkinnedMesh, Vector3 } from 'three';
+import type { TalwandelStand } from '../src/spiel/talwandel.js';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&welslang=1'), configurable: true });
 const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js');
-const { welslager, leibsperren, AUFTRITT, auftrittsstand, zieheAuftritt, FADENTOD, ZERFALL, fadenfront, zerfallen, ALTWELS } = await import('../src/world/welslang.js'), { bartgriff } = await import('../src/scenes/Welslang.js'), { altwelslage } = await import('../src/scenes/Altwels.js'), { baueKollision } = await import('../src/spieler/kollision.js');
+const { welslager, leibsperren, AUFTRITT, auftrittsstand, zieheAuftritt, BRUCH, FADENTOD, ZERFALL, fadenfront, zerfallen, ALTWELS, altwelsLiegt } = await import('../src/world/welslang.js'), { bartgriff } = await import('../src/scenes/Welslang.js'), { altwelslage } = await import('../src/scenes/Altwels.js'), { baueKollision } = await import('../src/spieler/kollision.js'), { talwandelBeiRast, talIstTrockengefallen } = await import('../src/spiel/talwandel.js');
 const { lade } = await import('./tierlader.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, ort = welslager(feld)!, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
@@ -47,9 +48,11 @@ test('Aufbäumen: Der Kopf steigt über das Haus am Wehr und fällt nicht schnel
 
 test('Tod: Die Fäden erlöschen vom Kopf zum Schwanz, dann der letzte Aufschlag, erst danach zerfällt der Leib vom Schwanz her', () => {
   const [T, schlag] = zeiten.Sterben; assert(fadenfront(0, lang) < 0 && fadenfront(FADENTOD.bis, lang) > lang); for (let t = 0; t < 9; t += .5) assert(fadenfront(t + .5, lang) >= fadenfront(t, lang));
-  assert(FADENTOD.bis < schlag && schlag < T && T < ZERFALL.ab, 'Die Reihenfolge stimmt nicht');
+  assert(FADENTOD.bis < schlag && schlag < T && T < BRUCH.knackt, 'Die Reihenfolge stimmt nicht');
   const vor = kopfhoch('Sterben', schlag - 1.1), nach = kopfhoch('Sterben', schlag + .1); assert(vor - nach > 1.2, `Der letzte Sturz ist nur ${(vor - nach).toFixed(2)} m tief`);
-  for (const s of [0, 10, 20, lang]) { assert.equal(zerfallen(ZERFALL.ab, s, lang), 0); assert.equal(zerfallen(ZERFALL.ab + ZERFALL.dauer, s, lang), 1); } assert(zerfallen(ZERFALL.ab + 6, lang, lang) > .8 && zerfallen(ZERFALL.ab + 6, 2, lang) < .05);
+  // Erst die Stille, dann knackt es, dann bricht er im Durchlass; der Vorderleib liegt noch, wenn das Wehr längst frei ist.
+  const felder = becken.plan.auslauf!.felder; assert.equal(BRUCH.knackt, felder[1].strahl); assert.equal(BRUCH.bricht, felder[1].bruch); assert(T + 1.5 < BRUCH.knackt && BRUCH.bricht < ZERFALL.ab);
+  for (const s of [0, 5, 10, BRUCH.stelle - .1]) { assert.equal(zerfallen(ZERFALL.ab, s), 0); assert.equal(zerfallen(ZERFALL.ab + ZERFALL.dauer, s), 1); } assert(zerfallen(ZERFALL.ab + 6, 13) > .8 && zerfallen(ZERFALL.ab + 6, 2) < .05);
 });
 
 test('Nach dem Zerfall ist der Durchlass begehbar', () => {
@@ -67,4 +70,9 @@ test('Der alte Wels: knapp drei Meter, rund 140 kg, er liegt auf und nicht im Le
   assert(l.y < becken.spiegel, 'Er läge vor dem Auslauf schon trocken');
   for (const [bx, bz, r] of leibsperren([0, 0, 0])) assert(Math.hypot(bx - ALTWELS.ort[0], bz - ALTWELS.ort[1]) > r + 1.5, 'Er steckt im Riesen');
   assert(ALTWELS.ab > ZERFALL.ab);
+});
+
+test('D1812: Der alte Wels liegt auch nach dem Neuladen noch da, bis zur ersten Rast nach dem Sieg', () => {
+  const stand: TalwandelStand = { regenten: ['flussvater'], geheilt: [], besiegt: [] }; assert(altwelsLiegt(true, talIstTrockengefallen(stand))); assert(!altwelsLiegt(false, false), 'Er liegt neben dem lebenden Riesen');
+  const danach = { ...stand, ...talwandelBeiRast(stand) }; assert(!altwelsLiegt(true, talIstTrockengefallen(danach)), 'Nach der Rast liegt er noch immer da');
 });

@@ -1,18 +1,60 @@
 {
   "stand": "D412, 22.11.2026: Entscheidungen D411 (Flo, A-34). Arbeitswerte bis zum Lauf am M1, nichts davon gespielt. Herleitung docs/design/BRACHLAND_Physik-Pruefung_v1.md",
+  "ausweichen": {
+    "standard": 0.55, "kimodo": 0.8, "bremsen": 4.375,
+    "gemeinsam": { "unverwundbarVon": 0.05, "unverwundbarBis": 0.35, "strecke": 3.8, "kosten": 24 },
+    "real": "Bei konstanter Verzögerung a gilt v(t) = Strecke/Dauer + a · (Dauer/2 − t). Für 3,8 m in 0,8 s sind 6,5 auf 3 m/s mit 4,375 m/s² gesetzt. Entspricht horizontal einer Reibzahl von mindestens 0,446 bei g = 9,81 m/s² und Gewichtskraft als Normalkraft.",
+    "warum": "Der Gegenimpuls der Bodenstützen bremst bis zum Aufrichten. Vereinfachung für die feste Ausweichstrecke auch aus dem Stand, ohne zeitlich aufgelösten Abdruck, Hang- oder Nässekorrektur. Nur bei ?kimodo=1. Die Vorgabe bleibt gleichförmig.",
+    "quelle": "D1338, Flo 28.12.2026. Dauer und Schutz in s, Strecke in m, Kosten in Ausdauerpunkten, Vorgabe aus kampf/echtzeit.ts, Bremsbetrag in m/s² als Setzung."
+  },
+  "schritt": {
+    "kosten": 12,
+    "unverwundbarVon": 0.06, "unverwundbarBis": 0.24, "folgeAb": 0.50, "halteschwelle": 0.15, "haltBis": 1,
+    "bremsen": 6,
+    "bahnen": {
+      "seite": {"dauer": 1.5333333333333334, "strecke": 1.40518, "beckentempo": [0, 0.042, 0.1556, 0.309, 0.4765, 0.6187, 0.6783, 0.7084, 0.7392, 0.8095, 0.8871, 0.949, 1.0138, 1.0764, 1.1551, 1.2698, 1.3897, 1.5037, 1.6203, 1.7408, 1.8706, 1.9835, 2.0982, 2.2138, 2.2879, 2.5601, 2.7196, 2.816, 2.9497, 2.8601, 2.8532, 2.8603, 2.8246, 2.7571, 2.6179, 2.4653, 2.3377, 2.2277, 2.1756, 2.099, 1.9936, 1.8969, 1.7692, 1.6654, 1.5788, 1.4846, 1.3554, 1.215, 1.1163, 1.0489, 0.9877, 0.9309, 0.8735, 0.8152, 0.7651, 0.7223, 0.6656, 0.5981, 0.5334, 0.4605, 0.3917, 0.329, 0.2648, 0.207, 0.16, 0.1211, 0.087, 0.0572, 0.0254, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+      "schraeg": {"dauer": 1.2333333333333334, "strecke": 1.61543, "beckentempo": [0, 0.0322, 0.1118, 0.2197, 0.3452, 0.4652, 0.548, 0.6137, 0.689, 0.7951, 0.9255, 1.0555, 1.2099, 1.3924, 1.5533, 1.714, 1.8589, 1.9804, 2.1109, 2.1776, 2.3865, 2.5581, 2.7309, 2.9323, 2.9678, 3.0232, 3.0615, 3.1383, 3.2005, 3.2028, 3.1239, 2.9322, 2.7489, 2.6226, 2.5693, 2.4974, 2.3732, 2.1891, 1.9841, 1.8013, 1.6454, 1.5437, 1.4796, 1.4359, 1.4175, 1.3823, 1.3044, 1.2567, 1.1787, 1.089, 1.0282, 0.9461, 0.8601, 0.8007, 0.7331, 0.6626, 0.5984, 0.5185, 0.4437, 0.4012, 0.3594, 0.3567, 0.316, 0.2826, 0.2544, 0.19, 0.1877, 0.1558, 0.1126, 0.0717, 0.0386, 0.0193, 0.0098, 0.0032, 0]},
+      "zurueck": {"dauer": 1.3, "strecke": 0.82161, "beckentempo": [0, 0.0113, 0.0465, 0.0996, 0.1608, 0.2131, 0.2425, 0.246, 0.2683, 0.2734, 0.2793, 0.2832, 0.2656, 0.2621, 0.252, 0.2534, 0.268, 0.2711, 0.2937, 0.3034, 0.3246, 0.3511, 0.3714, 0.406, 0.4294, 0.4736, 0.5079, 0.5636, 0.6157, 0.6595, 0.7357, 0.7944, 0.8734, 0.9632, 1.0464, 1.1185, 1.1478, 1.1759, 1.1574, 1.0995, 1.0772, 1.0392, 1.0243, 1.0053, 0.9672, 0.9065, 0.852, 0.8377, 0.8443, 0.8208, 0.7973, 0.783, 0.7484, 0.7583, 0.7609, 0.7689, 0.762, 0.7605, 0.766, 0.7657, 0.791, 0.8143, 0.8283, 0.8587, 0.8846, 0.9173, 0.9522, 0.9839, 1.0147, 1.0131, 0.9941, 0.8509, 0.7397, 0.5996, 0.4307, 0.2895, 0.1422, 0.0383, 0]}
+    },
+    "quelle": "D1462, Flo 28.12.2026. CMU 120 Hz, Hips auf 0,876 m Beinlänge, Bilder ab null. 102_24 24–96 und 168–300, 102_25 54–120 und 190–292, beide mit 20 Bildern Überlappung. 76_11 42–198. tools/aufnahmeclips.mjs --ausweichen. Tempo in m/s über ±4 Bilder auf die Bahn projiziert, Anschluss an Ruhe über 6 bzw. 10 Spielbilder. Seite auf Netto-Weg −X samt Gegenbewegung normiert, sonst Integral. Zeit in s, Strecke in m, Kosten in Ausdauerpunkten, Bremsbetrag bei Folgeaktion in m/s².",
+    "real": "CMU 102_24, Bild 72, zweite Differenz über ±0,05 s entlang −X 10,28 m/s². Nach der Übertragung, in der Reihenfolge Seite / schräg vor / zurück, maximal 2,74 / 3,20 / 1,18 m/s und 15,16 / 12,53 / 10,13 m/s². Als Haftvergleich auf der Ebene unter Normalkraft m·g bei g = 9,81 m/s² wären mindestens μ = 1,55 / 1,28 / 1,03 nötig. Bei μ = 0,6 trocken sind 5,89 m/s² übertragbar. Das Becken ist nicht der Schwerpunkt, beim Abdruck ändert sich die Normalkraft.",
+    "warum": "Abweichung für die direkte Steuerung. Die Kapsel folgt der Eingaberichtung mit dem projizierten Beckentempo, ohne Seitenschwanken oder Umkehr im Ausklang. Bei der Folgeaktion bremst der Restschwung mit gesetzten 6 m/s² knapp über der Trockenhaftung, ohne Hang- und Nässekorrektur. Vorwärts fehlt eine Schrittaufnahme, darum dort auch bei kurzem Druck die Rolle."
+  },
+  "sprung": {
+    "standard": 5.4,
+    "kimodo": 3.2, "vorlaufStand": 0.1, "standBis": 0.15,
+    "real": "Freier Wurf mit v²/(2g) Hub und 2v/g Flugzeit bis zur gleichen Höhe. Die Geschwindigkeit ist gesetzt, keine Messung am Menschen.",
+    "quelle": "Vorgabe Flo 27.12.2026, D1339. Standard aus spieler/tempo.ts.",
+    "warum": "D1339, Flo 27.12.2026. Absprunggeschwindigkeit in m/s als Setzung. Nur bei ?kimodo=1 sportlicher Sprung mit 0,522 m Hub statt 1,486 m (v²/2g bei g = 9,81 m/s²). Setzung nur für Kimodo. Unter 0,15 m/s wie beim Stand D458 bleibt der Tastendruck 0,10 s zum Einfedern gespeichert. In Bewegung beginnt der Wurf sofort. Ausdauerkosten unverändert."
+  },
   "laufen": {
     "gehen": 4.2,
-    "rennen": 8.5,
-    "rennenProbe": [7.0, 8.5],
+    "rennen": { "standard": 8.5, "kimodo": 6.5 },
+    "rennenProbe": [6.5, 7.0, 8.5],
     "sprintAntritt": 18,
     "sprintBremsen": 18,
     "laufAntritt": 10,
     "laufBremsen": 12,
     "laufDrehen": 360,
+    "kimodo": {
+      "antritt": 3.6,
+      "bremsen": 3.2,
+      "muTrocken": 0.6,
+      "muNass": 0.28,
+      "muLose": 0.3,
+      "loseBiome": ["acker", "moor"],
+      "quelle": "D1339, Kimodo-SOMA-RP-v1, loslaufen_anhalten, 30 Bilder/s, Vorgabe Flo 26.12.2026. D1338 Runde 15. Antritt 3,6 m/s² als Setzung zur Übertragung von CMU 143_03 bis zum Sprint, Bremsbetrag unverändert in m/s². Haftbeiwerte μ (einheitenlos) als Setzung für festen, nassen und lockeren Boden. Acker, Moor und Kies am Bach oder Wehr gelten näherungsweise als lose. In der Bewegungsebene gilt F ≤ μ·m·g, ohne Hangabtrieb wie bisher."
+    },
     "laufWarum": "D1331, Vorgabe, ?aufnahmen=0 schaltet ab und ausserhalb des Kampfs: Der Laufschritt springt nicht mehr in einem Bild auf 4,2 m/s, sondern braucht 0,42 s, das Auslaufen 0,35 s und 0,74 m. Ein Mensch tritt mit 4 bis 6 m/s2 an; 10 und 12 sind schaerfer, damit die Taste sofort spuerbar bleibt. laufDrehen in Grad/s: Der Koerper dreht beim Loslaufen in 0,25 s um 90 Grad statt in einem Bild; der Weg folgt der Taste sofort.",
     "real": "Gehen 1,2-1,4 m/s; 100-m-Weltrekord im Mittel 10,44 m/s",
-    "warum": "Laufschritt mit Faktor 3 (G-27, D18). Rennen 11 -> 8,5 (D411): unter dem Weltrekord, Faktor 2 zum Laufschritt, zehrt weiter nicht (D55). ?renntempo=7 schaltet zum Vergleich am M1 auf 7,0",
+    "warum": "D1339, Flo 28.12.2026. Nur Kimodo senkt den Sprint auf 6,5 m/s (Spielwert), weiter ohne Ermüdung. Laufschritt mit Faktor 3 (G-27, D18). Rennen 11 -> 8,5 (D411): unter dem Weltrekord, Faktor 2 zum Laufschritt, zehrt weiter nicht (D55). ?renntempo=7 schaltet zum Vergleich am M1 auf 7,0",
     "quelle": "Physik-Prüfung v1 Q1, Q3, §4.7"
+  },
+  "innen": {
+    "gehen": 1.6,
+    "real": "ein Mensch geht in einem Raum mit 1,2 bis 1,5 m/s, zügig bis etwa 1,8; Faustwert, Quelle nicht belegt",
+    "warum": "D1832, Werkbank 01.01.2027: Im begehbaren Saal sind die 4,2 m/s von draußen zu schnell, 12 m wären in 3 s durchquert. 1,6 liegt knapp über dem Gehclip (rund 1,4), die Taste bleibt spürbar. An- und Auslaufen wie draußen (laufAntritt, laufBremsen)",
+    "quelle": "nicht belegt; Wert von der Werkbank am 01.01.2027, am M1 zu prüfen"
   },
   "schleichen": {
     "tempo": 1.0, "duckenS": 0.45, "hoehe": 0.96, "beckenTiefer": 0.55, "vorGrad": 62,

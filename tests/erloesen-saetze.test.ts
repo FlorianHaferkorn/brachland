@@ -1,5 +1,5 @@
 /**
- * D1802: Die neuen Sätze erscheinen nur mit `?erloesen=1`. Ohne Schalter bleibt jeder Text Zeichen für Zeichen, wie er in
+ * D1802: Die neuen Sätze sind seit 01.01.2027 Vorgabe. Mit `?erloesen=0` bleibt jeder Text Zeichen für Zeichen, wie er in
  * der Datei steht. Je Adresse ein eigener Prozess, weil die Schalter Konstanten der Module sind.
  */
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ else await pruefeListe();
 /** Was das Spiel lädt, gegen die Datei auf der Platte. Die neuen Sätze setzt hier der Test selbst ein, nicht `saetze.ts`. */
 async function vergleiche(adresse: string) {
   Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/' + adresse) });
-  const an = adresse.includes('erloesen=1'), questsprache = adresse.includes('questsprache=1');
+  const an = !adresse.includes('erloesen=0'), questsprache = adresse.includes('questsprache=1');
   const im = (s: string) => JSON.stringify(s).slice(1, -1);
   const lies = (datei: string): any => {
     let text = readFileSync(datei, 'utf8');
@@ -42,7 +42,7 @@ async function vergleiche(adresse: string) {
   assert(dateien > 200, `nur ${dateien} Dateien verglichen`);
   assert.deepEqual(I.ENDEN, S.Enden.parse(S.questfassung(lies('content/enden.json'), questsprache)));
 
-  // Alle Sätze der direkten Importe laufen durch dieselbe Funktion. Ohne Schalter ist es dasselbe Objekt.
+  // Alle Sätze der direkten Importe laufen durch dieselbe Funktion. Mit der alten Regel ist es dasselbe Objekt.
   const { satzfassung, textfassung } = await import('../src/spiel/saetze.js');
   for (const datei of readdirSync('content', { recursive: true }).map(p => 'content/' + String(p).replaceAll('\\', '/')).filter(p => p.endsWith('.json'))) {
     const roh = JSON.parse(readFileSync(datei, 'utf8'));
@@ -78,7 +78,7 @@ async function vergleiche(adresse: string) {
 }
 
 async function pruefeListe() {
-  for (const adresse of ['?', '?questsprache=1', '?erloesen=1', '?erloesen=1&questsprache=1']) {
+  for (const adresse of ['?', '?questsprache=1', '?erloesen=0', '?erloesen=0&questsprache=1']) {
     test(adresse, () => { execFileSync(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url), adresse], { encoding: 'utf8' }); });
   }
 

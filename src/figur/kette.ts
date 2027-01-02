@@ -19,6 +19,7 @@
  * Versatz zwischen Nachschwung und Clipanfang klingt per Inertialisierung ab (`inertial.ts`).
  */
 import type { Figurlaufzeit } from '../data/schema.js';
+import axt from '../../content/waffen/axt.json';
 
 /** Was die Figur gerade zeigt — bestimmt die Dauer des Übergangs. */
 export type Bewegungsart = 'stand' | 'gang' | 'hut' | 'hieb' | 'block' | 'rolle' | 'treffer' | 'fall' | 'landung' | 'luft' | 'wende' | 'bremsen';
@@ -27,7 +28,7 @@ export type Bewegungsart = 'stand' | 'gang' | 'hut' | 'hieb' | 'block' | 'rolle'
  * Dauer, über die der Versatz beim Wechsel `von` → `nach` abklingt, aus den Daten. `gleicheArt` meint einen
  * Neustart innerhalb derselben Art (Hieb → Hieb ist die Kette, Rolle → Rolle eine zweite Rolle).
  */
-export function uebergangsDauer(von: Bewegungsart, nach: Bewegungsart, u: Figurlaufzeit['uebergang']): number {
+export function uebergangsDauer(von: Bewegungsart, nach: Bewegungsart, u: Figurlaufzeit['uebergang'], rolleneinstieg?: number): number {
   if (nach === 'fall') return u.fall;
   if (nach === 'treffer') return u.treffer;
   // D458: in die Landung so schnell wie in einen Treffer — der Aufprall wartet nicht; heraus wie aus dem Treffer.
@@ -36,7 +37,8 @@ export function uebergangsDauer(von: Bewegungsart, nach: Bewegungsart, u: Figurl
   if (nach === 'luft') return u.luft;
   // D461: Wendeclip im Stand — der Oberkörper klingt aus, die Beine wechseln hart (`laufzeit.ts` `wechsel(…, hart)`).
   if (nach === 'wende') return u.standard;
-  if (nach === 'rolle') return u.rolle;
+  // Eigener Einstieg nur beim Ausweichen mit Kimodo. Die Landerolle bleibt unverändert.
+  if (nach === 'rolle') return rolleneinstieg ?? u.rolle;
   if (nach === 'block') return u.block;
   if (nach === 'hieb') return von === 'hieb' ? u.kette : u.hutHieb;
   // Ab hier: zurück in Stand, Hut oder Gang.
@@ -63,7 +65,7 @@ export interface Hiebmarken {
   kontakt?: number;
 }
 
-export interface Schlagzeiten { vorlauf: number; aktiv: number; erholung: number }
+export interface Schlagzeiten { vorlauf: number; aktiv: number; erholung: number; clip?: string }
 
 /**
  * Clipsekunde zu einem Augenblick der Regel. `ausKette`: Dieser Hieb folgte unmittelbar auf einen Hieb.
@@ -100,6 +102,42 @@ export function hiebClipzeit(
     } else sek = durch + (m.dauer - durch) * u;
   }
   return Math.min(sek, m.dauer * 0.999);
+}
+
+/** D1463 · Normale der Schlagebene im Rahmen der Figur, danach steht die Schneide der Axt. Im Ausholen und Durchzug fest,
+ * in der Erholung rollt der Stiel in den Fäusten zur Ebene des nächsten leichten Hiebs. `sek` ist die Clipzeit. */
+export function schlagebene(clip: string, sek: number): readonly [number, number, number] | undefined {
+  const { leicht, schwer } = axt.kimodo;
+  const i = leicht.findIndex(h => h.clip === clip), h = i < 0 ? (schwer.clip === clip ? schwer : undefined) : leicht[i];
+  if (!h) return undefined;
+  const a = h.quer as [number, number, number], b = i < 0 ? a : leicht[(i + 1) % leicht.length]!.quer as [number, number, number];
+  const t = Math.max(0, Math.min(1, (sek * 120 - h.vorlauf - h.aktiv) / h.erholung)), u = t * t * (3 - 2 * t);
+  const winkel = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+  if (u === 0 || winkel < 1e-4) return a;
+  const s = Math.sin(winkel), p = Math.sin((1 - u) * winkel) / s, q = Math.sin(u * winkel) / s;
+  return [p * a[0] + q * b[0], p * a[1] + q * b[1], p * a[2] + q * b[2]];
+}
+
+/** D1463 · Schreitet die Aufnahme dieses Schlags? Dann führt sie die Füße, die Standsperre bleibt aus. */
+export const schreitet = (clip: string): boolean => [...axt.kimodo.leicht, axt.kimodo.schwer].some(h => h.clip === clip && h.schritt > 0);
+
+/** D1463 · Je Fuß der Ort des Ballens zur Figur bei Beginn des Schlags (hält ab dem ersten Bild), `true` (hält, wo er
+ * gerade steht), der Anteil des Schritts von 0 bis 1 oder null (frei). */
+export type Fussorte = readonly [Fussort, Fussort];
+type Fussort = readonly [number, number] | number | true | null;
+type Paar = readonly [number, number] | null;
+const STAENDE = new Map([...axt.kimodo.leicht, axt.kimodo.schwer].map(h => [h.clip, h as unknown as { fest?: readonly [Paar, Paar]; steht?: readonly [Paar, Paar]; hebt?: readonly [Paar, Paar] }]));
+export function standfuesse(clip: string, zeit: number): Fussorte | undefined {
+  const h = STAENDE.get(clip);
+  if (!h?.fest && !h?.steht && !h?.hebt) return undefined;
+  const j = zeit * 120;
+  const am = (i: 0 | 1): Fussort => {
+    const steht = h.steht?.[i], hebt = h.hebt?.[i];
+    if (h.fest?.[i]) return h.fest[i];
+    if (steht && j >= steht[0] && j <= steht[1]) return true;
+    return hebt && j > hebt[0] && j < hebt[1] ? (j - hebt[0]) / (hebt[1] - hebt[0]) : null;
+  };
+  return [am(0), am(1)];
 }
 
 /** Rest des Ausholens, der noch während des Haltens geschieht: Die Waffe steht nicht still, sie zieht weiter an. */

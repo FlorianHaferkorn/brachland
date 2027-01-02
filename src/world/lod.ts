@@ -28,13 +28,14 @@ import { DORFWIESE_AN, dorfwiesenAnteil } from './dorfwiese.js';
 import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
 import { baueBachbett, type Bachstueck } from './bachbett.js';
 import { baueWehrbett } from './wehrbett.js';
+import { kiesanteil, ufergras } from './wehrumgebung.js';
 import { BAUWERKE } from './bauwerke.js';
 import { baueStaubecken, mitWehr, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
 import beckenplan from '../../content/staubecken.json';
 import oental from '../../content/regions/oental.json';
 import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { grasflaeche, halmmittel, grundduerre, talduerre, reliefduerre } from './grasfluss.js';
-import { HOFKRAUT_AN, HOFNARBE_AN, WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, FLUT_AN, WEHRBAU_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+import { HOFKRAUT_AN, HOFNARBE_AN, WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, FLUT_AN, WEHRBAU_AN, WEHRZIEL_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
 export const KACHEL = 64;
@@ -135,6 +136,8 @@ export interface HoehenFeld {
   wasserTiefe: (x: number, z: number) => number;
   /** Nässe des Uferbodens 0–1 (D239), als Vertex-Attribut `nass` an den Kacheln. */
   nass: (x: number, z: number) => number;
+  /** D1788: Hier steht das Gras am See ungemäht, 0–1, und so hoch. Fehlt überall sonst. */
+  hochgras?: { an: (x: number, z: number) => number; hoch: number };
   /** Stehende Gewässer als Polygone in Weltkoordinaten — für die Wasserfläche. */
   teiche: ReturnType<typeof baueWasserfeld>['teiche'];
   biom: (x: number, z: number) => Biom;
@@ -371,7 +374,7 @@ export function baueHoehenfeld(
   }
   if (STAUBECKEN_AN && feld.wehrbett) {
     const bett = feld.wehrbett, tiefe = feld.wasserTiefe, nass = feld.nass, flut = (oental.flutlinie - welt.hoeheMin) * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
-    const becken = feld.staubecken = { ...baueStaubecken(mitWehr({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(flutAn && beckenplan.flut) } as unknown as Beckenplan, WEHRBAU_AN), flutAn ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil, tiefe), ohne: { ...feld } };
+    const becken = feld.staubecken = { ...baueStaubecken(mitWehr({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(flutAn && beckenplan.flut) } as unknown as Beckenplan, WEHRBAU_AN, WEHRZIEL_AN), flutAn ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil, tiefe), ohne: { ...feld } };
     feld.hoehe = becken.hoehe;
     feld.wehrbett = { ...bett, profil: becken.profil, umfasst: (x, z, r) => becken.umfasst(x, z, r) || bett.umfasst(x, z, r) };
     feld.wasserTiefe = (x, z) => {
@@ -414,6 +417,12 @@ export function baueHoehenfeld(
     const planum = baueWeltplanum(welt, feld, wasser, BAUWERKE, terrassen, nahhoehen);
     feld.hausplanum = planum;
     feld.hoehe = planum.hoehe;
+  }
+  const umgebung = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
+  if (umgebung) {
+    // D1788: Kiesbett unter dem Wehr. Erst nach dem Hausplanum, damit das Gelände bleibt.
+    const nass = feld.nass; feld.nass = (x, z) => { const alt = nass(x, z), k = kiesanteil(umgebung, x, z); return k > 0 ? Math.max(alt, k * umgebung.kiesbett.nass) : alt; };
+    feld.hochgras = { an: (x, z) => ufergras(umgebung, x, z), hoch: umgebung.ufergras.hoch };
   }
   if (feld.wehrbett && (typeof location === 'undefined' || new URLSearchParams(location.search).get('uferpuffer') !== '0')) {
     // Erst am fertig aufgebauten, unveränderlichen Feld binden. Kollision,
@@ -534,6 +543,8 @@ function aufNetz(
   const ux = -feld.breiteMeter / 2, uz = -feld.tiefeMeter / 2;
   const x0 = Math.floor((x - ux) / s) * s + ux, z0 = Math.floor((z - uz) / s) * s + uz;
   const fx = (x - x0) / s, fz = (z - z0) / s;
+  // Genau auf einer Netzecke zählen die beiden anderen mit Gewicht 0 (D1806, die Klippensuche liegt ganz darauf).
+  if (fx === 0 && fz === 0) return f(x0, z0);
   if (fx + fz <= 1) {
     const h = f(x0, z0);
     return h + (f(x0 + s, z0) - h) * fx + (f(x0, z0 + s) - h) * fz;

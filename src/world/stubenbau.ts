@@ -140,8 +140,9 @@ export class Stubenbau {
       const gesamt = mergeGeometries(teile);
       const gemeinsam = this.gruppe.children.some(o => o instanceof THREE.Mesh && o.material === mat);
       const ziel = gemeinsam ? mat.clone() : mat;
-      ziel.vertexColors = true;
-      this.teil(ziel, gesamt, 0, 0, 0);
+      // three.js merkt den Wechsel auf Eckfarben nicht selbst: Ohne `needsUpdate` bliebe ein schon übersetztes Programm ohne sie.
+      ziel.vertexColors = true; ziel.needsUpdate = true;
+      this.teil(ziel, gesamt, 0, 0, 0).visible = !this.gruppe.userData.verborgen;
       for (const g of teile) g.dispose();
     }
   }

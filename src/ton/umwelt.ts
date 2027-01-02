@@ -11,6 +11,7 @@ import { einstellungen } from '../spiel/einstellungen.js';
 import { audiogeraet } from './audiogeraet.js';
 import type { Wildbach } from '../world/wildbach.js';
 import { schallpegel, WASSER_WEITE, klangbeschreibung, klanglage, STILL, Schrittzaehler, biomBei, nachtzeit, type Klanglage, type Raster } from './klanglage.js';
+import { UNTERGRUND_AN } from '../spiel/fussspuren.js';
 import { spieleKampfton } from './kampfton.js';
 import { echo, holzschlag, huhn, stimmen, tropfen } from './stueckklang.js';
 import { muldenNaehe } from './stuecklage.js';
@@ -72,7 +73,21 @@ export function meldeWildbach(bach: Wildbach) {
   wildbach=bach;
   return () => { if (wildbach===bach) wildbach=undefined; };
 }
-const schritte = new Schrittzaehler();
+/** Die montierte Spielfigur besitzt die Schrittfolge, auch während
+ * Flug und Rolle. Nach Modellwechsel nie alten Restweg nachholen. */
+export function schrittquelle(an: boolean) {
+  let zaehler = new Schrittzaehler(), sohlen = 0;
+  return {
+    anmelden() {
+      if (!an) return;
+      sohlen++;
+      return () => { if (--sohlen === 0) zaehler = new Schrittzaehler(); };
+    },
+    mitSohle: () => sohlen > 0,
+    schritt: (x: number, z: number, dt: number) => !sohlen && zaehler.schritt(x, z, dt),
+  };
+}
+export const spielerschritte = schrittquelle(UNTERGRUND_AN);
 
 function baue(ctx: AudioContext): Graph {
   const rauschen = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
@@ -180,6 +195,10 @@ export function umweltPegel(gesamt: number, umgebung: number, stumm: boolean): n
   return stumm ? 0 : Math.max(0, Math.min(1, gesamt / 100)) * Math.max(0, Math.min(1, umgebung / 100));
 }
 
+/** D1786: In einem Raum unter der Erde kommt weniger von draußen an. 1 ist der Pegel hinter einem Menü, gilt nur bei `still`. */
+let raumanteil = 1;
+export const stelleRaumanteil = (anteil: number): void => { raumanteil = anteil; };
+
 export function taktUmwelt(s: Umweltstand): void {
   const ctx = audiogeraet();
   if (!ctx || ctx.state !== 'running') return;
@@ -187,7 +206,7 @@ export function taktUmwelt(s: Umweltstand): void {
   const g = graph, e = einstellungen(), t = ctx.currentTime;
   const stumm = typeof document !== 'undefined' && document.hidden && e.wert('stumm-im-hintergrund') === true;
   const pegel = umweltPegel(Number(e.wert('lautstaerke-gesamt')), Number(e.wert('lautstaerke-umgebung')), stumm);
-  g.bus.gain.setTargetAtTime(pegel * (s.still ? 0.35 : 1), t, 0.4);
+  g.bus.gain.setTargetAtTime(pegel * (s.still ? 0.35 * raumanteil : 1), t, 0.4);
   const p = s.position;
   if (!p || pegel === 0) return;
   // Die Nahzone ist in wenigen Schritten durchquert. Die zwei Zweige
@@ -223,7 +242,7 @@ export function taktUmwelt(s: Umweltstand): void {
     if (zeile) meldeUntertitel(zeile, 90);
   }
   rufe(ctx, g, t, !nachtzeit(s.tageszeit));
-  if (!schritte.schritt(p.x, p.z, s.dtS) || s.still) return;
-  if (biomBei(s.raster, p.x, p.z) === 'wasser') spritzer(ctx, g);
+  if (!spielerschritte.schritt(p.x, p.z, s.dtS) || s.still) return;
+  if (!UNTERGRUND_AN && biomBei(s.raster, p.x, p.z) === 'wasser') spritzer(ctx, g);
   else spieleKampfton({ art: 'schritt' });
 }
