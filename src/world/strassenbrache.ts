@@ -1,5 +1,7 @@
 import { DORFHEUTE_AN, DORFSTRASSE } from './dorfheute.js';
 import { WILDWUCHS_AN } from './wildwuchs.js';
+import { STRASSENRISSE_AN } from './echt.js';
+import { RISSKARTE_GLSL, rissBei } from './strassenrisse.js';
 import wild from '../../content/wildwuchs.json';
 
 /** Stellwinkel des Kombis relativ zur Senkrechten auf die Zufahrt.
@@ -123,6 +125,28 @@ export function fugengras(x: number, z: number, quer: number, aufgabe: number): 
   return ruhe * Math.max(fuge, weich(.20, .73, ausbruch) * (.6 + .4 * bucht));
 }
 
+/** D1852: Die neue Risskarte gehört zum Dorf von heute, sonst gibt es keine Fugen. */
+export const RISSE_AN = STRASSENRISSE_AN && DORFHEUTE_AN;
+/** Wie `fugengras`, aber in den weit klaffenden Rissen: Gras braucht Erde, ein Haarriss trägt keins. */
+export function rissgras(x: number, z: number, station: number, quer: number, halbeBreite: number, aufgabe: number): number {
+  const anteil = Math.abs(quer), rand = weich(DORFSTRASSE.fahrspurAnteil, .83, anteil), ruhe = misch(rand, 1, aufgabe);
+  if (!ruhe) return 0;
+  const bucht = buchtBei(x,z), ausbruch = weich(.48, .85, anteil * .64 + bucht * .36 + scholleBei(x,z) * .17);
+  const riss = rissBei(station, quer * halbeBreite, halbeBreite);
+  return ruhe * Math.max(riss.weit * weich(-.012, .002, riss.tiefe), weich(.20, .73, ausbruch) * (.6 + .4 * bucht));
+}
+
+/** Nächste weit offene Stelle eines langen Risses quer zur Straße, als Weltort. Wurzeln rücken dorthin, statt auf heiler Decke zu stehen. */
+export function zumRiss(weg: { station?: number; halbbreite: number; rand: number; nx?: number; nz?: number; seite?: number }, x: number, z: number, reichweite = .35): [number, number] | undefined {
+  const { station, nx, nz } = weg; if (station === undefined || nx === undefined || nz === undefined) return undefined;
+  const seite = weg.seite ?? 1, v = seite * (weg.halbbreite + weg.rand); let beste = .3, zug: number | undefined;
+  for (let d = 0; d <= reichweite; d += .01) for (const w of d ? [d, -d] : [0]) {
+    const riss = rissBei(station, v + w, weg.halbbreite), gut = riss.tiefe > 0 ? riss.weit - .5 * d : 0;
+    if (gut > beste) { beste = gut; zug = w; }
+  }
+  return zug === undefined ? undefined : [x + nx * seite * zug, z + nz * seite * zug];
+}
+
 const SCHOLLEN_GLSL = /* glsl */ `
 // Abstand, Alterston der nächsten Scholle und Normale quer zur Fuge.
 vec4 schollenfuge(vec2 ort) {
@@ -142,7 +166,7 @@ vec4 schollenfuge(vec2 ort) {
 `;
 
 export const STRASSENBRACHE_GLSL = /* glsl */ `
-${DORFHEUTE_AN ? SCHOLLEN_GLSL : ''}
+${RISSE_AN ? RISSKARTE_GLSL : DORFHEUTE_AN ? SCHOLLEN_GLSL : ''}
 // Linear zwischen den drei unregelmäßigen Eckwerten interpolieren. Die
 // Bruchlinie wechselt an Dreieckskanten die Richtung. Der langsame Versatz
 // verzieht das Raster, seine Kanten werden selbst nie eingefärbt.
@@ -156,7 +180,7 @@ vec3 bruchFacette(vec2 p) {
 }
 // x = freier Zuschlag, y = optisches Relief in Metern, z = feuchte Feinanteile.
 vec3 altereStrassenbelag(inout vec4 farbe, vec3 welt, float quer, float aufgabe,
-                          float deckungsAbtrag, vec3 kiesScan, bool offenesBankett${DORFHEUTE_AN ? ', bool asphaltdecke, float hofweg' : ''}) {
+                          float deckungsAbtrag, vec3 kiesScan, bool offenesBankett${DORFHEUTE_AN ? ', bool asphaltdecke, float hofweg' : ''}${RISSE_AN ? ', vec2 bahn' : ''}) {
   vec2 ort = welt.xz;
   float pixel = length(fwidth(ort));
 ${DORFHEUTE_AN ? `${WILDWUCHS_AN ? '  float ungepflegt = aufgabe;' : ''}
@@ -223,7 +247,7 @@ ${WILDWUCHS_AN && DORFHEUTE_AN ? `  // Wie am Bankett aus dem Gradienten in Welt
   float filterbreite = max(.001, pixel * .5);
   float riss = (1.0 - smoothstep(max(0.0, halbspalt - filterbreite), halbspalt + filterbreite, spalt))
     * min(1.0, halbspalt / filterbreite) * smoothstep(.04, .20, gefaelle) * zerfall * nah;
-  decke *= 1.0 - .64 * riss;
+${RISSE_AN ? '  if (asphaltdecke) riss = 0.;\n' : ''}  decke *= 1.0 - .64 * riss;
   farbe.rgb = mix(farbe.rgb, mix(decke, bett, freigelegt), aufgabe);
   farbe.a *= 1.0 - aufgabe * deckungsAbtrag * smoothstep(.72, .98, aufbruch + .10 * (zulauf - .5));
   // Das Höhenfeld wird im Beleuchtungspass abgeleitet. Es hängt deshalb
@@ -255,7 +279,41 @@ ${WILDWUCHS_AN && DORFHEUTE_AN ? `  // Wie am Bankett aus dem Gradienten in Welt
     relief += anlandung * (.013 + .019 * kiesel);
     freigelegt = max(freigelegt, anlandung);
   }
-${DORFHEUTE_AN ? `  if (asphaltdecke && pixel < 1.4) {
+${RISSE_AN ? `  if (asphaltdecke && pixel < 1.4) {
+    vec2 bx = dFdx(bahn), by = dFdy(bahn);
+    float halb = flaeche / max(length(bx.y*dy - by.y*dx), 1e-8);
+    vec4 k = rissprobe(bahn, bx, by, halb);
+    float sichtbar = 1.-smoothstep(.42,1.4,pixel);
+    // Nah zählt der Abstand zur Kante, quer zum Riss gefiltert. In der Ferne die gemittelte
+    // Deckung derselben Karte: Haarrisse werden blasser, statt zu flimmern.
+    Rissstelle r = rissstelle(k);
+    float kantenabstand = r.tief + r.weit*(.011*(brocken-.5) + .006*kornwert);
+    float zelle = clamp(.5*min(length(dx),length(dy)), .0012, .02);
+    float scharf = smoothstep(-zelle, zelle, kantenabstand);
+    float fern = smoothstep(.010,.034,min(length(dx),length(dy)));
+    float haupt = mix(scharf, r.deckung, fern);
+    // Vor der Halle fährt noch jemand: Feinanteile schließen einen Teil der Risse wieder.
+    float offen = mix(1., .62+.38*smoothstep(.42,.64, .52*scholle+.36*bucht+.21*ruhe), hofweg);
+    haupt *= offen*sichtbar;
+    // Abgestoßene Kanten nur an weit klaffenden Rissen, dort liegt das helle Korn frei.
+    float kante = r.weit*offen*sichtbar*(1.-fern)*(1.-haupt)*smoothstep(-.020,-.003,r.tief);
+    // Moos und Feinboden halten sich nur, wo der Riss weit ist und Wasser steht.
+    float feuchtstelle = smoothstep(.36,.62,.6*bucht+.4*scholle);
+    float moos = ruhe*r.weit*haupt*feuchtstelle;
+${WILDWUCHS_AN ? `    float tritt = ${(wild.freiraum.wechselM/2).toFixed(3)};
+    float ruhezone = ungepflegt*smoothstep(tritt,tritt+.35,achsabstand)*sichtbar;
+    float einwuchs = smoothstep(.62,1.,quer + .32*(bucht-.5) + .22*(brocken-.5));
+    moos = max(moos, ruhezone*max(einwuchs, .8*kante*feuchtstelle)*smoothstep(.18,.64,.65*brocken+.35*bucht));` : `    moos = max(moos, ruhe*smoothstep(.20,.73,aufbruch)*(.6+.4*bucht)*smoothstep(.6,.95,quer));`}
+    vec3 grund = mix(vec3(.030,.025,.019), vec3(.013,.012,.010), feucht);
+    // Trockene weite Stellen sind mit Splitt gefüllt.
+    grund = mix(grund, mineral*.46, r.weit*(1.-feuchtstelle)*smoothstep(.45,.75,brocken)*.7);
+    vec3 bodengruen = mix(vec3(.091,.090,.034), vec3(.042,.057,.024), bucht);
+    farbe.rgb *= 1. + .20*kante*(brocken-.25);
+    farbe.rgb = mix(farbe.rgb, grund, mix(.80,.93,r.weit)*haupt*(1.-.6*freigelegt));
+    farbe.rgb = mix(farbe.rgb, bodengruen*(.47+brocken), moos*.85);
+    relief -= ((.004+.024*r.weit)*haupt*(1.-.8*moos) + .006*kante)*(1.-fern);
+    feucht = max(feucht, haupt*r.weit*bucht);
+  }` : DORFHEUTE_AN ? `  if (asphaltdecke && pixel < 1.4) {
     vec4 f = schollenfuge(ort + vec2(.47,-.29)*bucht + vec2(.19,.26)*scholle);
     // Bei flachem Blick nur quer zur Fuge filtern. Die lange Pixelachse
     // entlang eines Risses darf ihn im Mittelgrund nicht auslöschen.

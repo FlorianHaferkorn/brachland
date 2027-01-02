@@ -15,7 +15,7 @@ import { baueWindMaterial, windAusHoehe } from './windmaterial.js';
 import { waldtriebTextur } from './laubkarten.js';
 import { BAUM_UEBERBLEND, impostorGeometrie, impostorMaterial } from './impostor.js';
 import { fahrbahnbreite, type Weltdaten } from './osm.js';
-import { fugenabstand } from './strassenbrache.js';
+import { fugenabstand, RISSE_AN } from './strassenbrache.js';
 import { WEG_UEBER_GRUND } from './strassenquerschnitt.js';
 import { ladeBild } from './bildspeicher.js';
 import { gegenlicht } from './efeukarten.js';
@@ -451,7 +451,8 @@ function halmAmWeg(ort:Stelle,d:number,x:number,z:number) {
     return true;
   }
   if(los<1-THREE.MathUtils.smoothstep(innen,.30,.75)) ort[4]*=.45;
-  else if(fugenabstand(x,z)<.05 && los<(innen<1 ? 1 : .45)) {
+  // D1852: Mitten in der heilen Decke wurzelt nichts mehr, nur noch am Rand.
+  else if(!RISSE_AN && fugenabstand(x,z)<.05 && los<(innen<1 ? 1 : .45)) {
     ort[4]*=.28;
   } else return false;
   // Die Decke steigt auf dem äußeren halben Meter auf ihre volle Höhe (schliesseWegsaum).

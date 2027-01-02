@@ -5,13 +5,16 @@
  * `u` läuft an der Straße entlang nach Nordnordwesten, `v` von ihr weg in den Hof. Meter. Kein three.js: Grasteppich,
  * Straßenbewuchs und Prüfungen lesen dieselben Lagen wie die Szene.
  */
-import { MILBINGERHOF_AN } from './echt.js';
+import { MILBINGERHOF_AN, STRASSENRISSE_AN } from './echt.js';
+import { baueRisse, streifenort, STREIFEN } from './strassenrisse.js';
 import type { Hausmass, Oeffnung } from './hausaufnahme.js';
 import { AKTIVE_REGION } from '../spiel/region.js';
 import type { EfeuKarte } from './efeukarten.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
 
 export const EINFAHRT = { x: 1354.21, z: 416.96, ux: -.41176, uz: -.91130, vx: -.91130, vz: .41176 };
+/** Station der Einfahrt auf der oberen Milbinger Straße. */
+const EINFAHRTSTATION = 139.65;
 export const inEinfahrt = (x: number, z: number): [number, number] => [(x - EINFAHRT.x) * EINFAHRT.ux + (z - EINFAHRT.z) * EINFAHRT.uz, (x - EINFAHRT.x) * EINFAHRT.vx + (z - EINFAHRT.z) * EINFAHRT.vz];
 export const ausEinfahrt = (u: number, v: number): [number, number] => [EINFAHRT.x + EINFAHRT.ux * u + EINFAHRT.vx * v, EINFAHRT.z + EINFAHRT.uz * u + EINFAHRT.vz * v];
 /** Ausschnitt der neuen Decke und der Straße davor. */
@@ -149,6 +152,7 @@ export interface Risslinie { /** Punkte mit halber Breite in Metern */ punkte: r
  * zwischen ihnen bleibt die Decke heil. Zu den Bruchkanten hin werden es mehr, sie klaffen weiter und tragen Moos.
  */
 export function risse(): Risslinie[] {
+  if (STRASSENRISSE_AN) return abgenommeneRisse();
   const wurf = mulberry(1444), aus: Risslinie[] = [];
   const zug = (u: number, v: number, richtung: number, lang: number, halb: number, zweige: number) => {
     const punkte: [number, number, number][] = []; let w = richtung, s = 0, moos = 0;
@@ -171,6 +175,23 @@ export function risse(): Risslinie[] {
   return aus;
 }
 
+/** D1852: Die neue Decke trägt dieselben abgenommenen Risse wie die Straße, in deren Zug sie liegt. Zur Bruchkante hin klaffen sie weiter. */
+function abgenommeneRisse(): Risslinie[] {
+  const aus: Risslinie[] = [], versatz = EINFAHRTSTATION - streifenort(EINFAHRTSTATION, 0)[0];
+  for (const { punkte } of baueRisse()) {
+    let zug: [number, number, number][] = [], moos = 0;
+    const schliesse = () => { if (zug.length > 2) aus.push({ punkte: zug, moos }); zug = []; moos = 0; };
+    for (const [s, q, h] of punkte) {
+      const u = s + versatz - EINFAHRTSTATION, v = -STREIFEN.halb - q;
+      if (u < DECKE.u0 || u > DECKE.u1 || v < DECKE.v0 || v > bordkante(u) + .1) { schliesse(); continue; }
+      const d = bruchabstand(u, v); if (d < -.05) { schliesse(); continue; }
+      const locker = 1 - stufe(.1, 1.7, d); zug.push([u, v, Math.min(.02, h * (1 + .9 * locker))]); moos = Math.max(moos, locker);
+    }
+    schliesse();
+  }
+  return aus;
+}
+
 export interface Scholle extends Stein { kipp: number; beton?: boolean }
 /** Was aus der Decke brach: lose Schollen und Grus vor der Bruchkante, Gras in den Rissen und unter der Kante. Eigene Saat, damit die übrigen Lagen bleiben. */
 export function bruchzone(): { schollen: Scholle[]; grus: Stein[]; gras: Pflanze[] } {
@@ -184,7 +205,9 @@ export function bruchzone(): { schollen: Scholle[]; grus: Stein[]; gras: Pflanze
     else if (d < .25 && grus.length < 1500 && z < .30 * (d < 0 ? vor : .25) * (1 - .6 * g)) grus.push({ u, v, r: .006 + .022 * wurf() ** 2, dreh: wurf() * 6.283, ton: .6 + .8 * wurf() });
     else if (d < 0 && d > -.9 && z > 1 - .055 * (1 - .96 * g) * (v < -3.7 ? 1.5 : 1)) gras.push({ art: wurf() < .30 && g < .1 ? 'saum' : 'rasen', u, v, mass: .55 + .65 * wurf(), dreh: wurf() * 6.283 });
   }
-  for (const r of risse()) for (const [u, v, b] of r.punkte) if (v < bordkante(u) - .05 && wurf() < (b - .0045) * 26 * r.moos * (1 - .9 * gang(u, v))) gras.push({ art: 'rasen', u, v, mass: .32 + .42 * wurf(), dreh: wurf() * 6.283 });
+  // Die abgenommenen Züge haben alle zwei Zentimeter einen Punkt, die erwürfelten etwa alle acht.
+  const dicht = STRASSENRISSE_AN ? 6 : 26;
+  for (const r of risse()) for (const [u, v, b] of r.punkte) if (v < bordkante(u) - .05 && wurf() < (b - .0045) * dicht * r.moos * (1 - .9 * gang(u, v))) gras.push({ art: 'rasen', u, v, mass: .32 + .42 * wurf(), dreh: wurf() * 6.283 });
   // Büschel an der Naht zwischen Asphalt und Kies, außer dort, wo die Räder laufen.
   for (let i = 0; i < 90; i++) { const u = -3.2 + 6.4 * wurf(), v = bordkante(u) - .16 + .22 * wurf(); if (bodenlage(u, v + .5).rad < .3 && wurf() < .25 + .6 * wertrauschen(u * 1.7, 2, 1447)) gras.push({ art: 'rasen', u, v, mass: .35 + .5 * wurf(), dreh: wurf() * 6.283 }); }
   // Beiderseits der Einfahrt endet der Gehweg; seine Platten sind dort abgebrochen und überwachsen.

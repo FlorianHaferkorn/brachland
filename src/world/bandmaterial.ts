@@ -33,7 +33,8 @@ import * as THREE from 'three';
 import { BODEN_HIMMEL } from './bodenmaterial.js';
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
 import { STRASSENALTERUNG_GLSL } from './strassenalterung.js';
-import { STRASSENBRACHE_GLSL } from './strassenbrache.js';
+import { STRASSENBRACHE_GLSL, RISSE_AN } from './strassenbrache.js';
+import { rissKarte } from './strassenrisse.js';
 import { DORFHEUTE_AN } from './dorfheute.js';
 import dorf from '../../content/dorfheute.json';
 import type { Strassenalterung } from '../data/schema.js';
@@ -1143,6 +1144,7 @@ export function baueQuerschnittMaterial(
     ...(endzustand.schachtdeckel ? { SCHACHTDECKEL: 1 } : {}),
   };
   material.onBeforeCompile = shader => {
+    if (RISSE_AN && KOLLAPS_AN) shader.uniforms.uStrassenrisse = { value: ladeStrassenrisse() };
     if (scans) {
       shader.uniforms.uWegFarbe = { value: scans.farbe };
       shader.uniforms.uWegNormal = { value: scans.normal };
@@ -1306,8 +1308,8 @@ ${endzustand ? STRASSENALTERUNG_GLSL + /* glsl */ `
 ` : ''}
 ${KOLLAPS_AN ? `float aufgegebeneDecke = asphalt * ${mitWuchs ? 'vAufgabe' : 'clamp(alter, 0.0, 1.0)'};
   vec3 schotterScan = vec3(.5);
-  ${scans ? 'if (aufgegebeneDecke > .005) schotterScan = wegLiesAn(uWegFarbe, 1., welt).rgb;' : ''}
-  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, abs(2.0 * quer - 1.0), aufgegebeneDecke, .25, schotterScan, false${DORFHEUTE_AN ? ', asphalt > .5, 0.' : ''});` : ''}
+  ${scans ? (RISSE_AN ? 'schotterScan = scanFarbe;' : 'if (aufgegebeneDecke > .005) schotterScan = wegLiesAn(uWegFarbe, 1., welt).rgb;') : ''}
+  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, abs(2.0 * quer - 1.0), aufgegebeneDecke, .25, schotterScan, false${DORFHEUTE_AN ? ', asphalt > .5, 0.' : ''}${RISSE_AN ? ', vec2(station, 2.0 * quer - 1.0)' : ''});` : ''}
 `)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
 ${mitStrassendetail ? 'roughnessFactor = clamp(mix(.98, .78, dunkel * 1.6 + spur * asphalt * .35) + .04 * (korn - .5), .76, .99);' : ''}
@@ -1340,7 +1342,7 @@ ${mitStrassendetail ? /* glsl */ `
     if (KOLLAPS_AN) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
       '#include <normal_fragment_maps>\nnormal = substratNormale(normal, vViewPosition, strassenbruch.y, faceDirection);');
   };
-  material.customProgramCacheKey = () => 'brachland-querschnitt' + (DORFHEUTE_AN ? '-dorf' : '') + (mitWuchs ? '-wuchs' : '') + (scans ? '-scans' : '')
+  material.customProgramCacheKey = () => 'brachland-querschnitt' + (DORFHEUTE_AN ? '-dorf' : '') + (RISSE_AN ? '-risse' : '') + (mitWuchs ? '-wuchs' : '') + (scans ? '-scans' : '')
     + (mitSchotterspuren ? '-schotterspuren' : '') + (mitStrassendetail ? '-strassendetail' : '')
     + (mitRandverfall ? '-randverfall' : '') + (substrat ? '-substrat' : '')
     + (endzustand ? '-strassenalterung' : '') + (mitHofzufahrt ? '-einfahrtsaum' : '') + (KOLLAPS_AN ? '-kollaps' : '');
@@ -1378,6 +1380,15 @@ const wegsaumGlsl = (mitScan: boolean) => /* glsl */ `
   }
 `;
 
+let strassenrisse: THREE.DataTexture | undefined;
+/** D1852: Risskarte aus der Saat, dieselben Werte wie bei den Graswurzeln. */
+function ladeStrassenrisse() {
+  if (strassenrisse) return strassenrisse;
+  const { daten, breite, hoehe } = rissKarte(), karte = new THREE.DataTexture(daten, breite, hoehe);
+  karte.wrapS = THREE.RepeatWrapping; karte.magFilter = THREE.LinearFilter; karte.minFilter = THREE.LinearMipmapLinearFilter;
+  karte.generateMipmaps = true; karte.anisotropy = 8; karte.needsUpdate = true;
+  return strassenrisse = karte;
+}
 let asphaltKorn: THREE.Texture | undefined;
 function ladeAsphaltKorn() {
   if (asphaltKorn) return asphaltKorn;
@@ -1406,6 +1417,7 @@ export function baueWegMaterial(moor = false, talwege = false, feldweghub = fals
   const hof = DORFHEUTE_AN && werkstatthof && WEGBRACHE_AN;
 
   material.onBeforeCompile = (shader) => {
+    if (RISSE_AN && WEGBRACHE_AN) shader.uniforms.uStrassenrisse = { value: ladeStrassenrisse() };
     if (kornkarte) shader.uniforms.uAsphaltKorn = { value: kornkarte };
     if (scans) {
       shader.uniforms.uWegFarbe = { value: scans.farbe };
@@ -1561,7 +1573,10 @@ ${scans ? `
     }
     kornRauheit = kornPbr.b;
   }` : ''}
-  vec3 wegScan = mix(wegLiesAn(uWegFarbe, wegR, scanOrt).rgb, nebenFarbe, wegGras) * 2.0;
+${RISSE_AN && kornkarte ? `  // Das Korn liefert die Farbe des Asphalts schon; die hier gesparte Probe liest die Risskarte.
+  vec3 wegFarbprobe = vec3(.5);
+  if (asphaltAnteil < .5 || wegR > .5) wegFarbprobe = wegLiesAn(uWegFarbe, wegR, scanOrt).rgb;
+  vec3 wegScan = mix(wegFarbprobe, nebenFarbe, wegGras) * 2.0;` : `  vec3 wegScan = mix(wegLiesAn(uWegFarbe, wegR, scanOrt).rgb, nebenFarbe, wegGras) * 2.0;`}
   ${kornkarte ? `if (asphaltAnteil > .5) {
     // Offene Poren schlucken Licht, die hellen Splittkanten ragen aus dem Bindemittel.
     float splitt = clamp(1.0 + 2.9 * (kornPbr.r - .50), .45, 2.15);
@@ -1603,7 +1618,7 @@ ${WEGBRACHE_AN ? /* glsl */ `
   // Ein schmaler durchgehender Kern bleibt als begehbare Spur erkennbar.
   float aufgabe = vAufgabe * (1.0 - smoothstep(.49, .85, vBelag.y));
   ${hof ? `float hofweg = vHofweg*(1.-smoothstep(.72, .87, distance(vWeltPos.xz, vec2(${dorf.muster.wrack})) / ${dorf.muster.strassenRadiusM.toFixed(3)}));` : ''}
-  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, quer, aufgabe, .96, ${scans ? 'nebenFarbe' : 'vec3(.5)'}, true${DORFHEUTE_AN ? ', abs(vBruchschicht) < .5, ' + (hof ? 'hofweg' : '0.') : ''});
+  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, quer, aufgabe, .96, ${scans ? 'nebenFarbe' : 'vec3(.5)'}, true${DORFHEUTE_AN ? ', abs(vBruchschicht) < .5, ' + (hof ? 'hofweg' : '0.') : ''}${RISSE_AN ? ', vec2(vBand.y, vBand.x)' : ''});
   // Heller gebrochener Splitt steckt auch in der Flanke. Der lockere Grund
   // enthält kantige Körner mit Feinmaterial in den Zwischenräumen.
   if (vBruchschicht > .5) {
@@ -1672,6 +1687,6 @@ ${hof ? `  float hoffilm = 0.;
   };
 
   material.customProgramCacheKey = () => 'brachland-weg-v3' + (hof ? '-werkstatthof' : '') + (WEGSAUM_AN ? '-saum' : '') + (feldweghub ? '-radrelief' : '') + (talwege ? '-talpfade' : moor ? '-moorpfade' : '') + (feldwegwuchs ? '-narbe' : '') + (scans ? '-scans' : '') + (erdsaum ? '-erdsaum' : '') + (WELTLOOK_AN ? '-deckschicht' : '')
-    + (STRASSENVERFALL_AN ? '-verfall' : '') + (STRASSENPROFIL_AN ? '-profil' : '') + (WEGBRACHE_AN ? '-kollaps' : '') + (DORFHEUTE_AN ? '-dorf' : '');
+    + (STRASSENVERFALL_AN ? '-verfall' : '') + (STRASSENPROFIL_AN ? '-profil' : '') + (WEGBRACHE_AN ? '-kollaps' : '') + (DORFHEUTE_AN ? '-dorf' : '') + (RISSE_AN ? '-risse' : '');
   return material;
 }

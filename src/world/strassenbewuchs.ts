@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ASPHALTRAND_GLSL, BAND_RAUSCHEN_GLSL } from './bandmaterial.js';
 import { baueWegKachel, WEG_UEBER_GRUND, type Bandsatz, type Bandstueck } from './baender.js';
 import { baueKachelraster, hoeheAufFlaeche, LOD_STUFEN, type HoehenFeld } from './lod.js';
-import { fugenabstand, KOMBI_SCHRAEGE, offeneHoffuge } from './strassenbrache.js';
+import { fugenabstand, KOMBI_SCHRAEGE, offeneHoffuge, RISSE_AN, zumRiss } from './strassenbrache.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import dorf from '../../content/dorfheute.json';
 import { horstRechteckAbWurzel, ladeHorstAtlas, leereHorstTextur, HORST_SCHWELLE, type HorstKachel } from './grashorst.js';
@@ -938,6 +938,19 @@ export function baueDorfrand(feld: HoehenFeld, satz: Bandsatz, wuchs: Strassenwu
         const ort = wuchs.probe(x,z);
         if (!ort || ort.gras<=0 || ort.rand>0 || !strassen.includes(ort.osmWeg)
           || Math.abs(quer-1-ort.rand/ort.halbbreite)>.008) continue;
+        if (RISSE_AN) {
+          // In der Fahrbahn wurzelt Gras nur in weit offenen Rissen, außen an der ausgebrochenen Kante.
+          const riss = quer<.81 ? zumRiss(ort,x,z) : undefined;
+          if (quer>.81 && zufall()<ort.gras) horst(x,Math.min(y,boden(x,z)),z,.18+.32*zufall()+y-Math.min(y,boden(x,z)));
+          else if (riss && zufall()<.5*(.4+.6*ort.aufgabe)) horst(riss[0],y,riss[1],.115+.16*zufall());
+          else if (quer<.81 && zufall()<.28) {
+            const l=.06+.07*zufall();
+            laub.push(new THREE.Matrix4().makeRotationFromQuaternion(neigung)
+              .multiply(new THREE.Matrix4().makeRotationY(zufall()*TAU))
+              .scale(new THREE.Vector3(l*.68,l,l)).setPosition(x,y+.001,z));
+          }
+          continue;
+        }
         const fuge = fugenabstand(x,z);
         const offen = offeneHoffuge(x,z,quer);
         if ((fuge<.031*offen && offen>.42 || quer>.81) && zufall()<ort.gras) {

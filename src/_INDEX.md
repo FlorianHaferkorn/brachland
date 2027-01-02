@@ -736,6 +736,7 @@ owns: *.ts, *.tsx
 | `world/weltmobiliar.ts` | D539: verortet belegte und aus dem OSM-Straßennetz abgeleitete Schilder und Laternen auf freiem Seitenraum und bündelt sie in 192-m-Kacheln. |
 | `world/asphaltbruch.ts` | Bildet Vertiefungen mit gebrochenen Asphaltflanken und freigelegter Tragschicht im begehbaren Straßenband. |
 | `world/strassenbrache.ts` | D540: Bewohnungsschutz und gemeinsames Aufbruchfeld für verwitterten Asphalt und seitlich einwachsende Horste. |
+| `world/strassenrisse.ts` | D1852 (`?strassenrisse=1`): abgenommene Asphaltrisse aus der Saat in Straßenkoordinaten, als Karte für den Belag, die Decke der Hofzufahrt und die Graswurzeln. |
 | `world/strassenwuchs.ts` | Ortsfester Straßenrand für Belag, Gras, Sträucher und Jungwuchs aus realer Achse, Querschnitt und Nutzung. |
 | `world/strassenfahrzeug.ts` | D347: lädt das komprimierte Kompaktwagenmodell und gestaltet gealterten Lack, mattes Glas und von unten wachsende Rostfelder. |
 | `world/strassenquerschnitt.ts` | D337: vermessene Querprofile, gemeinsame Geometrie und Freihaltemaske. D338 und D339 liefern Materialkoordinaten für Saum und Fahrspuren. D346 modelliert abgesackte Bordvorderkanten. D348 rastert den flachen, unregelmäßigen Asphalt- und Kiesauslauf ans Gelände. |

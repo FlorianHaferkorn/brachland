@@ -3,7 +3,7 @@ import { wegoberflaeche } from './baender.js';
 import { STRASSENPROFIL_AN, WEGSAUM_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
 import { fahrbahnbreite, type Weltdaten } from './osm.js';
 import { istLoserFeldweg } from './feldwegrelief.js';
-import { feldwegNarbe, fugengras, strassenaufbruch, strassenpflege } from './strassenbrache.js';
+import { feldwegNarbe, fugengras, RISSE_AN, rissgras, strassenaufbruch, strassenpflege } from './strassenbrache.js';
 import { DORFHEUTE_AN, DORFSTRASSE } from './dorfheute.js';
 import { querschnittGrenzen, querschnittKanten, querschnittRandbreite } from './strassenquerschnitt.js';
 import { MASSSTAB } from './terrain.js';
@@ -26,6 +26,8 @@ export interface Strassenwuchsort {
   rand: number;
   station: number; halbbreite: number; nx: number; nz: number;
   feldrain?: boolean;
+  /** Seite der Straßenmitte, -1 links und 1 rechts der Laufrichtung; nur mit der Risskarte. */
+  seite?: number;
   aufgabe: number; gras: number; strauch: number; jungbaum: number;
 }
 
@@ -164,7 +166,7 @@ export function baueStrassenwuchsfeld(
       const strauch = aufgabe * weich(-.32, .85, rand) * (.18 + .82 * saum)
         * (rand < 0 ? offen : 1);
       const jungbaum = strauch * weich(.40, 1.65, rand) * weich(.18, .77, saum);
-      ort = { wegIndex: s.wegIndex, osmWeg: s.osmWeg, rand, station, halbbreite: halb, nx: -s.tz * seite, nz: s.tx * seite, aufgabe, gras, strauch, jungbaum };
+      ort = { wegIndex: s.wegIndex, osmWeg: s.osmWeg, rand, station, halbbreite: halb, nx: -s.tz * seite, nz: s.tx * seite, aufgabe, gras, strauch, jungbaum, ...(RISSE_AN && { seite }) };
       randMin = rand;
     }
     if (ort && sperre) { ort.gras = 0; ort.strauch = 0; ort.jungbaum = 0; }
@@ -173,7 +175,9 @@ export function baueStrassenwuchsfeld(
       // Am Gehweg und über kreuzenden Zufahrten bleibt die Freihaltung gültig.
       if (kreuzung) ort.gras = 0;
       else if (ort.rand <= 0) {
-        ort.gras = fugengras(x,z, 1 + ort.rand/ort.halbbreite, aufgabeFuer(ort.osmWeg,x,z,true));
+        const anteil = 1 + ort.rand/ort.halbbreite, aufgabe = aufgabeFuer(ort.osmWeg,x,z,true);
+        // `nx, nz` zeigt zur nahen Kante: gegen die Laufrichtung gelesen ist das die linke oder rechte Seite.
+        ort.gras = RISSE_AN ? rissgras(x, z, ort.station, anteil * (ort.seite ?? 1), ort.halbbreite, aufgabe) : fugengras(x,z, anteil, aufgabe);
       } else if (!sperre || ort.rand < .60) {
         const saum = strassenaufbruch(x * .33 + 19, z * .33 - 37, .82);
         ort.gras = Math.max(ort.gras, (.62 + .37 * saum) * (1 - weich(.75, 1.8, ort.rand)));

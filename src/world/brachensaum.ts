@@ -2,7 +2,7 @@
  * Die Saat hängt nur an der Meterzelle, die zulässige Position am fertigen Querschnitt. */
 import wild from '../../content/wildwuchs.json';
 import { DORFSTRASSE } from './dorfheute.js';
-import { fugenabstand } from './strassenbrache.js';
+import { fugenabstand, RISSE_AN, zumRiss } from './strassenbrache.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import type { HoehenFeld } from './lod.js';
 import type { baueWildwechsel } from './wildwechsel.js';
@@ -34,7 +34,7 @@ export function baueBrachensaum(bewohnt: readonly Punkt[], frei: Freiheit, feld:
       // halben Diagonale der größten Kreuzkarte bleibt der Tritt frei.
       const achse=weg.halbbreite+rand;
       if (achse <= wild.freiraum.wechselM/2 + hof.halmM*1.08/Math.SQRT2
-        || fugenabstand(x,z)>DORFSTRASSE.fugenbreiteM/2) return;
+        || (RISSE_AN ? !zumRiss(weg,x,z,.02) : fugenabstand(x,z)>DORFSTRASSE.fugenbreiteM/2)) return;
       return {keim:false,fuge:true};
     }
     const keim = wand > wild.freiraum.wandM && !frei.gesperrt(x,z,.5);
@@ -60,8 +60,9 @@ export function baueBrachensaum(bewohnt: readonly Punkt[], frei: Freiheit, feld:
       let erster=ort ? fugenhorst(x,z,r) : undefined;
       for (let i=1;i<hof.fugenproben;i++) {
         x=ix+r(); z=iz+r();
+        if (RISSE_AN) { const hier=strassen?.probe(x,z), riss=hier && hier.rand<=0 ? zumRiss(hier,x,z) : undefined; if (!riss) continue; [x,z]=riss; }
         if (erster && (x-erster.x)**2+(z-erster.z)**2 < (2*hof.halmM)**2) continue;
-        if (fugenabstand(x,z)>DORFSTRASSE.fugenbreiteM/2 || !platz(x,z,dickicht)?.fuge) continue;
+        if (!RISSE_AN && fugenabstand(x,z)>DORFSTRASSE.fugenbreiteM/2 || !platz(x,z,dickicht)?.fuge) continue;
         if (erster) return {...erster,weiter:fugenhorst(x,z,r)};
         erster=fugenhorst(x,z,r);
       }

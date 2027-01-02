@@ -1,6 +1,8 @@
 /** Netze der Hofzufahrt (D1420): Decke mit Radspuren, Gras, Blüten, Steine, Laub, Fensterläden und Vordach. Maße in Metern, fest je Saat. */
 import * as THREE from 'three';
 import type { Oeffnung } from './hausaufnahme.js';
+import { STRASSENRISSE_AN } from './echt.js';
+import { maleRisszuege } from './strassenrisse.js';
 import { ausEinfahrt, bodenlage, bordkante, bruchabstand, DECKE, deckenhub, risse, type Pflanzenart } from './hofzufahrt.js';
 import { imRahmen, mal, Netzbau, ton, type P3, type Rahmen, type Ton } from './netzbau.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
@@ -46,6 +48,7 @@ export function baueDecke(hoehe: Hoehe): THREE.BufferGeometry {
 export const RISSBILD = { u0: DECKE.u0, v0: DECKE.v0, lang: DECKE.u1 - DECKE.u0, breit: 5.2, schritt: .01, spanne: .08 };
 /** Rissbild: Rot der Abstand zur Risskante (über .5 im Riss), Grün und Blau die Richtung zur Rissmitte, Alpha das Moos im Grund. */
 export function maleRisse(): { daten: Uint8Array; breite: number; hoehe: number } {
+  if (STRASSENRISSE_AN) return maleRisszuege(risse(), { lang: RISSBILD.lang, breit: RISSBILD.breit, schritt: RISSBILD.schritt, s0: RISSBILD.u0, v0: RISSBILD.v0 });
   const { u0, v0, lang, breit, schritt, spanne } = RISSBILD, breite = Math.round(lang / schritt), hoehe = Math.round(breit / schritt), feld = new Float32Array(breite * hoehe).fill(-1), daten = new Uint8Array(breite * hoehe * 4);
   for (let i = 0; i < daten.length; i += 4) { daten[i + 1] = daten[i + 2] = 128; }
   for (const { punkte, moos } of risse()) for (let i = 1; i < punkte.length; i++) {

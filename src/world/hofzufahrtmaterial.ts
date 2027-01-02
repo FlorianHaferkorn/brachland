@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { ladeBild } from './bildspeicher.js';
 import { DECKEL } from './hofzufahrt.js';
 import { maleRisse, RISSBILD } from './hofzufahrtbau.js';
+import { STRASSENRISSE_AN } from './echt.js';
+import { RISSWERT_GLSL } from './strassenrisse.js';
 
 export function hofzufahrtmaterial(): THREE.MeshStandardMaterial {
   const bild = (name: string, farbig: boolean) => { const t = ladeBild(`/material/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (farbig) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -20,7 +22,7 @@ export function hofzufahrtmaterial(): THREE.MeshStandardMaterial {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
 varying vec4 vLage;
 varying vec2 vKante;
-uniform sampler2D uErde, uErdrelief, uKorn, uRiss;
+uniform sampler2D uErde, uErdrelief, uKorn, uRiss;${STRASSENRISSE_AN ? RISSWERT_GLSL : ''}
 vec2 zufahrtNormale = vec2(0.);
 float zufahrtRauh = .95;
 float zWurf(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -57,11 +59,11 @@ float zRausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * 
       // Zum Rand hin liegt Staub und ausgefahrener Kies auf der Decke.
       float staub = smoothstep(-.75, 0., bruch) * smoothstep(.35, .75, .55 * n2 + .45 * n1 + .15);
       teer = mix(teer, mix(e * vec3(.95, .84, .72), kies, .45), .55 * staub);
-      vec4 rb = texture2D(uRiss, (p - vec2(${RISSBILD.u0.toFixed(2)}, ${RISSBILD.v0.toFixed(2)})) / vec2(${RISSBILD.lang.toFixed(2)}, ${RISSBILD.breit.toFixed(2)})); vec2 hin = rb.gb * 2. - 1.;
+      vec4 rb = texture2D(uRiss, (p - vec2(${RISSBILD.u0.toFixed(2)}, ${RISSBILD.v0.toFixed(2)})) / vec2(${RISSBILD.lang.toFixed(2)}, ${RISSBILD.breit.toFixed(2)}));${STRASSENRISSE_AN ? ' Rissstelle stelle = rissstelle(rb); vec2 hin = stelle.hin;' : ' vec2 hin = rb.gb * 2. - 1.;'}
       // Gefiltert wird quer zum Riss, sonst löscht der flache Blick ihn im Mittelgrund aus.
       vec2 quer = hin / max(length(hin), .001); float zelle = .5 * (abs(dot(quer, dFdx(p))) + abs(dot(quer, dFdy(p)))) + .0008;
-      float tief = (rb.r - .5) * ${RISSBILD.spanne.toFixed(3)} + .005 * (zRausch(p * 70.) - .5), breit = .007 / (.007 + zelle);
-      float spalt = smoothstep(-zelle, zelle, tief) * breit, lippe = smoothstep(-.016, -.001, tief) * (1. - spalt) * breit;
+      ${STRASSENRISSE_AN ? 'float tief = stelle.tief + .007 * stelle.weit * (zRausch(p * 70.) - .5), breit = 1. - smoothstep(.006, .03, zelle); rb.a = stelle.weit;' : `float tief = (rb.r - .5) * ${RISSBILD.spanne.toFixed(3)} + .005 * (zRausch(p * 70.) - .5), breit = .007 / (.007 + zelle);`}
+      ${STRASSENRISSE_AN ? 'float spalt = mix(stelle.deckung, smoothstep(-zelle, zelle, tief), breit), lippe = stelle.weit * smoothstep(-.016, -.001, tief) * (1. - spalt) * breit;' : 'float spalt = smoothstep(-zelle, zelle, tief) * breit, lippe = smoothstep(-.016, -.001, tief) * (1. - spalt) * breit;'}
       // Die Kanten sind abgestoßen: heller Zuschlag oben, steile Wand, Erde und Moos im Grund.
       teer *= 1. + .10 * lippe * (.4 + a1.r);
       vec3 grund = mix(e * vec3(.34, .29, .24), vec3(.050, .066, .020) * (.55 + .9 * n3), rb.a * smoothstep(.25, .6, n2 + .25 * rb.a));
@@ -85,6 +87,6 @@ float zRausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * 
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = zufahrtRauh;')
       .replace('#include <normal_fragment_maps>', '  normal = normalize(tbn * vec3(zufahrtNormale, 1.));');
   };
-  m.customProgramCacheKey = () => 'hofzufahrt-1420-bruch';
+  m.customProgramCacheKey = () => 'hofzufahrt-1420-bruch' + (STRASSENRISSE_AN ? '-risse' : '');
   return m;
 }
