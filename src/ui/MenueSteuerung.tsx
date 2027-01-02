@@ -1,3 +1,4 @@
+import { KIMODO_EINGABE } from '../kampf/rollenvorrang.js';
 import { vorgabeAn } from '../spiel/region.js';
 import { usePadHinweise } from './padHinweise.js';
 import { BELEGUNG_DATEN, tastenVon } from '../spieler/eingabe.js';
@@ -21,6 +22,7 @@ function tastenname(code: string): string {
   const doppel = BELEGUNG_DATEN.doppel.find(knopf => knopf.tippen === code || knopf.halten === code);
   if (doppel) {
     const name = doppel.knopf.replace('Pad:', 'Pad ');
+    if (KIMODO_EINGABE && code === 'Pad:B:tippen') return name;
     if (doppel.tippen === code) return `${name} antippen`;
     const sekunden = doppel.schwelleS.toLocaleString('de-DE');
     return `${name} halten (ab ${sekunden} s)`;
@@ -40,10 +42,13 @@ export function steuerungshinweise(speicher: Pick<EinstellungsSpeicher, 'wert'>,
       : id === 'block' ? speicher.wert('blocken-modus') : undefined;
     const hinweis = modus === 'umschalten' ? 'Umschalten · Einmal auslösen zum Einschalten, erneut auslösen zum Ausschalten.'
       : modus === 'halten' ? 'Halten · Wirkt, solange du die Eingabe hältst.'
-        : id === 'zielen' ? 'In der freien Welt geht die Kamera hinter die Figur zurück.' : undefined;
+        : id === 'zielen' ? 'In der freien Welt geht die Kamera hinter die Figur zurück.'
+          : KIMODO_EINGABE && id === 'rolle' ? 'Kurz antippen für einen Schritt, halten für eine Rolle. Gerade nach vorn rollst du schon beim Loslassen. Ohne Richtung weichst du rückwärts aus.' : undefined;
+    const tasten = tastenVon(id);
+    const belegt = KIMODO_EINGABE && id === 'rennen' ? tasten.filter(t => t !== 'Pad:B:halten') : tasten;
     return {
-      id, name: id === 'rennen' ? 'Sprint' : pad && id === 'menue' ? 'Pause' : name,
-      tasten: [...new Set(tastenVon(id).filter(t => !pad || t.startsWith('Pad:')).map(tastenname))], hinweis,
+      id, name: id === 'rennen' ? 'Sprint' : pad && id === 'menue' ? 'Pause' : KIMODO_EINGABE && id === 'rolle' ? 'Ausweichschritt und Rolle' : name,
+      tasten: [...new Set(belegt.filter(t => !pad || t.startsWith('Pad:')).map(tastenname))], hinweis,
     };
   });
 }

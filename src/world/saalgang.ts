@@ -2,10 +2,10 @@
  * Alles in Saalkoordinaten. Nichts davon gehört in die Weltposition oder den Spielstand. */
 import K from '../../content/kamerafrei.json';
 import { BEWEGUNG, lenkeSprint } from '../spieler/tempo.js';
-import { BALKEN, BANK, BETT, LATERNE, LATERNEN, REIHEN, SAAL, STUEHLE, TISCH } from './saalmass.js';
+import { BALKEN, BANK, BETT, FREI, LATERNE, LATERNEN, REIHEN, SAAL, STUEHLE, TISCH } from './saalmass.js';
 
 /** Nur zusammen mit dem Saal selbst, Vorgabe aus. */
-export const saalgangAn = (suche: string) => { const p = new URLSearchParams(suche); return p.get('saal') === '1' && p.get('saalgang') === '1'; };
+export const saalgangAn = (suche: string) => { const p = new URLSearchParams(suche); return p.get('saal') !== '0' && p.get('saalgang') !== '0'; };
 
 /** Wie `SPIELER_RADIUS` in `spieler/kollision.ts`. Von dort geholt, käme three.js mit; der Test hält beide gleich. */
 export const RADIUS = .35;
@@ -17,11 +17,12 @@ export const TEMPO = BEWEGUNG.innen.gehen;
 
 export interface Klotz { name: string; x0: number; x1: number; z0: number; z1: number; hoch: number }
 const um = (name: string, x: number, z: number, bx: number, bz: number, hoch: number): Klotz => ({ name, x0: x - bx / 2, x1: x + bx / 2, z0: z - bz / 2, z1: z + bz / 2, hoch });
+const einzelbett = (seite: keyof typeof REIHEN, z: number) => um(`Betten ${seite}`, seite === 'links' ? -BETT.x : BETT.x, z, BETT.lang, BETT.breit, .75);
 /** Betten einer Reihe, zwischen die die Figur nicht passt, sind ein Streifen: Sonst hakte sie beim Gleiten an jeder Ecke. */
 function bettreihe(seite: 'links' | 'rechts'): Klotz[] {
   const aus: Klotz[] = [];
   for (const z of [...REIHEN[seite]].sort((a, b) => a - b)) {
-    const bett = um(`Betten ${seite}`, seite === 'links' ? -BETT.x : BETT.x, z, BETT.lang, BETT.breit, .75), vor = aus.at(-1);
+    const bett = einzelbett(seite, z), vor = aus.at(-1);
     if (vor && bett.z0 - vor.z1 < 2 * RADIUS) vor.z1 = bett.z1; else aus.push(bett);
   }
   return aus;
@@ -39,6 +40,16 @@ export const HINDERNISSE: readonly Klotz[] = [
 ];
 
 const klemm = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** D1849: Das einzelne freie Bett, nicht der durchgehende Kollisionsstreifen. Die Bedienung verzeiht
+ * den Auslauf aus vollem Gehtempo (v²/2a, m). Wer schon dem Nachbarbett näher ist, bekommt kein Angebot. */
+const bettmitten = REIHEN[FREI.seite], mitte = bettmitten[FREI.nummer]!;
+const frei = einzelbett(FREI.seite, mitte);
+const auslauf = TEMPO ** 2 / (2 * BEWEGUNG.laufen.laufBremsen);
+export function amFreienBett({ x, z }: Pick<Gang, 'x' | 'z'>): boolean {
+  const abstand = Math.hypot(x - klemm(x, frei.x0, frei.x1), z - klemm(z, frei.z0, frei.z1));
+  return abstand <= RADIUS + auslauf && !bettmitten.some((m, i) => i !== FREI.nummer && Math.abs(z - m) <= Math.abs(z - mitte));
+}
+
 /** Schiebt einen Kreis aus Möbeln und Wänden. Wer schräg gegen eine Kante geht, gleitet daran entlang. */
 export function schiebe(x: number, z: number, r: number = RADIUS): [number, number] {
   const wx = SAAL.b / 2 - r, wz = SAAL.t / 2 - r;
@@ -100,7 +111,7 @@ export const KAMERAFELD = {
   trifftKugel(x: number, y: number, z: number, r: number): boolean {
     if (Math.abs(x) > SAAL.b / 2 - r || Math.abs(z) > SAAL.t / 2 - r || y > SAAL.h - r) return true;
     if (y > SAAL.h - BALKEN.hoch - r && BALKEN.orte.some(o => abstand(0, y, z, 0, 0, SAAL.h - BALKEN.hoch, SAAL.h, o - BALKEN.breit / 2, o + BALKEN.breit / 2) < r)) return true;
-    if (LATERNEN.some(([lx, lz], i) => abstand(x, y, z, lx - LATERNE.halb, lx + LATERNE.halb, LATERNE.unten[i]!, SAAL.h, lz - LATERNE.halb, lz + LATERNE.halb) < r)) return true;
+    if (LATERNEN.some(([lx, lz]) => abstand(x, y, z, lx - LATERNE.halb, lx + LATERNE.halb, LATERNE.unten, SAAL.h, lz - LATERNE.halb, lz + LATERNE.halb) < r)) return true;
     return HINDERNISSE.some(k => abstand(x, y, z, k.x0, k.x1, 0, k.hoch, k.z0, k.z1) < r);
   },
 };

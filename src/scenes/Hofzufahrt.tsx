@@ -6,8 +6,8 @@ import { baueAltbau } from '../world/altbau.js';
 import { bauteilmaterial, glasmaterial, pfannenmaterial, wandmaterial } from '../world/altbaumaterial.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMatrizen } from '../world/efeukarten.js';
 import type { Hausmass } from '../world/hausaufnahme.js';
-import { ausEinfahrt, deckenhub, EINFAHRT, laub, MURMELN, pflanzen, putzefeu, steine, type Pflanzenart, type Stein } from '../world/hofzufahrt.js';
-import { baueDecke, baueLaeden, laubgeometrie, pflanzengeometrie, steingeometrie } from '../world/hofzufahrtbau.js';
+import { ausEinfahrt, bodenhub, bruchzone, EINFAHRT, laub, MURMELN, pflanzen, putzefeu, steine, type Pflanzenart, type Stein } from '../world/hofzufahrt.js';
+import { baueDecke, baueLaeden, laubgeometrie, pflanzengeometrie, schollengeometrie, steingeometrie } from '../world/hofzufahrtbau.js';
 import { hofzufahrtmaterial } from '../world/hofzufahrtmaterial.js';
 import { MOORSTAND } from '../world/moornebel.js';
 import { krautMaterial } from './Hofkraut.js';
@@ -40,19 +40,21 @@ export function Hofzufahrt({ mass, hoehe }: { mass: Hausmass; hoehe: (x: number,
     const schar = <T extends { u: number; v: number; dreh: number }>(in_: THREE.Group, g: THREE.BufferGeometry, m: THREE.Material, liste: readonly T[], groesse: (t: T) => number, sitz: number, wirft = false, kipp?: (t: T) => number, ton?: (t: T) => THREE.Color) => {
       if (!liste.length) { g.dispose(); return; }
       const n = new THREE.InstancedMesh(g, m, liste.length); n.castShadow = wirft; n.receiveShadow = true;
-      liste.forEach((t, i) => { const [x, z] = ausEinfahrt(t.u, t.v), s = groesse(t); o.position.set(x, hoehe(x, z) + deckenhub(t.u, t.v) + sitz * s, z); o.rotation.set(kipp?.(t) ?? 0, t.dreh, 0); o.scale.setScalar(s); o.updateMatrix(); n.setMatrixAt(i, o.matrix); if (ton) n.setColorAt(i, ton(t)); });
+      liste.forEach((t, i) => { const [x, z] = ausEinfahrt(t.u, t.v), s = groesse(t); o.position.set(x, hoehe(x, z) + bodenhub(t.u, t.v) + sitz * s, z); o.rotation.set(kipp?.(t) ?? 0, t.dreh, 0); o.scale.setScalar(s); o.updateMatrix(); n.setMatrixAt(i, o.matrix); if (ton) n.setColorAt(i, ton(t)); });
       n.computeBoundingSphere(); in_.add(n); weg.push(g, n);
     };
     const halme = krautMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), wind), vorher = halme.onBeforeCompile; weg.push(halme);
     // Halme sind dünn und durchscheinend: Beide Seiten bekommen das Licht von oben, sonst sind die Rückseiten schwarz.
     halme.onBeforeCompile = (s, r) => { vorher.call(halme, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);'); };
     halme.customProgramCacheKey = () => 'moorhalm-1430';
-    const alle = pflanzen();
+    const bruch = bruchzone(), alle = [...pflanzen(), ...bruch.gras];
     for (const art of ['rasen', 'saum', 'dolde', 'garbe', 'klee', 'salbei'] as Pflanzenart[]) for (let v = 0; v < 2; v++) for (const s of [false, true])
       schar(s ? spaet : nah, pflanzengeometrie(art, 41 + v * 13), halme, alle.filter((p, i) => p.art === art && i % 2 === v && !!p.spaet === s), p => p.mass, -.01);
     const fels = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88 }); weg.push(fels);
     const { gross, kies } = steine(), grau = (t: Stein) => farbe.setRGB(.30 * t.ton, .275 * t.ton, .235 * t.ton);
     for (let v = 0; v < 3; v++) { schar(nah, steingeometrie(3, 60 + v), fels, gross.filter((_, i) => i % 3 === v), t => t.r, .28, true, undefined, grau); schar(lose, steingeometrie(0, 70 + v), fels, kies.filter((_, i) => i % 3 === v), t => t.r, .25, false, undefined, grau); }
+    for (let v = 0; v < 4; v++) schar(nah, schollengeometrie(80 + v), fels, bruch.schollen.filter((_, i) => i % 4 === v), t => t.r, -.05, true, t => t.kipp, t => t.beton ? farbe.setRGB(.34 * t.ton, .33 * t.ton, .30 * t.ton) : farbe.setRGB(.15 * t.ton, .145 * t.ton, .135 * t.ton));
+    schar(lose, steingeometrie(0, 73), fels, bruch.grus, t => t.r, .2, false, undefined, t => farbe.setRGB(.19 * t.ton, .18 * t.ton, .16 * t.ton));
     const blatt = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }); weg.push(blatt);
     schar(nah, laubgeometrie(), blatt, laub(), t => t.mass, .05, false, t => t.kipp, t => farbe.setRGB(.30 + .10 * Math.sin(t.dreh * 3), .13 + .05 * Math.sin(t.dreh * 5), .045));
     const glas = new THREE.MeshStandardMaterial({ roughness: .12, vertexColors: false }); weg.push(glas);

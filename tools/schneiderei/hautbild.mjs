@@ -31,19 +31,24 @@ export async function hautbild(d, { falten, fein, hell, flecken } = HAUT) {
   const rinne = jeBildpunkt(netz(d, 'Kopf'), B, H, (x, y, z, vorn) => stufe(.15, .45, vorn) * stufe(1.628, 1.631, y) * (1 - stufe(1.6385, 1.6405, y)) * (1 - stufe(.011, .015, Math.abs(x))) * (1 - stufe(-.075, -.07, z)));
   const rand = glaette(Y, maske, B, H, 14);
   for (let i = 0; i < n; i++) { const w = rinne[i] * (1 - stufe(.55, .85, Y[i] / rand[i])); if (!w) continue; for (let k = 0; k < 3; k++) F[k][i] = T.MathUtils.lerp(F[k][i], ton[k][i] * rand[i], w); Y[i] = T.MathUtils.lerp(Y[i], rand[i], w); maske[i] = Math.max(maske[i], w); eng[i] = T.MathUtils.lerp(eng[i], rand[i], w); }
+  // D1844: Bart als weicher Schatten wie am Kinn in haltung-wirt.jpg.
+  // Das Porensignal über die vorhandene 5-Punkt-Skala mitteln (ADR-0018).
+  const schatten = glaette(Y.map((v, i) => 1 - stufe(.72, 1.04, v / eng[i])), maske, B, H, 5);
   let zahl = 0;
   for (let i = 0; i < n; i++) {
     const w = maske[i]; if (!w) continue; zahl++;
     const y = breit[i] * (eng[i] / breit[i]) ** falten * (Y[i] / eng[i]) ** fein * hell;
-    for (let k = 0; k < 3; k++) { const c = F[k][i], z = y * T.MathUtils.lerp(c / Y[i], ton[k][i], flecken); data[3 * i + k] = Math.round(srgb((c + (z - c) * w) * T.MathUtils.lerp(1, BART[k] * korn(i, B), bart[i]))); }
+    // D1844: Im Bartbereich die braunen Inseln der Vorlage zum örtlichen Hautton hin glätten.
+    const b = bart[i], stoppeln = b * schatten[i];
+    for (let k = 0; k < 3; k++) {
+      const c = F[k][i], haut = T.MathUtils.lerp(c / Y[i], ton[k][i], flecken + b * (1 - flecken));
+      const grund = T.MathUtils.lerp(y, rand[i] * hell, .6 * b) * haut;
+      data[3 * i + k] = Math.round(srgb(T.MathUtils.lerp(c, T.MathUtils.lerp(grund, .32 * eng[i] * hell, stoppeln), w)));
+    }
   }
   bild.setImage(new Uint8Array(await sharp(data, { raw: { width: B, height: H, channels: 3 } }).webp({ quality: 88 }).toBuffer())).setMimeType('image/webp');
   return zahl / n;
 }
-/** Dreitagebart des Zielbilds: Kiefer gegen Wange gemessen ist er dunkler und kühler (Rot zu Blau 2,5 statt 3,8). Stoppeln als Korn von zwei Bildpunkten. */
-const BART = [.47, .66, .80];
-const wuerfel = (x, y) => Math.abs(Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1;
-const korn = (i, B) => .72 + .56 * wuerfel(i % B >> 1, Math.floor(i / B / 3)) ** .7;
 /** Bartdichte aus der Lage auf dem Kopf (m, Bindelage): Oberlippe, Mundwinkel, Kiefer, unter dem Kinn auslaufend. */
 function bartdichte(x, y, z) {
   if (z > .035 || y > 1.665) return 0;

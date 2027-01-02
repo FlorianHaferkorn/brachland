@@ -53,11 +53,25 @@ export function knopfCodes(knoepfe: readonly { pressed: boolean; value: number }
 export class Doppelknopf {
   private seit: number | null = null;
   private haelt = false;
+  private direkt = false;
   private tippVerworfen = false;
   constructor(readonly tippen: string, readonly halten: string, readonly schwelleS: number) {}
-  schritt(gedrueckt: boolean, jetztS: number): { runter: string[]; hoch: string[] } {
+  schritt(gedrueckt: boolean, jetztS: number, direkt = false): { runter: string[]; hoch: string[] } {
     const runter: string[] = [], hoch: string[] = [];
-    if (gedrueckt && this.seit === null) this.seit = jetztS;
+    // D1462: Im Spiel entscheidet die gemeinsame Ausweichtaste über die Dauer.
+    // Bis zum Loslassen beim selben Verfahren bleiben, auch über einen Menüwechsel.
+    if (gedrueckt && this.seit === null) {
+      this.seit = jetztS;
+      this.direkt = direkt;
+      if (direkt) runter.push(this.tippen);
+    }
+    if (this.direkt) {
+      if (!gedrueckt) {
+        hoch.push(this.tippen);
+        this.direkt = false; this.seit = null; this.tippVerworfen = false;
+      }
+      return { runter, hoch };
+    }
     if (gedrueckt && !this.haelt && this.seit !== null && jetztS - this.seit >= this.schwelleS) {
       this.haelt = true; runter.push(this.halten);
     }
@@ -79,7 +93,8 @@ export class Doppelknopf {
 
   /** Ein Geräteverlust beendet nur eine gemeldete Halteaktion. Er ist kein Tipp. */
   trenne(): string[] {
-    const hoch = this.haelt ? [this.halten] : [];
+    const hoch = this.direkt ? [this.tippen] : this.haelt ? [this.halten] : [];
+    this.direkt = false;
     this.seit = null;
     this.haelt = false;
     this.tippVerworfen = false;
@@ -134,6 +149,13 @@ const achsen: PadAchsen = { lx: 0, ly: 0, rx: 0, ry: 0, verbunden: false };
 export function padAchsen(): Readonly<PadAchsen> { return achsen; }
 
 export interface PadEinstellung { totzoneLinks: number; totzoneRechts: number }
+
+/** Nur während der Kimodo-Probe im Spiel. Im Menü bleibt B ein Doppelknopf. */
+let ausweichenDirekt: (() => boolean) | undefined;
+export function bindePadAusweichen(aktiv: () => boolean): () => void {
+  ausweichenDirekt = aktiv;
+  return () => { if (ausweichenDirekt === aktiv) ausweichenDirekt = undefined; };
+}
 
 let eingehaengt = false;
 let doppel: { knopf: string; d: Doppelknopf }[] = [];
@@ -229,7 +251,9 @@ export function starteGamepad(einstellung: () => PadEinstellung, getrennt?: () =
     // Doppelknöpfe melden nicht sich selbst, sondern Tippen/Halten.
     const t = performance.now() / 1000;
     for (const { knopf, d } of doppel) {
-      const s = d.schritt(jetzt.has(knopf), t);
+      const direkt = !!ausweichenDirekt && d.tippen === 'Pad:B:tippen'
+        && jetzt.has(knopf) && !vorher.has(knopf) && ausweichenDirekt();
+      const s = d.schritt(jetzt.has(knopf), t, direkt);
       for (const c of s.runter) melde('keydown', c);
       for (const c of s.hoch) melde('keyup', c);
     }

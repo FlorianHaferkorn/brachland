@@ -28,7 +28,7 @@ import { altere, fadenlauf, nagelschritte, naegel, neigung, putzflaeche, rauschk
 import { mulberry } from './wandschaden.js';
 
 /** Wie ein Stoff aussieht und liegt. `muster`: 1 Streifen, 2 Karo in der Farbe `streif`. `mass` streckt das Modell, `tief: -1` spiegelt es für einen zweiten Faltenwurf. */
-export interface Tuchwahl { gewebe?: Gewebe; /** Fadenstärke, 1.8 = Loden der Remise. */ grob?: number; muster?: 0 | 1 | 2 | 3; streif?: number; flicken?: number; mass?: [number, number, number]; tief?: -1 }
+export interface Tuchwahl { gewebe?: Gewebe; /** Fadenstärke, 1.8 = Loden der Remise. */ grob?: number; muster?: 0 | 1 | 2 | 3 | 4; streif?: number; flicken?: number; mass?: [number, number, number]; tief?: -1 }
 /** Stellplatz eines Modells; bei `tuch/…` dazu die Farbe des Stoffs. */
 export type Platz = [name: string, x: number, y: number, z: number, winkel?: number, farbe?: number, wie?: Tuchwahl];
 /** Lage eines Modells im Raum, ohne die Neigung des Hauses (`stand`). */
@@ -250,7 +250,7 @@ export const RAEUME: Record<string, Raumbau> = {
       lege('tuch/kissen', 3, .56, .497, -.02, 1.4, 0x958467, { gewebe: 'leinen' }), lege('tuch/kissen', 4, -.66, .487, 0, -.08, 0x6e6050, { gewebe: 'leinen' }),
       ['raum/stuhl', -.03, 0, -1.82, -.06], ['raum/hocker', -.495, .003, -1.875], ['raum/leiterstuhl', -.48, .498, -1.845],
       ['raum/stiefel', -1.44, 0, 1.895, -.45], ['raum/stiefel', -1.42, 0, 1.612, -.3],
-      ...([[2.0975, 0x1b190f, 0x22232b], [1.9125, 0x16171f, 0x4d3a22], [1.7275, 0x2d1a0e, 0x2d1a0e]] as const).map(([z, farbe, flicken], i): Platz => ['tuch/mantel', WINDFANG.x + .108, [1.87, 1.865, 1.82][i]!, z, Math.PI / 2, farbe, { grob: 3, flicken, mass: [.75, [1.01, .97, .93][i]!, .47] }]),
+      ...([[2.0975, 0x1b190f, 0x22232b], [1.9125, 0x16171f, 0x4d3a22], [1.7275, 0x2d1a0e, 0x2d1a0e]] as const).map(([z, farbe, flicken], i): Platz => ['tuch/mantel', WINDFANG.x + .108, [1.87, 1.865, 1.82][i]!, z, Math.PI / 2, farbe, { grob: 3, flicken, mass: [1.05, [.87, .835, .80][i]!, .75] }]),
       ['tuch/vorhang', 1.15, 2.33, -2.03, 0, 0x5f5138, { gewebe: 'leinen', flicken: 0x5e2c22 }],
     ];
   },
@@ -414,7 +414,7 @@ export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung
       const wurf = wuerfe[i];
       if (wurf) netz.traverse(o => {
         if (!(o instanceof THREE.Mesh)) return;
-        const alt = o.material as THREE.Material; o.userData.flicken ??= alt.name === 'Flicken'; o.material = o.userData.flicken ? wurf.Flicken : wurf.Tuch; if (!erster) alt.dispose();
+        const alt = o.material as THREE.Material; o.userData.flicken ??= alt.name === 'Flicken' || alt.name === 'Naht'; o.material = o.userData.flicken ? wurf.Flicken : wurf.Tuch; if (!erster) alt.dispose();
       });
       else netz.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) { altere(m, ['kiste', 'regal', 'eimer', 'leiter'].includes(p[0]) || p[0].startsWith('raum/') ? 'matt' : 'lack', lage, rausch); } });
     })]);

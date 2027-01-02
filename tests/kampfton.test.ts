@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { Kampfton, KAMPFTON_BAENDER, TRITTARTEN } from '../src/data/schema.js';
 import { KAMPFTON, busPegel, oberflaeche, planeKlang, planeTritt, waehle, type KampfEreignis } from '../src/ton/kampfton.js';
 import { toene } from '../src/kampf/gewicht.js';
+import { SPIELERIN, KIMODO_SPIELERIN } from '../src/kampf/echtzeit.js';
 
 let bestanden = 0, gefallen = 0;
 function pruefe(name: string, ok: boolean, hinweis = '') {
@@ -21,6 +22,11 @@ function pruefe(name: string, ok: boolean, hinweis = '') {
 const nah = (a: number, b: number, e = 1e-9) => Math.abs(a - b) <= e;
 /** Zufall 0,5: keine Streuung (2·0,5 − 1 = 0), mittlere Datei. */
 const mitte = () => 0.5;
+
+// D1338. Der Kampfplatz plant den Schritt relativ zur aktiven Ausweichregel.
+pruefe('Schritt bei drei Vierteln der Rolle in beiden Modi',
+  nah(KAMPFTON.schrittNachRolle,.75) && nah(SPIELERIN.rolle.dauer*KAMPFTON.schrittNachRolle,.4125)
+  && nah(KIMODO_SPIELERIN.rolle.dauer*KAMPFTON.schrittNachRolle,.6));
 
 // ---- Daten
 const r = Kampfton.safeParse(JSON.parse(readFileSync('content/kampfton.json', 'utf8')));

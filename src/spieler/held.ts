@@ -108,6 +108,9 @@ const HELDFEIN = typeof location === 'undefined' || new URLSearchParams(location
 
 const KOPFLICHT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kopflicht') === '1';
 
+/** D1822: Ihr Dunkelbraun, am Hinterkopf gegen `g150-brachgaengerin-vorn-02` gemessen: #423325 lag dort 30 % zu dunkel und fast grau (Rot zu Blau 1,45 statt 2,0), #4f3927 trifft beides. Erst mit `?gangkleid=1`, gespeicherte Figuren eingeschlossen. */
+export const haarbraun = (w: Pick<HeldWahl, 'koerper' | 'haarfarbe' | 'eigen'>, gangkleid = GANGKLEID_AN): string => gangkleid && w.koerper === 'w' && !w.eigen && w.haarfarbe === '#423325' ? '#4f3927' : w.haarfarbe;
+
 /** D939: Die feine Brachgängerin startet mit dem dunklen Braun der Vorlage; mit dem alten Strähnenbild musste es #2a1d15 sein, seit D1228 (`Haarfoto rein`) traf #4a3020 die Helligkeit des Fotos. D1341: Rot zu Blau lag damit bei 4,3 statt 2,0, #423325 ist gleich hell und liegt dazwischen: Ein noch kühlerer Ton (#3d342a) stand im Spiel schwarzgrau da. Eine gespeicherte Wahl bleibt, wie sie ist. */
 export const STANDARD_HELD: HeldWahl = {
   name: 'Wanderin', geschlecht: 'w', koerper: 'w', kleid: 'waldlaeufer', haar: 'Long', bart: false,
@@ -126,10 +129,16 @@ export function bewohnerNahPfad(w: Pick<HeldWahl, 'eigen'> | null, stoffprobe: b
   if (stoffprobe && w?.eigen === 'm-foerster') return `/.cache/d1575-foerster-${stoffprobe === 5 ? 5 : 4}.glb`;
   return w?.eigen ? `/figuren/held/${w.eigen}-fein.glb` : null;
 }
+/** D1825: Zur neu geschneiderten Brachgängerin gehört der hellere, lockere Dutt. */
+export const straehnenFigur = (w: Pick<HeldWahl, 'koerper' | 'kleid'>, gangkleid = GANGKLEID_AN): string => `${gangkleid && w.koerper === 'w' && w.kleid === 'waldlaeufer' ? 'gangkleid/' : ''}${w.koerper}-${w.kleid}`;
+/** D1818: `?gangkleid=1` zeigt die Brachgängerin mit neu geschneiderter Hose und geformten Ärmeln. Vorgabe aus, bis Flo den Vergleich gesehen hat. */
+export const gangkleidGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('gangkleid') === '1';
+const GANGKLEID_AN = typeof location !== 'undefined' && gangkleidGewaehlt(location.search);
 /** D760: Die Brachgängerin (Waldläuferin) hat ein eigenes Modell aus `tools/heldfein.mjs`, seit D1343 auch der Brachgänger. */
-export function gestaltPfad(w: Pick<HeldWahl, 'koerper' | 'kleid'>): string {
+export function gestaltPfad(w: Pick<HeldWahl, 'koerper' | 'kleid'>, gangkleid = GANGKLEID_AN): string {
   const fein = HELDFEIN && w.kleid === 'waldlaeufer' ? '-fein' : '';
-  return `/figuren/held/${w.koerper}-${w.kleid}${fein}.glb`;
+  // Gleicher Dateiname im Unterordner: Skelett, Griffe, Haar und Waffenhalter hängen am Namen und gelten für beide Fassungen.
+  return `/figuren/held/${gangkleid && fein && w.koerper === 'w' ? 'gangkleid/' : ''}${w.koerper}-${w.kleid}${fein}.glb`;
 }
 /** D1340: Auf dem feinen Kopf sitzt bisher nur das zurückgebundene Haar sauber, die alten Blöcke (auch der Bart) passen nicht auf ihn. */
 const FEINE_FRISUREN: readonly Haar[] = ['Long'];
@@ -761,7 +770,7 @@ const HAARSCHWELLE = .5;
  * die Materialien beim ersten Mal — mehrere Figuren aus derselben Datei teilen sonst die Farbe.
  */
 export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: boolean | 'oberflaeche' = false): void {
-  const haut = hautFarbe(w.haut), haar = new THREE.Color(w.haarfarbe);
+  const haut = hautFarbe(w.haut), haar = new THREE.Color(haarbraun(w));
   const frisur = gezeigteFrisur(w, istFein(obj));
   const skelette: THREE.Skeleton[] = [];
   const raeume = new Map<THREE.Object3D, { welt: THREE.Matrix4; invers: THREE.Matrix4 }>();
@@ -783,12 +792,12 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
     if (n.startsWith('Haar_')) {
       const art = n.slice(5);
       m.visible = art === 'Beard' ? frisur.bart : art === frisur.haar;
-      if (STRAEHNEN_AN && HELDFEIN && art === 'Long' && m instanceof THREE.SkinnedMesh) { const datei = STRAEHNEN_DATEI[w.eigen ?? `${w.koerper}-${w.kleid}`]; if (datei) legeStraehnen(m, haar.clone().multiplyScalar(4.3), STRICHGLANZ, datei); }
+      if (STRAEHNEN_AN && HELDFEIN && art === 'Long' && m instanceof THREE.SkinnedMesh) { const datei = STRAEHNEN_DATEI[w.eigen ?? straehnenFigur(w)]; if (datei) legeStraehnen(m, haar.clone().multiplyScalar(4.3), STRICHGLANZ, datei); }
     }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;
       if (SCHNEIDER_AN && mn === 'Schneider') { schneiderShader(mat, undefined, SCHNEIDER_TOENE[w.eigen ?? '']); continue; }
-      if (mn === 'Brachland Lagenstoff') { lagenShader(mat); faerbeOberteil(mat, w.eigen ?? `${w.koerper}-${w.kleid}`, w.kleidfarbe); continue; }
+      if (mn === 'Brachland Lagenstoff') { lagenShader(mat,!!m.geometry.attributes._schoss,!!m.geometry.attributes._sprint_l); faerbeOberteil(mat, w.eigen ?? `${w.koerper}-${w.kleid}`, w.kleidfarbe); continue; }
       if (/Superhero|Regular/.test(mn)) {
         const kopflicht = KOPFLICHT && HELDFEIN && !w.eigen && w.koerper === 'w' && w.kleid === 'waldlaeufer'
           && n === 'Kopf' && mn === 'MI_Superhero_Kopfatlas';

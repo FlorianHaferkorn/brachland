@@ -273,6 +273,7 @@
         }
       ],
       "fremd": [
+        "src/world/saalgang.ts#amFreienBett",
         "tools/szenenbau.py#glaette_bett",
         "src/world/hausrat.ts#pritsche",
         "tools/stubenmodelle.py#pritsche",
@@ -294,6 +295,7 @@
         "Streifen längs oder quer",
         "Falten nach Startwert",
         "glatt oder zerwühlt",
+        "Lange flache Falten auf dem Strohsack",
         "Abnutzung",
         "Flicken"
       ],
@@ -526,6 +528,22 @@
       ]
     },
     {
+      "id": "umhaengetasche",
+      "auch": [
+        "schultertasche"
+      ],
+      "stamm": "tools/schneiderei/umhaengetasche.mjs#inLeinen",
+      "varianten": [
+        "Seite und Ort",
+        "Stofffarbe",
+        "Abrieb und Lehm",
+        "Deckenrolle an oder ab",
+        "Farbe der Rolle"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
       "id": "tasche",
       "auch": [
         "taschen"
@@ -560,7 +578,8 @@
         }
       ],
       "fremd": [
-        "tools/schneiderei/wirt.mjs#setzeTaschen"
+        "tools/schneiderei/wirt.mjs#setzeTaschen",
+        "tools/kimodonetz.ts#tasche"
       ]
     },
     {
@@ -598,6 +617,10 @@
       ],
       "alt": [
         {
+          "wo": "tools/schneiderei/tresen/kleid.py#baue",
+          "grund": "Der Wirt trägt am Tresen ein Kleid, das in dieser Haltung geschnitten ist, weil sich der stehende Schnitt dort nicht ohne Brüche beugen ließ (D1844). In jeder anderen Haltung gilt das Stammstück."
+        },
+        {
           "wo": "tools/magdteile.mjs#hebeKragen",
           "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
         },
@@ -610,7 +633,8 @@
         "tools/schneiderei/halskragen.mjs#halskragen",
         "tools/schneiderei/schnitt.py#_kragen",
         "tools/schneiderei/tragbar.py#kragen_innen",
-        "tools/stubenstoffe.py#kragen"
+        "tools/stubenstoffe.py#kragen",
+        "tools/schneiderei/tresen/kleid.py#kragen_anlegen"
       ]
     },
     {
@@ -657,11 +681,17 @@
       ],
       "alt": [
         {
+          "wo": "tools/schneiderei/tresen/kleid.py#baue",
+          "grund": "Der Wirt trägt am Tresen ein Kleid, das in dieser Haltung geschnitten ist, weil sich der stehende Schnitt dort nicht ohne Brüche beugen ließ (D1844). In jeder anderen Haltung gilt das Stammstück."
+        },
+        {
           "wo": "tools/bewohnerschnitt.mjs#weste",
           "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
         }
       ],
-      "fremd": []
+      "fremd": [
+        "tools/schneiderei/tresen/kleid.py#weste_ruhig"
+      ]
     },
     {
       "id": "hemd",
@@ -674,6 +704,10 @@
         "Abnutzung"
       ],
       "alt": [
+        {
+          "wo": "tools/schneiderei/tresen/kleid.py#baue",
+          "grund": "Der Wirt trägt am Tresen ein Kleid, das in dieser Haltung geschnitten ist, weil sich der stehende Schnitt dort nicht ohne Brüche beugen ließ (D1844). In jeder anderen Haltung gilt das Stammstück."
+        },
         {
           "wo": "tools/bewohnerkleid.mjs#hemd",
           "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
@@ -825,7 +859,8 @@
       "varianten": [
         "Farbe",
         "Flicken",
-        "Maße"
+        "Maße",
+        "Gebunden mit zwei roten Bändern und Fransen"
       ],
       "alt": [
         {
@@ -865,7 +900,8 @@
         "Gewebe",
         "Weite",
         "Abnutzung",
-        "Falten nach Startwert"
+        "Falten nach Startwert",
+        "Flicken und geraffte Weite am Haken"
       ],
       "alt": [
         {
@@ -955,7 +991,8 @@
       "stamm": "src/world/hausrat.ts#buecher",
       "varianten": [
         "Zahl und Farben",
-        "Drehung"
+        "Drehung",
+        "Einband mit Rücken, Deckeln und Papierschnitt"
       ],
       "alt": [],
       "fremd": []
@@ -968,7 +1005,7 @@
       ],
       "stamm": "src/world/hausrat.ts#aushang",
       "varianten": [
-        "Karte, Kalender, Zettel oder Zeichnung",
+        "Karte, Kalender, Zettel, Liste in Schreibschrift oder Zeichnung",
         "Breite und Höhe",
         "Startwert",
         "Drehung"
@@ -1665,7 +1702,12 @@
         "Ort",
         "Drehung"
       ],
-      "alt": [],
+      "alt": [
+        {
+          "wo": "tools/schneiderei/tresen/kleid.py#lappen",
+          "grund": "Liegt in der Tresenhaltung unter der Hand des Wirts und ist auf seine Fingerkuppen geformt, gehört deshalb zu seinem Modell (D1844). Das lose Tuch auf dem Tisch bleibt das Stammstück."
+        }
+      ],
       "fremd": [
         "tools/stubenstoffe.py#lappen"
       ]
@@ -1877,6 +1919,21 @@
       "fremd": []
     },
     {
+      "id": "gitterleuchte",
+      "auch": [
+        "ovalleuchte",
+        "schiffsarmatur",
+        "kellerleuchte"
+      ],
+      "stamm": "src/scenes/Flutkampf.tsx#gitterleuchte",
+      "varianten": [
+        "Ort",
+        "Helligkeit"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
       "id": "rohrgelaender",
       "auch": [
         "gelaender"
@@ -2066,7 +2123,8 @@
       "stamm": "src/world/hausrat.ts#blechschild",
       "varianten": [
         "Maß",
-        "Drehung"
+        "Drehung",
+        "Gewölbtes Email mit rostigem Falz"
       ],
       "alt": [],
       "fremd": [
@@ -2093,7 +2151,8 @@
       ],
       "stamm": "src/world/hausrat.ts#brotlaib",
       "varianten": [
-        "Ort und Drehung"
+        "Ort und Drehung",
+        "Schneidebrett und eingeschnittene Kruste"
       ],
       "alt": [],
       "fremd": []
@@ -2106,7 +2165,8 @@
       "stamm": "src/world/hausrat.ts#emailschale",
       "varianten": [
         "Ort und Drehung",
-        "Maß"
+        "Maß",
+        "Gebördelter Rand, Suppenhöhe und flacher Löffelstiel"
       ],
       "alt": [],
       "fremd": []

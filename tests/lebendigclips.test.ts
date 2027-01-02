@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as T from 'three';
-import { ladeStand } from '../tools/mess/standmasse.js';
+import { ladePaket, ladeStand } from '../tools/mess/standmasse.js';
 import { LAGE } from '../src/bewohner/gang.js';
 import { auswahl } from '../src/bewohner/lebendig.js';
 import { leseBindung } from '../src/spieler/koerpermass.js';
 import { baueAufnahme } from '../src/spieler/bewohneraufnahme.js';
+import { legeTresenkleidAn, TRESENKLEID } from '../src/spieler/tresenkleid.js';
 import { lebendigClips, liesClips, platzfest, tischErreichbar } from '../src/spieler/lebendigclips.js';
-import { TRESEN, WERKBANK } from '../src/world/stube.js';
+import { TRESEN, TRESENHOEHE, WERKBANK } from '../src/world/stube.js';
 import GRIFFE from '../src/kampf/griffe.json';
 import PLAN from '../content/lebendig.json';
 
@@ -45,7 +46,7 @@ test('Ruhiger Stand zuerst. Schulter und Arm behalten die BVH-Achsen einschließ
 test('Vollständige Bindung, Griff aus D1327, nur erreichbare Tischabschnitte', async () => {
   for (const id of Object.keys(PLAN.bewohner)) {
     const { scene, clips } = await ladeStand(id, true);
-    const y = id === 'dorf-wirt' ? TRESEN.hoehe : id === 'dorf-schmied' ? WERKBANK.hoehe : undefined;
+    const y = id === 'dorf-wirt' ? TRESENHOEHE : id === 'dorf-schmied' ? WERKBANK.hoehe : undefined;
     const bank = lebendigClips(daten, scene, clips, auswahl(id, true), y, (PLAN.bewohner as Record<string, { handanlage?: Parameters<typeof lebendigClips>[5] }>)[id].handanlage);
     assert(bank.filter(tischErreichbar).length >= 5);
     for (const c of bank) {
@@ -159,7 +160,7 @@ test('Die Fußkontakte beider Schuhe bleiben auch in den Überblendungen am Plat
   const { FIGUR } = await import('../src/figur/werte.js');
   for (const id of Object.keys(PLAN.bewohner)) {
     const { scene, clips } = await ladeStand(id, true);
-    const y = id === 'dorf-wirt' ? TRESEN.hoehe : id === 'dorf-schmied' ? WERKBANK.hoehe : undefined;
+    const y = id === 'dorf-wirt' ? TRESENHOEHE : id === 'dorf-schmied' ? WERKBANK.hoehe : undefined;
     const spiel = baueAufnahme(daten, scene, clips, id, true, y)!;
     const ziel = new T.Vector3(0, 1.65, -2);
     const seiten = ['l', 'r'].map(s => ['foot_', 'ball_'].map(n => scene.getObjectByName(n + s)!));
@@ -190,7 +191,7 @@ test('Auch unter Drall bleiben Unterarm, Oberarm und Hand innerhalb 12° der gep
       if (!sk && m instanceof T.SkinnedMesh && m.skeleton.bones.some(k => k.name === 'hand_l')) sk = m.skeleton;
     });
     const b = leseBindung(sk!);
-    const y = id === 'dorf-wirt' ? TRESEN.hoehe : id === 'dorf-schmied' ? WERKBANK.hoehe : undefined;
+    const y = id === 'dorf-wirt' ? TRESENHOEHE : id === 'dorf-schmied' ? WERKBANK.hoehe : undefined;
     const mixer = new T.AnimationMixer(scene);
     const arme = daten.namen.flatMap((name, j) => /^(upperarm|lowerarm|hand)_/.test(name)
       ? [{ name, j, k: scene.getObjectByName(name)! }] : []);
@@ -325,41 +326,95 @@ test('D1767 · Knöpfe, Knopflöcher und Taschen der Weste bleiben in jeder Halt
   }
 });
 
-test('D1820 · Am Tresen liegen beide Hände des Wirts auf der Platte, die Ellbogen bleiben frei', async () => {
-  const { scene, clips } = await ladeStand('dorf-wirt', true), mixer = new T.AnimationMixer(scene), kante = TRESEN.mitte - TRESEN.tiefe / 2;
-  const anlage = (PLAN.bewohner as Record<string, { handanlage?: Parameters<typeof lebendigClips>[5] }>)['dorf-wirt'].handanlage, start = new Map<string, T.Vector3>();
-  for (const clip of lebendigClips(daten, scene, clips, ['ArmsFolded_ID', 'ArmsFolded_IDb', 'ArmsFolded_IDc', 'ArmsBySide_ID', 'ArmsBySide_IDb', 'ArmsBySide_IDc', 'HandsInPockets_ID', 'HandsInPockets_IDb', 'HandsInPockets_IDg', 'HandsInPockets_IDh', '40_10e'], TRESEN.hoehe, anlage)) for (const anteil of [0, .3, .7]) {
-    mixer.stopAllAction(); mixer.clipAction(clip).play(); mixer.setTime(anteil * clip.duration); scene.updateMatrixWorld(true);
-    const lokal = scene.matrixWorld.clone().invert(), ort = (n: string) => new T.Vector3().setFromMatrixPosition(scene.getObjectByName(n)!.matrixWorld).applyMatrix4(lokal);
-    for (const s of ['l', 'r']) {
-      let tief = Infinity, hinter = Infinity; const kuppen = new Map<string, number>();
-      scene.traverse(o => {
-        if (!(o instanceof T.SkinnedMesh) || !/Kopf/.test(o.name)) return;
-        const { skinIndex, skinWeight, position } = o.geometry.attributes;
-        for (let i = 0; i < position.count; i++) {
-          const k = [0, 1, 2, 3].reduce((a, c) => skinWeight.getComponent(i, c) > skinWeight.getComponent(i, a) ? c : a);
-          const glied = new RegExp('^(thumb|index|middle|ring|pinky)_03_' + s + '$').exec(o.skeleton.bones[skinIndex.getComponent(i, k)].name)?.[1]; if (glied) kuppen.set(glied, Math.min(kuppen.get(glied) ?? 9, o.getVertexPosition(i, new T.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(lokal).y));
-          if (!new RegExp('^(hand|index_0.|middle_0.|ring_0.|pinky_0.)_' + s + '$').test(o.skeleton.bones[skinIndex.getComponent(i, k)].name)) continue;
-          const p = o.getVertexPosition(i, new T.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(lokal); if (p.y < tief) tief = p.y; hinter = Math.min(hinter, -p.z - kante);
-        }
-      });
-      const hand = ort('hand_' + s), name = `${clip.name} ${anteil} ${s}`;
-      assert(tief > TRESEN.hoehe - .003 && tief < TRESEN.hoehe + .008, `${name}: ${(1000 * (tief - TRESEN.hoehe)).toFixed(1)} mm über der Platte`);
-      assert.equal(kuppen.size, 5); for (const [f, y] of kuppen) assert(Math.abs(y - TRESEN.hoehe) < .004, `${name}: Kuppe ${f} ${(1000 * (y - TRESEN.hoehe)).toFixed(1)} mm über der Platte`);
-      // Der Ellbogen bleibt vor der Kante, der Arm locker gebeugt: weder durchgedrückt noch angezogen.
-      const ell = ort('lowerarm_' + s), beuge = ell.clone().sub(ort('upperarm_' + s)).angleTo(hand.clone().sub(ell)) * 180 / Math.PI;
-      assert(-ell.z < kante && beuge > 20 && beuge < 100, `${name} Ellbogen ${beuge.toFixed(0)} Grad`);
-      const alt = start.get(s); if (alt) assert(alt.distanceTo(hand) < .06, name + ' Hand wandert'); else start.set(s, hand);
+// Die Prüfung aus D1820 (beide Hände auf der 1,07-m-Platte) ist mit D1844 durch die folgende ersetzt: Der neue Wirt steht nur noch an der 0,94-m-Platte.
+test('D1844 · Der Wirt steht am Tresen wie in haltung-wirt.jpg, Unterarm und Hände liegen auf', async () => {
+  const { VORLAGEN } = await import('../tools/mess/koerperbild.js'), { stelleStubenkamera } = await import('../src/world/stubenbild.js'), ZB = VORLAGEN.wirt!.haltung!;
+  const { scene, clips } = await ladeStand('dorf-wirt', true), mixer = new T.AnimationMixer(scene), a = baueAufnahme(daten, scene, clips, 'dorf-wirt', true, TRESENHOEHE)!, kante = TRESEN.mitte - TRESEN.tiefe / 2;
+  const ort = (n: string) => scene.getObjectByName(n)!.getWorldPosition(new T.Vector3()), fest: Record<string, T.Vector3> = {}, kopf = new T.Box3(), knie = new T.Box3();
+  mixer.clipAction(clips.find(c => c.name === 'Idle_Ruhig')!).play();
+  const kamera = new T.PerspectiveCamera(); stelleStubenkamera(kamera, 'dorf-wirt', ZB.groesse[0] / ZB.groesse[1], 1, true); kamera.updateMatrixWorld(true);
+  for (let i = 0; i < 1800; i++) {
+    a.loese(); mixer.update(1 / 30); a.schritt(1 / 30, true, new T.Vector3(-.9, 1.5, -2.2)); if (i % 15) continue; scene.updateMatrixWorld(true);
+    for (const n of ['hand_l', 'hand_r', 'middle_03_l', 'middle_03_r']) { fest[n] ??= ort(n); assert(ort(n).distanceTo(fest[n]!) < .002, `${i / 30} s: ${n} wandert`); }
+    kopf.expandByPoint(ort('Head')); knie.expandByPoint(ort('calf_r')); if (i % 450) continue;
+    // Im Raum ist die Figur um 180° gedreht.
+    // Schulter und Ellbogen liegen unter Stoff. Die Fingeransätze sind im Bild als Knöchel abgelesen, rund 12 mm über dem Gelenk.
+    for (const [n, [x, y]] of Object.entries(ZB.gelenke)) {
+      const q = ort(n); q.set(-q.x, q.y, -q.z).project(kamera); const weg = Math.hypot((q.x + 1) / 2 * ZB.groesse[0] - x, (1 - q.y) / 2 * ZB.groesse[1] - y);
+      assert(weg < (/^(upperarm|lowerarm)/.test(n) ? 70 : /_01_/.test(n) ? 44 : 36), `${i / 30} s: ${n} liegt ${weg.toFixed(0)} Bildpunkte neben dem Zielbild`);
     }
+    // Der rechte Daumen ist im Zielbild verdeckt. Er darf nicht durch die Hand stoßen.
+    for (const s of ['r', 'l']) for (const d of [`thumb_03_${s}`, `thumb_04_leaf_${s}`]) for (const f of ['index', 'middle']) {
+      const t = ort(d), g = new T.Line3(ort(`${f}_01_${s}`), ort(`${f}_02_${s}`)).closestPointToPoint(t, true, new T.Vector3()).distanceTo(t);
+      assert(g > .019, `${i / 30} s: ${d} nur ${(1000 * g).toFixed(0)} mm von ${f}`);
+    }
+    let haut = Infinity, aermel = Infinity; const u = ort('lowerarm_r'), h = ort('hand_r'), achse = new T.Line3(u, h), p = new T.Vector3(), q = new T.Vector3();
+    scene.traverse(o => {
+      if (!(o instanceof T.SkinnedMesh) || !/^(Kopf|SchneiderKleid)/.test(o.name)) return;
+      const { skinIndex, position } = o.geometry.attributes, kleid = o.name === 'SchneiderKleid';
+      for (let k = 0; k < position.count; k++) {
+        if (!kleid && !/^(hand|index|middle|ring|pinky|thumb).*_r$/.test(o.skeleton.bones[skinIndex.getX(k)]!.name)) continue;
+        o.getVertexPosition(k, p).applyMatrix4(o.matrixWorld); if (-p.z < kante) continue;
+        if (!kleid) haut = Math.min(haut, p.y); else if (achse.closestPointToPoint(p, true, q).distanceTo(p) < .09 && p.y > TRESENHOEHE - .05) aermel = Math.min(aermel, p.y);
+      }
+    });
+    for (const [n, y] of [['Hand', haut], ['Ärmel', aermel]] as const) assert(Math.abs(y - TRESENHOEHE) < .012, `${i / 30} s: ${n} ${(1000 * (y - TRESENHOEHE)).toFixed(1)} mm über der Platte`);
   }
+  const k = kopf.getSize(new T.Vector3()).length(), n = knie.getSize(new T.Vector3()).length(); assert(k > .008 && k < .07, `Kopf bewegt sich ${(1000 * k).toFixed(0)} mm`); assert(n < .03, `Knie springt ${(1000 * n).toFixed(0)} mm`);
 });
 
-test('D1820 · Die Hände des Wirts bleiben auch auf der Platte, wenn er sich dem Spieler zuwendet', async () => {
-  const { scene, clips } = await ladeStand('dorf-wirt', true), mixer = new T.AnimationMixer(scene), ort = (n: string) => scene.getObjectByName(n)!.getWorldPosition(new T.Vector3()), gier = () => new T.Vector3(0, 0, 1).applyQuaternion(scene.getObjectByName('Head')!.getWorldQuaternion(new T.Quaternion()));
-  const a = baueAufnahme(daten, scene, clips, 'dorf-wirt', true, TRESEN.hoehe)!, lage: Record<string, T.Vector3> = {}, kopf: T.Vector3[] = []; mixer.clipAction(clips.find(c => c.name === 'Idle_Ruhig')!).play();
-  for (let i = 0; i < 1800; i++) { // Eine Minute, der Spieler steht seitlich.
-    a.loese(); mixer.update(1 / 30); a.schritt(1 / 30, true, new T.Vector3(-.9, 1.5, -2.2)); if (i % 15) continue; scene.updateMatrixWorld(true); if (i === 0 || i === 300) kopf.push(gier());
-    for (const s of ['l', 'r']) { const h = ort('hand_' + s), m = ort('middle_03_' + s); lage[s] ??= h; assert(h.distanceTo(lage[s]) < .03, `${i / 30} s ${s}: Hand ${(1000 * h.distanceTo(lage[s])).toFixed(0)} mm gewandert`); assert(Math.abs(h.y - TRESEN.hoehe - .036) < .006, `${i / 30} s ${s}: Handgelenk ${(1000 * (h.y - TRESEN.hoehe)).toFixed(0)} mm über der Platte`); assert(m.y > TRESEN.hoehe && m.y < TRESEN.hoehe + .022, `${i / 30} s ${s}: Finger ${(1000 * (m.y - TRESEN.hoehe)).toFixed(0)} mm`); }
+test('D1844 · Schlüsselbeine begrenzt, Ausgleich nur in Tresenhaltung, Flächenzuwachs in der Schlüsselstellung höchstens 8 %', async () => {
+  const d = PLAN.bewohner['dorf-wirt'].handanlage.vorbild.dreh;
+  const ruecken = new T.Quaternion().fromArray(d.spine_03).normalize().invert();
+  for (const q of [d.clavicle_r, d.clavicle_l]) {
+    const winkel = new T.Euler().setFromQuaternion(new T.Quaternion().fromArray(q).normalize().premultiply(ruecken), 'YXZ');
+    // Die Datei speichert die Quaternionen auf sieben Nachkommastellen.
+    assert(Math.abs(winkel.y) <= Math.PI / 18 + 1e-6 && Math.abs(winkel.z) <= Math.PI / 36 + 1e-6);
   }
-  assert(kopf[0].angleTo(kopf[1]) > .05, 'Der Kopf muss sich trotzdem zuwenden');
+  const { scene, clips } = await ladeStand('dorf-wirt', true);
+  const a = baueAufnahme(daten, scene, clips, 'dorf-wirt', true, TRESENHOEHE)!;
+  const mixer = new T.AnimationMixer(scene);
+  mixer.clipAction(clips.find(c => c.name === 'Idle_Ruhig')!).play();
+  mixer.update(1 / 30); a.schritt(1 / 30, true, new T.Vector3(-.9, 1.5, -2.2)); scene.updateMatrixWorld(true);
+  const kleid = scene.getObjectByName('SchneiderKleid') as T.SkinnedMesh, g = kleid.geometry, I = g.index!.array;
+  const nr = g.userData.tresenform, formen = kleid.morphTargetInfluences!;
+  assert.equal(formen[nr], 1);
+  const lage = () => Array.from({ length: g.attributes.position.count }, (_, i) =>
+    kleid.getVertexPosition(i, new T.Vector3()).applyMatrix4(kleid.matrixWorld));
+  const neu = lage();
+  formen[nr] = 0;
+  const alt = lage(), x = new T.Vector3(), y = new T.Vector3();
+  assert(neu.some((p, i) => p.distanceTo(alt[i]) > .01));
+  const doppelt = (p: T.Vector3[], i: number) => x.subVectors(p[I[i + 1]], p[I[i]]).cross(y.subVectors(p[I[i + 2]], p[I[i]])).length();
+  // Gemessen wird, was zu sehen ist: Hemd und Weste ersetzt am Tresen das eigens geschnittene Tresenkleid, vom alten Kleid bleibt die Hose.
+  let bahnen: Record<string, [number, number]> | undefined; scene.traverse(o => { bahnen ??= o.userData.bahnen; });
+  const hose = Object.entries(bahnen!).filter(([n]) => n.startsWith('hose')).flatMap(([, [ab, zahl]]) => Array.from({ length: zahl / 3 }, (_, i) => ab + 3 * i));
+  assert(hose.length > 5000, 'Hose fehlt');
+  for (const i of hose) {
+    const flaeche = doppelt(alt, i);
+    if (flaeche) assert(doppelt(neu, i) <= 1.08 * flaeche, 'Dehnung bei Dreieck ' + i / 3);
+  }
+  formen[nr] = 1;
+  a.loese();
+  assert.equal(formen[nr], 0);
+});
+
+test('D1844 · Hals und Gesicht sind eine Haut: selber Ort, selbe Normale und selbes Material an der Naht, auch beim Atmen', async () => {
+  const { scene, clips } = await ladeStand('dorf-wirt', true), zieheAus = legeTresenkleidAn(scene, await ladePaket(`public${TRESENKLEID}`));
+  assert(zieheAus);
+  const kopf = scene.getObjectByName('Kopf') as T.SkinnedMesh, hals = scene.getObjectByName('TresenHals') as T.SkinnedMesh; assert.equal(hals.material, kopf.material);
+  const a = baueAufnahme(daten, scene, clips, 'dorf-wirt', true, TRESENHOEHE)!, mixer = new T.AnimationMixer(scene), p = new T.Vector3();
+  mixer.clipAction(clips.find(c => c.name === 'Idle_Ruhig')!).play();
+  const lage = (o: T.SkinnedMesh, i: number) => o.getVertexPosition(i, p).applyMatrix4(o.matrixWorld).clone();
+  let naht: [number, number][] | undefined;
+  for (let i = 0; i < 90; i++) {
+    a.loese(); mixer.update(1 / 30); a.schritt(1 / 30, true, new T.Vector3(-.9, 1.5, -2.2)); if (i % 15) continue;
+    scene.updateMatrixWorld(true);
+    // Die Naht einmal suchen, dann dieselben Eckenpaare über die Bewegung verfolgen.
+    if (!naht) { const K = Array.from({ length: kopf.geometry.attributes.position.count }, (_, k) => lage(kopf, k)); naht = []; for (let h = 0; h < hals.geometry.attributes.position.count; h++) { const q = lage(hals, h), k = K.findIndex(r => r.distanceTo(q) < .0002); if (k >= 0) naht.push([h, k]); } assert(naht.length >= 60, `nur ${naht.length} Ecken an der Naht`); }
+    for (const [h, k] of naht) { const d = lage(hals, h).distanceTo(lage(kopf, k)); assert(d < .0005, `Spalt ${(1000 * d).toFixed(2)} mm am Halsansatz nach ${i / 30} s`); }
+  }
+  const N = (o: T.SkinnedMesh, i: number) => new T.Vector3().fromBufferAttribute(o.geometry.attributes.normal, i).normalize();
+  for (const [h, k] of naht!) assert(N(hals, h).dot(N(kopf, k)) > .99, 'Lichtkante am Halsansatz');
+  zieheAus(); assert(!scene.getObjectByName('TresenHals') && !scene.getObjectByName('TresenKleid'));
 });

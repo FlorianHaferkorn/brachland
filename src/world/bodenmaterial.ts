@@ -24,7 +24,7 @@ import { WILDBACH_AN, BERGWIESE_AN, GRASFERN_AN, BACHPLATZ_AN, BODENLICHT_AN, ST
 import { WIESE_UNVERAENDERT } from './bergwiese.js';
 import { WEHRZIEL_AN } from './echt.js';
 import { schlammwegGlsl, WEHRGRUND } from './wehrstimmung.js';
-import { BLATT_GLSL, BLATTFREI, WIESENBILD_GLSL } from './grasfluss.js';
+import { mitLiegeschatten, BLATT_GLSL, BLATTFREI, WIESENBILD_GLSL } from './grasfluss.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
 import { ladeBild } from './bildspeicher.js';
@@ -1262,5 +1262,6 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   }
   // D1551: Nach dem Scan, vor der Beleuchtung. Ohne Karte bleibt der Shadertext unverändert.
   if (spuren) mitSpurrelief(material, spuren, true);
+  mitLiegeschatten(material);
   return material;
 }

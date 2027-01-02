@@ -32,10 +32,14 @@ import { raster } from './kleidbau.mjs';
 import * as THREE from 'three';
 import { unterKragen, verringere } from './magdteile.mjs';
 import { handnetz, LAGEN, magdkleid, maleHaende, stoffbild as magdstoff } from './magdkleid.mjs';
-import { AXTTIEFE, GAENGERLAGEN, gaengerkleid, haengeTasche, hoseDrunter, teileTasche } from './gaengerkleid.mjs';
+import { AXTTIEFE, GAENGERLAGEN, grundhaut, schossAnlegen, sprintAnlegen, lagenAnlegen, saumkante, gaengerkleid, haengeTasche, hoseDrunter, teileTasche } from './gaengerkleid.mjs';
 import { liesFall } from './foersterfall.mjs';
 import { faltenvergleich, FILZ_R0, VORHER, westenabgleich } from './mess/foersterstoff.mjs';
 import { faltenort } from './faltenkarte.mjs';
+import { scanlagen } from './schneiderei/stoffkarten.mjs';
+import { abriebort, gaengerabrieb, faltenbahn, lichtfaktor, feinprobe, lehmort, lehmkarte, lederlinien, RUHIG } from './schneiderei/gaengerabrieb.mjs';
+import { besohle } from './schneiderei/stiefel.mjs';
+import { deckenrolle, inLeinen, taschenfall } from './schneiderei/umhaengetasche.mjs';
 import { BEWOHNERLAGEN, bewohnerkleid, KRAGENMASS } from './bewohnerkleid.mjs';
 import { brustbein } from './brustbein.mjs';
 import { BEWOHNER } from './bewohnerschnitt.mjs';
@@ -72,6 +76,13 @@ const KURZHALS = { magd: .022, bursche: .016, wirt: .014, alte: .01, foerster: .
 /** D923: `KLEIDUNG=neu` ersetzt Jacke, Kapuzenumhang, Taschen und Hände der Studie durch die simulierte Kleidung aus `gaengerkleid.mjs`. */
 const NEU = !MAGD && process.env.KLEIDUNG === 'neu', EIGEN = MAGD || NEU;
 const NEUZIEL = { Feldjacke: 8100, Schultertuch: 2000, Pullover: 520, Buendchen: 560, Hemdschoss: 1000, Haende: 3300, Kapuzensack: 1800, Knoepfe: 600, Stiche: 740 };
+/** D1818: `HOSE=<datei>` ersetzt die Beine der Studie durch die geschneiderte Hose (`schneiderei/gaengerhose.mjs`). `HOSENZIEL` ist ihre Dreieckzahl. */
+/** D1823: Abriebkarte der Jacke aus `tools/schneiderei/gaengerabrieb.mjs`, `gaengerkleid.mjs` liest denselben Schalter. */
+const ABRIEB = NEU && process.env.ABRIEB;
+if (ABRIEB) { sharp.cache(false); sharp.concurrency(1); }
+// D1836 · Beim Vereinfachen die Grate des Umschlags und den gewellten Saum erhalten.
+if (ABRIEB) Object.assign(NEUZIEL, { Feldjacke: 18300, Knoepfe: 1600, Strickpullover: 2200, Rippbund: 1400, Unterhemd: 500, Hemdschoss: 3000, Buendchen: 840, Kapuzensack: 4510, Schultertuch: 3690 });
+const HOSE = process.env.HOSE, HOSENZIEL = { Hose: +(process.env.HOSENZIEL ?? (ABRIEB ? 15500 : 8000)), Hosenbesatz: 700 };
 const WEG = /^(BL_Jacke|BL_Kapuze|BL_Kapuzenfutter|BL_Kapuzenfalz_und_Naht|BL_Halsbeleg|BL_Ellenbogenflicken|BL_Flickstiche|Female_Ranger_Arms)$/;
 /** Zieldreiecke je Netz der Studie. Kopf und Stiefel tragen die Nahansicht, der Rest steht in Spielentfernung. */
 const ZIEL = {
@@ -80,7 +91,7 @@ const ZIEL = {
   'BL_Taschenklappe/Brachland · Wollköper': 2250, 'BL_Taschenklappe/Brachland · mattes Messing': 900,
   BL_Faltmass: 60, BL_Faltmassgelenk: 90,
 };
-if (NEU) Object.assign(ZIEL, { Female_Ranger_Legs: 3500, Female_Ranger_Feet: 3400, Kragen: 2200, 'BL_Taschenklappe/Brachland · gewalktes Leder': 1000, 'BL_Taschenklappe/Brachland · Wollköper': 1000 });
+if (NEU) Object.assign(ZIEL, { Female_Ranger_Legs: 3500, Female_Ranger_Feet: 3400, Kragen: 2200, 'BL_Taschenklappe/Brachland · gewalktes Leder': ABRIEB ? 640 : 1000, 'BL_Taschenklappe/Brachland · Wollköper': ABRIEB ? 640 : 1000 });
 /** Anteil der behaltenen Strähnen, höchstens so viele Stützstellen je Band (nur wo die Sehne mehr als `KRUMM` abweicht), Verbreiterung gegen die ausgedünnte Deckung. */
 const STRAEHNEN = {
   'Brauen und Wimpern': [.6, 3, 1.35, .0004, .0001],
@@ -138,6 +149,12 @@ function umgeklappt(n) {
   const weit = nach.map(l => { const s = [0, 0, 0]; for (const j of l) plus(s, ecke[j]); const g = Math.hypot(...s) || 1; return s.map(v => v / g); });
   for (const [e, f] of D) { const r = e.reduce((s, i) => plus(s, weit[von[i]]), [0, 0, 0]); if (f[0] * r[0] + f[1] * r[1] + f[2] * r[2] < 0) for (const i of e) aus.add(i); }
   return aus;
+}
+/** Farbe des sauberen Tuchs und Kachelmass (m je Bildbreite) der bisherigen Hose: Die neue trägt denselben Stoff. Unter 68 cm sitzt schon der Lehm, er machte die neue braun. */
+function beinstoff(n) {
+  const mittel = [0, 1, 2].map(k => { let s = 0, z = 0; for (let i = 0; i < n.far.length; i += 3) if (n.pos[i + 1] > .68) { s += n.far[i + k]; z++; } return s / z; }), l = [];
+  for (let t = 0; t < n.idx.length; t += 3) { const [a, b] = n.idx.slice(t, t + 2), m = Math.hypot(...[0, 1, 2].map(k => n.pos[3 * a + k] - n.pos[3 * b + k])), u = Math.hypot(n.uv[2 * a] - n.uv[2 * b], n.uv[2 * a + 1] - n.uv[2 * b + 1]); if (u > 1e-5 && m > 1e-4) l.push(m / u); }
+  l.sort((a, b) => a - b); const kachel = ABRIEB ? .27 : l[l.length >> 1]; console.log('Hosenstoff', mittel.map(v => v.toFixed(3)).join(' '), 'Kachel', kachel.toFixed(3), 'm'); return { mittel, kachel };
 }
 /** Unbenutzte Ecken fallen weg. */
 function raeume(n) {
@@ -314,7 +331,7 @@ const unterSteg = p => {
 };
 const teile = new Map(), protokoll = []; let altstoff /* Oberteil der Alten vor dem Ausdünnen */, kopfroh, vormKragen, grundroh, knotenroh, hell = 0;
 for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listPrimitives() ?? []) {
-  const mat = p.getMaterial(), name = k.getName(); if (MAGD && !/^(Kopf|Augapfel|Brauen|Haar|Knoten|Female_Ranger_Legs)/.test(name) || DORF && name === 'Female_Ranger_Legs' || KURZ && name === 'Knoten') continue; if (NEU && WEG.test(name)) continue; let roh = lies(p, k.getMesh(), mat.getBaseColorFactor());
+  const mat = p.getMaterial(), name = k.getName(); if (MAGD && !/^(Kopf|Augapfel|Brauen|Haar|Knoten|Female_Ranger_Legs)/.test(name) || DORF && name === 'Female_Ranger_Legs' || KURZ && name === 'Knoten') continue; if (NEU && WEG.test(name) || ABRIEB && name === 'Kragen') continue; let roh = lies(p, k.getMesh(), mat.getBaseColorFactor());
   if (NEU && name === 'BL_Taschenklappe') roh = raeume(teileTasche(roh));
   if (KURZ && name === 'Haargrund') { grundroh = []; teile.set(name + '/' + mat.getName(), { n: leer(), mat }); continue; } // Kurzes Haar braucht keine Kappe, nur ihren Werkstoff (D929).
   const vorher = roh.idx.length / 3;
@@ -336,7 +353,8 @@ for (const k of studie.getRoot().listNodes()) for (const p of k.getMesh()?.listP
   if (name.startsWith('BL_')) schneide(n);
   if (MAGD && name === 'Kopf') { const frei = i => n.pos[3 * i + 1] > (NAME === 'bursche' ? 1.415 : 1.435), idx = []; if (FIGUR.halskante) { trenne(n, p => p[1] - 1.435); idx.push(...n.idx); } else for (let t = 0; t < n.idx.length; t += 3) if (n.idx.slice(t, t + 3).every(frei)) idx.push(...n.idx.slice(t, t + 3)); n.idx = idx; n = raeume(n); vormKragen = [...n.pos]; for (let i = 0; i < n.pos.length; i += 3) halsform(n.pos.slice(i, i + 3)).forEach((v, k) => { n.pos[i + k] = v; }); } // Unter dem Kragen bleibt die Haut innerhalb des Stegs, darunter deckt das Hemd. Gemalt wird die Haut an der freien Lage, sonst rutschten die Bilder am Hals.
   if (FIGUR.haar && name === 'Haargrund') { const m = ansatzmass(FIGUR.haar.ansatz); trenne(n, p => (m(p) ?? 9) - 2); n = raeume(n); } // Die Kappe der Studie reichte über den Ansatz in die Schläfe.
-  if (!MAGD && /_Legs$|_Feet$/.test(name)) beschmutze(n, name.endsWith('Feet'));
+  if (!MAGD && !ABRIEB && /_Legs$|_Feet$/.test(name)) beschmutze(n, name.endsWith('Feet'));
+  if (ABRIEB && name === 'Female_Ranger_Feet') besohle(n, roh);
   protokoll.push([name, mat.getName(), vorher, n.idx.length / 3]);
   teile.set(name + '/' + mat.getName(), { n, mat });
 }
@@ -384,13 +402,43 @@ function bausche(n, runden, dicke, wo) {
 const TIEF = 1.425, OFFEN = .8; // V-Spitze unter der Halsgrube, halbe Breite je Meter Höhe
 /** Bildinseln der Hände im Atlas: [x, y, Bildpunkte je UV] für Hand und Unterarm, links und rechts. */
 const PLATZ = [[1544, 8, 2480], [1544, 500, 2480], [1544, 790, 2480], [1544, 1280, 2480]];
+
 let magdhand; const nimm = (m, ziel, kachel, lagen) => {
-  magdhand = m; for (const [name, roh] of m.teile) { const n = raeume(verringere(roh, ziel[name] ?? Infinity)), lage = Math.floor(n.lage[0]), k = kachel(name, lage); n.uv = n.uv.map(v => v / k); const stoff = lagen[lage]?.[0] ?? 'Leder'; protokoll.push([name, stoff, roh.idx.length / 3, n.idx.length / 3]); teile.set(name + '/' + stoff, { n, mat: null }); }
+  magdhand = m; for (const [name, roh] of m.teile) { // Die gerundeten Kanten des 14-mm-Umschlags beim Ausdünnen erhalten.
+    if (ABRIEB && name==='Hemdschoss') roh.fest=Uint8Array.from(roh.lage,(_,i)=>Number(roh.uv[2*i+1]>=2));
+    if (ABRIEB && name==='Hose') roh.fest=Uint8Array.from(roh.lage,(_,i)=>Number(roh.steh[3*i+1]<.207));
+    const reduziert = verringere(roh, ziel[name] ?? Infinity);
+
+    const n = raeume(reduziert), lage = Math.floor(n.lage[0]), k = kachel(name, lage); n.uv = n.uv.map(v => v / k); const stoff = lagen[lage]?.[0] ?? 'Leder'; protokoll.push([name, stoff, roh.idx.length / 3, n.idx.length / 3]); teile.set(name + '/' + stoff, { n, mat: null }); }
   const h = handnetz(m.haende, 2048, 2048, PLATZ); teile.set('Haende/MI_Regular_Female', { n: raeume(verringere(h, ziel.Haende)), mat: null }); protokoll.push(['Haende', 'Haut', h.idx.length / 3, teile.get('Haende/MI_Regular_Female').n.idx.length / 3]);
 };
-if (NEU) { const m = await gaengerkleid(process.env.KLEID); nimm(m, NEUZIEL, (_, l) => GAENGERLAGEN[l]?.[1] ?? .3, GAENGERLAGEN); haengeTasche([...teile].filter(([k]) => /^BL_(Taschenklappe|Faltmass)/.test(k)).map(([, t]) => t.n), m.sitz); hoseDrunter(hol('Female_Ranger_Legs').n, m.hemd); }
+/** D1823: Tasche in Leinen (Lage `Hemd`) statt Leder, obenauf die gerollte Decke der Studie. Holz und Messing bleiben. */
+function leinentasche(sitz) {
+  const stoffe = ['BL_Taschenklappe/Brachland · Wollköper', 'BL_Taschenklappe/Brachland · gewalktes Leder'].map(k => teile.get(k)), kachel = GAENGERLAGEN[3][1], plus = (a, b, t = 1) => a.map((v, k) => v + b[k] * t); stoffe.forEach(t => inLeinen(t.n, .274));
+  const P = stoffe.flatMap(t => Array.from({ length: t.n.pos.length / 3 }, (_, i) => t.n.pos.slice(3 * i, 3 * i + 3))), oben = Math.max(...P.map(p => p[1])), tief = P.filter(p => p[1] > oben - .03).map(p => dot(sub(p, sitz.p), sitz.n)).sort((a, b) => a - b), { gel, gew } = stoffe[0].n;
+  const n = deckenrolle({ p: plus(plus([sitz.p[0], oben + (ABRIEB ? .006 : .026), sitz.p[2]], sitz.n, tief[tief.length >> 1]), sitz.quer, .002), quer: eins(plus(sitz.quer, [0, 1, 0], -.065)), rauf: eins(plus([0, 1, 0], sitz.quer, .065)), vor: sitz.n, gel: gel.slice(0, 4), gew: gew.slice(0, 4) }, kachel);
+  teile.set('Deckenrolle/Leinen', { n, mat: null }); protokoll.push(['Deckenrolle', 'Hemd', n.idx.length / 3, n.idx.length / 3]);
+}
+if (NEU) { const m = await gaengerkleid(process.env.KLEID, HOSE ? { datei: HOSE, schuh: ABRIEB && hol('Female_Ranger_Feet').n, ...beinstoff(hol('Female_Ranger_Legs').n) } : null); nimm(m, HOSE ? { ...NEUZIEL, ...HOSENZIEL } : NEUZIEL, (_, l) => GAENGERLAGEN[l]?.[1] ?? .3, GAENGERLAGEN); haengeTasche([...teile].filter(([k]) => /^BL_(Taschenklappe|Faltmass)/.test(k)).map(([, t]) => t.n), m.sitz); if (ABRIEB) {
+    taschenfall([...teile].filter(([k])=>/^BL_(Taschenklappe|Faltmass)/.test(k)).map(([,t])=>t.n),m.sitz);
+    leinentasche(m.sitz);
+    // Nach dem Abnehmen der äußeren Schaftweite schnürt der
+    // gefasste Hosensaum das Leder ein. Beim ersten Anlegen ragte
+    // die obere Schnittkante 6 mm durch die vereinfachte Hose.
+    const schuh = hol('Female_Ranger_Feet').n;
+    // 210,6 mm je UV-Einheit am duo03-Schuh (Median der Kanten
+    // nach dem Ausdünnen), 400 mm je Rapport Leather014.
+    schuh.uv = schuh.uv.map(u=>u*.2106/.4);
+    for(let i=0;i<schuh.pos.length;i+=3) {
+      const [x,y,z] = schuh.pos.slice(i,i+3);
+      if(y<.162) continue;
+      const dx=x-Math.sign(x)*.105, dz=z-.065;
+      const zug=.007*stufe(.162,.198,y)/Math.max(.03,Math.hypot(dx,dz));
+      schuh.pos[i]-=dx*zug; schuh.pos[i+2]-=dz*zug;
+    }
+  } if (HOSE) { teile.delete([...teile.keys()].find(k => k.startsWith('Female_Ranger_Legs/'))); for (const k of ['Hose', 'Hosenbesatz']) { const { n } = hol(k); if (!ABRIEB) beschmutze(n, false); hoseDrunter(n, m.hemd, .735, .81); } } else hoseDrunter(hol('Female_Ranger_Legs').n, m.hemd); }
 if (!MAGD) {
-  const jacke = hol(NEU ? 'Pullover' : 'BL_Jacke').n, kopf = hol('Kopf').n, bewegt = [];
+  const jacke = ABRIEB ? raeume(verringere(magdhand.halsbezug, NEUZIEL.Pullover)) : hol(NEU ? 'Pullover' : 'BL_Jacke').n, kopf = hol('Kopf').n, bewegt = [];
   // Unter dem Stoff wich die Haut bis 6 cm zurück. Das Brustbein fällt nach vorn ab, also folgt sie der Jacke mit 9 mm Abstand und trägt deren Gewichte.
   for (let i = 0; i < kopf.pos.length / 3; i++) {
     const [x, y, z] = kopf.pos.slice(3 * i, 3 * i + 3); if (y > 1.505 || z > .05 || kopf.nor[3 * i + 2] > -.05) continue;
@@ -408,6 +456,8 @@ if (!MAGD) {
     for (let k = 0; k < 4; k++) { const o = 3 * (i + k), innen = -Math.sign(jacke.pos[o]) || 1; if (k > 1) jacke.pos[o + 2] += .007; jacke.nor.splice(o, 3, ...eins([innen, .5, -.3])); for (let c = 0; c < 3; c++) jacke.far[o + c] *= .8; }
     jacke.idx.push(i, i + 1, i + 3, i, i + 3, i + 2);
   }
+}
+if (!MAGD && !ABRIEB) {
   // Der Schlauchkragen gibt vorn nach, darunter liegt eine zweite, braune Kapuze.
   const kragen = hol('Kragen'), k = kragen.n, vorn = (x, z) => stufe(-.03, -.09, z) * stufe(.12, .03, Math.abs(x));
   for (let i = 0; i < k.pos.length; i += 3) { const g = vorn(k.pos[i], k.pos[i + 2]); k.pos[i + 1] += .02 * (1 - g) * stufe(.19, .1, Math.hypot(k.pos[i], k.pos[i + 2] - .03)) - .032 * g; k.pos[i + 2] -= .014 * g; } // am Hals 2 cm höher wie im Zielbild
@@ -443,6 +493,7 @@ const WEIT = .09, STRAHLEN = 56;
 function verschatte(steh) { // `steh`: Die Schürze hängt zwischen den Beinen, ihr Schatten gilt in der Standhaltung.
   const D = [], brust = [], ZELLE = .012, gitter = new Map(), schluessel = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + c + 512;
   for (const [k, { n }] of teile) { if (/^(Brauen|Flicken|Knoepfe)/.test(k) || (FIGUR.haar?.hell || FIGUR.haar?.licht) && /^(Haargrund|Knoten)/.test(k) /* Weisses und am Ansatz dünnes Haar lässt Licht durch. Als Deckel zog es einen dunklen Strich über die Stirn. */ || steh && !(DORF ? /^(Hose|Umschlag|Stiefel|Sohle|Rock|Unterrock|Struempfe|Jacke|Weste|Guertel)/ : /^(Schuerze|Hose|Stiefel|Baender)/).test(k)) continue; const { pos } = steh?.(n) ?? n; for (let t = 0; t < n.idx.length; t += 3) {
+    if (NEU && k === 'Hemdschoss' && [0, 1, 2].some(j => n.pos[3 * n.idx[t + j] + 1] > .85)) continue; // D1825: Das Hemd gehört unter die Jacke, sein oberer Rand steht im Netz stellenweise davor. Als Deckel zog er Brandflecken über den Saum.
     const P = [0, 1, 2].map(j => pos.slice(3 * n.idx[t + j], 3 * n.idx[t + j] + 3)), u = [0, 1, 2].map(j => Math.floor(Math.min(P[0][j], P[1][j], P[2][j]) / ZELLE)), o = [0, 1, 2].map(j => Math.floor(Math.max(P[0][j], P[1][j], P[2][j]) / ZELLE)), nr = D.length / 9; brust.push(k.startsWith('Kopf/') && n.idx[t] >= brustAb);
     D.push(...P[0], ...sub(P[1], P[0]), ...sub(P[2], P[0])); for (let a = u[0]; a <= o[0]; a++) for (let b = u[1]; b <= o[1]; b++) for (let c = u[2]; c <= o[2]; c++) { const q = schluessel(a, b, c); (gitter.get(q) ?? gitter.set(q, []).get(q)).push(nr); }
   } }
@@ -614,7 +665,7 @@ const held = wurzel.listNodes().find(k => k.getName() === 'Held');
 for (const k of wurzel.listNodes()) if (k.getMesh()) { /* auch die alten Frisuren: Sie passen nicht auf den feinen Kopf (D1340) */ k.getMesh().dispose(); k.dispose(); }
 
 const puffer = wurzel.listBuffers()[0];
-async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wandel, beidseitig = mat.getDoubleSided(), rau, bilder: eigene, maske, web } = {}) {
+async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wandel, beidseitig = mat.getDoubleSided(), rau, bilder: eigene, maske, web, abrieb } = {}) {
   const m = basis.createMaterial(matName).setDoubleSided(beidseitig).setMetallicFactor(mat.getMetallicFactor()).setRoughnessFactor(rau ?? mat.getRoughnessFactor());
   if (eigene) m.setBaseColorTexture(eigene.farbe).setNormalTexture(eigene.normale).setMetallicRoughnessTexture(eigene.rau);
   else m.setBaseColorTexture(await bild(mat.getBaseColorTexture(), breite, guete, wandel));
@@ -628,6 +679,7 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
     m.setOcclusionTexture(bild).setExtras({ stofffall: true, ...(filzabgleich && { filzabgleich }), ...(STOFFPROBE === 5 && { foersterstoff: 5 }) });
     m.getOcclusionTextureInfo().setTexCoord(1);
   }
+  if (abrieb) { m.setOcclusionTexture(basis.createTexture('Abrieb Jacke').setMimeType('image/webp').setImage(new Uint8Array(abrieb))).setExtras({ abrieb: true }); m.getOcclusionTextureInfo().setTexCoord(1); }
   if (maske) m.setAlphaMode('MASK').setAlphaCutoff(maske);
   const acc = (typ, feld) => basis.createAccessor().setBuffer(puffer).setType(typ).setArray(feld);
   // Orte auf 2^-16 m (höchstens 0,008 mm daneben): Runde Zweierbrüche packen meshopt ein Drittel kleiner als volle Kommazahlen (D934).
@@ -637,9 +689,28 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
   p.setAttribute('NORMAL', acc('VEC3', Float32Array.from(n.nor)));
   if (m.getBaseColorTexture() || m.getNormalTexture()) p.setAttribute('TEXCOORD_0', acc('VEC2', Float32Array.from(n.uv)));
   if (web) { const [w, h] = m.getBaseColorTexture().getSize(); p.setAttribute('TEXCOORD_1', acc('VEC2', Float32Array.from(massspur(n, w, h)))); }
+  if (abrieb) p.setAttribute('TEXCOORD_1', acc('VEC2', Float32Array.from(Array.from({ length: n.lage.length }, (_, i) => Math.floor(n.lage[i] + .5) ? RUHIG : abriebort(.15 * n.uv[2 * i], .15 * n.uv[2 * i + 1])).flat())));
   if (n.falten) {
     assert.equal(n.falten.length, n.uv.length);
     p.setAttribute('TEXCOORD_1', acc('VEC2', Float32Array.from(n.falten)));
+  }
+  if (n.stueck) {
+    // Relative Rückwürfe nach der Lichtprobe D1841 der Leitung.
+    const ton = {Schultertuch:[.90,1.08,1.25],Hemdschoss:[.72,.88,1],Strickpullover:[1.08,1.18,1.26],
+      Riemen:[.71,.86,.98],Hose:[.34,.38,.41],Hosenbesatz:[.34,.38,.41],Hosennaht:[.34,.38,.41]};
+    for(let i=0;i<n.stueck.length;i++) {
+      const name=n.stuecke[n.stueck[i]], u=n.uv[2*i]*.15;
+      const farbe=ton[name] ?? ((name==='Feldjacke'||name==='Belege'||name==='Naehte') && u>.7 ? (Math.abs(u-2)<.1?null:[.87,.95,1]) :
+        /^(Feldjacke|Belege|Klappe|Naehte|Tasche|Knopfloecher)/.test(name) ? [1.12,1.43,1.71] : null);
+      const faktor=lichtfaktor(lichtwerte,name,u,bruch.orte[0][i],bruch.orte[1][i],bruch.uv[4*i+2]/65535);
+      const fein=feinprobe(messorte.feinprobe,name,u,bruch.orte[0][i],bruch.orte[1][i],bruch.uv[4*i+2]/65535,bruch.profil[4*i+1]/127);
+      bruch.profil.set([Math.round(100*Math.min(1.6,fein[3])),Math.round(100*fein[4])],4*i+2);
+      // Nachmessung licht12, nur die drei freigegebenen Zonen.
+      const saum=name.startsWith('Hose') ? stufe(.34,.20,n.pos[3*i+1]) : 0;
+      const tonwert=name==='Female_Ranger_Feet'?[.88,.81,.77]:
+        name==='Hemdschoss'?[.70,.70,.70]:[1+.24*saum,1+.15*saum,1];
+      for(let j=0;j<3;j++) n.far[3*i+j]*=(farbe?.[j]??1)*Math.round(faktor[j]*100)/100*fein[j]*tonwert[j];
+    }
   }
   if (n.art) { // Deckkraft der Eckfarbe: 1 Haut, 0,5 Bildfarbe, 0 Haarfarbe
     const f = new Uint16Array(n.art.length * 4); n.art.forEach((a, i) => { for (let k = 0; k < 3; k++) f[4 * i + k] = Math.round(65535 * Math.min(1, n.far[3 * i + k])); f[4 * i + 3] = Math.round(65535 * a); });
@@ -652,6 +723,19 @@ async function lege(name, matName, { n, mat }, { breite = 1024, guete = 82, wand
   p.setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(n.gel)));
   p.setAttribute('WEIGHTS_0', acc('VEC4', Float32Array.from(n.gew)));
   const netz = basis.createMesh(name).addPrimitive(p);
+  if (n.stueck) {
+    // Stoffwahl, Fettglanz und Stoffort der Spritzspuren bleiben
+    // über das Umsortieren und alle Bewegungen an derselben Ecke.
+    // Freier Texturplatz, Emission bleibt null. Datenlinear in lagenstoff.
+    m.setEmissiveTexture(basis.createTexture('Feinfall').setMimeType('image/webp').setImage(bruch.karte));
+    p.setAttribute('_PROFIL', acc('VEC4', bruch.profil));
+    p.setAttribute('_FALTE', acc('VEC4', bruch.uv).setNormalized(true));
+    p.setAttribute('_GEWEBE', acc('VEC4', gewebeorte(n)));
+    const { steuer, netze } = steuernetze(n);
+    p.setAttribute('_STUECK', acc('SCALAR', Uint8Array.from(n.stueck)));
+    p.setAttribute('_STEUER', acc('SCALAR', steuer));
+    netz.setExtras({ stuecke:n.stuecke, netze });
+  }
   if (n.lid) {
     p.addTarget(basis.createPrimitiveTarget('Lidschluss').setAttribute('POSITION', acc('VEC3', orte(n.lid)))
       .setAttribute('NORMAL', acc('VEC3', Float32Array.from(n.lidn))));
@@ -711,7 +795,7 @@ function massspur(n, w, h) {
 // ---- Schattenhülle aus den noch getrennten Teilen: grob je Körperteil, Gewichte der Studie (Vorgabe `renderer`: höchstens 4.000)
 const DORFHUELLE = { bursche: { Kopf: 300, Hemd: 1200, Hose: 1000, Stiefel: 560, Haende: 460 }, wirt: { Kopf: 300, Hemd: 900, Weste: 700, Hose: 900, Stiefel: 560, Haende: 420 }, alte: { Kopf: 260, Haargrund: 0, Knoten: 0, Jacke: 1200, Rock: 900, Unterrock: 260, Stiefel: 560, Haende: 420 },
   foerster: { Kopf: 300, Hemd: 900, Weste: 700, Hose: 900, Stiefel: 560, Haende: 420 }, schmiedin: { Kopf: 260, Haargrund: 0, Knoten: 0, Hemd: 1050, Schurz: 760, Hose: 560, Stiefel: 500, Haende: 480 } }[NAME];
-const HUELLE = DORFHUELLE ?? (NEU ? { Kopf: 260, Haargrund: 0, Knoten: 0, Feldjacke: 1180, Schultertuch: 220, Kapuzensack: 200, Kragen: 200, Female_Ranger_Legs: 560, Female_Ranger_Feet: 640, Haende: 440, 'BL_Taschenklappe/Brachland · Wollköper': 160 } : MAGD ? { Kopf: 260, Haargrund: 0, Knoten: 0, Jacke: 1100, Schuerze: 700, Hose: 500, Stiefel: 500, Haende: 460 } : { Kopf: 260, Haargrund: 0, Knoten: 0, BL_Jacke: 760, BL_Kapuze: 260, Kragen: 200, Female_Ranger_Legs: 760, Female_Ranger_Feet: 700, 'Female_Ranger_Arms/MI_Ranger': 200, 'Female_Ranger_Arms/MI_Regular_Female': 300, 'BL_Taschenklappe/Brachland · gewalktes Leder': 180, 'BL_Taschenklappe/Brachland · Wollköper': 160 });
+const HUELLE = DORFHUELLE ?? (NEU ? { Kopf: 260, Haargrund: 0, Knoten: 0, Feldjacke: ABRIEB ? 1130 : 1180, Schultertuch: 220, Kapuzensack: ABRIEB ? 400 : 200, Kragen: 200, [HOSE ? 'Hose' : 'Female_Ranger_Legs']: 560, Female_Ranger_Feet: 640, Haende: 440, 'BL_Taschenklappe/Brachland · Wollköper': 160 } : MAGD ? { Kopf: 260, Haargrund: 0, Knoten: 0, Jacke: 1100, Schuerze: 700, Hose: 500, Stiefel: 500, Haende: 460 } : { Kopf: 260, Haargrund: 0, Knoten: 0, BL_Jacke: 760, BL_Kapuze: 260, Kragen: 200, Female_Ranger_Legs: 760, Female_Ranger_Feet: 700, 'Female_Ranger_Arms/MI_Ranger': 200, 'Female_Ranger_Arms/MI_Regular_Female': 300, 'BL_Taschenklappe/Brachland · gewalktes Leder': 180, 'BL_Taschenklappe/Brachland · Wollköper': 160 });
 const huelle = leer();
 /** Schnürung, Nähte und Knöpfe werfen keinen erkennbaren Schatten: Inseln unter 4 % der Fläche fallen vor dem Vereinfachen weg. */
 function grossteile(idx, pos) {
@@ -904,7 +988,15 @@ const kopfbild = { farbe: await fertig(felder.farbe, AB, AH, 'Kopf Farbe', 87), 
 // `src/spieler/lagenstoff.ts` macht daraus eine Bildreihe mit eigener Wiederholung je Lage.
 const LG = 512, kleid = leer(), stapel = { farbe: [], normale: [], rau: [] }; kleid.lage = [];
 // `_saum` (D923): 1 = Jacke, .98 = liegt auf oder unter ihr und schwingt mit, 0 = Hose, Stiefel, Hände, Kragen. `src/spieler/kleiderfall.ts` bewegt damit den Saum im gemeinsamen Netz.
-const saume = (wert) => { if (NEU) { kleid.saum ??= []; while (kleid.saum.length < kleid.pos.length / 3) kleid.saum.push(wert); } };
+// D1839. IDs im gemeinsamen Netz behalten auch nach Meshopt ihre Bedeutung.
+// Die Namen liegen einmal je Mesh im GLB, die Steuerpunkte in Bindepose (mm).
+const saume = (wert, name) => {
+  if (ABRIEB) {
+    kleid.stuecke ??= []; kleid.stueck ??= [];
+    const id = kleid.stuecke.push(name)-1;
+    while (kleid.stueck.length < kleid.pos.length/3) kleid.stueck.push(id);
+  }
+  if (NEU) { kleid.saum ??= []; while (kleid.saum.length < kleid.pos.length / 3) kleid.saum.push(wert); } };
 if (DORF) { for (const [art] of DORF) for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe, flachs: STOFFPROBE }))) stapel[k].push(b);
   for (const k of magdhand.teile.keys()) {
     const { n } = teil(k);
@@ -919,10 +1011,73 @@ if (DORF) { for (const [art] of DORF) for (const [k, b] of Object.entries(magdst
   }
 }
 else if (MAGD) { LAGEN.forEach(([art]) => { for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe }))) stapel[k].push(b); }); for (const k of magdhand.teile.keys()) { const { n } = teil(k); const falsch = k === 'Hose' && umgeklappt(n); dazu(kleid, falsch ? { ...n, lage: n.lage.map((l, i) => l + (falsch.has(i) ? .36 : .3)) } : k === 'Jacke' ? { ...n, lage: n.lage.map((l, i) => l + .3 * stufe(1.03, .97, n.pos[3 * i + 1])) } : n); } } // Bruchteil: Tiefenversatz hinter die Schürze, siehe `lagenstoff.ts`. Der Bund der Jacke stach beim Hocken 4 cm weit an der Hüfte hindurch (D928).
-if (NEU) { for (const [art] of GAENGERLAGEN) for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe: (b, f) => gewebe(b, f, .45) }))) stapel[k].push(b); for (const k of magdhand.teile.keys()) { dazu(kleid, teil(k).n); saume(k === 'Feldjacke' ? 1 : k === 'Haende' ? 0 : .98); } }
-if (!MAGD) for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Taschenklappe/Brachland · Wollköper', 'Innenkapuze'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']].filter(([k]) => !NEU || k !== 'Ranger')) {
+// D1841. Der Schnitt und die alten Lagen bleiben für den Stoffgang
+// erhalten. Auf der Feldjacke unterscheidet der eigene Kartenplatz
+// das Stopftuch. Nähte und Umschlag sitzen in der Lage ihres Trägers.
+function gewebeorte(n) {
+  const feld = new Int16Array(4*n.lage.length);
+  for(let i=0;i<n.lage.length;i++) {
+    const name=n.stuecke[n.stueck[i]], u=.15*n.uv[2*i], v=.15*n.uv[2*i+1];
+    let lage=Math.round(n.lage[i]), fett=0, quer=0, hoch=0;
+    if (/^(Schultertuch|Kapuzensack|Kapuzennaht)$/.test(name)) lage=9;
+    if (name==='Feldjacke' && Math.abs(u-2)<.1) lage=10;
+    if (name==='Riemen') lage=11;
+    if (name==='Knoepfe') lage=8;
+    if (/^BL_Taschenklappe.*(Wollköper|Leder)$/.test(name)) lage=12;
+    // Eingriff Z. 216–229 und der 51-mm-Aufschlag unmittelbar
+    // über der Hand (Kartenmaße der Belege in gaengerkleid).
+    if (/^Tasche-?1$/.test(name)) fett=stufe(1.075,1.097,v);
+    if (/^Klappe/.test(name)) fett=stufe(1.086,1.056,v);
+    if (lage===0 && u>.7) fett=stufe(.58,.604,v);
+    if (lage===12) fett=stufe(.962,1.02,n.pos[3*i+1]);
+    if (lage===4 || name==='Female_Ranger_Feet') {
+      const hinten=bruch.uv[4*i+2]/65535;
+      const ort=bruch.orte.map((bild,h)=>lehmort(bild[i][0],bild[i][1],h,lage!==4));
+      // Rückseite in gespiegelter Laufrichtung, der Übergang liegt
+      // am Beinrand, nicht quer über dem Spritzfeld.
+      quer=ort[0][0]*(1-hinten)+(512-ort[1][0])*hinten;
+      hoch=ort[0][1]*(1-hinten)+ort[1][1]*hinten;
+    }
+    feld.set([lage,Math.round(255*fett),Math.round(quer),Math.round(hoch)],4*i);
+  }
+  return feld;
+}
+
+const scan = ABRIEB && await scanlagen(LG);
+const einlegen = karte => { for(const [k,b] of Object.entries(karte)) stapel[k].push(b); };
+if (NEU) {
+  const garn = art => magdstoff(art,LG,{wolken,gewebe:(b,f)=>gewebe(b,f,.45)});
+  if (ABRIEB) {
+    // Jacke und Hose verwenden getrennte Ausschnitte des Köpers.
+    einlegen(await scan('jackenkoeper',.93,.12,.74,.92));
+    einlegen(await scan('loden',.94,.92,1.12,.85,garn('Strick')));
+    einlegen(await scan('loden',.92,.85,.82,.59,garn('Rippe')));
+    einlegen(await scan('leinen',.89,.71,1.3,1.32));
+  } else for(const [art] of GAENGERLAGEN) einlegen(garn(art));
+  for (const k of magdhand.teile.keys()) {
+    dazu(kleid, teil(k).n);
+    saume(k==='Feldjacke' ? 1 : /^(Haende|Hose|Hosenbesatz|Hosennaht)$/.test(k) ? 0 : .98,k);
+  }
+}
+if (ABRIEB) for (const k of ['BL_Taschenklappe/Brachland · Wollköper', 'BL_Taschenklappe/Brachland · gewalktes Leder', 'Deckenrolle/Leinen']) { const { n } = teil(k); dazu(kleid, { ...n, lid: undefined, lidn: undefined, mimik: undefined, mimikn: undefined, lage: Array.from({ length: n.pos.length / 3 }, () => 3) }); saume(.98,k); }
+if (!MAGD) for (const [schluessel, ...namen] of [['Köper', ...(HOSE ? [] : ['Female_Ranger_Legs']), 'BL_Taschenklappe/Brachland · Wollköper', 'Innenkapuze'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']].filter(([k]) => !NEU || k !== 'Ranger').map(z => ABRIEB ? z.filter(k => !/Taschenklappe.*(Wollköper|Leder)|^(Kragen|Innenkapuze)$/.test(k)) : z)) {
   const lage = stapel.farbe.length; let mat;
-  for (const n of namen) { const t = teil(n); mat ??= t.mat; dazu(kleid, { ...t.n, lid: undefined, lidn: undefined, mimik: undefined, mimikn: undefined, lage: new Array(t.n.pos.length / 3).fill(lage) }); saume(/^BL_(Taschenklappe|Faltmass)/.test(n) ? .98 : 0); }
+  for (const n of namen) { const t = teil(n); mat ??= t.mat; dazu(kleid, { ...t.n, lid: undefined, lidn: undefined, mimik: undefined, mimikn: undefined, lage: Array.from({ length: t.n.pos.length / 3 }, (_, i) => lage + (HOSE && n === 'Female_Ranger_Feet' ? .3 * stufe(.15, .18, t.n.pos[3 * i + 1]) : 0)) /* D1818: Der Schaft steckt im Hosenbein und liegt in der Tiefe dahinter. */ }); saume(/^BL_(Taschenklappe|Faltmass)/.test(n) ? .98 : 0,n); }
+  // Die ehemalige Kragenlage trägt die trockenen Spritzer.
+  if (ABRIEB && schluessel==='Köper') {
+    einlegen(await scan('wollkoeper',.88,.42,1.23,.94));
+    continue;
+  }
+  if (ABRIEB && schluessel==='Fettleder') {
+    einlegen(await scan('leder',.62,.02,.34,.36));
+    continue;
+  }
+  if (!namen.length) {
+    if (schluessel==='Köper') einlegen(stoffkachel(schluessel,LG));
+    else for(const k of Object.keys(stapel)) stapel[k].push(
+      ABRIEB && k==='rau' ? await lehmkarte(LG) : ABRIEB && k==='normale' ? await lederlinien(LG) : Buffer.alloc(LG*LG*3,128));
+    continue;
+  }
   const ft = mat.getBaseColorTexture(), nt = mat.getNormalTexture(), rt = mat.getMetallicRoughnessTexture(), k = mat.getNormalScale();
   if (schluessel === 'Köper' || schluessel === 'Fettleder') { for (const [k, b] of Object.entries(stoffkachel(schluessel, LG))) stapel[k].push(b); continue; }
   const fb = ft ? await rohbild(ft, LG, LG, null, schluessel === 'Ranger' ? { saturation: .55, brightness: .85 } : null) : Buffer.alloc(LG * LG * 3, 255);
@@ -943,19 +1098,51 @@ if (!MAGD) for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs'
   }
   stapel.normale.push(nb);
   const rb = rt ? await rohbild(rt, LG, LG) : Buffer.alloc(LG * LG * 3, 255); for (let i = 0; i < rb.length; i += 3) { rb[i + 1] = Math.round(rb[i + 1] * mat.getRoughnessFactor()); rb[i + 2] = Math.round(rb[i + 2] * mat.getMetallicFactor()); }
+  // Die stumpfen Rahmen auf dem getragenen Gurt (G150, Z. 146/198).
+  // Die ortsabhängige Rauheit der Stege setzt lagenstoff.ts.
+  if (ABRIEB && schluessel === 'Messing') {
+    // Die Patina liegt in den Ecken, die blanken Stege reflektieren.
+    fb.fill(215);
+    for(let i=0;i<rb.length;i+=3) rb.set([255,114,186],i);
+  }
   stapel.rau.push(rb);
 }
 if (!MAGD) gruppe('BL_Faltmassgelenk');
-const stapelhoehe = LG * stapel.farbe.length, stoffbild = {}; for (const [k, guete] of NEU ? [['farbe', 76], ['normale', 74], ['rau', 74]] : [['farbe', 84], ['normale', 80], ['rau', 78]]) stoffbild[k] = await fertig(Buffer.concat(stapel[k]), LG, stapelhoehe, 'Lagen ' + k, guete);
+const messorte = ABRIEB && JSON.parse(readFileSync(new URL('./mess/gliedmass.json',import.meta.url))).brachgaengerin.schulter;
+const lichtwerte=ABRIEB && messorte.licht.map((probe,i)=>probe.map((v,k)=>
+  k>=4 && k<=6 ? v*(messorte.nachlicht[i]?.[k-4]??1) : v));
+const bruch = ABRIEB && await faltenbahn(kleid,magdhand.studienstand(kleid));
+if (ABRIEB) {
+
+  assert.equal(stapel.farbe.length,9);
+  einlegen(await scan('loden',.95,.49,.79,1.12)); // Kapuze und Tuch
+  einlegen(await scan('loden',.97,1,1.48,1.51)); // Wollflicken
+  einlegen(await scan('leder',.82,.03,1.28,1.47)); // Gurt
+  einlegen(await scan('hessian',.87,.36,1.65,1.26)); // Segeltuch
+}
+// Jeder Rapport wird einzeln gefiltert, damit die Übergänge der
+// Lagen beim Verkleinern sauber bleiben. Die Spritzer behalten 1 mm.
+const stoffbild = {};
+const gueten = ABRIEB ? [64,63,78] : NEU ? [76,74,74] : [84,80,78];
+for (const [i,k] of ['farbe','normale','rau'].entries()) {
+  const b = ABRIEB && k !== 'rau' ? 384 : LG;
+  const bilder = [];
+  for (const bild of stapel[k]) bilder.push(b === LG ? bild :
+    await sharp(bild,{raw:{width:LG,height:LG,channels:3}}).resize(b,b).raw().toBuffer());
+  stoffbild[k] = await fertig(Buffer.concat(bilder), b, b*bilder.length, 'Lagen ' + k, gueten[i]);
+}
 
 const webbild = async () => { const { hoehe, wolke } = gewebe(FADENBILD, FAEDEN), d = Buffer.alloc(FADENBILD ** 2 * 3); for (let i = 0; i < hoehe.length; i++) d.set([255 * hoehe[i], 255 * wolke[i], 128], 3 * i); return fertig(d, FADENBILD, FADENBILD, 'Gewebe', 62); };
 const haarkarte = async () => { const { d, b, h } = FEINBILD ? feinbild({ grauanteil: +!REIN }) : await haarbild(); return basis.createTexture(FEINBILD ? FELDER > 8 ? 'Haarfoto mit Bart' /* D1402: nur beim Förster, darf nicht unter dem Namen des geteilten Bildes stehen */ : REIN ? 'Haarfoto rein' : 'Haarfoto' : 'Haarkarte') /* Das Spiel teilt `Haarkarte` nach Namen zwischen den Figuren (nahfigur.ts); das eigene Strähnenbild braucht einen eigenen. */.setMimeType('image/webp').setImage(new Uint8Array(await sharp(d, { raw: { width: b, height: h, channels: 4 } }).webp({ quality: FELDER > 8 ? 50 : FEINBILD ? 75 : 50, alphaQuality: FELDER > 8 ? 46 : FEINBILD ? 70 : 38, effort: 6 }).toBuffer())); };
 const vorlage = (rau, metall = 0) => ({ getDoubleSided: () => true, getMetallicFactor: () => metall, getRoughnessFactor: () => rau, getNormalScale: () => 1, getBaseColorTexture: () => null, getNormalTexture: () => null, getMetallicRoughnessTexture: () => null });
+// D1841 · Der Feinfall ist vollständig im Schnitt verfügbar. Die
+// unvollständige GLB mit der Karte der letzten Runde entfällt.
+if (ABRIEB) await gaengerabrieb(ABRIEB);
 const soll = [
   ['Kopf', 'MI_Superhero_Kopfatlas', { n: kopfnetz, mat: vorlage(1) }, { bilder: kopfbild }],
   ['Haar_Long', 'MI_Hair_Straehnen', straehnen, { beidseitig: true, rau: .62, bilder: { farbe: await haarkarte(), normale: null, rau: null }, maske: .4 }],
   ...(EIGEN ? [] : [['Female_Ranger_Body', 'Brachland Segeltuch und Loden', gruppe('BL_Jacke', 'BL_Kapuze', 'BL_Kapuzenfutter', 'BL_Kapuzenfalz_und_Naht', 'BL_Halsbeleg', 'BL_Ellenbogenflicken', 'BL_Flickstiche'), { breite: 1536, wandel: oliv, web: await webbild() }]]),
-  [MAGD ? 'Magd_Kleid_Feet' /* `sohlenkontakt.ts` sucht die Endung */ : 'Female_Ranger_Feet', 'Brachland Lagenstoff', { n: kleid, mat: vorlage(1, 1) }, { bilder: stoffbild }],
+  [MAGD ? 'Magd_Kleid_Feet' /* `sohlenkontakt.ts` sucht die Endung */ : 'Female_Ranger_Feet', 'Brachland Lagenstoff', { n: kleid, mat: vorlage(1, 1) }, { bilder: stoffbild, abrieb: ABRIEB && readFileSync(ABRIEB) }],
 ];
 assert.equal(teile.size, 0, 'Nicht übernommen: ' + [...teile.keys()]);
 if (KURZHALS) { // Kopf und Haar rücken als Ganzes, nur der Hals dazwischen wird gestaucht. Danach liegt die Haut wieder unter dem Kragensteg; die Hände weit aussen bleiben.
@@ -996,7 +1183,149 @@ if (NAME === 'foerster') for (const n of basis.getRoot().listNodes()) if (n.getM
 // D1570: Nur der neue Försterschnitt erhält mehr Geometrie für Leinen und Hose.
 // Das Qualitätstor des ausgelieferten Modells bleibt bis zur Abnahme bestehen.
 if (NAME === 'foerster') assert(summe <= 90_000, 'Förster über 90.000 sichtbaren Dreiecken');
+if (ABRIEB) {
+  // D1841. Meshopt darf die Ecken zyklisch umordnen. Die Hautfarben
+  // gehören zum vorhandenen Netz samt Mimik und Gelenken.
+  const bestand = 'public/figuren/held/gangkleid/w-waldlaeufer-fein.glb';
+  if (existsSync(bestand)) {
+    const alt = (await io.read(bestand)).getRoot();
+    assert.deepEqual(bindung(alt.listSkins()[0]), bindung(haut), 'Bindung des Kopfes');
+    const kopiere = (a,b) => b.setArray(a.getArray().slice()).setNormalized(a.getNormalized());
+    function attribute(von, nach) {
+      for (const art of von.listSemantics()) kopiere(von.getAttribute(art), nach.getAttribute(art));
+    }
+    for (const name of ['Kopf', 'Haar_Long']) {
+      const teil = baum => baum.listMeshes().find(m => m.getName() === name).listPrimitives()[0];
+      const vor = teil(alt), neu = teil(wurzel);
+      summe += (vor.getIndices().getCount()-neu.getIndices().getCount()) / 3;
+      kopiere(vor.getIndices(), neu.getIndices());
+      attribute(vor, neu);
+      assert.equal(vor.listTargets().length, neu.listTargets().length);
+      vor.listTargets().forEach((t,i) => attribute(t, neu.listTargets()[i]));
+      for (const hole of ['getBaseColorTexture','getNormalTexture','getMetallicRoughnessTexture']) {
+        const bild = vor.getMaterial()[hole]();
+        if (bild) neu.getMaterial()[hole]().setImage(bild.getImage().slice());
+      }
+    }
+  }
+  const knoten = wurzel.listNodes().find(n=>n.getMesh()?.getExtras().stuecke);
+  knoten.setExtras({...knoten.getExtras(), stoffgang:stoffbindung(knoten.getMesh())});
+}
+if (ABRIEB) assert(summe <= 120000 && schatten <= 4000 && straehnen.n.pos.length === 25669*3);
 await io.write(AUSGABE, basis);
+if (ABRIEB) { await grundhaut(AUSGABE,AUSGABE); await schossAnlegen(AUSGABE,AUSGABE); await sprintAnlegen(AUSGABE,AUSGABE); await lagenAnlegen(AUSGABE,AUSGABE); await saumkante(AUSGABE,AUSGABE); }
+if (ABRIEB) assert((await stat(AUSGABE)).size <= 8_000_000);
 if (NAME === 'foerster') assert((await stat(AUSGABE)).size <= 3200 * 1024, 'Förster über 3.200 KB');
 console.table(protokoll.map(([teil, material, vorher, nachher]) => ({ teil, material, vorher, nachher })));
 console.log(`${AUSGABE}: ${summe} sichtbare Dreiecke in ${soll.length} Netzen, Schattenhülle ${schatten}, ${((await stat(AUSGABE)).size / 1024).toFixed(0)} KB`);
+
+
+/** Die entfernteste noch unversorgte Ecke kommt als nächstes dazu.
+ * Dreiecke ergeben sich aus dem Stoff selbst. Damit bleibt insbesondere
+ * der Schlitz im Hemd offen. Die obere Reihe wird vom Skelett geführt. */
+function steuernetze(n) {
+  const steuer = new Uint8Array(n.stueck.length).fill(255), netze = [];
+  for (const [name,zahl] of [['Feldjacke',220],['Schultertuch',160],['Kapuzensack',144],['Hemdschoss',180]]) {
+    const id = n.stuecke.indexOf(name), P = [], ecken = [];
+    for (let i=0;i<steuer.length;i++) if (n.stueck[i]===id) {
+      const p = n.pos.slice(3*i,3*i+3);
+      if (name==='Feldjacke' && p[1]>1.165) continue;
+      ecken.push(i); P.push(p.map(x=>Math.round(x*1000)));
+    }
+    const punkte = [], fest = [], d = new Float64Array(P.length).fill(Infinity);
+    let weit = 0;
+    for (let j=0; j<zahl; j++) {
+      const p = P[weit];
+      punkte.push(p);
+      const u = ecken[weit]*2, v = n.uv[u+1]*.15;
+      if (name==='Kapuzensack' ? v<.038 : p[1]>({Feldjacke:1130,Schultertuch:1450,Hemdschoss:995})[name]) fest.push(j);
+      let abstand=-1;
+      for (let i=0; i<P.length; i++) {
+        const q = P[i], r = (q[0]-p[0])**2+(q[1]-p[1])**2+(q[2]-p[2])**2;
+        if (r<d[i]) { d[i]=r; steuer[ecken[i]]=j; }
+        if (d[i]>abstand) { abstand=d[i]; weit=i; }
+      }
+    }
+    const dreiecke = [], da = new Set();
+    for(let i=0; i<n.idx.length; i+=3) if(n.stueck[n.idx[i]]===id) {
+      const q = n.idx.slice(i,i+3).map(e=>steuer[e]);
+      if(q.includes(255) || new Set(q).size<3) continue;
+      const k = [...q].sort((a,b)=>a-b).join();
+      if(!da.has(k)) { da.add(k); dreiecke.push(q); }
+    }
+    // Im engen Umschlag können alle Nachbarn einer Ecke demselben
+    // Steuerpunkt gehören. Solche Einzelpunkte an den nächsten Punkt
+    // der zusammenhängenden Fläche binden, keine freien Massen erzeugen.
+    const benutzt = new Set(dreiecke.flat());
+    const bleibt = punkte.map((_,i)=>i).filter(i=>benutzt.has(i));
+    const ziel = punkte.map((p,i)=>{
+      if (benutzt.has(i)) return bleibt.indexOf(i);
+      const d = j => Math.hypot(...punkte[j].map((x,k)=>x-p[k]));
+      return bleibt.indexOf(bleibt.reduce((a,b)=>d(a)<d(b)?a:b));
+    });
+    for (const i of ecken) steuer[i] = ziel[steuer[i]];
+    netze.push({id,punkte:bleibt.map(i=>punkte[i]),dreiecke:dreiecke.map(q=>q.map(i=>ziel[i])),
+      fest:fest.filter(i=>benutzt.has(i)).map(i=>ziel[i])});
+  }
+  return {steuer,netze};
+}
+
+/** D1845. Übergabe an den Leser D1840 nach der Meshopt-Umsortierung.
+ * Die Tasche ist nicht mehr am Vorzeichen der Tiefe erkennbar. Zur
+ * Zuordnung dienen dieselben Stücknummern wie in den Steuernetzen.
+ * Das grobe Raster des Lösers hat vier Reihen, oben fest, unten frei. */
+function stoffbindung(netz) {
+  const { stuecke } = netz.getExtras(), g = netz.listPrimitives()[0];
+  const stueck = g.getAttribute('_STUECK'), position = g.getAttribute('POSITION');
+  const P = Array.from({length:position.getCount()}, (_,i)=>position.getElement(i,[]));
+  const teil = P.map(([x,y],i)=>{
+    const name=stuecke[stueck.getScalar(i)];
+    if (name.startsWith('BL_') || name.startsWith('Deckenrolle')) return -2;
+    if (name==='Riemen' || name==='Schnallen') return -3;
+    if (name==='Hemdschoss') return 1;
+    if (name==='Schultertuch') return 3;
+    if (/^Kapuzen/.test(name)) return 2;
+    if (y<1.06 && /^(Feldjacke|Tasche|Klappe|Belege|Knopfloecher|Naehte|Knoepfe|Stiche)/.test(name)) return 0;
+    return -1;
+  });
+  const orte = art => teil.flatMap((t,i)=>t===art?[i]:[]);
+  const beutel=orte(-2).filter(i=>stuecke[stueck.getScalar(i)].startsWith('BL_Taschenklappe'));
+  const grenzen=[0,1,2].map(c=>beutel.map(i=>P[i][c]));
+  const mitte=grenzen.map(v=>(Math.max(...v)+Math.min(...v))/2);
+  const amNaechsten = (feld,ziel) => {
+    let ort=-1, d=Infinity;
+    for(const i of feld){
+      const [x,y,z]=P[i], r=(x-ziel[0])**2+4*(y-ziel[1])**2+(z-ziel[2])**2;
+      if(r<d){ d=r; ort=i; }
+    }
+    assert(ort>=0);
+    return ort;
+  };
+  const tasche=amNaechsten(beutel,mitte);
+  const schulter=orte(-3).reduce((a,b)=>P[a][1]>P[b][1]?a:b);
+  // Halbe Dicke quer zur längsten Achse des umgelegten Beutels.
+  const radius=Math.min(...[0,2].map(c=>(Math.max(...grenzen[c])-Math.min(...grenzen[c]))/2));
+  const bahnen=['feldjacke','leinenhemd','kapuze','schultertuch'].map((art,n)=>{
+    const kapuze=n===2, zahl=kapuze?6:12;
+    const spuren=Array.from({length:zahl},()=>[]);
+    for(const i of orte(n)){
+      const [x,,z]=P[i];
+      if(stuecke[stueck.getScalar(i)]!==['Feldjacke','Hemdschoss','Kapuzensack','Schultertuch'][n] || (kapuze && z<.1)) continue;
+      const t=kapuze ? .5+x/.34 : (Math.atan2(x,.02-z)/(2*Math.PI)+1)%1;
+      spuren[Math.min(zahl-1,Math.floor(klemme(t)*zahl))].push(i);
+    }
+    const belegt=spuren.filter(f=>f.length), spalten=belegt.length, ecken=[];
+    for(const [j,feld] of belegt.entries()){
+      const y=feld.map(i=>P[i][1]), oben=Math.max(...y), unten=Math.min(...y);
+      assert(oben-unten>.015);
+      for(let r=0;r<4;r++){
+        const h=oben+(unten-oben)*r/3, nah=feld.filter(i=>Math.abs(P[i][1]-h)<(oben-unten)/5);
+        const mittel=c=>nah.reduce((s,i)=>s+P[i][c],0)/nah.length;
+        const frei=feld.filter(i=>!r || P[i][1]<P[ecken[(r-1)*spalten+j]][1]-.001);
+        ecken[r*spalten+j]=amNaechsten(frei,[mittel(0),h,mittel(2)]);
+      }
+    }
+    return {art,spalten,ecken};
+  });
+  return {teil,schulter,tasche,radius,bahnen};
+}

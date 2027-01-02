@@ -40,6 +40,8 @@ export interface Beckenplan {
   wende: { ort: Ort; radius: number; tiefe: number; saum: number };
   /** D1315: Hier am trockenen Ufer steht das Fundstück, das sonst mitten auf der Kiesbank stünde. */
   fund: Ort;
+  /** D1787: Bretterweg am Ufer, `world/stegbruch.ts`. */
+  steg?: import('./stegbruch.js').Stegplan;
 }
 
 /** Mit Wehr liegt der Erdriegel schmal in der Mauer und der Verhau davor; ohne fällt der Eintrag weg. */

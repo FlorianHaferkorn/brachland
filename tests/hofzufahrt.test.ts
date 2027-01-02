@@ -37,6 +37,22 @@ pruefe('Grasteppich weicht der Decke und dem Pfad zur Tür', H.einfahrtwuchs(...
 pruefe('Der Pfad endet an der Haustür', H.pfadabstand(...H.inEinfahrt(H.HAUSTUER.x, H.HAUSTUER.z)) < 1.2, `${H.inEinfahrt(H.HAUSTUER.x, H.HAUSTUER.z)}`);
 pruefe('Alte Einfahrt entfällt, die Straße bleibt', H.ohneAlteEinfahrt([0, 1, 2, 3, 4, 5], i => H.ausEinfahrt(i % 3 * .1, i < 3 ? 3 : -2))?.length === 3);
 
+// Ausgebrochene Decke: Beide Enden und der Rand gegenüber liegen innerhalb des Ausschnitts, die Mitte vor der Einfahrt bleibt heil.
+let rand = 0; for (let q = H.DECKE.v0; q < .3; q += .1) for (const u of [H.DECKE.u0, H.DECKE.u1]) if (H.bruchabstand(u, q) > 0) rand++;
+for (let u = H.DECKE.u0; u < H.DECKE.u1; u += .1) if (H.bruchabstand(u, H.DECKE.v0) > 0) rand++;
+pruefe('Die Decke endet nirgends am geraden Ausschnitt', rand === 0, `${rand}`);
+pruefe('Vor der Einfahrt ist die Decke heil', [-3, -1, 1, 3].every(u => [-.4, -1.5, -2.6].every(q => H.bruchabstand(u, q) > .1)));
+const kante = decke.getAttribute('kante'), ou = decke.getAttribute('uv'); let fern = 0, stirn = 0; for (let q = 0; q < kante.count; q++) { if (kante.getY(q) > 0) stirn++; else if (H.bruchabstand(ou.getX(q), ou.getY(q)) < -.05) fern++; }
+pruefe('Netz folgt der Bruchkante und hat eine Stirn', fern === 0 && stirn > 200, `${fern} ${stirn}`);
+pruefe('Bewuchs und Straßennetz kennen dieselbe Bruchkante', H.aufDecke(...H.ausEinfahrt(0, -2)) && !H.aufDecke(...H.ausEinfahrt(-8.8, -2)) && !H.aufDecke(...H.ausEinfahrt(9, -2)));
+const risse = H.risse(), bild = B.maleRisse(); let offen = 0; for (let q = 0; q < bild.daten.length; q += 4) if (bild.daten[q] > 127) offen++;
+pruefe('Risse laufen nur über die Decke', risse.length > 60 && risse.every(r => r.punkte.every(([u, q]) => H.bruchabstand(u, q) > -.3 && q < H.bordkante(u) + .3)));
+pruefe('Die Decke ist gerissen, nicht zerfallen', offen / (bild.daten.length / 4) > .002 && offen / (bild.daten.length / 4) < .05, `${offen / (bild.daten.length / 4)}`);
+const zone = H.bruchzone(), frei = zone.schollen.filter(q => !q.beton);
+pruefe('Lose Schollen liegen vor der Bruchkante, nicht auf der Decke', frei.length > 60 && frei.every(q => H.bruchabstand(q.u, q.v) < 0));
+pruefe('Der Gang in der Straßenmitte bleibt frei', frei.filter(q => Math.abs(q.v + 2.1) < .3 && q.r > .1).length < 6 && zone.gras.filter(q => q.art === 'saum' && Math.abs(q.v + 2.1) < .3).length === 0);
+pruefe('Gras der Bruchzone bleibt im Rahmen', zone.gras.length > 200 && zone.gras.length < 900, `${zone.gras.length}`);
+
 const i = w.welt.gebaeude.findIndex(g => imPolygon([H.PUTZHAUS.x, H.PUTZHAUS.z], g.punkte.map(q => w.nachWelt(q)))), o = nimmOeffnungen(() => w.baueHaus(i));
 pruefe('Das Putzhaus meldet Fenster und Tür', o.fenster.length >= 6 && !!o.tuer, `${o.fenster.length}`);
 const m = H.putzhausmass(o, o.tuer!.unten), umriss = w.umrisse(i)[0], weit = Math.max(...m.umriss.map(q => Math.min(...umriss.map((a, k) => { const b = umriss[(k + 1) % umriss.length], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * ex + (q[1] - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(q[0] - a[0] - ex * t, q[1] - a[1] - ez * t); }))));

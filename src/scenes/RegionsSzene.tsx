@@ -94,12 +94,12 @@ import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spiel
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
-import { grasflaeche } from '../world/grasfluss.js';
+import { grasflaeche, LIEGEGRAS } from '../world/grasfluss.js';
 import { baueGrasspitzen, vorbereiteGrasspitzen } from '../world/grasspitzen.js';
 import { grasMitte, grasZeit, baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, foersterTageslicht, FOERSTER_RAHMEN, FOERSTER_WIESE, ORTSWIESE, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { SCHATTENBLICK_AN, BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, WEHRZIEL_AN, WELSLANG_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { SCHATTENBLICK_AN, BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, WEHRZIEL_AN, FLUTKAMPF_AN, WELSLANG_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -157,6 +157,10 @@ import { wehrhaufen, wehrnass } from '../world/wehrhaufen.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
 import { durchlassstrom } from '../world/durchlass.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
+import { Flutkampf } from './Flutkampf.js';
+import { lampenorte } from '../world/flutkampf.js';
+import { Stegbruch } from './Stegbruch.js';
+import { baueSteg } from '../world/stegbruch.js';
 import { baueWehr } from '../world/wehrbau.js';
 import { wilderEfeu } from '../world/wildefeu.js';
 import { baueWehrziel, wehrEfeu } from '../world/wehrziel.js';
@@ -248,12 +252,12 @@ import { meldeSpiegelflaeche, Spiegelbild } from '../world/spiegelbild.js';
 import { Felsmuldenbecken } from '../world/felsmuldenbecken.js';
 import { baueWeiher } from '../world/weiher.js';
 import { istAus } from './abschalter.js';
-import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
+import { ausweichhalt, restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
 import { haengtAmKoerper } from '../kampf/freieaktionen.js';
 import { Liegende } from '../kampf/Liegende.js';
-import type { Liegender } from '../spiel/liegende.js';
+import { LIEGEGRAS_AN, type Liegender } from '../spiel/liegende.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
 import { grosseFassung, REGENTENHUB, REGENTENZUG, type Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
@@ -263,12 +267,12 @@ import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_V
 import { legeFein, WAFFENFEIN } from '../kampf/waffenfein.js';
 import { GREIFT, GRIFF_AN, baueGriff, griffgestalt, type Griff } from '../kampf/griff.js';
 import { GERAETE_AN } from '../kampf/flammenlicht.js';
-import { baueGeraetfuehrung, type Geraetfuehrung } from '../kampf/abflammgeraet.js';
+import { baueGeraetfuehrung, GERAETEBILD, type Geraetfuehrung } from '../kampf/abflammgeraet.js';
 import { Waffenlicht } from '../kampf/Waffenlicht.js';
-import { baueKleiderfall } from '../spieler/kleiderfall.js';
+import { baueKleiderfall, naherKleiderfall, STOFFGANG } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { BILDZEIT_AN, meldePflanzenblick, sichteGehoelz } from '../world/pflanzensicht.js';
-import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
+import { buendleFelder, FELDSICHT_AN, INSTANZSICHT_AN, PFLANZENBUND_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { KLEINTIERE } from '../spiel/kleintiere.js';
 import { neuerZusatz } from '../figur/ansage.js';
@@ -299,8 +303,17 @@ import { WALK_MS, bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnercl
 import { useNahfigur } from './nahfigur.js';
 import { STEIGUNG_MAX, TAST_WEITE, wandVoraus } from '../spieler/klettern.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
-import { ARMKNOCHEN, AUFNAHMEN, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
-import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
+import { Kimodoschritt } from '../figur/kimodo.js';
+import { Ausweichaufnahme, schrittgier } from '../spieler/kimodoausweichen.js';
+import { kimodorolle, rollwechsel, rollhang, rollauslauf, rollantritt, rollwaffen } from '../spieler/kimodorolle.js';
+import { Kimodosprung } from '../spieler/kimodosprung.js';
+import { baueScheide } from '../spieler/kimodoscheide.js';
+import { Kimodoanatomie } from '../spieler/kimodoanatomie.js';
+import { Kimodowaffe, Kimodowechsel, axtblende, kimodoDauer, klingeAmGurt, rueckengurt, tascheAmGurt } from '../spieler/kimodowaffe.js';
+import { Kimodostand } from '../spieler/kimodostand.js';
+import { kimodoLose } from '../spieler/kimodokraft.js';
+import { ARMKNOCHEN, AUFNAHMEN, KIMODO, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
+import { DECKUNGSCLIP, VIDEO_HELD, VIDEOCLIPS } from '../spieler/videoclips.js';
 import { haltungFuer, KOERPER_AN, MIT_MASS } from '../spieler/koerpermass.js';
 import { FIGURENEDITOR } from '../spieler/figurenwahl.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, bereiteSkelett, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
@@ -311,16 +324,16 @@ import { trittflaeche, trittnetz, type Wasserprobe } from '../world/trittflaeche
 import { baueNahwasser, type Wehrwasser } from '../world/wehrwasser.js';
 import { loeseFuesse, setzeFuesse, neuerFussZustand, type FussZustand } from '../spieler/fussik.js';
 import { findeLiegende, legeAufBoden } from '../figur/niederlage.js';
-import { PosenTraegheit, Koerperfein, sammleKnochen, elternkarte, teileClip, messeGang, type FeinEingabe } from '../figur/laufzeit.js';
+import { PosenTraegheit, Koerperfein, Klingenarm, sammleKnochen, elternkarte, teileClip, messeGang, type FeinEingabe } from '../figur/laufzeit.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { gangStufen, neueSchrittrichtung, schrittRichtung, type Gang } from '../figur/fortbewegung.js';
-import { hiebClipzeit, trefferClipName, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../figur/kette.js';
+import { hiebClipzeit, schlagebene, schreitet, standfuesse, trefferClipName, uebergangsDauer, type Bewegungsart, type Hiebmarken } from '../figur/kette.js';
 import { leseClipmarken } from '../figur/clipmarken.js';
 import { FIGUR } from '../figur/werte.js';
 import { Handschwung, neueSchrittwahl, schrittWahl, Traglast } from '../figur/nachschwung.js';
 import { figurfeinAn } from '../figur/schalter.js';
 import { landeClip, landungLaeuft, meldeLandung, neueLandung, type Landeart, type Landung } from '../figur/landung.js';
-import { luftBild, luftClip, meldeLuft, neueLuft, type Luft } from '../figur/sprung.js';
+import { kimodoAbdruck, luftBild, luftClip, meldeLuft, neueLuft, type Luft } from '../figur/sprung.js';
 import { neueWende, standVersatz, wendeSchritt } from '../figur/wende.js';
 import { wegVomAngreifer } from '../kampf/gewicht.js';
 import { KOMBO_AB } from '../kampf/echtzeit.js';
@@ -359,10 +372,10 @@ import { berichtigeHeimatplaetze } from '../world/heimatplatz.js';
 import { einzelvorkommen, type Einzeltier, verteileKreaturen, rueckkehrVorkommen, type Vorkommen, type KreaturSpawn } from '../world/vorkommen.js';
 import { mitZuwanderndenVorkommen, type ZuwanderndesVorkommen } from '../world/zuwandernde-vorkommen.js';
 import type { Kleidernaesse, Kleidungswerte } from '../spiel/kleidung.js';
-import { neueAusdauer, reicht, verbrauche, schritt as ausdauerSchritt,
+import { neueAusdauer, anteil as ausdauerAnteil, reicht, verbrauche, schritt as ausdauerSchritt,
          KLETTERN_JE_SEK, SPRUNG_KOSTEN, type Ausdauer as Ausdauerzustand } from '../spieler/ausdauer.js';
 import { REITEN_GEHEN, REITEN_RENNEN, REIT_MAX_GRAD } from '../spiel/reiten.js';
-import { lenkeSprint, istBodensprint, bremseUmkreisen, WATEN_AB, WATEN_TEMPO, WATEN_JE_SEK, SCHWIMMEN_AB, SCHWIMMEN_TEMPO, SCHWIMMEN_JE_SEK, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
+import { lenkeSprint, istBodensprint, bremseUmkreisen, WATEN_AB, WATEN_TEMPO, WATEN_JE_SEK, SCHWIMMEN_AB, SCHWIMMEN_TEMPO, SCHWIMMEN_JE_SEK, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, sprungweg, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
 import { begrenzeFall, bodenkontakt, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, neueKaelte } from '../spieler/bewegung.js';
 import { GLEIT_TEMPO, bremse, gleitSchritt, neuerFall, type Fall } from '../spieler/gleiten.js';
 import { neuerTauchgang, schwimmtempo, tauchgangSchritt, tauchlot, tauchschrittGrenze, tauchstartSchritt, type Tauchlage, type Tauchluft } from '../spieler/tauchen.js';
@@ -3587,7 +3600,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   useEffect(() => {
     if (hg) {
       legeGestaltAn(scene, hg);
-      stoff.current = baueKleiderfall(scene);
+      stoff.current = naherKleiderfall(scene, ziel);
       if (GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) bereiteGelenke(scene, standhaltung);
       if (ortId === 'dorf-wirt') schuerze.current = baueWirtSchuerze(scene);
       const loeseGrenze = TEILSICHT_AN || (WEHRUFER_AN && ORTSPARAMETER.get('wehrfiguren') !== '0')
@@ -3787,7 +3800,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
         if (nah) sohle?.setze(hoeheAn);
       }
     }
-    if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
+    if (g) stoff.current?.schritt(dt, g.position, g.rotation.y, STOFFGANG ? WETTER.aktuell : undefined);
     if ((GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) && hg) stelleGelenke(scene, kamera.position);
     if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId, GESPRAECHSNAH_AN && LAGE.gespraech === ortId ? LAGE.satz : null, p ? _blickV.set(p.x, p.y + 1.65, p.z) : undefined);
     if (schuerze.current && g) {
@@ -4249,7 +4262,7 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
   const ortlicht = useOrtlicht(bauwerk, hoehe);
   const { scene } = useGLTF(bauwerkPfad(bauwerk, 'pflanzen'));
   const camera = useThree(st => st.camera);
-  const { objekt, felder, nachAbstand, kopien } = useMemo(() => {
+  const { objekt, felder, nachAbstand, buende, kopien } = useMemo(() => {
     const gruppe = new THREE.Group();
     const kopien = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
     function blatt(basis: THREE.MeshStandardMaterial) {
@@ -4284,6 +4297,8 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       return m;
     }
     const felder: { mesh: THREE.InstancedMesh; mitte: THREE.Vector3; kugeln: THREE.Sphere[]; anzahl: number; basis: Float32Array; orte: Float64Array; reihenfolge: Uint32Array; belegung: Uint32Array; abstand2: Float64Array; sortiert: boolean; entfernung: number; rang: number }[] = [];
+    // D1851: je Pflanze ein Netz statt eines je Feld; die Felder rechnen weiter Ausdünnung und Folge.
+    const buendeln = PFLANZENBUND_AN && bauwerk.name === 'felsmulde', buende: { netz: THREE.InstancedMesh; felder: Set<THREE.InstancedMesh>; start: Map<THREE.InstancedMesh, number>; nummern: Uint32Array; folge: (n: Uint32Array, zahl: number) => void }[] = [];
     scene.updateMatrixWorld(true);
     const m4 = new THREE.Matrix4(), p = new THREE.Vector3();
     scene.traverse(o => {
@@ -4299,6 +4314,7 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
         const schl = `${Math.floor(p.x / FELD_PFLANZEN)},${Math.floor(p.z / FELD_PFLANZEN)}`;
         (je.get(schl) ?? je.set(schl, []).get(schl)!).push(i);
       }
+      const ab = felder.length;
       for (const idx of je.values()) {
         // gemischt, damit eine gekürzte Anzahl (Ferne) gleichmässig ausdünnt statt eine Ecke zu leeren
         for (let k = idx.length - 1; k > 0; k--) { const j = (k * 7919 + 13) % (k + 1); [idx[k], idx[j]] = [idx[j], idx[k]]; }
@@ -4328,8 +4344,16 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
           feld.count = idx.length;
           feld.boundingSphere = kugeln[0]!;
         }
-        if (FELDSICHT_AN) pruefeFeld(feld);
-        gruppe.add(feld); felder.push({ mesh: feld, kugeln, mitte: feld.boundingSphere!.center.clone(), anzahl: idx.length, basis, orte, reihenfolge, belegung: reihenfolge.slice(), abstand2: new Float64Array(idx.length), sortiert: false, entfernung: 0, rang: felder.length });
+        if (FELDSICHT_AN && !buendeln) pruefeFeld(feld);
+        if (!buendeln) gruppe.add(feld);
+        felder.push({ mesh: feld, kugeln, mitte: feld.boundingSphere!.center.clone(), anzahl: idx.length, basis, orte, reihenfolge, belegung: reihenfolge.slice(), abstand2: new Float64Array(idx.length), sortiert: false, entfernung: 0, rang: felder.length });
+      }
+      if (buendeln && o.count) {
+        const meine = felder.slice(ab), netz = new THREE.InstancedMesh(o.geometry, material, o.count), basis = new Float32Array(o.count * 16), start = new Map<THREE.InstancedMesh, number>();
+        let n = 0; for (const f of meine) { start.set(f.mesh, n); basis.set(f.basis, n * 16); n += f.anzahl; }
+        netz.instanceMatrix.array.set(basis); netz.instanceMatrix.setUsage(THREE.DynamicDrawUsage); netz.computeBoundingSphere();
+        netz.name = 'Pflanzenbund'; netz.castShadow = false; netz.receiveShadow = true; gruppe.add(netz);
+        buende.push({ netz, felder: new Set(meine.map(f => f.mesh)), start, nummern: new Uint32Array(o.count), folge: buendleFelder(netz, basis).folge });
       }
     });
     if (MULDENSTOFF_AN && bauwerk.name === 'felsmulde') {
@@ -4341,8 +4365,9 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
     }
     if (KAMERAFREI_AN) for (const m of kopien.values()) mitKameralaub(m);
     gibKampfsicht(gruppe, m => !m.name.startsWith('Efeu'));
-    return { objekt: gruppe, felder, nachAbstand: [...felder], kopien };
+    return { objekt: gruppe, felder, nachAbstand: [...felder], buende, kopien };
   }, [scene, ortlicht]);
+  useEffect(() => () => { for (const b of buende) b.netz.dispose(); }, [buende]);
   useEffect(() => () => { for (const m of kopien.values()) m.dispose(); }, [kopien]);
   // Ferne: ab 18 m auf ein Drittel ausgedünnt, ab 35 m ein Achtel — Halme sind dort kleiner als ein Pixel
   const letzte = useRef(new THREE.Vector3(Infinity, 0, 0));
@@ -4393,6 +4418,14 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
     }
     nachAbstand.sort((a, b) => a.entfernung - b.entfernung || a.rang - b.rang)
       .forEach((f, i) => { f.mesh.renderOrder = 1 + i * 1e-4; });
+    for (const b of buende) {
+      let n = 0, rang = Infinity;
+      for (const f of nachAbstand) if (b.felder.has(f.mesh)) {
+        const start = b.start.get(f.mesh)!; rang = Math.min(rang, f.mesh.renderOrder);
+        for (let i = 0; i < f.mesh.count; i++) b.nummern[n++] = start + f.belegung[i];
+      }
+      b.netz.renderOrder = rang; b.folge(b.nummern, n);
+    }
   }, .75);
   return <primitive object={objekt} />;
 }
@@ -5679,6 +5712,10 @@ type Laufschritt = {
   bremst: boolean;
   kurve: boolean;
   sprintbahn?: boolean;
+  ausdauerAnteil?: number;
+  kimodo?: Kimodoschritt;
+  /** Freier Wurf seit Tastendruck, unabhängig vom Luftclip (auch im Sattel). */
+  wurf?: boolean;
   /** D1331: Bremsung dieses Auslaufens, m/s². */
   bremse?: number;
   /** D1333: Richtung des Wegs in der Welt (rad, 0 = −Z), gilt nur in Bewegung. */
@@ -5810,6 +5847,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     if (sprintAktiv) sprintAktiv.current = false;
     const p = ziel.current?.position;
     if (!p) return;
+    if (LIEGEGRAS_AN) LIEGEGRAS.schritt(p.x, p.z, rohDt);
     if (sprung?.current) {
       if (ANKUNFTSBLENDE_AN) ANKUNFTSBLENDE.schliesse(performance.now());
       const [sx, sz, sb] = sprung.current;
@@ -5818,10 +5856,15 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       schritt.current.bremst = false;
       schritt.current.kurve = false;
       schritt.current.wasser.versetzung++;
+      if (KIMODO) schritt.current.kimodo!.rollenschritt(sprint.current, p, 0, false, VIDEOCLIPS);
       sprint.current.aktiv = false; sprint.current.x = 0; sprint.current.z = 0;
       if (sb !== undefined) gier.current = sb;
       p.set(sx, trittflaeche(feld).hoehe(sx, sz), sz);
       steigen.current = 0; fall.current = neuerFall(p.y);
+      if (KIMODO) {
+        schritt.current.wurf = false;
+        if (luft?.current) luft.current.einfedern = undefined;
+      }
       drift.current.x = drift.current.z = 0; sog.current.x = sog.current.z = 0;
       kaelte.current = neueKaelte(); kaelteStufe.current = 0;
       tauchgang.current = neuerTauchgang(tauchluft?.current ?? tauchgang.current.luft);
@@ -5844,9 +5887,12 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     // D864: Im Gespräch läuft das Bild weiter, die Spielfigur steht.
     const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || LAGE.ortsfenster !== null || ANKUNFTSBLENDE.zu || (LADEBILD_AN && ladezeit() === null);
     const zielt = kampfZielt?.current ?? false;
-    const e = sperre ? { ...e0, vor: 0, seit: 0, springen: false, rennen: false } : e0;
-    if (sperre) e0.springen = false;
-    if (!zielt) gier.current += e0.drehRate * dt + e0.drehDelta;
+    // Der Kampf hat oben die echten Achsen erhalten. Im Stand gelten sie
+    // bis zur Entscheidung über K nur für die Richtung des Ausweichens.
+    if (KIMODO) rollen.wartetImStand = ausweichhalt(schritt.current.tempo, rollen.warteblick?.());
+    const e = sperre || rollen.wartetImStand ? { ...e0, vor: 0, seit: 0, springen: !sperre && e0.springen, rennen: false } : e0;
+    if (e !== e0) e0.springen = false;
+    if (!zielt && !rollen.wartetImStand && kampfFigur?.current?.phase !== 'schritt') gier.current += e0.drehRate * dt + e0.drehDelta;
     if (LAGE.gespraech !== null && ziel.current) gier.current = blickImGespraech(gier.current, ziel.current.position, dt);
     if (ORTSBLICK && ziel.current) gier.current = ortsblick.current(gier.current, ziel.current.position, dt,
       zielt || e0.drehRate !== 0 || e0.drehDelta !== 0 || e0.vor !== 0 || e0.seit !== 0);
@@ -5888,6 +5934,15 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     if (unterTor) e.springen=false;
     const freierSprint = !imKampf && !reitet.current && amBoden && tiefe < WATEN_AB
       && !klettert.current && !e.springen && !sperre && !zielt;
+    if (KIMODO) {
+      const aktion = kampfFigur?.current;
+      const rollzeit = !imKampf && aktion?.phase === 'rolle' && aktion.rolleBlick !== null && (e0.vor || e0.seit)
+        ? Math.min(dt * ZEITLUPE, aktion.rolleDauer - aktion.zeit) : 0;
+      // Roll in held-clips-video setzt links vor, der ältere Clip rechts.
+      if (sw.kimodo!.rollenschritt(lauf, p, rollzeit, freierSprint && laenge > 0, VIDEOCLIPS)) {
+        sw.laufwinkel = Math.atan2(-lauf.x, -lauf.z) - g;
+      }
+    }
     // Nur an Land. Gebundenes Wasser wiegt auch im abgelegten Stück mit.
     const wetter = BACHFEIN.pegel ? bachwetter : WETTER_AN ? WETTER.amOrt(p.x, p.z, p.y * MASSSTAB.stauchung / MASSSTAB.ueberhoehung) : undefined;
     const tritt = wetter && freierSprint ? trittBeiNaesse(wetter.bodennaesse, feld.biom(p.x, p.z)) : undefined;
@@ -5910,14 +5965,19 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       const vx = rohX * faktor, vz = rohZ * faktor;
       // Auch eine gerade Kehrtwende braucht den Standfuß. Ihre Querkomponente ist null.
       sw.kurve = lauf.aktiv && (Math.abs(lauf.x * vz - lauf.z * vx) > .001 || lauf.x * vx + lauf.z * vz < 0);
-      if (naesse) {
+      if (KIMODO) {
+        const steg = aufSteg(feld, p.x, p.z);
+        sw.kimodo!.lenke(lauf, vx, vz, dt, tiefe > 0 || (!steg && feld.nass(p.x, p.z) > 0),
+          !steg && kimodoLose(feld, p.x, p.z));
+      } else if (naesse) {
         const grenze = auslaufen ? sw.bremse ?? BEWEGUNG.laufen.sprintBremsen : trab ? BEWEGUNG.laufen.laufAntritt : BEWEGUNG.laufen.sprintAntritt;
         lenkeMitLast(lauf, vx, vz, dt, auslaufen, tritt ? Math.min(grenze, tritt.grenze) : grenze, gepaeck, schrittweite);
       } else lenkeSprint(lauf, vx, vz, dt, auslaufen, auslaufen ? sw.bremse : trab ? BEWEGUNG.laufen.laufAntritt : undefined);
       lauf.aktiv = Math.hypot(lauf.x, lauf.z) > .001;
       rohX = lauf.x / RENNEN; rohZ = lauf.z / RENNEN;
       laenge = Math.hypot(rohX, rohZ);
-      if (lauf.aktiv) {
+      // D1462: Solange K offen ist, folgt der Körper auch dem Rest des Antritts nicht mehr.
+      if (lauf.aktiv && !rollen.wartetImStand) {
         const winkel = Math.atan2(-lauf.x, -lauf.z) - g;
         if (laufbahn) { // D1331: begrenzte Drehung, sonst reisst es den Körper beim Loslaufen in einem Bild herum.
           const rest = Math.atan2(Math.sin(winkel - sw.laufwinkel), Math.cos(winkel - sw.laufwinkel)), weit = BEWEGUNG.laufen.laufDrehen * Math.PI / 180 * dt;
@@ -5936,6 +5996,10 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     // ---- Was liegt voraus? -------------------------------------------------
     const vorausBoden = trittflaeche(feld).hoehe(p.x + richtX * TAST_WEITE, p.z + richtZ * TAST_WEITE);
     const steigung = (vorausBoden - bodenAlt) / TAST_WEITE;
+    if (KIMODO && sw.kimodo) {
+      sw.kimodo.steigung = steigung;
+      sw.kimodo.quersteigung = (trittflaeche(feld).hoehe(p.x - richtZ * TAST_WEITE, p.z + richtX * TAST_WEITE) - bodenAlt) / TAST_WEITE;
+    }
     const stufe = vorausBoden - p.y;
 
     // Wasser am Standort. Ein Reittier ist hoch genug, dass ein 85-cm-Bach es
@@ -6110,14 +6174,20 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
 
     // D461: für das Bild der Figur — ist sie in diesem Bild abgesprungen, hängt sie danach in der Luft?
     let abgesprungen = false, inLuft = false;
-    if (e.springen) {
+    if (KIMODO && reitet.current && luft?.current) luft.current.einfedern = undefined;
+    if (e.springen || (KIMODO && luft?.current.einfedern !== undefined)) {
+      const druck = e.springen;
       e.springen = false;
       // Kein Sprung im Wasser. Das ist die eigentliche Wirkung des Watens: Ein
       // Bach wird zum Hindernis, weil man nicht mittendrin abspringen kann.
-      if (amBoden && !watet && !(mitTauchzeug && schwimmt) && reicht(ausdauer.current, SPRUNG_KOSTEN)) {
+      const erlaubt = amBoden && !watet && !(mitTauchzeug && schwimmt) && reicht(ausdauer.current, SPRUNG_KOSTEN);
+      if (KIMODO && luft?.current && !reitet.current
+        ? kimodoAbdruck(luft.current, dt, druck, erlaubt && !sperre && !klettert.current, sw.tempo)
+        : druck && erlaubt) {
         abgesprungen = true;
         sw.haende.spruenge++;
         steigen.current = ABSPRUNG;
+        if (KIMODO) sw.wurf = true;
         ausdauer.current = verbrauche(ausdauer.current, SPRUNG_KOSTEN);
       }
     }
@@ -6167,6 +6237,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       p.y = boden;
       steigen.current = 0;
     } else {
+      const vorher = steigen.current;
       if (schirm) {
         steigen.current = schirm.steigen;
         p.y += schirm.hub;
@@ -6177,7 +6248,8 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       } else {
         steigen.current = begrenzeFall(steigen.current - SCHWERKRAFT * dt);
         if (gleitet) steigen.current = bremse(steigen.current);
-        p.y += steigen.current * dt;
+        p.y += KIMODO && sw.wurf && !gleitet
+          ? sprungweg(vorher, steigen.current, dt) : steigen.current * dt;
       }
       if (natur && tiefeHier >= SCHWIMMEN_AB && p.y <= spiegel) {
         // Auch bei einem langen Schritt nicht durch den Wasserkörper bis zum Grund fallen.
@@ -6200,6 +6272,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       } else inLuft = !gleitet && !reitet.current;
     }
     // D461: Luftzustand an die Figur (Sprung-Clips). Am Gleiter, im Wasser, am Fels und im Sattel ist sie nicht „in der Luft“.
+    if (KIMODO && (gleitet || !inLuft && !steigen.current)) sw.wurf = false;
     if (luft?.current) meldeLuft(luft.current, inLuft, abgesprungen, dt);
     // Nie unter das Gelände: Beim Klettern über eine Kante liegt der Boden am
     // neuen Standort sonst über der Figur. Beim Schwimmen gilt das nicht — dort
@@ -6239,6 +6312,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       lauf.x = schirm && p.x === startX + dx ? schirm.vx : ohneSchub((p.x - startX) / dt, schubX, eigenX);
       lauf.z = schirm && p.z === startZ + dz ? schirm.vz : ohneSchub((p.z - startZ) / dt, schubZ, eigenZ);
     }
+    if (KIMODO) sw.ausdauerAnteil = ausdauerAnteil(ausdauer.current);
     sw.tempo = dt > 0 ? strecke / dt : 0;
     if (strecke > 1e-4) sw.bahn = Math.atan2(startX - p.x, startZ - p.z);
     sw.wasser.tiefe = tiefeHier;
@@ -6578,7 +6652,9 @@ function baueWaffen(): Record<'klinge' | 'axt' | 'speer', THREE.Group> {
  * Reiten (D93, D145): Im Sattel spielt die Figur Idle, wird um den Widerrist
  * angehoben und bekommt die Sitzpose ueber drei Winkel je Bein (`sitzpose`).
  */
-function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waffenwahl, hoeheAn, landung, luft }: {
+function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waffenwahl, hoeheAn, landung, luft, naesse, getragen }: {
+  naesse?: Kleidernaesse;
+  getragen?: Kleidungswerte['stoff'];
   /** D1543: gewählte Waffe, auch vor dem ersten Kampfzustand. */
   waffenwahl?: React.RefObject<WaffenArt | undefined>;
   rand: { farbe: string; staerke: number };
@@ -6611,7 +6687,14 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
   const heldBank = nutzeVideoclips(useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations, VIDEO_HELD);
   const heldHaltung = useMemo(() => held ? haltungFuer(heldBank, scene, wahl!.koerper) : heldBank, [held, heldBank, scene, wahl?.koerper]); // D1400
   const heldClips = nutzeAufnahmen(heldHaltung); // D1331: nach der Haltung, die Aufnahmen bringen ihre eigene mit
-  const animations = held ? heldClips : eigeneClips;
+  const animations = useMemo(() => {
+    if (!held) return eigeneClips;
+    if (!KIMODO) return heldClips;
+    // Die Landerolle D458 bleibt in der Videobank.
+    const quelle = heldClips.find(c => c.name === 'Kim_Rolle')!;
+    const rolle = kimodorolle(scene, quelle);
+    return heldClips.map(c => c.name === 'Roll' ? new THREE.AnimationClip(c.name, rolle.duration, rolle.tracks) : c);
+  }, [held, heldClips, eigeneClips, scene]);
   const trage = useMemo(() => (held ? baueTragehaltung(scene, heldClips, 'l') : null), [held, scene, heldClips]);
   const alteWaffenClips = useWaffenClips();
   const waffenClips = held ? KEINE_CLIPS : alteWaffenClips;
@@ -6624,19 +6707,26 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
   // Material tauschen und Schatten setzen — einmal je Szene. Die neue Figur behält ihre Texturen
   // und bekommt die Wahl aus dem Editor (Frisur, Haut, Haar).
   const fuss = useRef<FussZustand>(neuerFussZustand());
+  const rollte = useRef(false);
   const stoff = useRef<ReturnType<typeof baueKleiderfall>>(null);
   const lid = useRef<ReturnType<typeof baueLidschlag>>(null);
   useEffect(() => {
     if (!held) return;
-    stoff.current = baueKleiderfall(scene);
+    const loeseTasche = KIMODO ? tascheAmGurt(scene) : undefined;
+    if (!STOFFGANG) stoff.current = baueKleiderfall(scene);
     lid.current = baueLidschlag(scene);
-    return () => { stoff.current?.loese(); stoff.current = null; lid.current = null; };
+    return () => { if (!STOFFGANG) { stoff.current?.loese(); stoff.current = null; } loeseTasche?.(); lid.current = null; };
   }, [scene, held]);
   useEffect(() => {
     if (held) {
       legeGestaltAn(scene, wahl!, wahl!.kleid === 'waldlaeufer' ? 'oberflaeche' : MILBINGERLICHT_AN);
+      // Nach dem Lagenmaterial, vor dem Palettenwechsel, damit auch
+      // Figuren ohne Steuernetz ihren bisherigen Saum behalten.
+      const fall = STOFFGANG ? baueKleiderfall(scene) : null;
+      if (STOFFGANG) stoff.current = fall;
       if (GELENKE_AN) bereiteGelenke(scene);
       nutzeSchattenhuelle(scene, SCHATTENHUELLEN_EBENE);
+      if (fall) return () => { fall.loese(); stoff.current = null; };
       return;
     }
     scene.traverse(o => {
@@ -6727,6 +6817,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       return { unter: t.unter, ober: t.ober, dauer: c!.duration / (zyklen[i] ?? 1), zyklen: zyklen[i] ?? 1, versatz: m0 !== null && mi !== null ? (mi - m0 + 1) % 1 : 0 };
     });
     const eingabe: FeinEingabe = { gier: 0, tempo: 0, rennen: RENNEN, straff: 0, fokus: null, steht: true, hoeheAn: undefined, fuesse: true, halten: true, staerke: 1, weite: 1 };
+    if (held && gestaltPfad(wahl!).includes('/gangkleid/')) eingabe.armweite = FIGUR.nachschwung.brachgaengerin[STANDCLIP];
     // `gehen`/`rennen`/`versatz` bleiben für die Konsole von D457 stehen: langsamste und schnellste Gangart, Versatz der zweiten.
     const messung = {
       bilder: 0, ms: 0, msMittel: 0, gehen: gaenge[0].tempo, rennen: gaenge[gaenge.length - 1].tempo, versatz: stufen[1].versatz,
@@ -6761,8 +6852,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     // Knochen unter dem Oberkörper (Wurzel, Becken, Beine): Sie wechseln in den Wendeclip hart (`PosenTraegheit.wechsel`).
     const unterKnochen = new Set(sammleKnochen(scene).map(k => k.name).filter(n => !ober.has(n)));
     return {
-      traegheit: new PosenTraegheit(sammleKnochen(scene)), fein,
+      traegheit: new PosenTraegheit(sammleKnochen(scene)), fein, klingenarm: eingabe.armweite ? new Klingenarm(scene) : null,
       gaenge, stufen, teil,
+      sprint: KIMODO && auf ? gaenge[2] : undefined,
       wende: neueWende(), richtung: neueSchrittrichtung(), wahl: neueSchrittwahl(), mitte, wendeDauern, wendeDa: wendeDauern.wenden > 0 && wendeDauern.kehrt > 0 && !!standClip, unterKnochen,
       phase: 0, zyklus: 0, gangLage: 0, schluessel: '', art: 'stand' as Bewegungsart, ausKette: false, an: null as boolean | null,
       aktiv: new Set<THREE.AnimationAction>(), sollA: [] as THREE.AnimationAction[], sollW: [] as number[],
@@ -6775,6 +6867,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
    */
   const aktionen = useMemo(() => {
     const cache = new Map<string, THREE.AnimationAction | null>();
+    if (KIMODO) for (const c of animations) {
+      if (c.name.startsWith('Kim_')) cache.set(c.name, mixer.clipAction(c).setLoop(THREE.LoopOnce, 1));
+    }
     return (name: string, einmal = true): THREE.AnimationAction | null => {
       if (cache.has(name)) return cache.get(name)!;
       const c = waffenClips.find(x => x.name === name) ?? animations.find(x => x.name === name);
@@ -6807,12 +6902,18 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     }
     const ruecken = trageAmKoerper(scene, w, held);
     const speertragepose = held && ruecken.speer ? bindeSpeertragepose(ruecken.speer, scene) : undefined;
-    const halter = merkeHalter([w.klinge, w.axt, w.speer, ...Object.values(ruecken)]);
     // D1335: Speer, Axt und Klinge schwingen am Körper nach, die freien Hände im Gelenk.
-    const nw = FIGUR.nachschwung, last = (o: THREE.Object3D | undefined, auf: number, werte: typeof nw.ruecken) => (o ? [new Traglast(o, scene, auf, werte)] : []);
-    const lasten = held && LEBENDIG ? [...last(ruecken.speer, SPEERTRAGE.auf, nw.ruecken), ...last(ruecken.axt, .36, nw.ruecken), ...last(ruecken.klinge, .25, nw.guertel)] : [];
-    const haende = held && LEBENDIG ? ['hand_l', 'hand_r'].flatMap(n => { const h = scene.getObjectByName(n); return h ? [new Handschwung(h, nw.hand)] : []; }) : [];
-    return { ...w, ruecken, speertragepose, halter, lasten, haende };
+    const nw = FIGUR.nachschwung, last = (o: THREE.Object3D | undefined, auf: number, ort: 'ruecken' | 'guertel') =>
+      o ? [new Traglast(o, scene, auf, nw[ort], KIMODO ? ort : undefined)] : [];
+    const lasten = held && (LEBENDIG || KIMODO) ? [
+      ...last(ruecken.speer, SPEERTRAGE.auf, 'ruecken'), ...last(ruecken.axt, .36, 'ruecken'),
+      ...(KIMODO && ruecken.klinge ? [klingeAmGurt(ruecken.klinge,scene)] : last(ruecken.klinge, .25, 'guertel')),
+    ] : [];
+    const haende = held && (LEBENDIG || KIMODO) ? ['hand_l', 'hand_r'].flatMap(n => { const h = scene.getObjectByName(n); return h ? [new Handschwung(h, nw.hand)] : []; }) : [];
+    const rollenlast = KIMODO && held ? rollwaffen(ruecken) : undefined;
+    const gurt = KIMODO && held ? rueckengurt(scene,ruecken) : undefined;
+    const halter = merkeHalter([w.klinge, w.axt, w.speer, ...Object.values(ruecken)]);
+    return { ...w, ruecken, gurt, rollenlast, speertragepose, halter, lasten, haende };
   }, [scene, held]);
   // D173: die Modelle aus `waffen.glb` ersetzen die Kästen, sobald die Datei geladen ist. Ohne Datei bleiben die
   // Kästen. D421: eigene, realistische Modelle (`tools/waffenmodelle.py`) statt des Medieval Weapons Pack, und der
@@ -6870,12 +6971,14 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
   }, [scene]);
   const griffe = useRef<Griff[]>([]);   // D1327: Hände am Stiel, je Waffe
   const geraet = useRef<Geraetfuehrung | null>(null);   // D1380: Abflammgerät am Gurt und in der linken Hand
-  const gleiteAxt = () => {
+  const gleiteAxt = (einhaendig = false, holz = false, ebene?: readonly [number, number, number]) => {
     geraet.current?.loese();
     for (const g of griffe.current) g.loese();
     const links = waffen.axt.userData.griffLinks as number | undefined;
-    if (held && stielHaende && waffen.axt.visible && typeof links === 'number') gleiteAmStiel(waffen.axt, stielHaende.r, stielHaende.l, links, griffe.current.length ? GREIFT : undefined);
-    for (const g of griffe.current) g.schritt();
+    if (!holz && !einhaendig && held && stielHaende && waffen.axt.visible && typeof links === 'number') gleiteAmStiel(waffen.axt, stielHaende.r, stielHaende.l, links, griffe.current.length ? GREIFT : undefined);
+    let stielgriff = 0;
+    for (const g of griffe.current) stielgriff = g.schritt(einhaendig,holz,ebene) || stielgriff;
+    return stielgriff;
   };
   // D178: Aussehen nach Schmiedestufe. Stufe 1/2: Stahl heller und glänzender (geschliffen, gehärtet),
   // Stufe 3: das meisterliche Modell statt des einfachen.
@@ -6906,9 +7009,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     const axt = { hand: held ? 0 : AXT_URSPRUNG_VOR_D429, koerper: AXT_URSPRUNG_VOR_D429 };
     const eigene = held && GRIFF_AN ? (['klinge', 'axt', 'speer'] as const).flatMap(a => baueGriff(scene, waffen[a], a, griffgestalt(gestaltPfad(wahl!)) + (KOERPER_AN ? MIT_MASS : '')) ?? []) : [];
     griffe.current = eigene;
-    const eigenesGeraet = held && GERAETE_AN ? baueGeraetfuehrung(scene, griffgestalt(gestaltPfad(wahl!))) : null;
+    const eigenesGeraet = held && GERAETE_AN ? baueGeraetfuehrung(scene, griffgestalt(gestaltPfad(wahl!)), KIMODO ? FIGUR.kimodo.tragen.brenner : undefined) : null;
     geraet.current = eigenesGeraet;
-    const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a], a === 'axt' ? axt : undefined));
+    const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a],
+      a === 'axt' ? axt : undefined, KIMODO && held));
     return () => { geraet.current = null; eigenesGeraet?.weg(); griffe.current = []; for (const g of eigene) g.weg(); for (const w of weg) w(); };
   }, [waffen, waffenStufen, waffenGeladen, held, scene, wahl]);
   useEffect(() => {
@@ -6924,6 +7028,23 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     for (const r of Object.values(waffen.ruecken)) r?.removeFromParent();
     };
   }, [waffen, scene]);
+  // Der Modellwechsel leert die Gruppe der Körperkopie. Die Scheide
+  // hängt daneben und behält auch bei gezogener Klinge denselben Sitz.
+  const scheide = useRef<ReturnType<typeof baueScheide> | null>(null);
+  const klingenstufe = waffenStufen?.klinge ?? 0;
+  useEffect(() => {
+    const halter = waffen.ruecken.klinge;
+    if (!KIMODO || !held || !halter?.parent) return;
+    const leder = baueScheide(klingenstufe);
+    halter.parent.add(leder);
+    scheide.current = leder;
+    return () => {
+      scheide.current = null;
+      leder.removeFromParent();
+      leder.geometry.dispose();
+      leder.material.dispose();
+    };
+  }, [waffen, held, klingenstufe]);
   /**
    * G-137: Idle hier starten, nicht im `useMemo`. `main.tsx` rendert in `<StrictMode>`, und im
    * Dev-Server hängt React jede Komponente einmal ab und wieder an: Die Aufräumfunktion stoppt alle
@@ -6938,7 +7059,14 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
   }, [mixer, clips]);
   // Die Beinknochen fuer die Sitzpose (D145). GLTFLoader streicht den Punkt aus
   // den Namen (`UpperLeg.L` → `UpperLegL`); beide Schreibweisen werden gesucht.
-  const sohle = useMemo(() => held ? baueSohlenkontakt(scene) : null, [scene, held]);
+  const sohle = useMemo(() => held ? baueSohlenkontakt(scene, KIMODO) : null, [scene, held]);
+  const zusatz = useMemo(() => KIMODO && sohle ? {
+    schritt: new Ausweichaufnahme(scene,sohle), rolle: rollwechsel(scene,clips.rolle.getClip()),
+    sprung: new Kimodosprung(scene,sohle,heldClips), last: new Kimodowaffe(scene), wechsel: new Kimodowechsel(scene),
+    anatomie: new Kimodoanatomie(scene,sohle),
+  } : undefined, [scene,sohle,heldClips,clips]);
+  const kimodostand = useMemo(() => KIMODO && sohle
+    ? new Kimodostand(scene, mixer, clips.idle.getClip(), sohle.knoechelhoehe) : undefined, [scene, mixer, clips, sohle]);
   const spuren = useContext(Spurkontext);
   const schuh = useMemo(() => spuren?.fuer('spieler'), [spuren]);
   const wechsel = useMemo(() => spuren?.wechsel(), [sohle, spuren]);
@@ -6987,8 +7115,17 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       rollgruppe.position.set(0, 0, 0);
       rollgruppe.quaternion.identity();
     }
+    // Vor dem Lösen den tatsächlichen Griff an die Eintrittsblende übergeben.
+    if (zusatz && lz && kampf?.current?.waffe && !kampf.current.waffeVerstaut &&
+        ((kampf.current.ausweichschritt && !zusatz.schritt.aktiv) || (kampf.current.phase==='rolle' && lz.art!=='rolle')))
+      lz.traegheit.ausGriff();
     // Die vorige Wasserpose darf weder den Mixer noch die Inertialisierung im Landpfad beeinflussen.
+    zusatz?.anatomie.loese();
+    zusatz?.sprung.loese();
+    zusatz?.schritt.loese();
+    zusatz?.wechsel.loese();
     schwimmclip?.loesen();
+    lz?.klingenarm?.loese();
     trage?.loese();
     geraet.current?.loese();
     for (const g of griffe.current) g.loese();
@@ -7010,14 +7147,16 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       }
       if (gruppe.current) gruppe.current.rotation.y = gier.current;
       if (GELENKE_AN && held) stelleGelenke(scene, _.camera.position);
+      if (STOFFGANG && gruppe.current?.parent) stoff.current?.schritt(0, gruppe.current.parent.position, gruppe.current.rotation.y);
       return;
     }
     const waffenpose = reittier ? null : kampf?.current ?? null;
+    const freiBewaffnet = !!zusatz && waffenpose?.phase === 'bereit' && !waffenpose.fokus && !waffenpose.waffeVerstaut;
     const k = waffenpose?.freiBereit ? null : waffenpose;
     const laufblick = gier.current + (k || reittier ? 0 : schritt.current.laufwinkel);
     // In der Rolle schaut die Figur dorthin, wohin sie rollt — rückwärts ausweichen heisst
     // umdrehen und vorwärts rollen, nicht rückwärts purzeln.
-    if (gruppe.current) {
+    if (gruppe.current && !(zusatz && k?.phase === 'rolle' && lz && figurfeinAn())) {
       gruppe.current.rotation.y = k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick : laufblick;
     }
     const handwaffe = waffenpose?.waffeVerstaut ? undefined : waffenpose?.waffe;
@@ -7051,7 +7190,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       const r = waffen.ruecken[art];
       if (r) r.visible = haengtAmKoerper(art, ausgeruestet.current, handwaffe, !!reittier, waffenStufen?.fehlt);
     }
-    const { phase, tempo, wasser } = schritt.current;
+    const { phase, wasser } = schritt.current;
+    const tritt = k?.ausweichschritt;
+    const tempo = tritt ? 0 : schritt.current.tempo;
+    const kampfgang = k && !freiBewaffnet && (k.phase === 'bereit' || (k.phase === 'schritt' && !k.waffeVerstaut));
     const wasserpose = wasserHaltung.current;
     schwimmhaltung(wasserpose, wasser, Math.min(dt, 0.1) * ZEITLUPE, tempo,
       SCHWIMMEN_AB, SCHWIMMEN_TEMPO, SCHWIMM_TIEFGANG, !k && !reittier);
@@ -7067,7 +7209,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     let art: Bewegungsart = ziel === clips.idle ? 'stand' : 'gang';
     let hScheitel = -1, hDurchzug = -1, neuGetroffen = false;
     // Im Kampf steht sie in der Haltung ihrer Waffe (D171), nicht in der Ruhe des Wanderns.
-    if (k && k.phase === 'bereit' && ziel === clips.idle) { ziel = aktionen(k.haltung, false) ?? clips.idle; art = ziel === clips.idle ? 'stand' : 'hut'; }
+    if (kampfgang && ziel === clips.idle) { ziel = aktionen(k.haltung, false) ?? clips.idle; art = ziel === clips.idle ? 'stand' : 'hut'; }
     // ---- Kampf (D167): Clip nach Phase, gestreckt auf die Dauer der Regel. Die Regel ist die
     // Wahrheit (`echtzeit.ts`, Kampftor); der Clip folgt ihr, nie umgekehrt.
     let neu = false, blende = 0.25;
@@ -7078,7 +7220,11 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
         if (kv.getroffen >= 0 && k.getroffen > kv.getroffen) { kv.trefferBis = kv.uhr + 0.35; neuGetroffen = true; }
         kv.getroffen = k.getroffen;
       }
-      if (k.phase === 'gefallen') {
+      if (tritt && zusatz) {
+        ziel = zusatz.schritt.aktion(mixer,heldClips,tritt.sektor,handwaffe);
+        art = 'hut'; blende = FIGUR.kimodo.ausweichschritt.ein;
+        neu = ziel === clips.aktiv && ziel.time > k.zeit;
+      } else if (k.phase === 'gefallen') {
         ziel = clips.tod; blende = 0.15; art = 'fall';
       } else if ((k.phase === 'block' || k.phase === 'reinigen') && aktionen(BLOCKCLIP[k.waffe ?? 'klinge'], true)) {
         // D173: Deckung heben und halten — der Clip bleibt auf seinem letzten Bild stehen. D174: die Axt
@@ -7093,8 +7239,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       } else if (k.phase === 'rolle') {
         ziel = clips.rolle; blende = 0.06; art = 'rolle';
         neu = k.rollen !== kv.rollen;
-        // Der Clip ist 1,67 s lang, die Rolle 0,55 s. Voll gestreckt wäre das ein Wischer; also
-        // läuft er 0,2 s über die Rolle hinaus aus und wird dabei in die Fortbewegung überblendet.
+        // Die Videorolle der Vorgabe ist länger als die Kampfphase. Bei beiden Varianten
+        // läuft der Clip noch 0,2 s weiter und geht dabei in die Fortbewegung über.
         clips.rolle.timeScale = clips.rolle.getClip().duration / (k.rolleDauer + 0.2);
       } else if (k.phase === 'vorlauf' || k.phase === 'aktiv' || k.phase === 'erholung') {
         // Der Clip des Schlags (D171), sonst der Hieb der Waffe aus der Figur.
@@ -7121,7 +7267,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
         hieb.timeScale = 0;
         hieb.time = Math.min(sek, dauer * 0.999);
         art = 'hieb'; hScheitel = h.scheitel; hDurchzug = h.durchzug;
-      } else if (k.phase === 'betaeubt' || k.phase === 'zucken' || kv.uhr < kv.trefferBis) {
+      } else if (k.phase === 'betaeubt' || k.phase === 'zucken' || (k.phase !== 'schritt' && kv.uhr < kv.trefferBis)) {
         // D784: Haltungsbruch → Rückstoss, sonst der kurze Treffer (`figur/kette.ts`). Jeder neue Treffer beginnt von vorn.
         const t = (trefferClipName(k.phase) === 'HitRecieve' ? null : aktionen('Kampf_Rueckstoss')) ?? clips.treffer;
         ziel = t; blende = 0.08; art = 'treffer';
@@ -7130,6 +7276,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       kv.schwung = k.schwung; kv.rollen = k.rollen;
     }
     const fein = !!lz && figurfeinAn();
+    let klingenarm: Klingenarm | null = null;
     // Der gebaute Bremsschritt beginnt im Laufschritt. Gleicher Restweg im
     // Clip und in der Welt: v²/(2a) = aClip * (Dauer - Clipzeit)² / 2.
     let bremsZeit = -1;
@@ -7183,6 +7330,24 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
         luftVor.current = luft.current.nr;
       }
     }
+    // D1338: Der Kampf beendet die Rolle erst, nachdem der Spieler gelaufen ist. In diesem einen Bild ist das Tempo noch 0;
+    // die Figur stünde für ein Bild aufrecht. Der Clip reicht 0,2 s über die Rolle hinaus und füllt es.
+    const rollrest = KIMODO && rollte.current && !k && art === 'stand' && clips.aktiv === clips.rolle;
+    if (rollrest) { ziel = clips.rolle; art = 'rolle'; }
+    rollte.current = k?.phase === 'rolle';
+    const kimodo = KIMODO ? schritt.current.kimodo : undefined;
+    // Nach kurzem Antippen endet der Spielweg vor dem letzten Aufsatz.
+    const nachsetzen = !!kimodo?.abbruch && !schritt.current.sprintbahn && art === 'stand';
+    const landeballen = luft?.current.inLuft ? 0 : zusatz?.sprung.landeballen ?? 0;
+    const direkt = !schritt.current.sprintbahn && art === 'gang' && (freiBewaffnet || !!landeballen);
+    if (direkt) kimodo?.folgeWeg(Math.min(dt,.1)*ZEITLUPE, schritt.current.bahn ?? laufblick);
+    const probe = kimodo?.pose(aktionen, fein && (!!schritt.current.sprintbahn || nachsetzen || direkt) && (!k || freiBewaffnet) && !reittier && !landOben
+      && fusskontaktErlaubt && (!geraet.current || GERAETEBILD.stand === 'gurt') && !schritt.current.haende.traegt && (art === 'gang' || art === 'stand'),
+      tempo, laufblick, schritt.current.bremst || nachsetzen, lz?.phase, lz?.sprint, kimodostand, Math.min(dt,.1)*ZEITLUPE, landeballen);
+    if (probe) { ziel = probe; art = 'gang'; }
+    const holz = !!zusatz && art === 'hieb' && ziel.getClip().name.startsWith('Auf_Axt_');
+    const schwer = zusatz && art === 'hieb' && k?.waffe === 'klinge' && k.clip === 'Klinge_Schwer';
+    const ausschwingen = schwer && k?.phase === 'erholung' ? k.zeit : undefined;
     // ---- D461: Wenden im freien Stand (`figur/wende.ts`). Die Hüfte hält ihre Richtung, bis der Blick ihr um `abGrad`
     // davongelaufen ist; dann tritt die Figur mit einem Wendeclip um genau dessen Winkel um. Nur wo nichts anderes die
     // Figur führt: kein Kampf, kein Tempo, nicht im Sattel, keine Landung.
@@ -7243,6 +7408,16 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       // D461: drei Gangarten (Gang, Laufschritt, Sprint), je zwei Nachbarn nach Tempo gemischt — bei den Spieltempi
       // spielt ein Clip allein und bei Rate 1.
       const gm = gangStufen(tempo, L.gaenge, FIGUR.gang);
+      if (kimodostand) {
+        const frei = art === 'stand' && (!k || freiBewaffnet) && !reittier && fusskontaktErlaubt && sitz.current < .01
+          && !schritt.current.haende.traegt && (!geraet.current || GERAETEBILD.stand === 'gurt');
+        const stand = kimodostand.schritt(dtK,frei,kimodo?.sprintAnteil ?? 0,schritt.current.ausdauerAnteil,!!handwaffe);
+        L.eingabe.standAtem = stand ? kimodostand.hub : undefined;
+        if (stand) {
+          ziel = stand;
+          kimodo?.merkeStand(kimodostand.zeit);
+        }
+      }
       // D1335: Schritte ungleich lang, bergauf kürzer — die Schrittzahl gleicht es aus, das Tempo bleibt.
       if (LEBENDIG && !k && !reittier && hoeheAn && gruppe.current && art === 'gang') {
         const p = gruppe.current.getWorldPosition(_feinV), b = schritt.current.bahn ?? 0, vx = -Math.sin(b) * .5, vz = -Math.cos(b) * .5;
@@ -7255,7 +7430,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       // beim Losgehen trägt und in welcher Pose die Figur später zum Stehen kommt.
       if (art === 'gang' || (art === 'block' && tempo >= .15)) {
         // D1333: Mit Blick auf ein Ziel gehen die Beine in Laufrichtung, rückwärts mit umgekehrtem Schritt.
-        beinweg = KAMPFSCHRITTE && k && !reittier && schritt.current.bahn !== undefined ? schrittRichtung(L.richtung, schritt.current.bahn - gier.current, FIGUR.schrittrichtung) : null;
+        const bahn = k?.phase === 'schritt' ? k.rolleBlick : schritt.current.bahn;
+        beinweg = KAMPFSCHRITTE && k && !reittier && bahn != null ? schrittRichtung(L.richtung, bahn - gier.current, FIGUR.schrittrichtung) : null;
         const ph = L.phase + gm.rate * dtK * (beinweg?.rueck ? -1 : 1), ganz = Math.floor(ph);
         L.zyklus = (L.zyklus + ganz + 840) % 840; L.phase = ph - ganz;
       }
@@ -7268,10 +7444,15 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       let oben: THREE.AnimationAction | null = null;
       if (art === 'block' && tempo >= 0.15) oben = L.teil(ziel.getClip().name, true)?.ober ?? null;
       else if (art === 'gang' && landOben) oben = L.teil(landOben, true)?.ober ?? null; // D458: Landung über dem Gang
-      else if (art === 'gang' && k && k.phase === 'bereit') oben = L.teil(k.haltung)?.ober ?? null;
+      else if (art === 'gang' && kampfgang) oben = L.teil(k.haltung)?.ober ?? null;
       const obenNeu = landNeu && !!oben && oben.getClip().name.startsWith(landOben ?? '\u0000');
       let schluessel: string;
-      if (art === 'gang' || oben) {
+      const sprint = probe && kimodo!.clip === 'Kim_Lauf' && L.sprint ? aktionen('Kim_Sprint') : null;
+      if (probe) {
+        const anteil = sprint ? kimodo!.sprintAnteil : 0;
+        sollA.push(probe); sollW.push(1 - anteil); schluessel = probe.getClip().name;
+        if (sprint) { sollA.push(sprint); sollW.push(anteil); }
+      } else if (art === 'gang' || oben) {
         st.forEach((s, i) => { sollA.push(s.unter); sollW.push(gewicht(i)); });
         if (oben) { sollA.push(oben); sollW.push(1); schluessel = `gang+${oben.getClip().name}`; }
         else {
@@ -7280,12 +7461,30 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
           st.forEach((s, i) => { sollA.push(s.ober); sollW.push(mehr ? (i === 1 ? 1 - r : i === 2 ? r : 0) : gewicht(i)); }); schluessel = 'gang';
         }
       } else { sollA.push(ziel); sollW.push(1); schluessel = ziel.getClip().name; }
+      // Nur in der Erholung Gewicht von der Aufnahme in die Bereitschaft
+      // verlagern. In Vorlauf und Aktivphase bleibt der Hieb bei 100 %.
+      if (schwer && kimodostand && zusatz) {
+        const anteil = zusatz.last.auslauf(ausschwingen ?? 0);
+        sollW[0] = 1-anteil;
+        sollA.push(k?.fokus ? aktionen(k.haltung,false) ?? kimodostand.bereit : kimodostand.bereit); sollW.push(anteil);
+      }
       if (schluessel !== L.schluessel || neu || obenNeu) {
         // D461, Wende: Der Clip beginnt um seinen Winkel zurückgedreht, die Hüfte springt gegenläufig (unten) — in der
         // Welt steht das Bild. Wurzel, Becken und Beine wechseln deshalb hart; nur der Oberkörper klingt aus.
-        L.traegheit.wechsel(obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang), wendeWinkel !== 0 ? L.unterKnochen : undefined,
+        const dauer = holz ? axtblende(k!.vorlauf) : obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang,
+          zusatz && ziel === clips.rolle && k?.phase === 'rolle' ? FIGUR.kimodo.rolle.einstieg : undefined);
+        if (KIMODO && art === 'rolle' && gruppe.current && hoeheAn && ziel === clips.rolle) {
+          L.traegheit.rollbeginn(gruppe.current, hoeheAn);
+          zusatz?.rolle.beginn(gruppe.current,k?.rolleBlick ?? laufblick,hoeheAn);
+        }
+        if (tritt && L.art === 'gang') zusatz?.schritt.ausGang();
+        const ruheNachSchritt = zusatz?.schritt.aktiv && (art === 'stand' || art === 'hut');
+        L.traegheit.wechsel(tritt ? FIGUR.kimodo.ausweichschritt.anschluss : ruheNachSchritt ? FIGUR.kimodo.ausweichschritt.aus : zusatz ? kimodoDauer(L.art,art,dauer,!!probe) : dauer, wendeWinkel !== 0 ? L.unterKnochen : undefined,
           KAMPFSCHRITTE && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine }
             : LEBENDIG && !k && art === 'stand' && L.art === 'gang' ? { knochen: ARMKNOCHEN, dauer: FIGUR.nachschwung.arme.auspendeln } : undefined);
+        if (KIMODO && !probe && L.schluessel.startsWith('Kim_Antritt'))
+          L.traegheit.ausAntritt(art === 'luft' && luft?.current.absprung ? L.eingabe.tempo : undefined);
+        if (KIMODO && L.schluessel === 'Kim_Lauf' && schluessel.startsWith('Kim_Auslauf')) L.traegheit.insAuslauf();
         for (const a of L.aktiv) if (!sollA.includes(a)) { a.stop(); L.aktiv.delete(a); }
         for (const a of sollA) {
           if (L.aktiv.has(a) && !(neu && a === ziel) && !(obenNeu && a === oben)) continue;
@@ -7312,7 +7511,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       for (let i = 0; i < sollA.length; i++) { const a = sollA[i]; if (!a.isScheduled()) a.play(); a.enabled = true; a.weight = sollW[i]; }
       if (oben && art === 'block') oben.timeScale = 2;
       // Gang: Die Phase folgt der Strecke (kein Gleiten), beide Clips stehen an derselben Stelle des Schritts.
-      L.eingabe.weite = art === 'gang' || oben ? gm.weite : 1;
+      L.eingabe.weite = probe ? kimodo!.weite : art === 'gang' || oben ? gm.weite : 1;
       const mm = L.messung;
       mm.rate = gm.rate; mm.weite = gm.weite; mm.gleiten = gm.gleiten; mm.stufe = gm.stufe; mm.anteil = gm.rennen;
       // Abspielrate gegen den Clip, der gerade am meisten trägt (1 = wie gebaut).
@@ -7329,10 +7528,21 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
         ziel.time = hiebClipzeit(k.phase, k.zeit, k, m, L.ausKette, KOMBO_AB);
       }
       clips.aktiv = ziel;
+      if (probe) {
+        probe.timeScale = 0; probe.time = Math.min(kimodo!.zeit, probe.getClip().duration - 1e-7);
+        if (sprint) { sprint.timeScale = 0; sprint.time = probe.time; }
+      }
+      if (kimodostand && (schwer || ziel === kimodostand.bereit || ziel === kimodostand.aktion)) {
+        const stand = schwer ? kimodostand.bereit : ziel;
+        stand.timeScale = 0; stand.time = kimodostand.zeit;
+      }
+      if (tritt && k) { ziel.timeScale = 0; ziel.time = k.zeit; }
       if (art === 'bremsen') { ziel.timeScale = 0; ziel.time = bremsZeit; }
       mixer.update(dtK);
       const t0 = performance.now();
       L.traegheit.nachMixer(dtK);
+      zusatz?.anatomie.fuehrung.lies(!!tritt || art==='rolle',art==='gang',!!tritt);
+      zusatz?.rolle.aus(dtK,art === 'rolle' && ziel === clips.rolle,art === 'gang' || art === 'stand');
       L.messung.ms += performance.now() - t0;
     }
 
@@ -7351,10 +7561,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       sitzpose(beine, scene, sitz.current, breite ?? 0.2);
     }
     // D214: Füsse auf den Boden, nach Clip und Sitzpose. `?fuesse=0` zum Vergleich.
-    const bodenkontakt = FUESSE_AN && fusskontaktErlaubt && hoeheAn && !reittier && sitz.current < .01 && !luft?.current.inLuft
-      && (!k || k.phase === 'bereit');
+    const bodenkontakt = FUESSE_AN && fusskontaktErlaubt && !(KIMODO && art === 'rolle') && hoeheAn && !reittier && sitz.current < .01 && !luft?.current.inLuft
+      && (holz || !k || k.phase === 'bereit');
     const duckung = SCHLEICHEN_AN && !k && !reittier ? schritt.current.ducken ?? 0 : 0;
-    if (bodenkontakt) sohle?.liesSchritt(UNTERGRUND_AN ? dt : undefined);
+    if (bodenkontakt && !probe) sohle?.liesSchritt(UNTERGRUND_AN ? dt : undefined);
     if (fein) {
       // D457: Körper über den Clips — Drehkette, Neigen, Blick, Atem, Trefferantwort, Füsse (`figur/laufzeit.ts`).
       const L = lz!, t0 = performance.now();
@@ -7364,7 +7574,15 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
         scene.position.y = 0;
       } else {
         const e = L.eingabe;
-        e.gier = k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick : laufblick;
+        if (KIMODO) {
+          e.aufnahmeblick = !!tritt || !!probe || art === 'luft' || art === 'rolle' || art === 'gang';
+          e.schulterrolle = art === 'rolle' && ziel === clips.rolle;
+          e.kimodo = probe ? kimodo : undefined;
+          e.waffenarm = !!handwaffe;
+          e.knoechelhoehe = probe ? sohle?.knoechelhoehe : undefined;
+        }
+        if (!rollrest) e.gier = probe ? kimodo!.blick : k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick : laufblick;
+        if (tritt && k) e.gier = tritt.blick + schrittgier(tritt.sektor,k.zeit);
         e.hang = (k ? KAMPFSCHRITTE : AUFNAHMEN) && !reittier && art !== 'rolle' && art !== 'fall' && art !== 'treffer';
         e.schrittHuefte = beinweg?.huefte; e.schrittQuer = beinweg?.rest;
         e.sanfteBahn = !k && !!schritt.current.sprintbahn && (art === 'gang' || art === 'bremsen');
@@ -7377,15 +7595,15 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
           zusatz.kopfNick = .75 * zusatz.rumpfNick;
         }
         e.tempo = tempo; e.lebendig = LEBENDIG && !k && art !== 'treffer' && art !== 'fall' && art !== 'rolle';
-        e.armeFrei = !reittier && !schritt.current.haende.traegt && (art === 'stand' || art === 'gang' || art === 'bremsen');
+        e.armeFrei = (!e.armweite || (!k && (!handwaffe || handwaffe === 'klinge') && !geraet.current && !schritt.current.haende.tat)) && !reittier && !schritt.current.haende.traegt && (art === 'stand' || art === 'gang' || art === 'bremsen');
         // Im Schlag, in der Rolle und im Fall zeigt die Figur genau dorthin, wohin die Regel zeigt.
-        e.straff = !k ? 0 : art === 'hieb' || art === 'rolle' || art === 'fall' ? 1 : 0.5;
-        e.fokus = k?.fokus ?? null;
+        e.straff = !k ? 0 : tritt || art === 'hieb' || art === 'rolle' || art === 'fall' ? 1 : 0.5;
+        e.fokus = tritt ? null : k?.fokus ?? null;
         e.steht = art === 'stand' || art === 'hut';
         // (D458: in der Landung steht sie nicht ruhig — kein Atemhub über dem Federn.)
         e.hoeheAn = FUESSE_AN ? hoeheAn : undefined;
         // D951: Im Fall stehen keine Füsse mehr, der ganze Leib liegt auf (`figur/niederlage.ts`).
-        e.fuesse = fusskontaktErlaubt && sitz.current < 0.01 && art !== 'fall';
+        e.fuesse = !tritt && fusskontaktErlaubt && sitz.current < 0.01 && art !== 'fall';
         // Standfüsse halten nicht, wo die Füsse das Tempo nicht abdecken (Rennen ohne Sprintclip): Halten und Loslassen
         // im Wechsel wäre ein Stottern, schlimmer als das Gleiten.
         e.halten = art !== 'rolle' && art !== 'fall' && art !== 'treffer' && art !== 'luft' && Math.abs(L.messung.gleiten) < 0.05;
@@ -7408,7 +7626,12 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
           const [vx, vz] = standVersatz(L.wende, lage.huefte, L.mitte, dtK, FIGUR.wenden.versatzHalbwert);
           reiter.current.position.x = vx; reiter.current.position.z = vz;
         }
+        // D1845 · Gezogene Klinge im freien Gang. Kampfstand und Hiebe behalten ihre Aufnahme.
+        if (!zusatz && e.armeFrei && handwaffe === 'klinge') klingenarm = L.klingenarm; // Mit `?kimodo=1` führt dessen Anatomie den Arm.
+        klingenarm?.vorPose();
         L.fein.knochen(dtK, e);
+        klingenarm?.vorGriff();
+        if (e.kimodo?.cmu && e.kimodo.sprintAnteil) zusatz?.anatomie.fuehrung.lies(false,true);
       }
       const m = L.messung;
       m.ms += performance.now() - t0; m.bilder++;
@@ -7417,7 +7640,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
       setzeFuesse(beine, scene, hoeheAn, fuss.current, dt, (held || duckung > 0) && sitz.current < 0.01,
         duckung * BEWEGUNG.schleichen.beckenTiefer);
     }
-    if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && schritt.current.kurve, (k ? KAMPFSCHRITTE : AUFNAHMEN) ? FIGUR.fuss.hang.becken : 0);
+    if (!probe && bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, (holz && !schreitet(ziel.getClip().name) && ziel.time >= axtblende(k!.vorlauf)) || art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && !probe && schritt.current.kurve, (k ? KAMPFSCHRITTE : AUFNAHMEN) ? FIGUR.fuss.hang.becken : 0,
+      // Der Versatz aus dem Stand läuft im Axthieb in der Eingangsblende aus, danach steht der Fuß wie in der Aufnahme.
+      holz ? axtblende(k!.vorlauf) / 5 : undefined, holz ? standfuesse(ziel.getClip().name, ziel.time) : undefined);
     else sohle?.loeseStand();
     if (wechsel && schuh) {
       if (spuren?.tropfen?.netz.visible) spuren.tropfen.schritt(dt);
@@ -7432,16 +7657,70 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
           ende ? 'auslauf' : undefined, falltempo);
       } else wechsel.loese();
     }
+    if (zusatz && art === 'rolle' && ziel === clips.rolle && sohle && gruppe.current && fein) {
+      zusatz.rolle.ein(gruppe.current,ziel.time);
+      rollantritt(scene, sohle, ziel.time, VIDEOCLIPS);
+    }
     // D1335: freie Hände geben im Gelenk nach (rechts nur ohne Waffe, links nie mit Eimer oder im Kampf).
     if (waffen.haende.length) {
       const frei = !k && !reittier && !handwaffe && !geraet.current && (art === 'gang' || art === 'bremsen' || art === 'stand') ? 1 : 0;
-      waffen.haende.forEach((h, i) => h.schritt(Math.min(dt, 0.1) * ZEITLUPE, i === 0 && schritt.current.haende.traegt ? 0 : frei));
+      waffen.haende.forEach((h, i) => {
+        const links = KIMODO && i === 0 && freiBewaffnet && art === 'gang';
+        const anteil = i === 0 && schritt.current.haende.traegt ? 0 : links || frei ? 1 : 0;
+        h.schritt(Math.min(dt, 0.1) * ZEITLUPE, anteil * (KIMODO ? FIGUR.kimodo.lauf.haltung.hand : 1), KIMODO);
+      });
+    }
+    if (zusatz && fein) {
+      const dtK = Math.min(dt,.1)*ZEITLUPE, blick = gruppe.current?.rotation.y ?? laufblick;
+      const frei = !reittier && fusskontaktErlaubt && (!k || k.phase==='bereit')
+        && (art==='gang' || art==='stand' || art==='luft' || art==='wende' || art==='hut');
+      zusatz.sprung.schritt(dtK,luft?.current,tempo,blick,frei,hoeheAn);
+      if (art==='luft') zusatz.anatomie.fuehrung.lies(true,false);
+      if (tritt && k) zusatz.schritt.pose(dtK,tritt.sektor,k.zeit,blick,hoeheAn,handwaffe,gruppe.current ?? undefined,tritt.blick);
+      else zusatz.schritt.aus(dtK,art==='rolle',art==='hieb',art==='stand'||art==='hut',
+        gruppe.current ?? undefined,hoeheAn,art==='block' && k?.phase==='block' ? 0 : art==='hieb' ? k?.vorlauf : undefined);
+      if(k && art==='hieb' && (k.phase==='vorlauf'||k.phase==='aktiv'))
+        zusatz.schritt.vorgriff(ziel.getClip(),k.phase==='vorlauf'?k.zeit:k.vorlauf+k.zeit,k,lz!.marke);
+      const tragen = (frei && (!k || freiBewaffnet)) || ausschwingen!==undefined;
+      zusatz.last.schritt(dtK,tragen ? handwaffe : undefined,handwaffe && waffen[handwaffe],
+        zusatz.sprung.flugrichtung ?? blick,art==='gang',hoeheAn,ausschwingen,kimodo?.sprintAnteil,!!k?.fokus,tempo,ziel.getClip().name);
     }
     // Auch die letzte Korrektur der Stiefel gehört zur fertigen Pose des Bildes.
-    if (fein) lz!.traegheit.ende();
+    if (fein) lz!.traegheit.ende(kimodo?.angepassterSprint && kimodo.verzoegert && kimodo.cmu);
     // D924: Zuletzt der Arm mit dem Eimer, damit keine Blende von der Haltung ausgeht.
     trage?.schritt(dt, schritt.current.haende.traegt);
-    gleiteAxt();
+    const einhaendig = !!zusatz && !!fein && (!!tritt || art === 'rolle' || art === 'luft'
+      || freiBewaffnet && (art === 'gang' || art === 'bremsen' || art === 'wende'));
+    let stielgriff = gleiteAxt(einhaendig,holz,holz ? schlagebene(ziel.getClip().name,ziel.time) : undefined);
+    klingenarm?.nachGriff();
+    const ausweichen = KIMODO && held && art === 'rolle' && ziel === clips.rolle;
+    if (zusatz && fein) {
+      if (ausweichen && rollgruppe && hoeheAn)
+        rollhang(rollgruppe, hoeheAn, scene.getObjectByName('pelvis')!, Math.min(dt,.1)*ZEITLUPE);
+      // Den Sohlenrest vor dem Speichern der Lage berücksichtigen.
+      // Beim Anschluss übernimmt die Stützbindung beider Füße.
+      if(!ausweichen && zusatz.schritt.rollrestAktiv && rollgruppe && sohle && hoeheAn)
+        rollauslauf(rollgruppe, Math.min(dt,.1)*ZEITLUPE, sohle, hoeheAn, zusatz.schritt.rollanschluss);
+      zusatz.wechsel.schritt(Math.min(dt,.1)*ZEITLUPE,art,handwaffe,k?.phase==='aktiv',schritt.current.bremst,!!zusatz.sprung.landeballen,holz && axtblende(k!.vorlauf),
+        handwaffe && waffen[handwaffe],zusatz.schritt.fuehrt,sohle?.halte);
+      zusatz.schritt.gelenke(Math.min(dt,.1)*ZEITLUPE,handwaffe && waffen[handwaffe],handwaffe,holz && axtblende(k!.vorlauf));
+      zusatz.sprung.ausgleich();
+      if (!reittier) {
+        // Im Sprung fällt der Laufwinkel auf null. Die Flugpose bewahrt
+        // die Richtung des Absprungs, die Bahn folgt dem wirklichen Weg.
+        const frei = !tritt && (!k || k.phase==='bereit');
+        const koerper = zusatz.sprung.flugrichtung ?? gruppe.current?.rotation.y ?? laufblick;
+        stielgriff = zusatz.anatomie.fuehrung.schritt(griffe.current.find(g=>g.waffe.visible),handwaffe,
+          frei && freiBewaffnet && (art==='gang'||art==='stand'||art==='wende'),koerper,zusatz.last.armschwung,
+          stielgriff,
+          Math.min(dt,.1)*ZEITLUPE,!tritt && (art==='gang'||art==='stand'||art==='hut'),art==='hieb',k?.vorlauf ?? FIGUR.kimodo.bereit.wechsel,k?.phase==='aktiv',holz);
+        zusatz.anatomie.schritt(handwaffe,stielgriff,hoeheAn,tempo,Math.min(dt,.1)*ZEITLUPE,art,tritt?.blick ?? (frei ? koerper : laufblick),
+          waffenpose?.fokus ?? null,!!tritt,!!probe && art!=='stand',!!handwaffe,ausweichen ? ziel.time : undefined,
+          frei && tempo>0 ? schritt.current.bahn : undefined);
+        if (tritt || ausweichen) zusatz.schritt.armeUebernehmen();
+        zusatz.wechsel.merke(handwaffe && waffen[handwaffe]);
+      }
+    }
     geraet.current?.schritt(Math.min(dt, 0.1) * ZEITLUPE, _.camera, _.gl);
 
     if (reittier) {
@@ -7462,7 +7741,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     // Der Landpfad hat die sichtbare Hüfte bereits gesetzt. Die Wasserpose dreht um das Weltlot,
     // oberhalb der Neigung der Figur. Der Bewegungsanker bleibt bei Auftrieb und Kollisionsregeln.
     if (g) g.rotation.y = richteSchwimmhaltung(wasserpose, wasser, Math.min(dt, 0.1) * ZEITLUPE, tempo, laufblick, g.rotation.y);
-    if (g?.parent) stoff.current?.schritt(dt, g.parent.position, g.rotation.y);
+    if (!STOFFGANG && g?.parent) stoff.current?.schritt(dt, g.parent.position, g.rotation.y);
     lid.current?.schritt(dt);
     const wasserfigur = wasserGruppe.current;
     if (wasserfigur && wasserpose.gewicht > 0) {
@@ -7480,10 +7759,28 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
     const anteil = art === 'rolle' && waffen.ruecken.speer?.visible
       ? ziel.time / ziel.getClip().duration : 0;
     for (const l of waffen.lasten) l.loese();
-    waffen.speertragepose?.stelle(anteil);
-    if (rollgruppe && hoeheAn && anteil > 0) waffen.speertragepose?.stuetze(rollgruppe, hoeheAn, anteil);
-    for (const l of waffen.lasten) l.schritt(Math.min(dt, 0.1) * ZEITLUPE, art === 'rolle' ? 0 : 1);
+    waffen.speertragepose?.stelle(ausweichen ? 0 : anteil);
+    if (!ausweichen && rollgruppe && hoeheAn && anteil > 0) waffen.speertragepose?.stuetze(rollgruppe, hoeheAn, anteil);
+    else if (!ausweichen && KIMODO && held && rollgruppe && sohle && hoeheAn && !zusatz?.schritt.rollrestAktiv)
+      rollauslauf(rollgruppe, Math.min(dt,.1)*ZEITLUPE, sohle, hoeheAn);
+    waffen.rollenlast?.(ausweichen ? ziel.time : 0);
+    waffen.gurt?.(ausweichen ? ziel.time : 0, !ausweichen && anteil > 0);
+    // D1338: im freien Lauf mit dem Tempo ein- und ausblenden, im Stand fest am Gurt.
+    for (const l of waffen.lasten) l.schritt(Math.min(dt, 0.1) * ZEITLUPE,
+      KIMODO ? (probe ? Math.min(1, tempo / GEHEN) : 0) : art === 'rolle' ? 0 : 1);
+    if (KIMODO && scheide.current && waffen.ruecken.klinge) {
+      const leder = scheide.current, halter = waffen.ruecken.klinge;
+      // D1543: Die leere Scheide gehört zur Klinge und verschwindet mit ihr, sobald Axt oder Speer gewählt ist.
+      leder.visible = ausgeruestet.current === 'klinge' && !reittier && !waffenStufen?.fehlt?.includes('klinge');
+      leder.position.copy(halter.position);
+      leder.quaternion.copy(halter.quaternion);
+      leder.scale.copy(halter.scale);
+    }
     if (GELENKE_AN && held) stelleGelenke(scene, _.camera.position);
+    if (STOFFGANG && g?.parent) {
+      const nass = !naesse ? 0 : getragen ? naesse.wasserKg(getragen)/(getragen.wasserKg || 1) : naesse.grundKg/WETTERWERTE.stoff.grundKg;
+      stoff.current?.schritt(dt, g.parent.position, g.rotation.y, WETTER.aktuell, nass);
+    }
   });
 
   return (
@@ -8209,6 +8506,7 @@ export function RegionsSzene({
   const schritt = useRef<Laufschritt>({
     phase: 0, tempo: 0, laufwinkel: 0, bremst: false, kurve: false, wasser: trockeneWasserbewegung(), haende: freieHaende(),
   });
+  if (KIMODO && !schritt.current.kimodo) schritt.current.kimodo = new Kimodoschritt();
   /** D458: Landezustand — `Spieler` schreibt beim Aufsetzen, `SpielerFigur` spielt den Clip. */
   const landung = useRef<Landung>(neueLandung());
   /** D461: Luftzustand — `Spieler` schreibt je Bild, `SpielerFigur` spielt Abdruck und Flughaltung. */
@@ -8455,6 +8753,9 @@ export function RegionsSzene({
   /** D1780: Betonwehr am Riegel der Flut. */
   const wehrtafel = useMemo(() => (langort ? rueckentafel(feld, WEHRZIEL_AN) : null), [feld, langort]);
   const wehrbau = useMemo(() => (WEHRZIEL_AN ? baueWehrziel(feld) : baueWehr(feld)), [feld]);
+  /** D1787: Gitterleuchten an den beiden mittleren Pfeilerköpfen und über der Tür der Hütte. */
+  const wehrlampen = useMemo(() => (FLUTKAMPF_AN ? lampenorte(feld) : []), [feld]);
+  const bretterweg = useMemo(() => (FLUTKAMPF_AN ? baueSteg(feld) : undefined), [feld]);
   /** D1786, Flo 31.12.2026: kleine Hütte statt des amtlichen Schieberhauses, mit eigenem Trefferkörper. */
   const wehrhuette = useMemo(() => (WEHRZIEL_AN ? baueWehrhuette(feld) : undefined), [feld]);
   useLayoutEffect(() => wehrhuette && trittflaeche(feld).anmelden([wehrhuette.tritt], true, UNTERGRUND_AN ? () => 'stein' : undefined), [wehrhuette, feld]);
@@ -8473,8 +8774,10 @@ export function RegionsSzene({
     if (flutholz.length) for (const s of treibholzSperren(feld, sperrholz)) { const i = W && s[0] > feld.staubecken!.plan.damm.linie[0]![0] + .3 ? W.felder.findIndex(m => Math.abs(m - s[1]) < W.weite / 2) : -1, k = feldtest.ergaenze([s]); if (i >= 0) feldkreise[i]!.push(...k); }
     if (wehrbau) feldtest.ergaenze(wehrbau.sperren);
     const leibkreise = langort ? feldtest.ergaenze(leibsperren(langort)) : [];
+    // D1787: Pfosten unter den Brettern halten nur auf, wer im Wasser steht.
+    if (bretterweg) feldtest.ergaenze(bretterweg.pfosten.map(p => [p.x, p.z, p.r] as const)).forEach((h, i) => { h.oben = bretterweg.pfosten[i]!.oben + .1; });
     return { kollision: feldtest, siedlungsreste: orte, leibkreise, feldkreise };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, sperrholz, wehrbau, wehrhuette, langort, feld, hausbestand]);
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, sperrholz, wehrbau, wehrhuette, langort, feld, hausbestand, bretterweg]);
   const wild=useMemo(()=>saat && {...saat,anmelden:kollision.ergaenze},[saat,kollision]);
 
 
@@ -8695,7 +8998,7 @@ export function RegionsSzene({
             Baum samt allen `useMemo` (Klippen, Baender, Kacheln) und rechnet ihn nach
             jedem geladenen Modell neu. */}
         <Suspense fallback={null}>
-          <SpielerFigur gier={gier} schritt={schritt} reittier={reittier} kampf={kampfFigur} waffenStufen={waffenStufen} waffenwahl={waffenwahl}
+          <SpielerFigur naesse={kleidernaesse} getragen={kleidung?.stoff} gier={gier} schritt={schritt} reittier={reittier} kampf={kampfFigur} waffenStufen={waffenStufen} waffenwahl={waffenwahl}
                         hoeheAn={trittflaeche(feld).hoehe} landung={landung} luft={luft}
                         rand={randlicht} />
         </Suspense>
@@ -8759,6 +9062,8 @@ export function RegionsSzene({
       {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} achse={feld.staubecken!.plan.damm.linie[0]![0]} huette={wehrhuette} />}
       {wehrhuette && wehrschrift && <Wehrhuettenbild huette={wehrhuette} spiegel={feld.staubecken!.spiegel} traufe={feld.staubecken!.spiegel + feld.staubecken!.plan.wehr!.ziel!.huette!.traufe} texte={wehrschrift} zeilen={wehrmeldung} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
+      {FLUTKAMPF_AN && langort && wehrbau && <Flutkampf kampf={regentenbild} leib={langort} lampen={wehrlampen} sirene={[langort[0], 844]} tot={!!geheilt || !regent?.gestalt} ziel={ref} />}
+      {bretterweg && langort && <Stegbruch steg={bretterweg} feld={feld} mitte={[langort[0], langort[2]]} leib={leibkreise} kampf={regentenbild} tot={!!geheilt || !regent?.gestalt} ziel={ref} />}
       {regent && regentOrt && (
         <Regentenort ort={regentOrt} lang={langort} tafel={wehrtafel} freigeben={() => { setLeibWeg(true); /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} gerastet={talwandelBestaetigt === true} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}

@@ -35,15 +35,17 @@ export const BEWEGUNG = BEWEGUNG_ROH as Bewegung;
  *
  * `?renntempo=7` oder `?renntempo=8.5` (auch `7,0`). Zugelassen ist nur, was in
  * `laufen.rennenProbe` steht — ein Tippfehler in der Adresse soll kein drittes Tempo
- * erfinden, das dann jemand für einen Spielwert hält. Alles andere gibt den Standard.
+ * erfinden, das dann jemand für einen Spielwert hält. Sonst gilt die Vorgabe des gewählten Gangs.
  * Muster wie `src/world/echt.ts`: gelesen einmal beim Laden, ohne Adresse (Werkzeuge, Tests)
  * der Standard.
  */
 export function renntempoAusAdresse(suche: string, laufen = BEWEGUNG.laufen): number {
-  const roh = new URLSearchParams(suche).get('renntempo');
-  if (roh === null) return laufen.rennen;
-  const wert = Number(roh.replace(',', '.'));
-  return laufen.rennenProbe.find(r => Math.abs(r - wert) < 1e-6) ?? laufen.rennen;
+  const parameter = new URLSearchParams(suche);
+  const vorgabe = parameter.get('kimodo') === '1' ? laufen.rennen.kimodo : laufen.rennen.standard;
+  const wert = Number(parameter.get('renntempo')?.replace(',', '.'));
+  // D1842. Mit Kimodo gibt es nur das eine Renntempo, für ein anderes fehlt die Bewegung.
+  if (vorgabe === laufen.rennen.kimodo) return vorgabe;
+  return laufen.rennenProbe.find(r => Math.abs(r - wert) < 1e-6) ?? vorgabe;
 }
 
 /**
@@ -55,7 +57,8 @@ export function renntempoAusAdresse(suche: string, laufen = BEWEGUNG.laufen): nu
  *
  * Rennen war 11,0 m/s — schneller als der 100-m-Weltrekord im Mittel, auf Dauer und
  * ohne Ermüdung (Physik-Prüfung v1 §4.7). Seit D411/D412 **8,5 m/s**: Faktor 2 zum
- * Laufschritt, zehrt weiter nicht (D55). Am M1 mit `?renntempo=7` gegen 7,0 zu prüfen.
+ * Laufschritt, zehrt weiter nicht (D55). D1339 senkt das Tempo für Kimodo.
+ * Ein erlaubter Wert in `?renntempo=` hat in beiden Fällen Vorrang.
  */
 export const GEHEN = BEWEGUNG.laufen.gehen;
 
@@ -112,7 +115,17 @@ export function bremseUmkreisen(dx: number, dz: number, zumX: number, zumZ: numb
 
 /** Schwerkraft in m/s² und Absprunggeschwindigkeit in m/s. */
 export const SCHWERKRAFT = PHYSIK.schwerkraft;
-export const ABSPRUNG = 5.4;
+export function absprungAusAdresse(suche: string): number {
+  const s = BEWEGUNG.sprung;
+  return new URLSearchParams(suche).get('kimodo') === '1' ? s.kimodo : s.standard;
+}
+export const ABSPRUNG = absprungAusAdresse(typeof location === 'undefined' ? '' : location.search);
+
+/** D1339 · Höhenänderung beim freien Wurf, m. Die mittlere Steigrate
+ * über dt ist bei konstanter Schwerkraft exakt, auch über den Scheitel. */
+export function sprungweg(vorher: number, nachher: number, dt: number): number {
+  return (vorher + nachher) * .5 * dt;
+}
 
 /** Scheitelhöhe eines Sprungs in Metern: v² / 2g. */
 export const SPRUNGHOEHE = (ABSPRUNG * ABSPRUNG) / (2 * SCHWERKRAFT);

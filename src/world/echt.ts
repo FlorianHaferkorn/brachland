@@ -69,6 +69,7 @@ export const MILBINGERHOF_AN = suche.get('milbingerhof') === '1';
 /** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe an seit der Freigabe vom 26.12.2026; `?bergwiese=0` zeigt den Stand davor. */
 export const BERGWIESE_AN = suche.get('bergwiese') !== '0';
 /** D1535–D1542: Fließender Übergang in Bewegung und Halme bis in die Ferne. Vorgabe seit der Freigabe vom 27.12.2026; `?grasfluss=0&grasfern=0` zeigt den Stand davor. */
+export { LIEGEGRAS_AN } from '../spiel/liegende.js';
 export const GRASFLUSS_AN = suche.get('grasfluss') !== '0';
 export const GRASFERN_AN = suche.get('grasfern') !== '0';
 /** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
@@ -160,6 +161,8 @@ export const WEHRBAU_AN = suche.get('wehr') !== '0';
 export const WEHRZIEL_AN = FLUT_AN && WEHRBAU_AN && an('wehrziel');
 /** D1781 (`?welslang=1`): der Flussvater als langes Tier, verwachsen mit dem Betonwehr. */
 export const WELSLANG_AN = FLUT_AN && WEHRBAU_AN && an('welslang');
+/** D1787 (`?flutkampf=1`, nur mit `welslang` und `wehrziel`): Kampfablauf am Flussvater, schwarzes Wasser in Phase 2, Lampen, Sirene und Sog in Phase 3. */
+export const FLUTKAMPF_AN = WELSLANG_AN && WEHRZIEL_AN && an('flutkampf');
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
 export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
 

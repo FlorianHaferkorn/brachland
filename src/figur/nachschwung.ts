@@ -56,7 +56,8 @@ export class Traglast {
   private gelegt = false; private readonly letzter = new Vector3(NaN, 0, 0);
 
   /** `figur` steht beim Bau in der Ruhelage: Ihre Achsen (rechts, hinten) gelten danach im Raum des Trageknochens. */
-  constructor(private readonly last: Object3D, figur: Object3D, auf: number, private readonly w: Tragewerte) {
+  constructor(private readonly last: Object3D, figur: Object3D, auf: number, private readonly w: Tragewerte,
+    private readonly gleitflaeche?: 'ruecken' | 'guertel') {
     const knochen = last.parent;
     if (!knochen) throw new Error('Die Last braucht einen Trageknochen.');
     this.tragepunkt.set(0, -auf, 0);
@@ -93,8 +94,17 @@ export class Traglast {
     const z = weichBegrenzt(_e.dot(this.tief), Math.sin(w.tiefGrad * GRAD)) * anteil;
     _b.copy(_d).addScaledVector(this.quer, x).addScaledVector(this.tief, z).normalize();
     _r.setFromUnitVectors(_d, _b);
+    _e.set(0, hub, 0).applyQuaternion(_i);
+    if (this.gleitflaeche) {
+      // D1338: Der Riemen lässt nur Drehung und Hub parallel zum Rücken bzw. zur linken Hüfte zu.
+      // Damit behält jeder Punkt der Last seinen Abstand zur Trageebene, auch bei Vorlage des Rumpfs.
+      const n = this.gleitflaeche === 'ruecken' ? this.tief : this.quer;
+      const d = _r.x * n.x + _r.y * n.y + _r.z * n.z;
+      _r.set(n.x * d, n.y * d, n.z * d, _r.w).normalize();
+      _e.projectOnPlane(n);
+    }
     last.quaternion.premultiply(_r);
-    last.position.sub(_p).applyQuaternion(_r).add(_p).add(_e.set(0, hub, 0).applyQuaternion(_i));
+    last.position.sub(_p).applyQuaternion(_r).add(_p).add(_e);
     this.gelegt = true;
   }
 
@@ -107,7 +117,7 @@ export class Handschwung {
   constructor(private readonly hand: Object3D, private readonly w: Figurlaufzeit['nachschwung']['hand']) {
     this.finger = hand.children.filter(o => /^(index|middle|ring|pinky)_/.test(o.name));
   }
-  schritt(dt: number, anteil: number): void {
+  schritt(dt: number, anteil: number, nurFinger = false): void {
     const { hand, w, finger } = this, mitte = finger[1] ?? finger[0], arm = hand.parent;
     if (!mitte || !arm || !(anteil > 0)) { this.richtung.ruhe(); return; }
     arm.updateWorldMatrix(true, false);
@@ -121,7 +131,7 @@ export class Handschwung {
     _r.setFromUnitVectors(_d, _b.copy(_d).add(_e).normalize());
     // Finger: dieselbe Drehung, umgerechnet in den Raum der Hand.
     _q.copy(hand.quaternion).invert().multiply(_r).multiply(hand.quaternion);
-    hand.quaternion.premultiply(_r);
+    if (!nurFinger) hand.quaternion.premultiply(_r);
     _i.identity().slerp(_q, w.finger);
     for (const f of finger) f.quaternion.premultiply(_i);
   }

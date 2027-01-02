@@ -1,26 +1,76 @@
 /** Netze der Hofzufahrt (D1420): Decke mit Radspuren, Gras, Blüten, Steine, Laub, Fensterläden und Vordach. Maße in Metern, fest je Saat. */
 import * as THREE from 'three';
 import type { Oeffnung } from './hausaufnahme.js';
-import { ausEinfahrt, bodenlage, bordkante, DECKE, deckenhub, type Pflanzenart } from './hofzufahrt.js';
+import { ausEinfahrt, bodenlage, bordkante, bruchabstand, DECKE, deckenhub, risse, type Pflanzenart } from './hofzufahrt.js';
 import { imRahmen, mal, Netzbau, ton, type P3, type Rahmen, type Ton } from './netzbau.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
 
 type Hoehe = (x: number, z: number) => number;
 const mische = (a: Ton, b: Ton, f: number): Ton => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 
+/** Decke mit ausgebrochenem Rand: Die Maschen werden an der Bruchkante geschnitten, dort fällt eine schräge Stirn bis unter die alte Straße. */
 export function baueDecke(hoehe: Hoehe): THREE.BufferGeometry {
   const schritt = .1, nu = Math.round((DECKE.u1 - DECKE.u0) / schritt), nv = Math.round((DECKE.v1 - DECKE.v0) / schritt), w = nu + 1;
-  const ort: number[] = [], uv: number[] = [], lage: number[] = [], index: number[] = [], drin: boolean[] = [];
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-    const u = DECKE.u0 + i * schritt, v = DECKE.v0 + j * schritt, [x, z] = ausEinfahrt(u, v), l = bodenlage(u, v);
-    ort.push(x, hoehe(x, z) + deckenhub(u, v), z); uv.push(u, v); lage.push(l.belag, l.kies, l.rad, l.mitte); drin.push(l.belag > .12 || v < bordkante(u) + .35);
+  const ort: number[] = [], uv: number[] = [], lage: number[] = [], kante: number[] = [], index: number[] = [], drin: boolean[] = [], bruch: number[] = [], netz = new Map<number, number>();
+  const punkt = (u: number, v: number, d: number, tiefer = 0) => {
+    const [x, z] = ausEinfahrt(u, v), l = bodenlage(u, v); ort.push(x, hoehe(x, z) + deckenhub(u, v) - tiefer, z); uv.push(u, v); lage.push(l.belag, l.kies, l.rad, l.mitte); kante.push(d, tiefer > 0 ? 1 : 0); return ort.length / 3 - 1;
+  };
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = DECKE.u0 + i * schritt, v = DECKE.v0 + j * schritt; drin.push(bodenlage(u, v).belag > .12 || v < bordkante(u) + .35); bruch.push(bruchabstand(u, v)); }
+  const U = (k: number) => DECKE.u0 + (k % w) * schritt, V = (k: number) => DECKE.v0 + Math.floor(k / w) * schritt;
+  const ecke = (k: number) => { let n = netz.get(k); if (n === undefined) netz.set(k, n = punkt(U(k), V(k), bruch[k])); return n; };
+  const schnitt = (a: number, b: number) => {
+    if (a > b) [a, b] = [b, a]; const s = -1 - (a * 2 + (b === a + 1 ? 0 : 1)); let n = netz.get(s);
+    if (n === undefined) { const t = bruch[a] / (bruch[a] - bruch[b]); netz.set(s, n = punkt(U(a) + (U(b) - U(a)) * t, V(a) + (V(b) - V(a)) * t, 0)); } return n;
+  };
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const k = j * w + i, e = [k, k + 1, k + w + 1, k + w]; if (!e.some(q => drin[q]) || e.every(q => bruch[q] <= 0)) continue;
+    if (e.every(q => bruch[q] > 0)) { const [a, b, c, d] = e.map(ecke); index.push(a, b, d, b, c, d); continue; }
+    const rand: number[] = [], offen: number[] = [];
+    e.forEach((a, q) => { const b = e[(q + 1) % 4]; if (bruch[a] > 0) rand.push(ecke(a)); if (bruch[a] > 0 !== bruch[b] > 0) { const s = schnitt(a, b); rand.push(s); offen.push(s, bruch[a] > 0 ? 1 : 0); } });
+    for (let q = 2; q < rand.length; q++) index.push(rand[0], rand[q - 1], rand[q]);
+    // Stirn: vom Austritt zum Eintritt des Umlaufs, unten anderthalb Zentimeter weiter draußen.
+    for (let q = 0; q < offen.length; q += 2) if (offen[q + 1]) {
+      const a = offen[q], b = offen[(q + 2) % offen.length], ua = uv[a * 2], va = uv[a * 2 + 1], ub = uv[b * 2], vb = uv[b * 2 + 1], l = Math.hypot(ub - ua, vb - va); if (l < 1e-4) continue;
+      const nu_ = (vb - va) / l * .015, nv_ = -(ub - ua) / l * .015, oa = punkt(ua, va, 0), ob = punkt(ub, vb, 0), ca = punkt(ua + nu_, va + nv_, 0, .045), cb = punkt(ub + nu_, vb + nv_, 0, .045);
+      index.push(ca, cb, oa, cb, ob, oa);
+    }
   }
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = j * w + i; if (drin[k] || drin[k + 1] || drin[k + w] || drin[k + w + 1]) index.push(k, k + 1, k + w, k + 1, k + w + 1, k + w); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('lage', new THREE.Float32BufferAttribute(lage, 4));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('lage', new THREE.Float32BufferAttribute(lage, 4)); g.setAttribute('kante', new THREE.Float32BufferAttribute(kante, 2));
   g.setIndex(index); g.computeVertexNormals();
   if (g.getAttribute('normal').getY(index[0]) < 0) { for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]]; g.setIndex(index); g.computeVertexNormals(); }
   return g;
+}
+
+/** Ausschnitt und Spanne des Rissbilds: ein Zentimeter je Bildpunkt, Abstände bis 4 cm beiderseits der Risskante. */
+export const RISSBILD = { u0: DECKE.u0, v0: DECKE.v0, lang: DECKE.u1 - DECKE.u0, breit: 5.2, schritt: .01, spanne: .08 };
+/** Rissbild: Rot der Abstand zur Risskante (über .5 im Riss), Grün und Blau die Richtung zur Rissmitte, Alpha das Moos im Grund. */
+export function maleRisse(): { daten: Uint8Array; breite: number; hoehe: number } {
+  const { u0, v0, lang, breit, schritt, spanne } = RISSBILD, breite = Math.round(lang / schritt), hoehe = Math.round(breit / schritt), feld = new Float32Array(breite * hoehe).fill(-1), daten = new Uint8Array(breite * hoehe * 4);
+  for (let i = 0; i < daten.length; i += 4) { daten[i + 1] = daten[i + 2] = 128; }
+  for (const { punkte, moos } of risse()) for (let i = 1; i < punkte.length; i++) {
+    const [au, av, ab] = punkte[i - 1], [bu, bv, bb] = punkte[i], eu = bu - au, ev = bv - av, q = Math.max(1e-9, eu * eu + ev * ev), r = spanne / 2 + Math.max(ab, bb);
+    const x0 = Math.max(0, Math.floor((Math.min(au, bu) - r - u0) / schritt)), x1 = Math.min(breite - 1, Math.ceil((Math.max(au, bu) + r - u0) / schritt)), y0 = Math.max(0, Math.floor((Math.min(av, bv) - r - v0) / schritt)), y1 = Math.min(hoehe - 1, Math.ceil((Math.max(av, bv) + r - v0) / schritt));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const u = u0 + (x + .5) * schritt, v = v0 + (y + .5) * schritt, t = Math.max(0, Math.min(1, ((u - au) * eu + (v - av) * ev) / q)), du = au + eu * t - u, dv = av + ev * t - v, l = Math.hypot(du, dv), tief = ab + (bb - ab) * t - l, k = y * breite + x;
+      if (tief <= feld[k]) continue; feld[k] = tief; const o = k * 4, m = Math.max(l, .004);
+      daten[o] = Math.round(255 * Math.max(0, Math.min(1, .5 + tief / spanne))); daten[o + 1] = Math.round(127.5 + 127.5 * du / m); daten[o + 2] = Math.round(127.5 + 127.5 * dv / m); daten[o + 3] = Math.round(255 * moos);
+    }
+  }
+  return { daten, breite, hoehe };
+}
+
+/** Lose Scholle aus der Decke, Halbmesser eins: abgestoßene Oberkante, raue dunkle Bruchseiten, flache Unterseite. */
+export function schollengeometrie(saat: number): THREE.BufferGeometry {
+  const wurf = mulberry(saat), n = 5 + Math.floor(wurf() * 3), lang = .62 + .3 * wurf(), dick = .22 + .16 * wurf(), ecken = Array.from({ length: n }, (_, i) => { const a = (i + .95 * (wurf() - .5)) / n * 6.283, r = .5 + .55 * wurf(); return [Math.cos(a) * r, Math.sin(a) * r * lang]; });
+  const ort: number[] = [], farbe: number[] = [], p = (x: number, y: number, z: number, f: number) => { ort.push(x, y, z); farbe.push(f, f, f); };
+  const ringe = [[1, 0], [1.03, dick * .55], [.97, dick * .88], [.86, dick]].map(([r, y]) => ecken.map(([x, z]) => { const s = r + .13 * (wurf() - .5); return [x * s, y + (y ? .07 * (wurf() - .5) : 0), z * s]; })), ton_ = [.38, .50, .72, .95];
+  for (let i = 0; i < n; i++) {
+    const k = (i + 1) % n;
+    for (let r = 1; r < 4; r++) { const a = ringe[r - 1][i], b = ringe[r - 1][k], c = ringe[r][k], d = ringe[r][i]; for (const [q, f] of [[a, r - 1], [d, r], [b, r - 1], [b, r - 1], [d, r], [c, r]] as const) p(q[0], q[1], q[2], ton_[f]); }
+    const a = ringe[3][i], b = ringe[3][k]; p(0, dick * 1.02, 0, 1.05); p(b[0], b[1], b[2], 1); p(a[0], a[1], a[2], 1);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3)); g.computeVertexNormals(); return g;
 }
 
 /** Eine Pflanze aus Halmen, Blättern und Blütenständen; Farben je Punkt, Fußpunkt im Ursprung. */

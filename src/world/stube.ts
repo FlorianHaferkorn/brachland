@@ -22,6 +22,9 @@ import { mulberry } from './props.js';
 
 // D1647 · Platte der Schenke in Metern, Ursprung unter dem Wirt.
 export const TRESEN = { hoehe: 1.07, mitte: .555, tiefe: .49 } as const;
+/** D1844: Am neuen Wirt (`?schneider=1`) ist die Platte so hoch wie in seinen Zielbildern. Ohne den Schalter bleibt die Höhe aus D1647. */
+export const TRESENHOEHE = .94;
+export const tresenhoehe = (neuerWirt: boolean) => neuerWirt ? TRESENHOEHE : TRESEN.hoehe;
 
 // D242 · Ältere Wirtsstube mit der Platte an der rechten Wand.
 export const WANDTRESEN = { sockel: 1.05, platte: .06, tiefe: .75 } as const;

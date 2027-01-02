@@ -421,7 +421,9 @@ if (existsSync('public/figuren/kampf/fein')) {
  */
 if (existsSync('public/figuren/held')) {
   const herkunft = readFileSync('assets/HERKUNFT.md', 'utf8');
-  for (const f of readdirSync('public/figuren/held').filter(f => f.endsWith('.glb'))) {
+  // D1818: Die geschneiderte Brachgängerin liegt gleichnamig im Unterordner und steht unter demselben Tor.
+  const NEUSCHNITT = 'public/figuren/held/gangkleid', neuschnitt = existsSync(NEUSCHNITT) ? readdirSync(NEUSCHNITT).map(f => 'gangkleid/' + f) : [];
+  for (const f of [...readdirSync('public/figuren/held'), ...neuschnitt].filter(f => f.endsWith('.glb'))) {
     const kb = statSync(join('public/figuren/held', f)).size / 1024;
     if (!herkunft.includes(f)) stop('Held', `${f} ohne Herkunftsangabe`);
     // D184: Clips 600 → 700 KB für die fünf Speerclips (+89 KB).
@@ -442,7 +444,7 @@ if (existsSync('public/figuren/held')) {
     console.log(`  · [Held] ${f}: ${kb.toFixed(0)} KB`);
   }
   // D1231: Strähnendateien zählen mit ihrer Figur zusammen.
-  for (const f of readdirSync('public/figuren/held').filter(f => f.endsWith('.bin'))) {
+  for (const f of [...readdirSync('public/figuren/held'), ...neuschnitt].filter(f => f.endsWith('.bin'))) {
     const gross = (n: string) => statSync(join('public/figuren/held', n)).size / 1024, figur = HELD_STRAEHNEN.get(f)?.figur;
     if (!herkunft.includes(f)) stop('Held', `${f} ohne Herkunftsangabe`);
     for (const v of straehnenVerstoesse(f, gross(f), figur ? gross(figur) : 0)) stop('Held', v);

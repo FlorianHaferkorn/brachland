@@ -69,16 +69,41 @@ export function bindevorhang(b: Stubenbau, { oben = 2.19, unten = .2, bund = 1.2
   // Linke und rechte Kante je Höhe: oben weit, am Band zusammengefasst, darunter wieder offen.
   const links = (y: number) => y >= bund ? .56 - .27 * ((y - bund) / (oben - bund)) ** .65 : .56 - .12 * glatt((bund - y) / .45);
   const rechts = (y: number) => y >= bund ? .66 + .02 * (y - bund) / (oben - bund) : .66 + .06 * glatt((bund - y) / .45);
-  const g = bahn(36, 64, (u, v) => {
+  // D1849, raum-saal-tuerwand: vier Aufhängungen, dazwischen sinkt der Saum ein.
+  // Am Band ist das Leinen eng gerafft, am freien Ende hängt es wieder in langen Falten.
+  const punkt = (u: number, v: number): [number, number, number] => {
     const y = unten + (oben - unten) * v, l = links(y), r = rechts(y), offen = (r - l) / .39;
-    const tief = .003 + .003 * Math.min(1, offen), falte = Math.sin(u * Math.PI * 7 + .7 * Math.sin(2.3 * y)) + .2 * Math.sin(u * 17 + 4 * y);
-    return [l + (r - l) * u, y - .012 * Math.sin(9 * u) * (1 - glatt(v * 12)), .095 + tief * falte];
-  });
-  const p = g.attributes.position!, f = new Float32Array(p.count * 3), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i), rot = y > .34 && y < .385 || y > .44 && y < .462; c.set(rot ? 0x4a1f1e : 0x605f58).toArray(f, 3 * i); }
+    const obenFest = glatt((y - oben + .16) / .16);
+    const falte = 6 * Math.PI * u + .65 * Math.sin(2.3 * y) * (1 - obenFest);
+    const fall = .014 * Math.sin(falte / 2) ** 2 * obenFest + .022 * Math.sin(9 * u) * (1 - glatt(v * 4));
+    const tief = (.013 + .019 * offen) * (1 - .65 * obenFest);
+    return [l + (r - l) * u, y - fall, .095 + tief * (Math.sin(falte) + .21 * Math.sin(2 * falte))];
+  };
+  const leinen = tuch(b, 0xffffff, 'leinen', 1.4);
+  // Eigene Reihen für die Webkanten halten die Streifen auch in der gekrümmten Bahn scharf.
+  const reihen = [0, .05, .115, .12, .15, .155, .17, .175, .211, .216, .26,
+    ...Array.from({ length: 40 }, (_, i) => .26 + (oben - unten - .26) * (i + 1) / 40)];
+  const g = bahn(36, reihen.length - 1, (u, v) => punkt(u, reihen[Math.round(v * (reihen.length - 1))]! / (oben - unten)));
+  const uv = g.attributes.uv!, f = new Float32Array(uv.count * 3), c = new THREE.Color();
+  for (let i = 0; i < uv.count; i++) {
+    const ab = reihen[Math.round(uv.getY(i) * (reihen.length - 1))]!;
+    uv.setY(i, ab / (oben - unten));
+    const rot = ab >= .12 && ab <= .15 || ab >= .175 && ab <= .211;
+    c.set(rot ? 0x772b25 : 0x86755b).toArray(f, 3 * i);
+  }
   g.setAttribute('color', new THREE.BufferAttribute(f, 3));
-  b.teil(tuch(b, 0xffffff, 'leinen', 1.4), g, 0, 0, 0).name = 'Bindevorhang';
+  b.teil(leinen, g, 0, 0, 0).name = 'Bindevorhang';
+  // Vorne im Bild hängen einzelne Garnbündel 2–5 cm unter der abgewetzten Kante.
+  for (let i = 0; i < 36; i++) {
+    const [x, y, z] = punkt(i / 36, 0), lang = [.045, .023, .034, .051, .027][i % 5]!;
+    const franse = bahn(1, 2, (u, v) => [x + .005 * (u - .5) * (.4 + v), y - lang * (1 - v), z + .006 * Math.sin(i) * (1 - v)]);
+    b.teil(leinen, franse, 0, 0, 0).userData.ton = 0x86755b;
+  }
   gardinenstange(b, .26, .72, oben + .025, .095);
+  for (let i = 0; i < 4; i++) {
+    const [x, y, z] = punkt(i / 3, 1);
+    b.teil(b.eisen, new THREE.TorusGeometry(.023, .003, 4, 10), x, y + .021, z).rotation.y = Math.PI / 2;
+  }
   const band = lack(b, 0x6a5538, .95), mitte = (links(bund) + rechts(bund)) / 2, halb = (rechts(bund) - links(bund)) / 2 + .012;
   bogen(b, band, .011, Array.from({ length: 12 }, (_, i): [number, number, number] => { const a = i / 12 * Math.PI * 2; return [mitte + halb * Math.cos(a), bund + .02 * Math.cos(a), .095 + .042 * Math.sin(a)]; }), true);
   bogen(b, band, .006, [[mitte + halb, bund + .02, .095], [.70, bund + .05, .05], [.72, bund + .06, .004]]);

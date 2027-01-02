@@ -14,6 +14,10 @@ export const FELDOFFEN = new Float32Array(3);
 export const FELDSTROM = new Float32Array(3);
 /** D1813: Sekunden seit dem Fallen des Flussvaters, von seiner eigenen Szene geführt; −1: niemand führt sie. Wasser und Leib laufen so nach einer Uhr. */
 export const WEHRUHR = new Float32Array([-1]);
+/** D1787: So viele Kubikmeter je Sekunde ziehen die alten Pumpen durch das mittlere Feld, solange der Flussvater lebt. `zieheFlutpegel` trägt sie in `FELDSTROM` ein. */
+export const PUMPSTROM = new Float32Array(1);
+/** Zulauf zum mittleren Durchlass: Halbkreis vor der Mauer, im Mittel 3,4 m tief. Tempo = `zugstaerke(Menge)` / Abstand, in m²/s; dieselbe Rechnung wie für die Stücke des Flussvaters (D1813). */
+export const zugstaerke = (menge: number): number => menge / (Math.PI * 3.4);
 /** D1813: 1, solange im mittleren Durchlass der geschlossene Wasserkörper läuft (`durchfluss.ts`); der flache Seespiegel setzt dort so lange aus. */
 export const LOCHWASSER = new Float32Array(1);
 
@@ -64,7 +68,7 @@ export function anfangsstand(offen: boolean): Flutstand {
  * erst schnell, dann immer langsamer. Fläche und Abfluss sind echte Masse, die Zeit ist nicht gerafft.
  */
 export function zieheFlutpegel(stand: Flutstand, dt: number, offen: boolean, a: Auslauf, weite = a.weite): boolean {
-  if (!offen) { stand.uhr = 0; stand.fertig = false; FLUTPEGEL[1] = 0; FELDOFFEN.fill(0); FELDSTROM.fill(0); return false; }
+  if (!offen) { stand.uhr = 0; stand.fertig = false; FLUTPEGEL[1] = 0; FELDOFFEN.fill(0); FELDSTROM.fill(0); FELDSTROM[1] = PUMPSTROM[0]; return false; }
   if (!stand.fertig) stand.uhr = Math.max(stand.uhr + dt, WEHRUHR[0]);
   let frei = 0; for (let i = 0; i < FELDOFFEN.length; i++) frei += FELDOFFEN[i] = stand.fertig ? 1 : feldoffen(a, i, stand.uhr);
   const mehr = frei * (feldstrom(a, weite, a.tiefe - FLUTPEGEL[1]) - feldstrom(a, weite, 0));

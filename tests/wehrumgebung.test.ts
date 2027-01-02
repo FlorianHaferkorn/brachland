@@ -307,7 +307,9 @@ test('D1847: Der See nutzt den vorhandenen Spiegel, feine Schaumfäden und Regen
   const haut = nasserGlanz(new MeshStandardMaterial(), true, .9, true);
   const film = { ...ShaderLib.standard, uniforms: {} } as typeof sh;
   haut.onBeforeCompile(film, null!);
-  const saum = film.fragmentShader.match(/randSaum = [^;]+/)![0];
+  // D1850 ersetzt den hellen Saum durch einen dunklen nassen Rand, ruhig am Pegel.
+  const saum = film.fragmentShader.match(/randNass = [^;]+/)![0];
+  assert.doesNotMatch(film.fragmentShader, /randSaum/);
   assert.match(saum, /vHautHoch - hautpegel/);
   assert.doesNotMatch(saum, /wwRauschen|filmuhr/);
   haut.dispose();

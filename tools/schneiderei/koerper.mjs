@@ -1,5 +1,5 @@
 /**
- * D1656, D1767 · node --import tsx tools/schneiderei/koerper.mjs [Ausgabeordner] [foerster|wirt]
+ * D1656, D1767 · node --import tsx tools/schneiderei/koerper.mjs [Ausgabeordner] [foerster|wirt|brachgaengerin]
  * Der geschlossene MPFB-Grundkörper der Figur (CC0, lokale Daten wie in
  * koerperbau.mjs), ohne Kleidung, Haar oder Hilfsflächen. Längen in Metern.
  * GLB mit +Y oben und +Z nach vorn, Maße in Blender-Achsen (+Z oben, −Y vorn).
@@ -13,22 +13,24 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import * as T from 'three';
 import { BAUTEN, MASSE, baueHaltung, leseBindung, menschlicheMasse } from '../../src/spieler/koerpermass.ts';
 import { BEWOHNER } from '../bewohnerschnitt.mjs';
-import { verdichte } from '../kleidbau.mjs';
+import { GAENGERKOERPER, verdichte } from '../kleidbau.mjs';
 import { baueKoerper } from '../koerperbau.mjs';
 import { wirtkoerper } from './wirtkoerper.mjs';
 
 // Je Figur: Bau im Spiel, Grundkörper, Messhöhe der Brust in m, erlaubte Spannen für Brustumfang und Höhe.
 const FIGUREN = {
   foerster: { bau: 'foersterSchnitt', form: orte => baueKoerper(BEWOHNER.foerster.koerper, orte), brust: 1.33, umfang: [.9, 1.1], hoehe: [1.7, 1.85] },
+  // D1818 · Maße nach MASSE.w ohne eigenen Bau, wie im Spiel. Skelett aus der Figur selbst.
+  brachgaengerin: { art: 'w', skelett: 'public/figuren/held/w-waldlaeufer-fein.glb', form: orte => baueKoerper(GAENGERKOERPER, orte), brust: 1.31, umfang: [.78, 1.05], hoehe: [1.6, 1.8] },
   wirt: { bau: 'wirtSchneider', form: wirtkoerper, brust: 1.22, umfang: [.95, 1.2], hoehe: [1.6, 1.75] },
 };
 const wer = process.argv[3] ?? 'foerster', figur = FIGUREN[wer];
 assert(figur, 'Unbekannte Figur ' + wer);
-const plan = BEWOHNER[wer], bau = figur.bau;
+const bau = figur.bau, art = figur.art ?? 'm', masz = { arm: 1, ...BAUTEN[bau] };
 const ausgabe = process.argv[2] ?? '.cache/schneiderei';
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
-const gelenke = (await io.read(plan.skelett)).getRoot().listSkins()[0].listJoints();
+const gelenke = (await io.read(figur.skelett ?? BEWOHNER[wer].skelett)).getRoot().listSkins()[0].listJoints();
 const nummer = new Map(gelenke.map((g, i) => [g.getName(), i]));
 const koerper = figur.form(new Map(gelenke.map(g => [g.getName(), g.getWorldTranslation()])));
 const { P, F, von } = verdichte(koerper.F.filter((_, i) => koerper.gruppe[i] === 'body'), koerper.P);
@@ -65,7 +67,7 @@ function hautnetz() {
   const haut = new T.SkinnedMesh(netz);
   haut.bind(new T.Skeleton(knochen));
   haut.userData.bau = bau;
-  menschlicheMasse(haut, 'm');
+  menschlicheMasse(haut, art);
   return haut;
 }
 const haut = hautnetz();
@@ -97,7 +99,7 @@ async function stand() {
     const Spur = dreh ? T.QuaternionKeyframeTrack : T.VectorKeyframeTrack;
     return new Spur(name + (dreh ? '.quaternion' : '.position'), s.getInput().getArray(), s.getOutput().getArray());
   });
-  const [pose] = baueHaltung([new T.AnimationClip('Idle', -1, spuren)], bindung, 'm', BAUTEN[bau]);
+  const [pose] = baueHaltung([new T.AnimationClip('Idle', -1, spuren)], bindung, art, BAUTEN[bau]);
   for (const spur of pose.tracks) {
     const [name, feld] = spur.name.split('.');
     if (name !== 'root') gelenk(name)[feld].fromArray(spur.values);
@@ -197,7 +199,7 @@ for (const [seite, zwischen] of [[masse, halb], [rechts, halbRechts]]) for (let 
   };
   for (const [start, ende, soll] of [['schulter', 'ellenbogen', 'oberarm'], ['ellenbogen', 'handgelenk', 'unterarm']]) {
     const weg = punkt(ende).sub(punkt(start));
-    const fehler = Math.abs(weg.length() - (BAUTEN[bau].masse?.[soll] ?? MASSE.m[soll]) * BAUTEN[bau].arm * (BAUTEN[bau].mal ?? 1));
+    const fehler = Math.abs(weg.length() - (masz.masse?.[soll] ?? MASSE[art][soll]) * masz.arm * (masz.mal ?? 1));
     groessterFehler = Math.max(groessterFehler, fehler);
     if (schritt % 50 === 0) assert(fehler < 1e-5);
     if (!schritt) assert(Math.abs(weg.angleTo(new T.Vector3(0, 0, -1)) - Math.PI / 4) < 1e-5);

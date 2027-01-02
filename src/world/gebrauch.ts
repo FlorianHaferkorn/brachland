@@ -248,8 +248,10 @@ const ARTEN: Record<Alterart, string> = {
   aNeig = .04 * (zug.rg - .5) + .07 * (fein.rg - .5);
   #else
   vec2 fa = vFaser * vec2(1.3, 1.6); vec4 zug = texture2D(uRausch, vec2(fa.x * 2.7, fa.y * .16));
+  #ifndef GEPFLEGT
   float grau = dot(diffuseColor.rgb, vec3(.3, .55, .15));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grau) * vec3(1.02, 1., .92), .38 + .34 * smoothstep(.3, .8, aG.a));
+  #endif
   diffuseColor.rgb *= .62 + .5 * aWolke + .2 * zug.b;
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + .02, .6 * aKante);
   // Oben geschützt und warm, darunter ausgegraut; die Grenze läuft je Brett in einer eigenen Zunge aus. Innen schwächer als draußen.
@@ -301,7 +303,8 @@ const ARTEN: Record<Alterart, string> = {
   // Eingewebt: 1 Kopfstreifen der alten Wolldecken, 2 Karo.
   vec2 k = abs(fract(vFaser / vec2(.17, .15)) - .5), s2 = smoothstep(vec2(.17), vec2(.13), k), s1 = smoothstep(vec2(.45), vec2(.47), k);
   float band = smoothstep(.10, .08, abs(abs(fract(vFaser.y / .62) - .5) - .16));
-  if (uMuster > 2.5) { float l = min(abs(abs(vFaser.x - .24) - .165), .4), f = smoothstep(.0085 + fwidth(l), .0075 - fwidth(l), l) + .8 * smoothstep(.0022 + fwidth(l), .0008, abs(l - .014)); diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .75 * min(1., f)); } // 3: schmaler Webstreifen mit Begleitfäden, längs an beiden Kanten.
+  if (uMuster > 3.5) { float l = abs(fract(vFaser.y / .46) - .5) * .46, w = fwidth(l), f = smoothstep(.011 + w, .009 - w, l) + smoothstep(.008 + w, .006 - w, abs(l - .036)); diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .6 * min(1., f)); } // 4: Geschirrtuch, drei schmale Streifen nebeneinander.
+  else if (uMuster > 2.5) { float l = min(abs(abs(vFaser.x - .24) - .165), .4), f = smoothstep(.0085 + fwidth(l), .0075 - fwidth(l), l) + .8 * smoothstep(.0022 + fwidth(l), .0008, abs(l - .014)); diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .75 * min(1., f)); } // 3: schmaler Webstreifen mit Begleitfäden, längs an beiden Kanten.
   else if (uMuster > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .42 * s2.x) * (1. - .42 * s2.y), uStreif2, .55 * max(s1.x, s1.y));
   else if (uMuster > .5) diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .7 * band);
   float alt = smoothstep(.35, .8, .6 * aM.b + .4 * aG.a); vec3 fahl = vec3(dot(diffuseColor.rgb, vec3(.3, .5, .2))) * vec3(1.25, 1.12, .92);
@@ -369,7 +372,7 @@ const ARTEN: Record<Alterart, string> = {
   diffuseColor.rgb *= .5 + .3 * aF.b + .3 * wisch.b + .25 * pl.b; diffuseColor.rgb *= 1. + .8 * smoothstep(.84, .9, kr.a);
   float fleck = smoothstep(.62, .74, .6 * pl.a + .4 * aM.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .055, .033), .42 * fleck); aRost = .3 * fleck; aNeig = .03 * (pl.rg - .5) + .025 * (wisch.rg - .5);
   // Der Blechschirm wirft das Lampenlicht nach unten: warmer Fleck auf der Platte, fällt mit der vierten Potenz des Abstands. Die Flamme steht .3 unter der Rußstelle.
-  if (uRuss[0].w > 0.) { vec3 zurLampe = uRuss[0].xyz - vec3(0., .3, 0.) - vOrt; float hoch = max(zurLampe.y, .01), fern = dot(zurLampe, zurLampe); totalEmissiveRadiance += (diffuseColor.rgb + .012) * vec3(1., .6, .27) * 5. * smoothstep(.5, 1., normalize(vRicht).y) * pow(hoch * hoch / fern, 2.) * (.75 + .5 * wisch.b); }`,
+  if (uRuss[0].w > 0.) { vec3 zurLampe = uRuss[0].xyz - vec3(0., .3, 0.) - vOrt; float hoch = max(zurLampe.y, .01), fern = dot(zurLampe, zurLampe); totalEmissiveRadiance += (diffuseColor.rgb + .012) * vec3(1., .6, .27) * LAMPENHOF * smoothstep(.5, 1., normalize(vRicht).y) * pow(hoch * hoch / fern, 2.) * (.75 + .5 * wisch.b); }`,
   matt: /* glsl */`
   diffuseColor.rgb *= .6 + .75 * aWolke; aNeig = .06 * (aM.rg - .5);`,
   papier: /* glsl */`
@@ -391,7 +394,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
       art === 'stoff' && gewebe ? { uGewebe: gewebe.karte, uJeMeter: { value: gewebe.jeMeter }, uMuster: { value: gewebe.muster }, uStreif: { value: streif ?? new THREE.Color().setRGB(.36, .31, .22) }, uStreif2: { value: streif ?? new THREE.Color().setRGB(.42, .36, .25) } } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vOrt, vRicht;${faser ? ' varying vec2 vFaser;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix${instanz} * vec4(position, 1.)).xyz;${mitte} vRicht = mat3(modelMatrix${instanz}) * normal;${faser ? ' vFaser = uv;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.dunkelgrund ? '\n#define DUNKELGRUND' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.dunkelgrund ? '\n#define DUNKELGRUND' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n#define LAMPENHOF ${(m.userData.lampenhof ?? 5).toFixed(1)}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAGE}\n  {${ARTEN[art]}\n  }
   diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .27, .2), aSchmutz * ${art === 'stoff' || art === 'papier' ? '.45' : '.85'}); diffuseColor.rgb *= (1. - .82 * clamp(aRuss, 0., 1.)) * aDunkel;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .165) * (.7 + .5 * aF.b), aStaub * ${art === 'stoff' ? '.18' : art === 'erde' ? '0.' : '.42'});`)
@@ -402,7 +405,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
   };
   // Als Eigenschaft am Werkstoff, damit `entsorgeRaum` die Kachel mit freigibt; beim nächsten Raum lädt sie neu.
   Object.assign(m, { rauschkachel: rausch });
-  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.dunkelgrund ? '-dunkelgrund' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}${instanz ? '-instanz' : ''}`; m.needsUpdate = true;
+  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.dunkelgrund ? '-dunkelgrund' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}${instanz ? '-instanz' : ''}${m.userData.lampenhof ? `-hof${m.userData.lampenhof}` : ''}`; m.needsUpdate = true;
 }
 
 /** Bretter der sechs Streifen aus `haus6/holz` (D1720): 0/1 grau verwittert, 2/3 braun mit offener Maserung, 4/5 abgeblätterter grüner Anstrich.
@@ -463,8 +466,8 @@ export function* scheibenschritte(saat: number, stark: number): Generator<void> 
 
 /** Druckziffern aus geraden Strichen: oben, rechts oben, rechts unten, unten, links unten, links oben, Mitte. */
 const ZIFFERN = ['1111110', '0110000', '1101101', '1111001', '0110011', '1011011', '1011111', '1110000', '1111111', '1111011'];
-/** `fetzen`: leeres, vergilbtes Blatt mit ausgerissenem Rand. */
-export type Papierart = 'karte' | 'gelaende' | 'kalender' | 'zettel' | 'zeichnung' | 'fetzen';
+/** `fetzen`: leeres, vergilbtes Blatt mit ausgerissenem Rand. `liste`: linierte Zeilen in Schreibschrift, unlesbar, kaum Flecken. */
+export type Papierart = 'karte' | 'gelaende' | 'kalender' | 'zettel' | 'liste' | 'zeichnung' | 'fetzen';
 /** Bedrucktes, gealtertes Papier als Bild. Geländekarte 720, Karte 352, sonst 224 Bildpunkte breit. Mit `spaeter` bleibt es leer, bis die übergebene Arbeit in Schritten durchgelaufen ist. */
 export function papierbild(art: Papierart, saat: number, breit: number, hoch: number, spaeter?: (arbeit: Generator<void>) => void, n = art === 'gelaende' ? 720 : art === 'karte' ? 352 : 224): THREE.DataTexture {
   const m = Math.round(n * hoch / breit), w = mulberry(saat), ph = w() * 60, bild = new Float32Array(n * m * 3);
@@ -532,6 +535,16 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     for (let j = 0; j < m * .38; j++) for (let i = 0; i < n; i++) { if (!i && j % 4 === 0) yield; const x = i / n, y = j / m / .38; if (x < .07 || x > .93 || y < .12) continue; const berg = .75 - .42 * wertrauschen(x * 3 + ph, 1, 31) - .12 * wertrauschen(x * 11, 1, 32), vorn = .92 - .2 * wertrauschen(x * 4 + ph, 5, 33); setze(i, j, y > vorn ? [92, 98, 66] : y > berg ? [120, 130, 132] : [176, 184, 178], .8); }
   }
   if (art === 'zettel') { let y = .09; while (y < .9) { yield; let x = .1; const ende = .55 + .35 * w(); while (x < ende) { const l = .03 + .07 * w(), p: [number, number][] = []; for (let q = 0; q <= 8; q++) p.push([x + l * q / 8, y + (w() - .5) * .022]); strich(p, blei, .9, .85); x += l + .022; } if (w() < .3) strich([[.09, y], [ende, y + .008]], tinte, 1, .8); y += .058 + (w() < .2 ? .04 : 0); } }
+  // Je Zeile zwei bis drei Wörter aus verbundenen Bögen: Kleinbuchstaben als Wellen, dazwischen Ober- und Unterlängen, am Wortanfang höher. Maße in Blattbreiten.
+  if (art === 'liste') for (let z = 0; z < 13; z++) {
+    yield; const H = hoch / breit, y = (.15 + z * (H - .22) / 13) / H, schief = (w() - .5) * .01; let x = .09 + .02 * w();
+    strich([[.07, y + .004], [.93, y + .004 + schief]], tinte, .8, .4);
+    for (let wort = 0; wort < (w() < .55 ? 2 : 3) && x < .7; wort++) {
+      const p: [number, number][] = [], zahl = 3 + Math.floor(w() * 4);
+      for (let b = 0; b < zahl; b++) { const g = (b ? w() < .25 ? .085 : .042 : .092) * (.85 + .3 * w()), tief = b && w() < .14 ? .03 : 0; for (let q = 0; q < 6; q++) { const t = q / 6 * 2 * Math.PI, h = .5 - .5 * Math.cos(t); p.push([x + .036 * (b + q / 6) + .013 * Math.sin(t) + .3 * g * h, y + (schief * x) - (g * h - tief * Math.max(0, -Math.sin(t))) / H]); } }
+      strich(p, [38, 27, 18], 1.5, 1); x += .036 * zahl + .055;
+    }
+  }
   if (art === 'zeichnung') {
     const z = (p: [number, number][], f: number[], d = 2) => { for (let k = 0; k < 2; k++) strich(p.map(([a, c]): [number, number] => [a + (w() - .5) * .012, c + (w() - .5) * .012]), f, d, .6); };
     z([[.3, .78], [.3, .5], [.62, .5], [.62, .78], [.3, .78]], [120, 60, 44]); z([[.26, .52], [.46, .3], [.66, .52]], [120, 60, 44]); z([[.42, .78], [.42, .62], [.5, .62], [.5, .78]], tinte);
@@ -540,7 +553,7 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     for (const [x, g] of [[.76, .16], [.84, .12]]) { z([[x!, .8], [x!, .8 - g! * .6]], tinte); z([[x! - .03, .8 - g! * .45], [x! + .03, .8 - g! * .45]], tinte); z(Array.from({ length: 7 }, (_, k): [number, number] => [x! + .02 * Math.cos(k), .8 - g! * .78 + .022 * Math.sin(k)]), tinte); }
   }
   // Alter: Ränder braun, Wasserflecken mit dunklem Saum, Knicke hell und dunkel.
-  const flecken = Array.from({ length: art === 'gelaende' ? 1 : 3 }, () => [w(), w() * hoch / breit, .06 + .14 * w()] as const), kx = [1 / 3, 2 / 3], ky = [.5];
+  const flecken = Array.from({ length: art === 'liste' ? 0 : art === 'gelaende' ? 1 : 3 }, () => [w(), w() * hoch / breit, .06 + .14 * w()] as const), kx = [1 / 3, 2 / 3], ky = [.5];
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
     if (!i && j % 4 === 3) yield;
     const x = i / n, y = j / n, k = (j * n + i) * 3, r = Math.min(x, 1 - x, y, m / n - y), v = wertrauschen(x * 6 + ph, y * 6, 41); let f = 1 - .4 * Math.exp(-r / (.02 + .05 * v)) - .16 * v;

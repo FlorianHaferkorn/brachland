@@ -37,8 +37,8 @@ BUNDWEITE = MASS['bundweite']
 KANTE = .0085
 # Setzung für den 1,2-mm-Köper anstelle des 2,7-mm-Westenlodens.
 # Diskrete Biegefeder bei gleicher Maschenweite, keine Materialmessung.
-BIEGUNG = 12.  # N/m
-KNICK = 120.  # N/m, Setzung gegen das Durchklappen einzelner Maschen
+BIEGUNG = MASS.get('biegung',12.)  # N/m
+KNICK = MASS.get('knick',120.)  # N/m, Setzung gegen das Durchklappen einzelner Maschen
 # Vom Bund zum Schritt und Saum. Je Reihe Innenkante und Breite einer
 # halben Beinbahn. Die letzten Marken legen den doppelten Umschlag fest.
 SCHNITT = (
@@ -144,6 +144,7 @@ def zuschnitt() -> Schnitt:
     s = Schnitt()
     mitte = {}
     bund = {}
+    alle = {}
     for seite,zeichen in ((1,'+'),(-1,'-')):
         for vorn,art in ((True,'Vorderteil'),(False,'Hinterteil')):
             name = art+zeichen
@@ -172,6 +173,7 @@ def zuschnitt() -> Schnitt:
                 if abs(y-LAENGE+UMSCHLAG-EINSCHLAG)<1e-8:
                     s.wege['Einschlag'+name] = reihe
                 reihen.append(reihe)
+            alle[name] = [(s.flach[r[0]][1],r) for r in reihen]
             mitte[name] = [r[0] for r in reihen[:schritt+1]]
             innen = [r[0] for r in reihen[schritt:]]
             aussen = [r[-1] for r in reihen]
@@ -220,6 +222,11 @@ def zuschnitt() -> Schnitt:
         # Grundriss vom Körper, Höhen aus dem Schnitt der Figur.
         s.lage = [(*neu[:2],alt[2]) for alt,neu in zip(s.lage,figur.lage(
             [(x,y,grundhoehe(z)) for x,y,z in s.lage],'stand',rumpf=True))]
+    if MASS.get('rohre'):
+        rohre(s,alle)
+        # Seite und Einlauf unter dem Schritt je Ecke, für `beinseite`.
+        s.bein = {i:((1 if name[-1]=='+' else -1),min(1.,(y-SCHRITT)/.030)) for name,reihen in alle.items()
+                  for y,reihe in reihen if y>SCHRITT+1e-8 for i in reihe}
     return s
 
 
@@ -261,8 +268,144 @@ def stiefel(seite: int):
     import json
     d = json.loads((figur.QUELLE/'stiefel.json').read_text())
     f = [t for t in d['f'] if all(d['p'][i][0]*seite > 0 for i in t)]
+    if MASS.get('schafthuelle'):
+        return schafthuelle(d['p'],f)
     neu = {i:k for k,i in enumerate(sorted({i for t in f for i in t}))}
     return [tuple(d['p'][i]) for i in neu], [tuple(neu[i] for i in t) for t in f]
+
+
+def schafthuelle(p, f):
+    """D1818. Geschlossene Hülle des Stiefels, je Höhe das Maßband um den Schnitt.
+
+    Der Stiefel der Brachgängerin hat Schnürung und Innenschale. An deren
+    Flächen zeigte die Normale nach innen und zog den Saum in den Schaft.
+    """
+    import numpy as np
+    p,f = np.asarray(p),np.asarray(f)
+    return massband(p,f,.004,p[np.unique(f),2].max()-.001)
+
+
+def stuetzweiten(p, f, unten, oben, stufe=.006, n=64):
+    """Höhen, Richtungen und Stützweite des waagrechten Schnitts je Höhe und Richtung."""
+    import numpy as np
+    w = 2*pi*np.arange(n)/n
+    r = np.stack((np.cos(w),np.sin(w)),axis=1)
+    hoehen,weiten = np.arange(unten,oben,stufe),[]
+    for z in hoehen:
+        punkte = []
+        for i,j in ((0,1),(1,2),(2,0)):
+            a,b = p[f[:,i]],p[f[:,j]]
+            schneidet = (a[:,2]-z)*(b[:,2]-z)<0
+            a,b = a[schneidet],b[schneidet]
+            punkte.append((a+((z-a[:,2])/(b[:,2]-a[:,2]))[:,None]*(b-a))[:,:2])
+        weiten.append((np.concatenate(punkte)@r.T).max(axis=0))
+    return hoehen,r,np.array(weiten)
+
+
+def grundlage(p, f):
+    """D1818. Abstand und Richtung nach außen zu Becken und zwei Beinen, nur zum Anlegen.
+
+    An den Dreiecken der Haut ist in Falten, im Schritt und am Schaftrand nicht eindeutig, was innen ist. Je nach
+    der zufällig gewählten Fläche verdrehte sich beim Anlegen ein ganzes Hosenbein. Hier zählt je Höhe der konvexe
+    Schnitt: die Richtung, in der ein Punkt am weitesten über die Stützweite ragt. Der Fall rechnet an der Haut.
+    """
+    import numpy as np
+    p,f = np.asarray(p),np.asarray(f)
+    mitte = p[f].mean(axis=1)
+    koerper = p[np.unique(f)]
+    # Der Schritt ist der tiefste Hautpunkt auf der Körpermitte.
+    schritt = koerper[(abs(koerper[:,0])<.004)&(koerper[:,2]>.5),2].min()
+    # Zwischen den Ringhöhen der Stiefelhülle schneiden (.004 + k·.006), auf ihnen fiele der Stiefel heraus.
+    teile = [(stuetzweiten(p,f[mitte[:,0]*seite>0],.007,schritt+.012),1.) for seite in (-1,1)]
+    teile.append((stuetzweiten(p,f[mitte[:,2]>.5],schritt,1.08),-1.))
+    def lage(q):
+        luft,normale = np.full(len(q),np.inf),np.zeros_like(q)
+        for (hoehen,r,weiten),deckel in teile:
+            k = np.clip((q[:,2]-hoehen[0])/(hoehen[1]-hoehen[0]),0,len(hoehen)-1.001)
+            i = k.astype(int)
+            t = (k-i)[:,None]
+            ueber = q[:,:2]@r.T-((1-t)*weiten[i]+t*weiten[i+1])
+            richtung = ueber.argmax(axis=1)
+            d = ueber[np.arange(len(q)),richtung]
+            n = np.column_stack((r[richtung],np.zeros(len(q))))
+            # Beine enden oben, das Becken unten.
+            hoch = q[:,2]-hoehen[-1] if deckel>0 else hoehen[0]-q[:,2]
+            senkrecht = hoch>d
+            d = np.where(senkrecht,hoch,d)
+            n[senkrecht] = (0.,0.,deckel)
+            naeher = d<luft
+            luft[naeher],normale[naeher] = d[naeher],n[naeher]
+        return luft,normale
+    return lage
+
+
+def massband(p, f, unten, oben, stufe=.006, n=64):
+    """Hüllen waagrechter Schnitte von `unten` bis `oben` zu einem gedeckelten Rohr verbinden."""
+    import numpy as np
+    ringe = []
+    for z in np.arange(unten,oben,stufe):
+        punkte = []
+        for i,j in ((0,1),(1,2),(2,0)):
+            a,b = p[f[:,i]],p[f[:,j]]
+            schneidet = (a[:,2]-z)*(b[:,2]-z)<0
+            a,b = a[schneidet],b[schneidet]
+            punkte.append((a+((z-a[:,2])/(b[:,2]-a[:,2]))[:,None]*(b-a))[:,:2])
+        q = np.concatenate(punkte)
+        # In jeder Richtung der äußerste Punkt.
+        w = 2*pi*np.arange(n)/n
+        r = np.stack((np.cos(w),np.sin(w)),axis=1)
+        ring = np.column_stack((q[(q@r.T).argmax(axis=0)],np.full(n,z)))
+        # Doppelte Hüllpunkte über den Umfang verteilen, sonst entstehen Nadeln.
+        weg = np.concatenate(([0.],np.cumsum(np.linalg.norm(np.diff(ring[:,:2],axis=0,append=ring[:1,:2]),axis=1))))
+        ring[:,:2] = np.column_stack([np.interp(np.arange(n)*weg[-1]/n,weg,np.append(ring[:,k],ring[0,k])) for k in (0,1)])
+        ringe.append(ring)
+    ringe.append(ringe[-1]+(0.,0.,.002))
+    flaechen = [d for k in range(1,len(ringe)) for i in range(n)
+                for a,b in (((k-1)*n,k*n),) for d in ((a+i,a+(i+1)%n,b+(i+1)%n),(a+i,b+(i+1)%n,b+i))]
+    # Deckel vom Mittelpunkt aus. Ein Fächer von einer Randecke hätte auf geraden Stücken Dreiecke ohne Fläche und Richtung.
+    oben,mitte = (len(ringe)-1)*n,len(ringe)*n
+    for i in range(n):
+        j = (i+1)%n
+        flaechen += [(mitte,j,i),(mitte+1,oben+i,oben+j)]
+    ringe += [ringe[0].mean(axis=0)[None],ringe[-1].mean(axis=0)[None]]
+    return [tuple(q) for q in np.concatenate(ringe).tolist()],flaechen
+
+
+def rohre(s: Schnitt, reihen):
+    """D1818. Jede Reihe unter dem Schritt gleich mit ihrem Schnittumfang aufstellen.
+
+    Die Aufstellung des Försters ist ein Rohr von 50 cm. Weiter geschnittene
+    Beine lagen darin gestaucht und falteten sich beim Anlegen durcheinander.
+    """
+    import numpy as np
+    schaft = {seite:np.array(stiefel(seite)[0]) for seite in (-1,1)}
+    for seite,z in ((1,'+'),(-1,'-')):
+        for (y,vorn),(_,hinten) in zip(reihen['Vorderteil'+z],reihen['Hinterteil'+z]):
+            if y <= SCHRITT+1e-8:
+                continue
+            ring = list(vorn)+list(hinten[-2:0:-1])
+            q = np.array([s.lage[i] for i in ring])
+            soll = s.mass(vorn)+s.mass(hinten)
+            mitte = q[:,:2].mean(axis=0)
+            hoch = q[:,2].mean()
+            # Nach unten in 120 mm auf die Mitte des Schafts einschwenken.
+            oben = schaft[seite][:,2].max()
+            nah = schaft[seite][abs(schaft[seite][:,2]-min(hoch,oben-.004))<.006]
+            t = min(1.,max(0.,(oben+.120-hoch)/.120))
+            mitte = mitte+t*t*(3-2*t)*((nah[:,:2].min(axis=0)+nah[:,:2].max(axis=0))/2-mitte)
+            strahl = q[:,:2]-q[:,:2].mean(axis=0)
+            faktor = 1.
+            for _ in range(60):
+                neu = mitte+faktor*strahl
+                # Zwischen den Beinen bleibt Platz, der Überschuss geht nach außen und in die Tiefe.
+                neu[:,0] = seite*np.maximum(seite*neu[:,0],.004)
+                umfang = np.linalg.norm(np.diff(neu,axis=0,append=neu[:1]),axis=1).sum()
+                faktor *= (soll/umfang)**.8
+            anteil = min(1.,(y-SCHRITT)/.050)
+            for k,i in enumerate(ring):
+                s.lage[i] = (*(q[k,:2]+anteil*(neu[k]-q[k,:2])).tolist(),float(q[k,2]))
+            # Die Enden der Rückbahn liegen auf denen der Vorderbahn.
+            s.lage[hinten[-1]],s.lage[hinten[0]] = s.lage[vorn[-1]],s.lage[vorn[0]]
 
 
 # Setzungen für einen 32 mm breiten, 3 mm dicken Riemen und die Schnalle.
@@ -338,9 +481,12 @@ def anziehen(stand):
     for o in [haut,*stand['schuhe']]:
         netz = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
         start = len(p)
-        f.extend(tuple(start+i for i in poly.vertices) for poly in netz.polygons)
+        # Hängende Hände und Unterarme tragen keine Hose. Bei der Brachgängerin liegen sie am Schenkel an und hielten den Stoff dort fest (D1818).
+        arm = {i for i,e in enumerate(o.data.vertices) if abs(e.co.x)>.24} if o is haut and MASS.get('arme_frei') else set()
+        f.extend(tuple(start+i for i in poly.vertices) for poly in netz.polygons if not arm.issuperset(poly.vertices))
         p.extend(o.matrix_world @ e.co for e in netz.vertices)
     stand['baum'] = BVHTree.FromPolygons(p,f,all_triangles=True)
+    stand['netz'] = np.array([tuple(q) for q in p]),np.array(f)
 
 
 def wadenbogen(s: Schnitt, name: str, punkte) -> tuple[float, float]:
@@ -437,6 +583,33 @@ def stufe(nr,name,stand,s,v,f,abstand):
                     f'Bahn über Sehne {1000*(bogen-sehne):.1f}')
 
 
+def beinseite(s, v, abstand=.0015):
+    """D1818. Hält den Stoff jedes Beins auf seiner Seite der Körpermitte.
+
+    Stoff gegen Stoff rechnet der Fall nicht. Bei der Brachgängerin geriet so die linke Hinterbahn an den
+    rechten Schenkel und spannte beim Gehen wie ein Segel zwischen den Beinen.
+    """
+    if not getattr(s,'bein',None):
+        return None
+    import numpy as np
+    i = np.array(list(s.bein))
+    seite,einlauf = np.array(list(s.bein.values())).T
+    ort = v[i]
+    def zwang(p):
+        x = p[ort,0]
+        fehlt = abstand*einlauf-seite*x
+        p[ort,0] = np.where(fehlt>0,x+seite*fehlt,x)
+    return zwang
+
+
+def haltepunkte(s, v):
+    """Was seine Höhe behält: der gegürtete Bund, bei gerafftem Saum auch der Rand am Schaft (D1818)."""
+    ringe = ['Bund'+str(k) for k in range(6)] if MASS.get('guertelhalt') else []
+    if MASS.get('saumhalt'):
+        ringe += ['Saum+','Saum-']
+    return np.unique(v[[i for ring in ringe for i in s.wege[ring]]]) if ringe else None
+
+
 def anprobe(stand,s,v,f,radius):
     if len(s.lage)>120_000:
         raise ValueError('Stoffpunktgrenze überschritten')
@@ -462,8 +635,9 @@ def anprobe(stand,s,v,f,radius):
     if figur.name() != 'foerster':
         # Auf einem fülligeren Körper liegt die Aufstellung stellenweise in der Haut, der Fall hielte sie dort fest.
         import anlegen
-        stand['p'],zug = anlegen.anlegen(stand['p'],v,f,np.array(s.flach),lambda q: hemd.abstaende(stand['baum'],q),
-                                         abstand+.0012,monotonic()+60)
+        lage = grundlage(*stand['netz']) if MASS.get('grundhuelle') else lambda q: hemd.abstaende(stand['baum'],q)
+        stand['p'],zug = anlegen.anlegen(stand['p'],v,f,np.array(s.flach),lage,
+                                         abstand+.0012,monotonic()+60,zwang=beinseite(s,v))
         log(f'Auf Schnittlänge angelegt, Dehnung P95 {np.percentile(zug,95):.2%}, Maximum {zug.max():.2%}')
     stufe(1,'geschlossen im Stand',stand,s,v,f,abstand)
     suche = stand['baum'].find_nearest
@@ -477,8 +651,8 @@ def anprobe(stand,s,v,f,radius):
     kontakt = abstand.copy()
     kontakt[saum] -= fall.RESERVE
     # Der geschlossene Gürtel klemmt den Bund am Bauch fest. Ohne ihn rutschte er vorn 4 cm unter den Bauch, im Zielbild liegt er waagrecht.
-    halt = np.unique(v[[i for k in range(6) for i in s.wege['Bund'+str(k)]]]) if MASS.get('guertelhalt') else None
-    for nr,p,tempo in fall.fall(stand['p'],kontakt,federn,auflage,frist-135,schritte,halt):
+    halt = haltepunkte(s,v)
+    for nr,p,tempo in fall.fall(stand['p'],kontakt,federn,auflage,frist-135,schritte,halt,beinseite(s,v)):
         stand['p'] = p
         log(f'Schritt {nr}/{schritte}, maximale Geschwindigkeit {tempo:.4f} m/s')
         if nr == 0:

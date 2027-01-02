@@ -44,7 +44,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { legeAnHeldHand } from '../src/kampf/waffenhand.js';
 import { WAFFEN } from '../src/kampf/echtzeit.js';
-import { Clipmarken } from '../src/data/schema.js';
+import { Bewegung, Clipmarken } from '../src/data/schema.js';
 import { natuerlichesTempo, type Bahnpunkt } from '../src/figur/fortbewegung.js';
 
 let bestanden = 0, gefallen = 0;
@@ -366,7 +366,7 @@ if (DAZU) for (const [name, bilder, beckenAb] of [['Koerper_Rolle', 19, 0], ['Ka
 
 // ---- 13. Fortbewegung (D460): Gang, Laufschritt, Sprint — gemessen wie die Laufzeit misst, dazu am Aufstandspunkt
 const STANDHOEHE = (JSON.parse(readFileSync('content/figurlaufzeit.json', 'utf8')) as { gang: { standHoehe: number } }).gang.standHoehe;
-const LAUFEN = (JSON.parse(readFileSync('content/bewegung.json', 'utf8')) as { laufen: { gehen: number; rennen: number } }).laufen;
+const LAUFEN = Bewegung.parse(JSON.parse(readFileSync('content/bewegung.json', 'utf8'))).laufen;
 // Fuss der Hauptfigur im Rahmen Knöchel → Ballen (e1) und senkrecht dazu nach oben (e2), Meter — wie `tools/waffenclips.py`
 // (`FUSS_VOR` 0,14, `SOHLE` 0,08, `FERSE_HINTER` 0,05; der Ballenknochen liegt 0,056 unter dem Knöchel).
 const FERSE = { e1: -0.0167, e2: -0.0928 }, BALLEN = { e1: 0.0089, e2: -0.0223 };
@@ -457,7 +457,7 @@ const zeigeGang = (name: string, g: Gangmessung) => `${name}: deckt ${g.tempo.to
 const GAENGE: Record<string, { tempo: number; flug: boolean; hub: [number, number]; laufzeit: number }> = {
   Koerper_Gang: { tempo: 1.4, flug: false, hub: [0.025, 0.06], laufzeit: 0.15 },
   Koerper_Laufschritt: { tempo: LAUFEN.gehen, flug: true, hub: [0.04, 0.11], laufzeit: 0.06 },
-  Koerper_Sprint: { tempo: LAUFEN.rennen, flug: true, hub: [0.025, 0.08], laufzeit: 0.06 },
+  Koerper_Sprint: { tempo: LAUFEN.rennen.standard, flug: true, hub: [0.025, 0.08], laufzeit: 0.06 },
 };
 for (const [name, soll] of Object.entries(GAENGE)) {
   const clip = clips.get(name), m = marken.clips[name];

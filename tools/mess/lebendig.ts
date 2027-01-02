@@ -13,7 +13,7 @@ import { baueAufnahme, ladeWerkstatt, type Bewohneraufnahme } from '../../src/sp
 import { lebendigClips, liesClips, platzfest, tischErreichbar } from '../../src/spieler/lebendigclips.js';
 import { bereiteGelenke, stelleGelenke } from '../../src/spieler/gelenkbindung.js';
 import { leseBindung } from '../../src/spieler/koerpermass.js';
-import { TRESEN, WERKBANK } from '../../src/world/stube.js';
+import { TRESEN, tresenhoehe, WERKBANK } from '../../src/world/stube.js';
 import { ladeStand } from './standmasse.js';
 // @ts-expect-error Der BVH-Leser ist ein JavaScript-Bauwerkzeug.
 import { vorlage } from '../lebendig.mjs';
@@ -416,7 +416,7 @@ for (const id of ids.length ? ids : Object.keys(ROH.bewohner)) {
   const stelle = () => { if (bursche) stelleGelenke(scene, kamera); };
   const haut = hautprobe(scene, stelle), mixer = new T.AnimationMixer(scene);
   const knochen = Object.fromEntries(namen.map(n => [n, scene.getObjectByName(n)!]));
-  const tisch = !innen ? undefined : id === 'dorf-wirt' ? { ...TRESEN, breite: 2.12 } : id === 'dorf-schmied' ? WERKBANK : undefined;
+  const tisch = !innen ? undefined : id === 'dorf-wirt' ? { ...TRESEN, hoehe: tresenhoehe(schneider), breite: 2.12 } : id === 'dorf-schmied' ? WERKBANK : undefined;
   // Ausstattung der Schenke/Schmiede, Halbdrehung zwischen Raum und Figur.
   const platte = tisch && new T.Box3(
     new T.Vector3(-tisch.breite / 2, tisch.hoehe - .068, -tisch.mitte - tisch.tiefe / 2),

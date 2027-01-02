@@ -34,6 +34,7 @@ export const FOERSTERSTOFF_AN = !!FOERSTERSTOFF_STUFE;
 export type Bau = { abfall: number; brust: number; kopf: number; hals: number; arm: number; /** D1739: Faktor für den Umfang des Halses um das Halsgelenk. */ nacken?: number;
   /** D1767: Tiefe des Kopfs gegen seine Höhe und Breite. Gesetzt heisst auch: Lider und Mund gehen im neuen Kopfmaß mit. */ kopftiefe?: number;
   /** D1767: Körpergrösse gegen den ungekürzten Bau, aus `content/koerpergroessen.json`. Alles schrumpft um den Boden, Kontakte an Tresen und Boden bleiben in echten Metern. */ mal?: number;
+  /** D1844: Breite von Handfläche, Fingern und Daumen gegen ihre Länge, am Zielbild gemessen. Die Länge steht in `masse.hand`. */ hand?: { breit: number; finger: number; daumen: number };
   /** D1767: eigene Gelenkabstände statt `MASSE`. */ masse?: Partial<typeof MASSE['m']>;
   /** D1767: Beine und Rumpf anders lang als am Grundskelett: zwischen `von` und `bis` (Höhe in Ruhelage) kommen `mehr` Meter dazu. */ hoehen?: readonly { von: number; bis: number; mehr: number }[]; /** Eigener Stand: Abstand der Knöchel (Meter), Drehung der Hand nach innen (Grad); er steht im Bild breit und zeigt den Handrücken. */ stand: { knoechel: number; drall: number; finger?: number; westenarm?: boolean; /** D1767: Um so viel kürzer sind die Beine gegenüber dem Grundskelett (Meter); so tief sinkt das Becken aller Clips. */ beine?: number;
   /** D1767: Versatz der verschränkten Hände im Brustraum (weiter hinüber, nach oben, nach hinten) und Senkung der Ellbogen, Meter. */ kreuz?: readonly [number, number, number, number] } };
@@ -48,7 +49,8 @@ export const BAUTEN: Readonly<Record<string, Bau>> = {
   // D1690 · Nur die lokale Schneiderfigur hat die breiten Westentaschen.
   // D1735 · Der Wirt im umgepassten Schnitt. Im Vorlagenbild (g150-wirt-ganz-01) ist sein Rumpf auf Brusthöhe 23,4 %
   // der Körperhöhe breit, der des Försters 20,7 %. Skelett und Stand sind dieselben.
-  wirtSchneider: { ...FOERSTER, mal: groesse('wirtSchneider'), abfall: 0, kopf: 1.38, hals: -.028, kopftiefe: .94, nacken: 1.25, brust: 1, arm: 1, masse: { schultern: .44, hueften: .21, oberarm: .295, unterarm: .262 },
+  // D1844: Kopf samt Haar und Mimik um den Halsansatz verkleinern. 6 mm tiefer entsprechen 13 % vom Abstand Kinn–Kopfgelenk.
+  wirtSchneider: { ...FOERSTER, mal: groesse('wirtSchneider'), abfall: 0, kopf: 1.38 * .87, hals: -.034, kopftiefe: .94, nacken: 1.25, brust: 1, arm: 1, masse: { schultern: .44, hueften: .21, oberarm: .295, unterarm: .262, hand: 1 }, hand: { breit: 1.05, finger: 1.26, daumen: .95 },
     hoehen: [{ von: .16, bis: .52, mehr: -.09 }, { von: .56, bis: .93, mehr: -.03 }, { von: 1, bis: 1.36, mehr: .092 }], stand: { ...FOERSTER.stand, knoechel: .25, finger: FINGER_FOERSTER, westenarm: true, beine: .12, kreuz: [.06, -.05, .015, .06] } },
   foersterSchneider: { ...FOERSTER, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER, westenarm: true } },
 };
@@ -76,7 +78,9 @@ export function leseBindung(sk: THREE.Skeleton): Bindung {
   sk.bones.forEach(nimm); return aus;
 }
 
-type Umbau = { neu: Bindung; /** Ruhelage vor `baue`: Die Ecken folgen erst ihr, dann gehen sie selbst durch `baue`. */ vor: Bindung; strecke: Map<string, { achse: THREE.Vector3 | null; mal: number; tiefe?: number }> };
+type Umbau = { neu: Bindung; /** Ruhelage vor `baue`: Die Ecken folgen erst ihr, dann gehen sie selbst durch `baue`. */ vor: Bindung; strecke: Map<string, Strecke> };
+/** `quer` = Faktor rechtwinklig zur Achse, ohne Angabe 1. */
+type Strecke = { achse: THREE.Vector3 | null; mal: number; tiefe?: number; quer?: number };
 /** Neue Ruhelage: gleiche Drehungen, andere Orte. `strecke` sagt, wie sich die Ecken eines Knochens um sein Gelenk dehnen, entlang der Achse oder (`null`) rundum. */
 export function neueBindung(alt: Bindung, art: Koerperart, bau?: Bau): Umbau {
   const M = { ...MASSE[art], ...bau?.masse }, neu: Bindung = new Map(), strecke: Umbau['strecke'] = new Map();
@@ -88,6 +92,12 @@ export function neueBindung(alt: Bindung, art: Koerperart, bau?: Bau): Umbau {
     strecke.set('clavicle_' + s, { achse: o.clone().sub(k).normalize(), mal });
     setze('upperarm_' + s, 'lowerarm_' + s, M.oberarm * (bau?.arm ?? 1)); setze('lowerarm_' + s, 'hand_' + s, M.unterarm * (bau?.arm ?? 1));
     for (const n of alt.keys()) if (n === 'hand_' + s || new RegExp(`^(index|middle|ring|pinky|thumb)_.*_${s}$`).test(n)) strecke.set(n, { achse: null, mal: M.hand });
+    // D1844: Handfläche und Finger werden getrennt breiter, die Gelenke rücken mit der Handfläche auseinander.
+    if (bau?.hand) for (const [n, d] of strecke) {
+      const t = /^(hand|index|middle|ring|pinky|thumb)(?:_0([123]))?_([lr])$/.exec(n); if (!t || t[3] !== s) continue;
+      const nach = t[1] === 'hand' ? 'middle_01_' + s : t[2] === '3' ? `${t[1]}_04_leaf_${s}` : `${t[1]}_0${Number(t[2]) + 1}_${s}`; if (!alt.has(nach)) continue;
+      d.achse = ort(nach).clone().sub(ort(n)).normalize(); d.quer = d.mal * (t[1] === 'hand' ? bau.hand.breit : t[1] === 'thumb' ? bau.hand.daumen : bau.hand.finger);
+    }
   }
   if (bau && alt.has('Head')) strecke.set('Head', { achse: null, mal: bau.kopf, tiefe: bau.kopftiefe });
   if (bau?.nacken && alt.has('neck_01')) strecke.set('neck_01', { achse: null, mal: bau.nacken });
@@ -100,7 +110,7 @@ export function neueBindung(alt: Bindung, art: Koerperart, bau?: Bau): Umbau {
   if (!bau) return { neu, vor: neu, strecke };
   return { neu: new Map([...neu].map(([n, l]) => [n, { ...l, ort: baue(l.ort.clone(), bau) }])), vor: neu, strecke };
 }
-function dehne(v: THREE.Vector3, d?: { achse: THREE.Vector3 | null; mal: number; tiefe?: number }): THREE.Vector3 { return !d ? v : d.achse ? v.addScaledVector(d.achse, (d.mal - 1) * v.dot(d.achse)) : v.multiplyScalar(d.mal).setZ(v.z * (d.tiefe ?? 1)); }
+function dehne(v: THREE.Vector3, d?: Strecke): THREE.Vector3 { return !d ? v : d.achse ? (d.quer === undefined ? v.addScaledVector(d.achse, (d.mal - 1) * v.dot(d.achse)) : v.multiplyScalar(d.quer).addScaledVector(d.achse, (d.mal / d.quer - 1) * v.dot(d.achse))) : v.multiplyScalar(d.mal).setZ(v.z * (d.tiefe ?? 1)); }
 
 /** Bindungen mit neuen Maßen. Ein Klon teilt sie mit seiner Vorlage, daran wird ein schon umgebautes Skelett erkannt. */
 const umgebaut = new WeakSet<THREE.Matrix4>(), gezogen = new WeakSet<THREE.BufferGeometry>();

@@ -11,11 +11,12 @@ from time import monotonic
 import numpy as np
 
 
-def anlegen(p, v, f, flach, haut, luft, frist, schritte=900, glaette=.30, halt=None):
+def anlegen(p, v, f, flach, haut, luft, frist, schritte=900, glaette=.30, halt=None, zwang=None):
     """`p` je verschmolzenem Punkt, `haut(punkte)` liefert Abstand und Normale. Längen in m.
 
     `halt`: Nummern und Orte von Punkten, die an ihrem Platz bleiben sollen (offene Vorderkanten rutschen sonst ohne
     Reibung nach hinten).
+    `zwang(q)`: rückt Punkte nach jedem Schritt auf ihre erlaubte Seite zurück, etwa die Hosenbeine (D1818).
     """
     a, b = np.concatenate((f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]])).T
     soll = np.linalg.norm(flach[a]-flach[b], axis=1)
@@ -47,5 +48,7 @@ def anlegen(p, v, f, flach, haut, luft, frist, schritte=900, glaette=.30, halt=N
         tief = np.maximum(0., luft-np.einsum('ij,ij->i', q-fuss, normale))
         q += tief[:, None]*normale
         tempo += tief[:, None]*normale*.5
+        if zwang:
+            zwang(q)
     laenge = np.linalg.norm(q[b]-q[a], axis=1)/soll-1
     return q, laenge

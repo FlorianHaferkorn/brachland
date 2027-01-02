@@ -5,6 +5,7 @@
   "gebaeude": 1719,
   "art": "zuflucht",
   "name": "Saal auf der Terrasse",
+  "betthinweis": "Hier kannst du rasten.",
   "ort": [47.73922416, 12.09038685],
   "aufwachen": [4.3, 0.3496],
   "text": "Zwanzig Betten in zwei Reihen, eines ist frei. In der Nacht dröhnt es vom Wehr herauf, dann liegen alle wach. „Das ist der Flussvater“, flüstert jemand. „Hoffentlich hält das Wehr.“ Der Wirt gegenüber weiß, wo die Pegellatte steht."

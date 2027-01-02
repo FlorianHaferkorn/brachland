@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { hatEinblick, WIRTSSTUBE } from '../src/ui/oberflaeche.js';
-import { TRESEN } from '../src/world/stube.js';
+import { TRESEN, TRESENHOEHE } from '../src/world/stube.js';
 import { stelleStubenkamera } from '../src/world/stubenbild.js';
 import { amStueck, bautNebenher, inHaeppchen } from '../src/world/stubenbau.js';
 
@@ -65,4 +65,52 @@ test('Fensterlicht erreicht Gesicht und Hände, der Blick auf den Wirt ist aus b
 test('auf dem unteren Bord ist Platz für den Gegenstand des Wirts', () => {
   const frei = new THREE.Box3(V(-.7, 1.86, -.93), V(.7, 2.1, -.76));
   assert.deepEqual(netze.filter(n => n.name !== 'Ausblick' && new THREE.Raycaster(V(-.7, 1.95, -.85), V(1, 0, 0), 0, 1.4).intersectObject(n, false).length).map(n => n.name), [], frei.min.toArray().join());
+});
+
+test('D1844: Beim neuen Wirt ist die Platte 0,94 m hoch, darauf liegt der Lappen unter seiner linken Hand', async () => {
+  const neu = baueWirtsstube(.5, 0, false, true, true); neu.bau.gruppe.updateMatrixWorld(true);
+  const platte = (w: typeof neu) => { let k: THREE.Box3 | undefined; w.bau.gruppe.traverse(o => { if (o.name === 'Tresen') k ??= new THREE.Box3().setFromObject(o); }); return k!; };
+  assert.ok(Math.abs(platte(neu).max.y - TRESENHOEHE) < .0015, `Oberkante ${platte(neu).max.y}`); assert.ok(Math.abs(platte(e).max.y - TRESEN.hoehe) < .0015, 'Ohne Schalter bleibt die Höhe');
+  // Der Lappen gehört zum Tresenkleid und liegt fest: Seine Ecken hängen nur am Wurzelknochen, die Hand ruht darauf.
+  const { ladeStand, ladePaket } = await import('../tools/mess/standmasse.js'), { baueAufnahme } = await import('../src/spieler/bewohneraufnahme.js');
+  const { liesClips } = await import('../src/spieler/lebendigclips.js'), { legeTresenkleidAn, TRESENKLEID } = await import('../src/spieler/tresenkleid.js');
+  const wirt = await ladeStand('dorf-wirt', true), paket = await ladePaket(`public${TRESENKLEID}`);
+  assert.ok(legeTresenkleidAn(wirt.scene, paket), 'Tresenkleid passt nicht');
+  const a = baueAufnahme(liesClips(Uint8Array.from(readFileSync('public/figuren/held/lebendig.bin')).buffer), wirt.scene, wirt.clips, 'dorf-wirt', true, TRESENHOEHE)!, mixer = new THREE.AnimationMixer(wirt.scene);
+  mixer.clipAction(wirt.clips.find(c => c.name === 'Idle_Ruhig')!).play(); a.loese(); mixer.update(1 / 30); a.schritt(1 / 30, true, V(-.9, 1.5, -2.2)); wirt.scene.updateMatrixWorld(true);
+  // Die Figur steht im Modell mit dem Blick nach −Z, in der Stube umgedreht.
+  const ecken = (n: string, nur: RegExp) => { const o = wirt.scene.getObjectByName(n) as THREE.SkinnedMesh, g = o.geometry.attributes.skinIndex!; return { o, nr: Array.from({ length: g.count }, (_, i) => i).filter(i => nur.test(o.skeleton.bones[g.getX(i)]!.name)) }; };
+  const ort = (o: THREE.SkinnedMesh, i: number) => { const p = o.getVertexPosition(i, V(0, 0, 0)).applyMatrix4(o.matrixWorld); return p.set(-p.x, p.y, -p.z); };
+  const tuch = ecken('TresenKleid', /^root$/), T = new Map(tuch.nr.map(i => [i, ort(tuch.o, i)])), k = new THREE.Box3().setFromPoints([...T.values()]);
+  assert.ok(T.size > 1000, 'Lappen fehlt'); assert.ok(Math.abs(k.min.y - TRESENHOEHE) < .004 && k.max.y < TRESENHOEHE + .09, `Lappen von ${k.min.y} bis ${k.max.y}`);
+  // Ein Zipfel darf hinten höchstens 1 cm überstehen.
+  assert.ok(k.min.z > TRESEN.mitte - TRESEN.tiefe / 2 - .01 && k.max.z < TRESEN.mitte + TRESEN.tiefe / 2, `Lappen z ${k.min.z} bis ${k.max.z}, Platte ${TRESEN.mitte - TRESEN.tiefe / 2} bis ${TRESEN.mitte + TRESEN.tiefe / 2}`);
+  const I = tuch.o.geometry.index!.array, flaeche = new THREE.BufferGeometry(), P: number[] = []; for (let i = 0; i < I.length; i += 3) if (T.has(I[i]!) && T.has(I[i + 1]!) && T.has(I[i + 2]!)) for (let j = 0; j < 3; j++) P.push(...T.get(I[i + j]!)!.toArray());
+  flaeche.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const netz = new THREE.Mesh(flaeche, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), strahl = new THREE.Raycaster(V(0, 0, 0), V(0, -1, 0));
+  const spalte = ['index', 'middle', 'ring', 'pinky'].map(f => { const h = ecken('Kopf', new RegExp(`^${f}_0[23]_l$`)); let s = Infinity; for (const i of h.nr) { const p = ort(h.o, i); strahl.ray.origin.set(p.x, TRESENHOEHE + .2, p.z); const oben = strahl.intersectObject(netz)[0]; if (oben) s = Math.min(s, p.y - oben.point.y); } return s; });
+  // Setzung für den weichen Flor: Jeder Finger liegt auf, keiner schwebt oder taucht ein (m).
+  assert.ok(spalte.every(s => Math.abs(s) < .006), `Abstand der Finger zum Lappen ${spalte.map(s => (1000 * s).toFixed(1)).join(', ')} mm`);
+});
+
+test('D1844: Fenster als Lichtquelle und kein weiterer Schatten', async () => {
+  const neu = baueWirtsstube(.5, 0, false, true, true);
+  const platte = neu.bau.gruppe.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.name === 'Tresen');
+  assert.equal(platte.length, 3);
+  assert.ok(platte.every(o => o.material === neu.bau.holz && [2, 3].includes(o.userData.brett)));
+  assert.ok(platte.every(o => Math.abs(new THREE.Box3().setFromObject(o).max.y - TRESENHOEHE) < .001));
+  const schatten = (w: typeof neu) => w.bau.gruppe.children.filter(o => o instanceof THREE.Light && o.castShadow).length;
+  assert.equal(schatten(neu), schatten(e));
+  // D1844: Wie im freigegebenen Raum, ausgenommen Dielenkegel und die
+  // beiden unzulässigen Ersatzpunkte der Laterne mit 4 m Reichweite.
+  assert(!neu.bau.gruppe.children.some(o => o instanceof THREE.PointLight && o.distance === 4));
+  const raumlicht = (w: typeof neu) => w.bau.gruppe.children
+    .filter((o): o is THREE.Light => o instanceof THREE.Light && !(o instanceof THREE.PointLight && o.distance === 4) && (!(o instanceof THREE.SpotLight) || o.name === 'Fensterlicht'))
+    .map(o => [o.type, o.position.toArray(), o.color.toArray(), o.intensity, o instanceof THREE.SpotLight ? o.target.position.toArray() : null]);
+  assert.deepEqual(raumlicht(neu), raumlicht(e));
+  const kegel = neu.bau.gruppe.children.filter((o): o is THREE.SpotLight => o instanceof THREE.SpotLight);
+  assert.ok(kegel.some(o => o.castShadow));
+  for (const o of kegel) {
+    assert.ok(Math.abs(o.position.x - WIRTSRAUM.links) < .2 && o.position.z > -.56 && o.position.z < 1.14);
+    assert.ok(o.position.y > 1.22 && o.position.y < 2.41);
+  }
 });

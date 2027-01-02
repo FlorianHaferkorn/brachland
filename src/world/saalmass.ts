@@ -13,8 +13,9 @@ export const REIHEN = { links: reihe(3.78), rechts: reihe(4.42) } as const;
 /** Das einzige freie Bett: rechts vorn, gemacht, die Decke gefaltet. */
 export const FREI = { seite: 'rechts', nummer: 0 } as const;
 /** Laternen in einer Reihe, jede an einem Balken. `unten` ist die Höhe des Fußes, darüber Gehäuse und Kette bis zum Balken. */
-export const LATERNEN = [[-1.13, 4.6], [-.86, 1.94], [-.76, -.72]] as const;
-export const LATERNE = { unten: [1.79, 1.86, 1.97], halb: .1 } as const;
+// D1849: Türmitte im Rückblick, drei Balkenfelder Abstand. Lichte Höhe wie an der Tür (D1833).
+export const LATERNEN = [7, 4, 1].map(i => [0, BALKEN.orte[i]!] as const);
+export const LATERNE = { unten: 2.05, halb: .13 } as const;
 /** Tisch und Bank vorn links, beide längs der Wand. */
 export const TISCH = { x: -2.145, z: 5.33, lang: 1.28, breit: .8, hoch: .74 } as const;
 export const BANK = { x: -1.52, z: 5.32, lang: 1.3, breit: .3, hoch: .45 } as const;

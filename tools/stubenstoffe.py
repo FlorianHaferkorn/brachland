@@ -133,7 +133,7 @@ def runzeln(o, hoehe, saat, weit=1., wolle=False):
     netz.update()
 
 
-def fertig(o, name, dreiecke, flicken, saat, fransen=.75, glatt=2, faden=1):
+def fertig(o, name, dreiecke, flicken, saat, fransen=.75, glatt=2, faden=1, stiche=False, saum=()):
     zufall = random.Random(saat)
     g = o.modifiers.new('glatt', 'SMOOTH')
     g.factor, g.iterations = .4, glatt
@@ -153,7 +153,7 @@ def fertig(o, name, dreiecke, flicken, saat, fransen=.75, glatt=2, faden=1):
     n.object, n.use_loop_data = fein, True
     n.data_types_loops, n.loop_mapping = {'CUSTOM_NORMAL'}, 'POLYINTERP_NEAREST'
     bpy.ops.object.modifier_apply(modifier='normalen')
-    for w in ('Tuch', 'Flicken'):
+    for w in ('Tuch', 'Flicken', 'Naht') if stiche else ('Tuch', 'Flicken'):
         o.data.materials.append(bpy.data.materials.new(w))
     bm = bmesh.new()
     bm.from_mesh(fein.data)
@@ -165,6 +165,8 @@ def fertig(o, name, dreiecke, flicken, saat, fransen=.75, glatt=2, faden=1):
     for (u, v, bu, bv, dreh) in flicken:
         if dreh:
             zahl += schraeg(bm, uv, neu, nuv, u, v, bu, bv, dreh)
+            if stiche:
+                zahl += naht(bm, uv, neu, nuv, u, v, bu, bv, dreh, zufall)
             continue
         karte = {}
         for f in bm.faces:
@@ -181,6 +183,8 @@ def fertig(o, name, dreiecke, flicken, saat, fransen=.75, glatt=2, faden=1):
                     a[nuv].uv = l[uv].uv + Vector((.37, .11))
                 zahl += 2
         karte.clear()
+    for (u, v, laenge) in saum:
+        zahl += naht(bm, uv, neu, nuv, u, v, laenge, 0, 0, zufall, steppen=True)
     # Rückseite der Flicken braucht es nicht; Fransen: einzelne Kettfäden am freien Rand, je ein schmales Dreieck.
     rand = [e for e in bm.edges if e.is_boundary]
     zufall.shuffle(rand)
@@ -257,6 +261,44 @@ def schraeg(bm, uv, neu, nuv, u, v, breit, hoch, dreh):
             for l, p in zip(q.loops, vier):
                 l[nuv].uv = p[1] + Vector((.37, .11))
     return 2 * nx * ny
+
+
+def naht(bm, uv, neu, nuv, u, v, breit, hoch, dreh, zufall, steppen=False):
+    """Werkstoff 2: grobe Überwendlichstiche um einen Flicken, heller Faden, je ein schmales Viereck quer über die Kante. Ungleich lang und schief, von Hand genäht.
+    `steppen`: eine Reihe Vorstiche längs eines Saums, 2,2 cm auseinander."""
+    netz = bm.copy()
+    bmesh.ops.triangulate(netz, faces=netz.faces)
+    lage = netz.loops.layers.uv.active
+    ort, orte, faden, ecken = [], [], [], []
+    for f in netz.faces:
+        ecken.append((len(ort), len(ort) + 1, len(ort) + 2))
+        for l in f.loops:
+            ort.append(Vector((*l[lage].uv, 0)))
+            orte.append(l.vert.co.copy())
+            faden.append(l.vert.normal.copy())
+    baum = BVHTree.FromPolygons(ort, ecken)
+    c, s = math.cos(dreh), math.sin(dreh)
+
+    def punkt(a, b):
+        q, _, k, _ = baum.find_nearest(Vector((u + a * c - b * s, v + a * s + b * c, 0)))
+        e = ecken[k]
+        return geometry.barycentric_transform(q, *(ort[n] for n in e), *(orte[n] for n in e)) + sum((faden[n] for n in e), Vector()).normalized() * .0065
+    zahl = 0
+    for laenge, fest, laengs in ((breit, 0, 1),) if steppen else ((breit, hoch / 2, 1), (breit, -hoch / 2, 1), (hoch, breit / 2, 0), (hoch, -breit / 2, 0)):
+        n = round(laenge / (.022 if steppen else .019))
+        for i in range(n):
+            t = ((i + .5) / n - .5) * laenge + zufall.uniform(-.003, .003)
+            halb, schief, d = zufall.uniform(.0055, .0095), zufall.uniform(-.004, .004), .0013
+            if steppen:
+                halb, schief, d = .0015, zufall.uniform(-.0012, .0012), zufall.uniform(.0055, .0075)
+            vier = [(t - d - schief, fest - halb), (t + d - schief, fest - halb), (t + d + schief, fest + halb), (t - d + schief, fest + halb)]
+            q = neu.faces.new([neu.verts.new(punkt(*(p if laengs else p[::-1]))) for p in (vier if laengs else vier[::-1])])
+            q.smooth, q.material_index = True, 2
+            for l, p in zip(q.loops, vier):
+                l[nuv].uv = Vector(p)
+            zahl += 2
+    netz.free()
+    return zahl
 
 
 def schlitten():
@@ -440,49 +482,80 @@ def vorhang(name='vorhang', dreiecke=3000, faden=2.6, fransen=.75):
     fertig(o, name, dreiecke, [fleck(o, (.07, -.05, -.95), .13, .22, 0, .1)] if fransen > .5 else [], 47, fransen, faden=faden)
 
 
-def mantel(name='mantel', dreiecke=2600):
-    """Mantel am Kragen über einem Haken. Wand bei y = +.055, Raum bei −y; der freie Ärmel hängt bei −x. Ursprung: Haken."""
+def mantel(name='mantel', dreiecke=2560):
+    """Mantel, der an der Kapuze an einem Punkt hängt (1,30 m lang wie auf raum-saal-lang): Vom Haken laufen tiefe, ungleiche Röhrenfalten nach unten, keine
+    Schulterlinie. Der rechte Ärmel hängt leer und geknickt vorn, mit umgeschlagener Manschette, der linke liegt an der Seite. So breit, wie er hängt:
+    Im Saal hängen vier mit 17,5 cm Abstand. Wand bei y = +.055, Raum bei −y. Ursprung: Haken."""
     leere()
-    lang = 1.04
+    lang = 1.28
 
     def weich(a, b, t):
         t = max(0, min(1, (t - a) / (b - a)))
         return t * t * (3 - 2 * t)
 
+    def rausch(w, v, s):
+        return noise.noise(Vector((1.3 * math.cos(w), 1.3 * math.sin(w), v + s)))
+
+    def rohr(w, v, zahl, s):
+        # Röhrenfalten: runde Rücken, scharfe Täler, ungleich breit. Sie laufen leicht schräg, weil der Haken nicht über der Mitte sitzt.
+        return abs(math.sin(zahl / 2 * (w + .55 * rausch(w, .7 * v, s) + .22 * v) + s)) ** .75 - .62
+
     def rumpf(x, y):
-        w, v = x / 1.5 * 2 * math.pi * 1.06, .5 - y / lang
-        # Oben am Haken gerafft, Schultern fallen ab, nach unten weit.
-        a = .030 + .130 * weich(0, .26, v) + .050 * v
-        b = .026 + .095 * weich(0, .26, v) + .050 * v
-        f = 1 + weich(.05, .4, v) * (.24 * math.sin(6 * w + 1.4 * v) + .15 * math.sin(11 * w - 2 * v + 3 * noise.noise(Vector((w, v * 2, 3)))) + .16 * noise.noise(Vector((math.cos(w), math.sin(w), v * 3))))
-        f *= 1 + .05 * (w / math.pi)
-        tief = -(b * .92) - .012 + b * f * math.cos(w)
-        stau = .010 * noise.noise(Vector((3 * math.sin(w), 3 * math.cos(w), v * 11))) * weich(.15, .4, v)
-        return ((a * f + stau) * math.sin(w) + .02 * v, min(.050, tief + stau), .01 - v * lang * (1 + .05 * math.sin(2 * w + 1) + .025 * math.sin(5 * w) + .02 * noise.noise(Vector((w * 5, 4, 1)))))
+        # Offene Vorderkante hinter dem rechten Ärmel, das linke Vorderteil liegt frei.
+        w, v = -x / 1.5 * 2 * math.pi * 1.06 - .85, .5 - y / lang
+        hub = weich(.05, .45, v) * (1 + 1.1 * rausch(w, .5, 21))
+        # Das linke Vorderteil fällt als eine breite Bahn, tiefe Täler nur daneben. Dort sitzt der Flicken.
+        bahnmitte = math.exp(-((math.remainder(w + 2.35, 2 * math.pi)) / .55) ** 4)
+        r = (1 - bahnmitte) * .050 * hub * rohr(w, v, 9, 3) + .022 * bahnmitte * weich(.1, .5, v) + .010 * weich(.2, .6, v) * rohr(w, v, 21, 8)
+        a = .020 + .104 * max(0, v) ** .8 + r
+        b = .020 + .088 * max(0, v) ** .8 + r
+        # Der Stoff setzt sich in Querknicken, wo er auf sich selbst lastet.
+        stau = .012 * noise.noise(Vector((2 * math.sin(w), 2 * math.cos(w), v * 8))) * weich(.15, .4, v)
+        return ((a + stau) * math.sin(w) + .012 * v, min(.050, .030 - .065 * max(0, v) ** .8 + (b + stau) * math.cos(w)), .01 - v * lang * (1 + .025 * math.sin(2 * w + 1) + .015 * math.sin(5 * w)))
 
     def aermel(seite, saat):
-        def form(x, y):
-            w, v = x / .40 * 2 * math.pi, .5 - y / .66
-            r = .070 - .008 * v + .006 * math.sin(3 * w + 7 * v) + .008 * noise.noise(Vector((2 * math.cos(w), 2 * math.sin(w), v * 9 + saat)))
-            r *= .35 + .65 * weich(0, .16, v)
-            knick = .012 * math.sin(30 * v + 2 * math.sin(w)) * math.exp(-((v - .48) / .2) ** 2)
-            r += knick
-            # Aufschlag am Handgelenk.
-            r += .017 * weich(.80, .83, v) * (1 - .6 * weich(.95, 1, v))
-            mitte = Vector((seite * (.085 + .105 * weich(0, .3, v) + .03 * v), -.105 - .075 * v, -.12 - v * .66))
-            return mitte + Vector((r * math.cos(w), r * .92 * math.sin(w), .012 * math.cos(w)))
-        return bahn(.40, .66, .0165, form, saat, True)
+        # Weg der Mitte: aus der Kapuze schräg nach außen, am Ellenbogen geknickt, darunter lotrecht.
+        weg = [(.030, -.045, -.16), (.074, -.100, -.44), (.112, -.146, -.68), (.118, -.138, -1.05)] if seite > 0 else [(-.030, .000, -.16), (-.078, .006, -.42), (-.104, .002, -.60), (-.090, .012, -.82)]
 
-    def kragen(x, y):
-        # Breiter Umlegekragen, fällt wie ein Schulterstück über den Rumpf, unten umgeschlagen und schief.
-        u, v = x / .86 * 2, .5 - y / .30
+        def form(x, y):
+            w, v = x / .44 * 2 * math.pi, .5 - y / .88
+            q = max(0, min(2.999, v * 3))
+            k = int(q)
+            mitte = Vector(weg[k]).lerp(Vector(weg[k + 1]), q - k)
+            # Leer fällt ein Ärmel zusammen: breit zur Seite, dünn nach vorn, zwei lange Falten.
+            breit = (.026 + (.036 if seite > 0 else .020) * weich(0, .30, v) + .008 * v) * (1 + .30 * noise.noise(Vector((math.cos(w), 2, v * 4 + saat))))
+            dick = .022 + .016 * weich(0, .3, v) + .026 * weich(.08, .35, v) * rohr(w, v, 7, saat)
+            # Knick am Ellenbogen: Der Stoff staucht sich in drei Querwülsten.
+            knick = math.exp(-((v - .56) / .13) ** 2)
+            dick += .010 * knick * math.sin(38 * v + 2.2 * math.sin(w))
+            breit -= .004 * knick * (1 + math.sin(38 * v + 1))
+            # Umgeschlagene Manschette: eigener Rand, steht rundum ab.
+            um = .024 * weich(.835, .852, v) - .006 * weich(.90, 1, v)
+            return mitte + Vector(((breit + um) * math.cos(w), (dick + um) * math.sin(w) - .014 * math.cos(w) ** 2, .035 * math.cos(w) * seite * v + .008 * math.sin(3 * w + saat) * v))
+        return bahn(.44, .88, .0165, form, saat, True)
+
+    def kapuze(x, y):
+        # Kapuze: Spitze am Haken, schmaler Kegel, zur linken Seite länger. Die Falten laufen in der Spitze zusammen.
+        u, v = x / .86 * 2, max(0, .5 - y / .42)
         w = u * 2.9
-        r = .040 + .185 * weich(-.05, .8, v) + .022 * math.sin(4 * w + 2) * v + .022 * noise.noise(Vector((math.cos(w) * 2, math.sin(w) * 2, v * 3))) * v
-        r += .016 * math.exp(-((v - .93) / .07) ** 2)
-        spitz = .07 * max(0, math.cos(w + 1.3)) + .03 * math.sin(3 * w)
-        return (r * 1.06 * math.sin(w) - .012 * v, min(.048, -.035 - .075 * weich(0, .8, v) - r * math.cos(w)), .012 - (.25 + spitz) * max(0, v) ** 1.25 + .012 * weich(.9, 1, v))
-    o = verbinde([bahn(1.5, lang, .0185, rumpf, 53, True), aermel(-1, 54), aermel(1, 55), bahn(.86, .30, .0165, kragen, 56, True)])
-    fertig(o, name, dreiecke, [fleck(o, (-.27, -.15, -.52), .13, .15)], 53, .06)
+        vorn = weich(-.7, .3, math.cos(w))
+        r = (.3 + .7 * vorn) * (.040 * weich(.05, .5, v) * rohr(w, v, 7, 5) + .010 * v * rausch(w, v * 3, 9))
+        # Saum umgeschlagen.
+        r += .011 * weich(.88, .90, v)
+        a = .018 + .090 * v ** .85 * (.74 + .26 * vorn) + r
+        b = .020 + .106 * v ** .85 + r
+        return (a * math.sin(w), min(.048, -.012 - .052 * v - b * math.cos(w)), .022 - v * (.27 + .15 * max(0, math.cos(w + .75)) ** 2 + .014 * math.sin(5 * w)))
+    teile = [bahn(1.5, lang, .0185, rumpf, 53, True), aermel(-1, 54), aermel(1, 55), bahn(.86, .42, .0165, kapuze, 56, True)]
+    for n, o in enumerate(teile):
+        runzeln(o, .006, 53 + n, 1.6, wolle=True)
+        # Eigener Ort im Fadenmaß je Teil, sonst sitzt der Flicken auf allen Teilen zugleich.
+        for l in o.data.uv_layers.active.data:
+            l.uv.x += 2 * n
+    sitz = [fleck(teile[0], (-.095, -.13, -.80), .12, .16, .07, .1)] if dreiecke > 2000 else []
+    o = verbinde(teile)
+    # Vorstiche auf der Manschette des rechten Ärmels und am Saum der Kapuze, nur dort, wo man sie sieht. Bahn n liegt im Fadenmaß bei x + 2n, der Saum bei y = 0.
+    saum = [(4 + .11, .100, .26), (6 + .50, .024, .44)] if dreiecke > 2000 else ()
+    fertig(o, name, dreiecke, sitz, 53, .06, stiche=dreiecke > 2000, saum=saum)
 
 
 def jacke():
@@ -567,7 +640,7 @@ def wischtuch():
 STUECKE = {'wischtuch': wischtuch, 'schlitten': schlitten, 'lappen': lappen, 'decke-hang': decke_hang, 'decke-wirr': decke_wirr, 'gefaltet': gefaltet, 'kissen': kissen, 'vorhang': vorhang, 'mantel': mantel,
            # D1801: Der lange Saal zeigt zwanzig Betten. Was weiter hinten steht, kommt aus derselben Rechnung mit weniger Dreiecken.
            'jacke': jacke, 'laken': laken, 'decke-mittel': lambda: decke_wirr('decke-mittel', 760, 38, .75, .12), 'decke-fern': lambda: decke_wirr('decke-fern', 190, 39, .55, 0),
-           'decke-fern-b': lambda: decke_wirr('decke-fern-b', 190, 41, .55, 0), 'kissen-fern': lambda: kissen('kissen-fern', 110), 'mantel-leicht': lambda: mantel('mantel-leicht', 1250),
+           'decke-fern-b': lambda: decke_wirr('decke-fern-b', 190, 41, .55, 0), 'kissen-fern': lambda: kissen('kissen-fern', 110), 'mantel-leicht': lambda: mantel('mantel-leicht', 1500),
            'vorhang-leicht': lambda: vorhang('vorhang-leicht', 520, 1.6, .15)}
 for n in wahl or STUECKE:
     STUECKE[n]()

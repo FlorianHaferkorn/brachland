@@ -14,8 +14,9 @@ import PLAN from '../../content/lebendig.json';
 import {
   bahn, becher, blechkanne, brettertisch, dielen, flicken, glasflasche, haengelaterne, haken, kreidetafel, lampenschirm, nagel, raumspiegel, schnur, stelle, stellschritte, theke, ton, topf, tuch, zapfsaeule,
 } from './hausrat.js';
-import { legeNaegel, neigung, verlegeBretter, verzugsschritte, type Alterart, type Raumlage } from './gebrauch.js';
-import { TRESEN } from './stube.js';
+import { brettlage, legeNaegel, neigung, verlegeBretter, verzugsschritte, type Alterart, type Raumlage } from './gebrauch.js';
+import { SCHNEIDER_AN } from '../spieler/schneiderstoff.js';
+import { TRESEN, tresenhoehe } from './stube.js';
 import { ladeEinrichtung, type Einrichtung, type Platz } from './stubeneinrichtung.js';
 import { WIRTSBLICK } from './stubenbild.js';
 import { stoff, Stubenbau } from './stubenbau.js';
@@ -82,12 +83,12 @@ function laeufer(b: Stubenbau, x: number, y: number, z0: number, z1: number, bre
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * breit, uv.getY(i) * lang); // In Metern, damit Fäden und Webstreifen ihre Größe behalten.
 }
 
-export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebendig = LEBENDIG_AN): Wirtsstube {
-  const s = bauschritte(zeit, tag, geheilt, lebendig);
+export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebendig = LEBENDIG_AN, neuerWirt = SCHNEIDER_AN): Wirtsstube {
+  const s = bauschritte(zeit, tag, geheilt, lebendig, neuerWirt);
   for (;;) { const r = s.next(); if (r.done) return r.value; }
 }
 /** Derselbe Bau in Schritten: Vor der Tür läuft das Spiel weiter, dort darf kein Schritt lange anhalten. Jeder liefert den Bau, damit ein Abbruch ihn wegräumen kann. */
-export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebendig = LEBENDIG_AN): Generator<Stubenbau | void, Wirtsstube> {
+export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebendig = LEBENDIG_AN, neuerWirt = SCHNEIDER_AN): Generator<Stubenbau | void, Wirtsstube> {
   const b = new Stubenbau(SAAT); b.gruppe.userData.ruhig = .25; // Kanten und Fugen des Holzes ruhig (Flo, D1762).
   const w = mulberry(SAAT ^ 0x1ab), licht = stubenlicht(zeit, tag, geheilt);
   b.holz.color.set(0xffffff); b.putz.color.set(0xffffff); b.putz.userData.heil = b.putz.userData.anstrich = true; b.putz.side = THREE.DoubleSide;
@@ -187,10 +188,10 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebend
 
   yield b;
   // --- Tresen und was darauf steht.
-  const spiegel = raumspiegel(licht.licht);
+  const spiegel = raumspiegel(licht.licht), amTresen = lebendig && neuerWirt;
   yield;
-  const ab = b.gruppe.children.length, h = TRESEN.hoehe, tz = [TRESEN.mitte - TRESEN.tiefe / 2, TRESEN.mitte + TRESEN.tiefe / 2] as [number, number];
-  theke(b, [-1.28, 1.49], tz, h, [[-1.105, -.53], [-.43, -.012], [.106, .574], [.695, 1.268]], 3, 0x907560, spiegel);
+  const ab = b.gruppe.children.length, h = tresenhoehe(neuerWirt), tz = [TRESEN.mitte - TRESEN.tiefe / 2, TRESEN.mitte + TRESEN.tiefe / 2] as [number, number];
+  theke(b, [-1.28, 1.49], tz, h, [[-1.105, -.53], [-.43, -.012], [.106, .574], [.695, 1.268]], 3, 0x907560, spiegel, amTresen ? null : neuerWirt ? 0x3d362f : undefined);
   yield;
   zapfsaeule(b, -.88, h, .52, .6, spiegel);
   yield;
@@ -205,7 +206,9 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebend
   yield b;
   // --- Licht der Hängelaterne unter dem Blechschirm.
   const LAMPE = [.22, 2.05, 1.0] as const, vorLampe = b.gruppe.children.length;
-  haengelaterne(b, ...LAMPE, R.hoch, .115, { klar: true, mass: 1.2, glut: .3, farbe: 0xffc58a });
+  // D1844: Nur der sichtbare Docht. Kein zusätzlicher Punkt vor oder
+  // hinter der Lampe. Der Raum erhält wieder den Rückwurf von oben.
+  haengelaterne(b, ...LAMPE, R.hoch, .115, { klar: true, mass: 1.2, glut: .3, farbe: 0xffc58a, zusatz: !amTresen });
   yield;
   lampenschirm(b, LAMPE[0], LAMPE[1] + .33, LAMPE[2], .3);
   for (const o of b.gruppe.children.slice(vorLampe)) o.userData.lot = [LAMPE[0], R.hoch, LAMPE[2]];
@@ -217,7 +220,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebend
   const plaetze: Platz[] = [
     ['raum/stuhl', sx, 0, sz, sw], ['raum/stuhl', -.195, 0, 3.185, -1.6],
     ['tuch/lappen', 2.86, 1.955, R.kueche + .09, .2, 0x7d746a, { gewebe: 'leinen', grob: 1, muster: 3, streif: 0x6a3a34, flicken: 0x746b61, mass: [.8, .74, .8] }],
-    ['tuch/wischtuch', .3, h, tz[1], 0, 0x7d6e60, { gewebe: 'leinen', grob: 1.1, muster: 3, streif: 0x7a3c34 }],
+    ['tuch/wischtuch', neuerWirt ? -.5 : .3, h, tz[1], 0, 0x7d6e60, { gewebe: 'leinen', grob: 1.1, muster: 3, streif: 0x7a3c34 }],
   ];
 
   yield b;
@@ -228,6 +231,19 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebend
   const beimWirt = (x: number, y: number, z: number) => y < 1.8 && z > tz[0] - .02 && z < tz[1] + .05 && x > -1.32 && x < 1.55;
   const verzug = (x: number, y: number, z: number): [number, number, number] => beimWirt(x, y, z) ? [0, 0, 0] : [.007 * y, 0, -.006 * y];
   yield* verzugsschritte(b, verzug, SAAT); legeNaegel(b);
+  if (amTresen) {
+    // haltung-wirt.jpg: lange Bohlen, zwei schmale Fugen zur Vorderkante hin.
+    // Der Wirt wischt täglich (content/orte/dorf-wirt.json), am Griff ist das Öl ab.
+    // Nach dem Verzug einbauen, damit die Ebene für Hand und Kanne eben bleibt
+    // und der Zufallsstrom der übrigen Möbel unverändert durchläuft.
+    const tief = (tz[1] - tz[0]) / 3;
+    for (let i = 0; i < 3; i++) {
+      const o = b.kasten(b.holz, .105, h - .016, tz[0] + tief * (i + .5), 2.77, .032, tief - .001, i === 2 ? .004 : .001);
+      o.name = 'Tresen'; o.userData.theke = true;
+      brettlage(o, 2 + i % 2, i + 1);
+      o.userData.ton = new THREE.Color(0x4b3c34).multiply(new THREE.Color(...o.userData.gleich as [number, number, number]));
+    }
+  }
   yield b;
 
   // --- Draußen: dieselbe Talaufnahme wie in den anderen Räumen, quer zum Blick aus der Tür durch das Fenster.
@@ -240,9 +256,21 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebend
   seite.shadow.intensity = .75; seite.shadow.mapSize.set(1024, 1024); seite.shadow.camera.near = .09; seite.shadow.camera.far = 8; seite.shadow.normalBias = .003; seite.shadow.radius = 4;
   const flaeche = new THREE.SpotLight(kuehl, 16 * licht.licht, 0, 1.1, 1, 2); flaeche.position.set(R.links - .12, 1.8, .4); flaeche.target.position.set(.6, .7, 1.3);
   const streu = new THREE.HemisphereLight(0xe4e8f0, 0x8c857c, 2.3 * (.35 + licht.licht));
-  // Durch die offene Haustür hinter dem Betrachter fällt Tageslicht auf Tresenfront und Dielen.
-  const haustuer = new THREE.SpotLight(kuehl.clone().lerp(new THREE.Color(0xffe2c0), .6), 115 * licht.licht, 0, .4, 1, 2); haustuer.position.set(1.3, 2.1, 5.4); haustuer.target.position.set(.1, .1, 1.2); b.gruppe.add(haustuer.target); const nische = new THREE.PointLight(kuehl, 1.4 * licht.licht, 1.6, 2); nische.position.set(R.links - .42, 1.75, .29); // Das Himmelslicht in der Laibung.
-  b.gruppe.add(nische, seite, seite.target, flaeche, flaeche.target, streu, haustuer);
+  const nische = new THREE.PointLight(kuehl, 1.4 * licht.licht, 1.6, 2); nische.position.set(R.links - .42, 1.75, .29);
+  const dielenlicht = new THREE.SpotLight(kuehl.clone().lerp(new THREE.Color(0xffe2c0), .6), 115 * licht.licht, 0, .4, 1, 2);
+  if (amTresen) {
+    // Die Dielen bekommen Licht aus der vorderen Scheibe. Gleicher Lichtstrom
+    // wie am Eingang: bei voller Halbschattenbreite proportional zu I (1 − cos α).
+    dielenlicht.position.set(R.links + .04, 2.12, .95);
+    dielenlicht.target.position.set(.1, .1, R.vorn / 2);
+    dielenlicht.color.copy(kuehl);
+    dielenlicht.intensity *= (1 - Math.cos(dielenlicht.angle)) / (1 - Math.cos(.5));
+    dielenlicht.angle = .5;
+  } else {
+    // Durch die offene Haustür hinter dem Betrachter auf Tresenfront und Dielen.
+    dielenlicht.position.set(1.3, 2.1, 5.4); dielenlicht.target.position.set(.1, .1, 1.2);
+  }
+  b.gruppe.add(dielenlicht.target, nische, seite, seite.target, flaeche, flaeche.target, streu, dielenlicht);
   for (const l of [seite, flaeche]) l.name = 'Fensterlicht';
 
   const russ = ((b.gruppe.userData.russ ?? []) as THREE.Vector4[]).map(r => new THREE.Vector4(r.x - MITTE[0], r.y, r.z - MITTE[1], r.w));

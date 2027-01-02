@@ -326,7 +326,7 @@ export function uebertrage(teile, haut, rig, frei = 42000, reserve = .025) {
   }
 }
 
-export async function skelett(d, bau = BAU) {
+export async function skelett(d, bau = BAU, art = 'm') {
   const gelenke = d.getRoot().listSkins()[0].listJoints();
   const knochen = gelenke.map(g => {
     const b = new T.Bone();
@@ -352,7 +352,7 @@ export async function skelett(d, bau = BAU) {
     const m = new T.SkinnedMesh(g);
     m.bind(alt, new T.Matrix4());
     m.userData.bau = bau;
-    menschlicheMasse(m, 'm');
+    menschlicheMasse(m, art);
     drehtMit(m);
     return m;
   }
@@ -374,7 +374,7 @@ export async function skelett(d, bau = BAU) {
       const Spur = dreh ? T.QuaternionKeyframeTrack : T.VectorKeyframeTrack;
       return new Spur(c.getTargetNode().getName() + (dreh ? '.quaternion' : '.position'), s.getInput().getArray(), s.getOutput().getArray());
     });
-    const [pose] = baueHaltung([new T.AnimationClip(clip, -1, spuren)], bindung, 'm', BAUTEN[bau]);
+    const [pose] = baueHaltung([new T.AnimationClip(clip, -1, spuren)], bindung, art, BAUTEN[bau]);
     for (const spur of pose.tracks) {
       const [name, feld] = spur.name.split('.');
       if (name !== 'root') knochen[nr.get(name)][feld].fromArray(spur.createInterpolant().evaluate(zeit * pose.duration));
@@ -1055,7 +1055,7 @@ function kopiere(z, p, I, dazu) {
   }
 }
 
-function vereinfache(P, I, ziel, rand = false) {
+export function vereinfache(P, I, ziel, rand = false) {
   if (I.length <= 3 * ziel) return I;
   const pos = Float32Array.from(P);
   let [aus] = MeshoptSimplifier.simplify(Uint32Array.from(I), pos, 3, ziel * 3, .1,
@@ -1077,13 +1077,13 @@ function faltenpaare(t) {
 
 // Die vollständigen Lagenbilder und UV der Stiefel bleiben am Originalmaterial.
 // Ausschließlich der Schuh trägt die Endung für den Sohlenkontakt.
-export function trenneStiefel(d, alt) {
+export function trenneStiefel(d, alt, name = 'Magd_Kleid_Feet', lagen = [2, 4]) {
   const stiefel = filter(alt.getIndices().getArray(), f => f.every(i =>
-    [2, 4].includes(Math.round(alt.getAttribute('_LAGE').getScalar(i))) && vektor(alt.getAttribute('POSITION'), i).y < .28));
+    lagen.includes(Math.round(alt.getAttribute('_LAGE').getScalar(i))) && vektor(alt.getAttribute('POSITION'), i).y < .28));
   assert(stiefel.length > 0, 'Stiefel fehlen');
   alt.setIndices(alt.getIndices().clone().setArray(Uint16Array.from(stiefel)));
   compactPrimitive(alt);
-  const original = knoten(d, 'Magd_Kleid_Feet').setName('Stiefel_Feet');
+  const original = knoten(d, name).setName('Stiefel_Feet');
   const kleid = d.createPrimitive();
   const neu = d.createNode('SchneiderKleid').setSkin(original.getSkin()).setMatrix(original.getMatrix()).setMesh(d.createMesh('SchneiderKleid').addPrimitive(kleid));
   (original.getParentNode() ?? d.getRoot().listScenes()[0]).addChild(neu);
@@ -1238,7 +1238,7 @@ function fernhaut(p) {
   return aus;
 }
 
-export function fernfassung(fern, nah, bereiche, bilder, { bau = BAU, ton = () => [1, 1, 1], weit = { hemd: 1720, weste: 1200, hose: 1730 } } = {}) {
+export function fernfassung(fern, nah, bereiche, bilder, { bau = BAU, ton = () => [1, 1, 1], weit = { hemd: 1720, weste: 1200, hose: 1730 }, fest } = {}) {
   const basis = netz(fern, 'Fernfigur_Feet'), kleid = netz(nah, 'SchneiderKleid');
   const z = zeichnung(), schatten = zeichnung(), I = fernhaut(basis);
   kopiere(z, basis, I);
@@ -1255,6 +1255,9 @@ export function fernfassung(fern, nah, bereiche, bilder, { bau = BAU, ton = () =
   for (const [art, klein] of [['hemd', 900], ['weste', 630], ['hose', 950]]) {
     const [start, n] = bereiche[art];
     const idx = Uint32Array.from(kleid.getIndices().getArray().subarray(start, start + n), i => gleich[i]);
+    // D1844: `fest` nimmt eine Bahn aus dem Ziel ihrer Art und vereinfacht sie für sich, sonst wird ein Kragen eckig.
+    const extra = fest?.art === art ? Uint32Array.from(kleid.getIndices().getArray().subarray(fest.ab, fest.ab + fest.n), i => gleich[i]) : null;
+    if (extra) { kopiere(z, kleid, vereinfache(pos, extra, fest.ziel), farbe(art)); kopiere(z, kleid, vereinfache(pos, Uint32Array.from([...idx.subarray(0, fest.ab - start), ...idx.subarray(fest.ab - start + fest.n)]), weit[art]), farbe(art)); } else
     kopiere(z, kleid, vereinfache(pos, idx, weit[art]), farbe(art));
     kopiere(schatten, kleid, vereinfache(pos, idx, klein));
   }

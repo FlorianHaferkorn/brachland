@@ -205,7 +205,7 @@ function ort(r: Bild, b: Bindung, k: string): T.Vector3 {
 // aus ArmsBySide_ID (an der Bank 62_03) über die Nähte halten. Erst die
 // Abstände der Hüften zum Boden begrenzen, dann mit den Beugeebenen
 // der aktuellen Aufnahme beide Beine an dieselben Kontakte binden.
-function standkontakte(daten: Clipdaten, b: Bindung, tisch?: number) {
+function standkontakte(daten: Clipdaten, b: Bindung, tisch?: number, vorbild?: Vorbild) {
   const name = tisch === WERKBANK.hoehe ? '62_03' : 'ArmsBySide_ID';
   const ruhe = lese(daten, name, b);
   boden(b, ruhe);
@@ -219,7 +219,15 @@ function standkontakte(daten: Clipdaten, b: Bindung, tisch?: number) {
     const reichweite = b.get(o)!.ort.distanceTo(b.get(u)!.ort) + b.get(u)!.ort.distanceTo(b.get(f)!.ort) - .0012;
     return { o, u, f, z, reichweite, ziel: ort(mitte, b, f) };
   });
+  if (vorbild) {
+    // D1844: Wer sich schräg auf den Tresen stützt, stellt auch die Füße schräg. Abstand und Winkel zueinander bleiben aus der Aufnahme.
+    const q = fussdrehung(vorbild), m = kontakte[0]!.ziel.clone().add(kontakte[1]!.ziel).multiplyScalar(.5).setY(0), [x, z] = vorbild.fuesse.ort as [number, number];
+    for (const k of kontakte) { k.ziel.sub(m).applyQuaternion(q).add(vek(x, 0, z)); mitte.d[k.f]!.premultiply(q); mitte.d[k.z]!.premultiply(q); }
+  }
+  // D1844: Gestreckte Beine aus der Aufnahme geben dem tieferen Becken keine Beugeebene, das Knie sprang. Hier zeigt es dorthin, wohin der Fuß zeigt.
+  const knie = vorbild && [1, -1].map(s => fussdrehung(vorbild).multiply(new T.Quaternion().setFromAxisAngle(vek(1, 0, 0), s * .3)));
   return (r: Bild) => {
+    if (knie) for (const { o, u } of kontakte) { r.d[o]!.copy(knie[0]!); r.d[u]!.copy(knie[1]!); }
     for (const { o, ziel, reichweite } of kontakte) {
       const d = minus(ziel, ort(r, b, o));
       const y = Math.sqrt(Math.max(0, reichweite ** 2 - d.x ** 2 - d.z ** 2));
@@ -461,7 +469,7 @@ export function halteNaht(clip: T.AnimationClip, anteil: number) {
   nahtkontakt.get(clip)?.(anteil);
 }
 
-function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<typeof standkontakte>, platte?: number) {
+function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<typeof standkontakte>, platte?: number, stuetze?: (r: Bild) => void) {
   const d: Bild['d'] = {}, p = v(), r: Bild = { d, p, fuss: [], quelle: {} };
   const becken = scene.getObjectByName('pelvis')!.position;
   const wurzel = b.get(b.get('pelvis')!.eltern!)!, rueck = wurzel.dreh.clone().invert();
@@ -480,10 +488,13 @@ function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<type
       if (eltern) welt.premultiply(eltern);
     }
     halte(r);
+    if (stuetze) stuetze(r);
+    else {
     // Die Enden sind bereits korrigiert. Nur den Weg dazwischen auf die
     // Hülle prüfen und die Zusatzkorrektur an beiden Enden ausblenden.
     kleidung(b, r, true, 4 * anteil * (1 - anteil));
     if (platte !== undefined) ueberDieKante(b, r, platte);
+    }
     becken.subVectors(p, wurzel.ort).applyQuaternion(rueck);
     for (const { welt, q, eltern, l, zurueck } of knochen) {
       if (eltern) q.copy(zurueck).multiply(hilfe.copy(eltern).invert()).multiply(welt).multiply(l.dreh).normalize();
@@ -496,14 +507,16 @@ function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<type
 const AUFGELEGT = /^(clavicle|upperarm|lowerarm|hand|(thumb|index|middle|ring|pinky)_0[123])_[lr]\.quaternion$/;
 /** Der Ärmel des Wirts sitzt anders als am Förster. Kleinste Drehung um die Querachse in Grad (Handgelenk, je Fingerglied), mit der die linke Hand wieder aufliegt. */
 /** Grad. `arm`: Zusatzdrehung X, Y, Z des linken Arms, wenn der rechte Ärmel dicker ist als beim Vorbild der Haltung (D1767). */
-export type Handanlage = { /** D1820: In jeder ruhigen Haltung liegen beide Hände auf dem Tresen. */ tresen?: true; arm?: { upperarm: number[]; lowerarm: number[]; hand: number[] }; hand: number; index: number; middle: number; ring: number; pinky: number; thumb: number };
+/** D1844: Haltung nach einem Zielbild, siehe `LebendigDaten` im Schema. */
+export type Vorbild = { platte: number; /** Maß der Hände in dieser Haltung (Kamerahilfe des Zielbilds), 1 = Figur. */ handmass?: number; becken: number[]; fuesse: { ort: number[]; grad: number }; dreh: Record<string, number[]> };
+export type Handanlage = { vorbild?: Vorbild; /** D1820: In jeder ruhigen Haltung liegen beide Hände auf dem Tresen. */ tresen?: true; arm?: { upperarm: number[]; lowerarm: number[]; hand: number[] }; hand: number; index: number; middle: number; ring: number; pinky: number; thumb: number };
 function aufgelegt(clip: T.AnimationClip, bank: T.AnimationClip[], anlage?: Handanlage) {
   const quer = new T.Vector3(1, 0, 0), beuge = new T.Quaternion();
   const vorlage = new Map(bank.find(c => c.name === 'Idle_Ruhig')?.tracks.map(t => [t.name, t]));
   return new T.AnimationClip(clip.name, clip.duration, clip.tracks.map(t => {
     const ruhe = AUFGELEGT.test(t.name) && vorlage.get(t.name);
     if (!ruhe) return t;
-    const teil = anlage && /^(hand|thumb|index|middle|ring|pinky)(_0[123])?_l\./.exec(t.name)?.[1] as Exclude<keyof Handanlage, 'arm' | 'tresen'> | undefined;
+    const teil = anlage && /^(hand|thumb|index|middle|ring|pinky)(_0[123])?_l\./.exec(t.name)?.[1] as Exclude<keyof Handanlage, 'arm' | 'tresen' | 'vorbild'> | undefined;
     const arm = anlage?.arm?.[/^(upperarm|lowerarm|hand)_l\./.exec(t.name)?.[1] as 'hand'];
     const q = new T.Quaternion().fromArray(ruhe.values as unknown as number[]);
     if (arm) q.multiply(new T.Quaternion().setFromEuler(new T.Euler(...(arm.map(g => g * Math.PI / 180) as [number, number, number]))));
@@ -568,6 +581,40 @@ function amTresen(b: Bindung, bilder: Bild[], y: number) {
   }
 }
 
+const fussdrehung = (h: Vorbild) => new T.Quaternion().setFromAxisAngle(vek(0, 1, 0), h.fuesse.grad * GRAD);
+/** Anteil der aufgezeichneten Bewegung, der auf der Haltung des Zielbilds liegt: Atmen und leichtes Wiegen. Mit mehr wandert der aufgestützte Ellbogen sichtbar. Setzung. */
+const REGUNG = .35;
+/** D1844 · Aufgestützt wie im Zielbild. Die Haltung ist an dessen Bildpunkten angepasst, nicht erdacht. Aus den Aufnahmen kommt nur noch die Regung.
+ * Hände und Finger liegen fest, der Ellbogen gleicht die Regung der Schulter aus. */
+function nachVorbild(b: Bindung, h: Vorbild) {
+  const dreh = new Map(Object.entries(h.dreh).map(([k, q]) => [k, new T.Quaternion().fromArray(q).normalize()])), ruhe: Bild = { p: v().fromArray(h.becken), fuss: [], d: Object.fromEntries(dreh), quelle: {} };
+  const weg = (a: string, e: string) => minus(b.get(e)!.ort, b.get(a)!.ort), rumpf = [...dreh.keys()].filter(k => /^(pelvis|spine|neck|Head|clavicle)/.test(k));
+  const arme = seiten.map(s => { const o = 'upperarm_' + s, u = 'lowerarm_' + s, hand = 'hand_' + s; return { o, u, hand, ell: ort(ruhe, b, u), ziel: ort(ruhe, b, hand) }; });
+  const stuetze = (r: Bild) => {
+    for (const { o, u, hand, ell, ziel } of arme) {
+      const schulter = ort(r, b, o), e = gelenk(schulter, ziel, minus(ell, schulter), weg(o, u).length(), weg(u, hand).length());
+      r.d[o] = hin(weg(o, u).applyQuaternion(dreh.get(o)!), minus(e, schulter)).multiply(dreh.get(o)!);
+      r.d[u] = hin(weg(u, hand).applyQuaternion(dreh.get(u)!), minus(ziel, e)).multiply(dreh.get(u)!);
+      r.d[hand] = dreh.get(hand)!.clone();
+    }
+  };
+  const stelle = (bilder: Bild[]) => {
+    const m = bilder[Math.floor(bilder.length / 2)]!, mp = m.p.clone(), md = Object.fromEntries(rumpf.map(k => [k, m.d[k]!.clone().invert()]));
+    for (const r of bilder) {
+      r.p.sub(mp).multiplyScalar(REGUNG).add(ruhe.p);
+      for (const k of rumpf) r.d[k] = new T.Quaternion().slerp(r.d[k]!.clone().multiply(md[k]!), REGUNG).multiply(dreh.get(k)!);
+    }
+  };
+  const finger = (clip: T.AnimationClip) => new T.AnimationClip(clip.name, clip.duration, clip.tracks.map(t => {
+    const k = t.name.replace('.quaternion', ''), q = dreh.get(k); if (!q || !/_0[123]_[lr]$/.test(k)) return t;
+    const e = b.get(k)!.eltern!; return new T.QuaternionKeyframeTrack(t.name, [0], dreh.get(e)!.clone().multiply(b.get(e)!.dreh).invert().multiply(q).multiply(b.get(k)!.dreh).normalize().toArray());
+  }));
+  return { stelle, stuetze, finger };
+}
+
+/** Das Vorbild gilt nur an der Platte, für die es gemessen ist. */
+export const tresenvorbild = (anlage?: Handanlage, tisch?: number) => anlage?.vorbild && tisch !== undefined && Math.abs(tisch - anlage.vorbild.platte) < .001 ? anlage.vorbild : undefined;
+
 export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.AnimationClip[], namen: string[], tisch?: number, anlage?: Handanlage): T.AnimationClip[] {
   let sk: T.Skeleton | undefined;
   scene.traverse(m => {
@@ -575,8 +622,8 @@ export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.Anima
   });
   if (!sk) throw Error('Bewohnerskelett fehlt');
   const b = leseBindung(sk), wurzel = b.get(b.get('pelvis')!.eltern!)!;
-  const halte = standkontakte(daten, b, tisch), umriss = rockumriss(scene, b);
-  const naht = kontakteAnDerNaht(scene, b, halte, anlage?.tresen ? tisch : undefined);
+  const bild = tresenvorbild(anlage, tisch), vorbild = bild && nachVorbild(b, bild), halte = standkontakte(daten, b, tisch, bild), umriss = rockumriss(scene, b);
+  const naht = kontakteAnDerNaht(scene, b, halte, anlage?.tresen ? tisch : undefined, vorbild?.stuetze);
   return namen.map(name => {
     // D1820: Am Tresen liegen die Hände in jeder ruhigen Haltung auf, sonst verschwänden sie dahinter. Die Abwechslung kommt aus Rumpf und Kopf der Aufnahmen.
     const gestuetzt = !!anlage?.tresen && tisch !== undefined && /^(Arms(Folded|BySide)|HandsInPockets|40_10e$)/.test(name), bilder = lese(daten, name, b);
@@ -588,8 +635,10 @@ export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.Anima
     const erlaubt = tisch === undefined || auflage(name, b, bilder, tisch);
     // Die alten Gehstücke sind reine Kontaktproben. Sie behalten ihre
     // einzelnen Stützphasen und werden nie in den Stand eingeblendet.
+    if (gestuetzt && vorbild) vorbild.stelle(bilder);
     if (erlaubt && !/^40_10[bcd]$/.test(name)) bilder.forEach(halte);
-    if (gestuetzt) amTresen(b, bilder, tisch);
+    if (gestuetzt && vorbild) bilder.forEach(vorbild.stuetze);
+    else if (gestuetzt) amTresen(b, bilder, tisch);
     const zeiten = bilder.map((_, i) => i / daten.hz);
     const spuren = daten.namen.map(k => {
       const l = b.get(k)!, e = l.eltern!, vater = b.get(e)!;
@@ -605,7 +654,7 @@ export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.Anima
     const werkzeug = /^62_/.test(name);
     const roh = new T.AnimationClip(name, zeiten.at(-1), [new T.VectorKeyframeTrack('pelvis.position', zeiten, becken),
       ...spuren, ...finger(bank, werkzeug)]);
-    const clip = werkzeug ? roh : gestuetzt ? flacheHaende(roh, b, bilder[0]!) : /^ArmsFolded/.test(name) ? aufgelegt(roh, bank, anlage) : leereHaende(roh);
+    const clip = werkzeug ? roh : gestuetzt && vorbild ? vorbild.finger(roh) : gestuetzt ? flacheHaende(roh, b, bilder[0]!) : /^ArmsFolded/.test(name) ? aufgelegt(roh, bank, anlage) : leereHaende(roh);
     nahtkontakt.set(clip, naht);
     if (bilder.every(({ p }) => Math.hypot(p.x, p.z) < PLAN.platzradius)) amPlatz.add(clip);
     if (!erlaubt || name === '22_18') gesperrt.add(clip);

@@ -8,19 +8,20 @@
  *
  * Der Bot tut, was man einem Anfänger nach zehn Minuten zutraut:
  *   * Er sieht den Gegner ausholen und rollt nach seiner Reaktionszeit (Normalverteilung, Mittel und
- *     Streuung je Profil) — bei einer Kette (Wolf) weg vom Gegner, sonst schräg zurück.
+ *     Streuung je Profil). Mit --schritt=1 prüft er zuerst, ob ein Schritt zur Seite oder zurück genügt.
  *   * Steht der Gegner in der Erholung oder taumelt, geht er hin und schlägt: leicht in Kette, auf
  *     einen taumelnden Gegner schwer.
  *   * Er verschätzt sich: Mit `patzer` Wahrscheinlichkeit rollt er zu spät oder gar nicht.
  *
- *   npx tsx tools/kampfbot.ts [kämpfe=200]
+ *   node --import tsx tools/kampfbot.ts [kämpfe=200] [optionen] [--rollendauer=Sekunden] [--schritt=1] [--renntempo=m/s]
  */
-import { RENNEN } from '../src/spieler/tempo.js';
+import { BEWEGUNG, RENNEN } from '../src/spieler/tempo.js';
 import { AUSDAUER_MAX, schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
 import type { Kleidungswerte } from '../src/spiel/kleidung.js';
 import { linieFuer, type Linie,  PARADE,
-  SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
+  SPIELERIN, KIMODO_SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
+  denkeGegner, schrittKaempfer, trenneKoerper, imBogen, verarbeitePuffer, kannSchreiten, kannRollen, geheAusSchritt, schrittAbbrechbar,
   TRINKEN, neueFlasche, setzeTrinkenAn, neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte, type Kampftechnik,
 } from '../src/kampf/echtzeit.js';
@@ -78,6 +79,7 @@ export function zufall(saat: number) {
 }
 
 export interface Ergebnis { sieg: boolean; zeit: number; erlitten: number; treffer: number; paraden: number; blocks: number;
+  schritte: number; rollen: number;
   /** D407: Haltungsbrüche, die die Spielerin gesetzt hat (ohne tödliche Treffer). */
   brueche: number;
   /** D407, nur mit `BotOptionen.aufgabe`: Menschen, die beim Haltungsbruch aufgaben (D385, seit D426 die Regel aus `echtzeit.ts`). */
@@ -124,6 +126,10 @@ export type BotEreignis = { t: number } & (
  * (`tests/kampfbot.test.ts` hält das fest). Sie sind Spielweisen, keine Spielwerte.
  */
 export interface BotOptionen {
+  /** Kurzer Ausweichschritt, wenn damit der erkannte Schlag ins Leere geht. Unabhängig vom Vorschritt des Hiebs. */
+  schritt?: boolean;
+  /** D1338: Dauer in s wählt die zugehörige Spielregel einschließlich Wegverlauf. */
+  rollendauer?: number;
   /** D959: Folgeschläge mit eigenem Ausholen (`folgeVorlauf`), wie im Spiel. */
   folgeAnsage?: boolean;
   /** D1247: Nach einer Parade steht der Gegner so lange (s) offen, wie im Spiel mit Zeichen. */
@@ -144,10 +150,12 @@ export interface BotOptionen {
   /**
    * Nachsetzen nach der Rolle. Der Bot von D171 geht (4,5 m/s) und schlägt aus dem Stand; passt das nicht
    * mehr in die Erholung des Gegners, bleibt er stehen und wartet auf das nächste Telegraf. `lauf`: Dann
-   * rennt er hin (`RENNEN`, 11 m/s) und setzt den Laufangriff der Waffe — was das Spiel mit Shift + Schlag tut
+   * rennt er hin (`RENNEN`) und setzt den Laufangriff der Waffe — was das Spiel mit Shift + Schlag tut
    * (`Kampfplatz.tsx`), der Bot aber nie konnte.
    */
   nachsetzen?: 'lauf';
+  /** D1339: Ein Vergleichstempo in m/s schaltet das Nachsetzen im Lauf ein. */
+  renntempo?: number;
   /**
    * Die Rolle fallen lassen, wenn der Angriff gar nicht mehr kommt: Der eigene Treffer hat den Angreifer
    * betäubt (Haltungsbruch, Wurf) oder gefällt, und das ist länger her als die Reaktionszeit. Der Bot von
@@ -222,6 +230,40 @@ const KAMPFFELDER: Partial<Record<keyof Kaempfer, undefined>> = {
 };
 const vollstaendig = (k: Kaempfer): Kaempfer => ({ ...KAMPFFELDER, ...k });
 
+function spielregel(dauer?: number): KampfWerte {
+  if (dauer === undefined || dauer === SPIELERIN.rolle.dauer) return SPIELERIN;
+  if (dauer === KIMODO_SPIELERIN.rolle.dauer) return { ...SPIELERIN, rolle: KIMODO_SPIELERIN.rolle };
+  throw new Error(`Rollendauer in s muss ${SPIELERIN.rolle.dauer} oder ${KIMODO_SPIELERIN.rolle.dauer} sein`);
+}
+
+/** Nur den erkannten Schlag auf Kopien vorausrechnen. Auch mit Nachdrehen und Vorschritt muss die
+ * ganze Kapsel während des aktiven Fensters außerhalb des Bogens bleiben. Schutz allein genügt nicht. */
+export function schrittAusBogen(s: Kaempfer, a: Kaempfer, rx: number, rz: number, loesen?: number): boolean {
+  if (!s.werte.schritt) return false;
+  const probe = { ...s, folge: [...s.folge] };
+  const gegner = { ...a, folge: [...a.folge], puffer: null };
+  puffere(probe, 'schritt', rx, rz);
+  // Im Rudel können Ziel und Angreifer verschieden sein. Seitlich zum Angreifer
+  // kann dann im Vorwärtssektor des Blicks liegen und beim Loslassen eine Rolle auslösen.
+  if (probe.puffer?.art !== 'schritt') return false;
+  let begonnen = false, geprueft = false;
+  while (gegner.phase === 'vorlauf' || gegner.phase === 'aktiv') {
+    if (!begonnen) begonnen = verarbeitePuffer(probe);
+    denkeGegner(gegner, probe, SCHRITT);
+    schrittKaempfer(probe, SCHRITT);
+    schrittKaempfer(gegner, SCHRITT);
+    trenneKoerper(probe, gegner, SCHRITT);
+    if (probe.phase === 'reinigen' && loesen !== undefined && (loesen -= SCHRITT) <= 1e-9) {
+      probe.phase = 'bereit'; probe.zeit = 0;
+    }
+    if (gegner.phase === 'aktiv') {
+      if (!begonnen || imBogen(gegner, probe)) return false;
+      geprueft = true;
+    }
+  }
+  return geprueft;
+}
+
 export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, saat: number,
                       beobachte?: (e: Einschlag) => void, schadenFaktor = 1, element?: 'wasser' | 'stein', markenSpiel?: MarkenSpiel,
                       opt: BotOptionen = {}): Ergebnis {
@@ -229,7 +271,13 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   if (opt.paradeOffen) aufstellung = aufstellung.map(g => mitParadeLohn(g, opt.paradeOffen!));
   if (opt.feste) aufstellung = aufstellung.map(g => ({ ...g, koerperfest: true }));
   const z = zufall(saat);
-  const s = vollstaendig(neuerKaempfer('s', SPIELERIN, 0, 0, 0));
+  const werte = spielregel(opt.rollendauer);
+  const nachsetzen = opt.nachsetzen === 'lauf' || opt.renntempo !== undefined;
+  const renntempo = opt.renntempo ?? RENNEN;
+  if (!BEWEGUNG.laufen.rennenProbe.includes(renntempo)) {
+    throw new Error(`Renntempo in m/s muss einer der Probewerte sein (${BEWEGUNG.laufen.rennenProbe.join(', ')})`);
+  }
+  const s = vollstaendig(neuerKaempfer('s', opt.schritt ? { ...werte, schritt: KIMODO_SPIELERIN.schritt } : werte, 0, 0, 0));
   ruesteAus(s, waffe);
   s.schadenFaktor = schadenFaktor;
   if (opt.technik) s.technik = opt.technik;
@@ -249,6 +297,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   if (opt.leben !== undefined) s.leben = opt.leben * s.werte.lebenMax;
   if (opt.flasche) w.flasche = neueFlasche(opt.flasche.schlucke, opt.flasche.staerke);
   let kanaele = 0, gebrochen = 0, geloest = 0, brueche = 0;
+  let schritte = 0, rollen = 0;
   if (markenSpiel) {
     // Die Ladung ist hier nicht die Frage (die rechnet die Ökonomie) — genug für jeden im Kampf.
     w.marke = { ...neueMarke(0, markenSpiel.werte ?? REINIGEN), ladung: 99, reinkultur: markenSpiel.reinkultur };
@@ -275,7 +324,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
         continue;
       }
       if (!f) { f = { t0: t, phase: g.phase, hiebe: 0, frei: 0, spiel: -Infinity, reserve: true }; fenster.set(g.id, f); }
-      if (!frei(s)) continue;
+      if (!frei(s) && !schrittAbbrechbar(s)) continue;
       f.frei += SCHRITT;
       const n = naechsterSchlag(s, 'leicht').schlag;
       const rand = Math.hypot(g.x - s.x, g.z - s.z) - g.werte.radius - (g.werte.halbLaenge ?? 0) * 0.5;
@@ -288,6 +337,11 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   // kosteten sie messbar Laufzeit, weil tsx jeder benannten Funktion beim Anlegen einen Namen einträgt.
   let lebend = alle;
   const falsch = (l: Linie): Linie => l === 'links' ? 'rechts' : 'links';
+  // Wie eine gehaltene Richtung im Spiel. Beim Warten läuft der Schritt aus.
+  const gehe = (x: number, z: number) => {
+    if (s.phase === 'schritt') geheAusSchritt(s);
+    s.x += x; s.z += z;
+  };
   // D376: Will er dieses Tier reinigen? `sicher` nur den Letzten.
   const will = (k: Kaempfer) => !!w.marke && istBefallen(k) && (k.zustand !== 'verhaertet' || !!w.marke.reinkultur)
     && (markenSpiel!.modus === 'immer' || lebend.length === 1);
@@ -347,7 +401,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     });
     // Ziel: wer gerade angreift, sonst der nächste Lebende.
     lebend = alle.filter(kaempft);
-    if (opt.nachsetzen) s.rennt = false;
+    if (nachsetzen) s.rennt = false;
     if (opt.ereignis) fuehreFenster(lebend);
     const naechster = lebend.reduce((a, b) =>
       Math.hypot(a.x - s.x, a.z - s.z) <= Math.hypot(b.x - s.x, b.z - s.z) ? a : b);
@@ -364,6 +418,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     // D407 `abbruch`: Der Angriff, auf den die Rolle wartete, ist geplatzt — und er hat es gesehen.
     if (opt.abbruch && rolleUm < Infinity && a.id === angreifer
         && (a.phase === 'gefallen' || (a.phase === 'betaeubt' && a.zeit >= p.reaktion))) rolleUm = Infinity;
+    const kannGehen = frei(s) || schrittAbbrechbar(s);
     if (t >= blockUm) {
       // Linie lesen (D174): Der Bot deckt die Linie, aus der der Mensch kommt.
       const vorab = kommend[alle.indexOf(a)];
@@ -379,13 +434,19 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       // und stand nach dem Nachbiss 5 m entfernt: im Rudel nie ein Treffer, 53 von 60 Kämpfen in
       // die Zeitgrenze.
       seite = -seite;
-      if (kette && lebend.length === 1) {
+      const seitX = (-az / ad) * seite, seitZ = (ax / ad) * seite;
+      const richtung = opt.schritt && [[seitX, seitZ], [-seitX, -seitZ], [-ax / ad, -az / ad]]
+        .find(([rx, rz]) => schrittAusBogen(s, a, rx, rz, w.marke?.loest));
+      if (richtung) {
+        puffere(s, 'schritt', richtung[0], richtung[1]);
+        zweite = false;
+      } else if (kette && lebend.length === 1) {
         // Allein gegen eine Kette: gerade zurück, dann ist man aus beiden Bissen und kommt wieder rein.
         puffere(s, 'rolle', -ax / ad, -az / ad);
         zweite = false;
         opt.ereignis?.({ t, art: 'rolle', richtung: 'zurück', rand: ad });
       } else {
-        puffere(s, 'rolle', (-az / ad) * seite, (ax / ad) * seite);
+        puffere(s, 'rolle', seitX, seitZ);
         zweite = kette;
         opt.ereignis?.({ t, art: 'rolle', richtung: 'seitwärts', rand: ad });
       }
@@ -408,23 +469,24 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       }
     } else if (w.marke && will(g) && reinigenFenster(w.marke.werte, g, lauert) && (!frei(s) || randAbstand(s, g) > w.marke.werte.reichweite)) {
       // D376: Offen für die Marke, aber zu weit (oder noch in der eigenen Erholung) — herangehen statt zuschlagen.
-      if (frei(s)) {
+      if (kannGehen && randAbstand(s, g) > w.marke.werte.reichweite) {
         s.blick = blickAuf(s.x, s.z, g.x, g.z);
-        const v = Math.min(4.5 * SCHRITT, randAbstand(s, g) - w.marke.werte.reichweite + 0.05); s.x += dx / d * v; s.z += dz / d * v;
+        const v = Math.min(4.5 * SCHRITT, randAbstand(s, g) - w.marke.werte.reichweite + 0.05);
+        gehe(dx / d * v, dz / d * v);
       }
-    } else if ((opt.aufgabe || p.jedenSchlag || p.stecktEin) && frei(s) && d > GEGNER_KI.wachAb) {
+    } else if ((opt.aufgabe || p.jedenSchlag || p.stecktEin) && kannGehen && d > GEGNER_KI.wachAb) {
       // D1111: Auch wer pariert oder einsteckt, geht zum Letzten hin; sonst schlief der dritte Wolf 11 m entfernt bis zur Zeitgrenze.
       // D426: Haben die Menschen aufgegeben, kann der letzte Gegner (Wolf im Almsteig) noch schlafend am Rand stehen —
       // der Bot von D171 wartete dort bis zur Zeitgrenze. Hingehen, wie ein Mensch es täte. Nur mit `aufgabe`.
       s.blick = blickAuf(s.x, s.z, g.x, g.z);
-      s.x += dx / d * 4.5 * SCHRITT; s.z += dz / d * 4.5 * SCHRITT;
-    } else if (g.werte.wache && g.posten && g.phase === 'bereit' && frei(s)
+      gehe(dx / d * 4.5 * SCHRITT, dz / d * 4.5 * SCHRITT);
+    } else if (g.werte.wache && g.posten && g.phase === 'bereit' && kannGehen
         && Math.hypot(s.x - g.posten.x, s.z - g.posten.z) > g.werte.wache.linie - 0.5) {
       // D791: Jenseits der Wachlinie geschieht nichts — wer kämpfen will, geht wieder hinein.
       const px = g.posten.x - s.x, pz = g.posten.z - s.z, pd = Math.hypot(px, pz) || 1;
       s.blick = blickAuf(s.x, s.z, g.posten.x, g.posten.z);
-      s.x += px / pd * 4.5 * SCHRITT; s.z += pz / pd * 4.5 * SCHRITT;
-    } else if (frei(s) || s.phase === 'erholung') {
+      gehe(px / pd * 4.5 * SCHRITT, pz / pd * 4.5 * SCHRITT);
+    } else if (kannGehen || s.phase === 'erholung') {
       if (frei(s)) s.blick = blickAuf(s.x, s.z, g.x, g.z);
       if (opt.fuerOffene) { const soll = g.phase === 'betaeubt' ? opt.fuerOffene : waffe; if (s.waffe !== soll) ruesteAus(s, soll); }
       // D426 `gnadenlos`: Wer aufgab, wehrt sich nicht — er steht offen, bis er geht.
@@ -471,10 +533,10 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       // D407 `nachsetzen: 'lauf'`: Der Hieb aus dem Stand kommt zu spät — rennen und den Laufangriff setzen.
       const lauf = WAFFEN[waffe].lauf;
       // Nur, wenn der Weg das Hindernis ist (`rand > reich`) — nicht als Ersatz für einen schweren Schlag, der nicht passt.
-      const laufPasst = opt.nachsetzen === 'lauf' && offen && !reicht && rand > reich && !schont && !wartet && frei(s) && s.komboOffen <= 0
+      const laufPasst = nachsetzen && offen && !reicht && rand > reich && !schont && !wartet && kannGehen && s.komboOffen <= 0
         && s.ausdauer.wert - lauf.kosten >= s.werte.rolle.kosten
         && !(opt.sanft && will(g) && lauf.schaden * (s.schadenFaktor ?? 1) >= g.leben - 1e-9)
-        && rest > Math.max(0, rand - lauf.reichweite * 0.9) / RENNEN + lauf.vorlauf;
+        && rest > Math.max(0, rand - lauf.reichweite * 0.9) / renntempo + lauf.vorlauf;
       if (p.stecktEin) {
         if (rand > reich + 0.5) nahAb = Infinity; else if (rand <= reich && nahAb === Infinity) nahAb = t + Math.max(0.12, z.normal(p.reaktion, p.streuung)) + (p.verzug ?? 0);
         if (rand <= reich && t < nahAb) wartet = true;
@@ -482,14 +544,14 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       if (t < gegenAb) wartet = true;
       if (schont || wartet) { /* warten, bis es sich verausgabt hat — dann greift der Zweig oben */ }
       else if ((offen || durch) && reicht && rand <= reich) hieb(false, art, naechster, g, rand, restD);
-      else if (!frei(s)) { /* in der Erholung: nicht nachsetzen, sie läuft aus */ }
+      else if (!kannGehen) { /* in der Erholung: nicht nachsetzen, sie läuft aus */ }
       // Nachsetzen, wenn er offen steht; sonst stehen und auf das Telegraf warten. (Zurückweichen
       // gab es in der ersten Fassung — der Gegner rückte nach, schlug nie, 90 s Patt.)
-      else if (offen && reicht && frei(s)) { const v = 4.5 * SCHRITT; s.x += dx / d * v; s.z += dz / d * v; }
+      else if (offen && reicht) { const v = 4.5 * SCHRITT; gehe(dx / d * v, dz / d * v); }
       else if (laufPasst) {
         s.rennt = true;
         if (rand <= lauf.reichweite * 0.9) hieb(true, art, naechster, g, rand, restD);
-        else { const v = Math.min(RENNEN * SCHRITT, rand - lauf.reichweite * 0.9 + 0.02); s.x += dx / d * v; s.z += dz / d * v; }
+        else { const v = Math.min(renntempo * SCHRITT, rand - lauf.reichweite * 0.9 + 0.02); gehe(dx / d * v, dz / d * v); }
       }
     }
     const phaseVorher = s.phase;
@@ -501,7 +563,15 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       w.marke.ereignisse.length = 0;
     }
     const lebenVorher = opt.ereignis ? alle.map(k => k.leben) : null;
-    for (const e of simuliere(w, SCHRITT)) {
+    // Nur tatsächlich verbrauchte Eingaben zählen. Ein Treffer kann die neue Phase sofort beenden.
+    const ausweichen = s.puffer?.art;
+    const bereit = ausweichen === 'schritt' ? kannSchreiten(s) : ausweichen === 'rolle' && kannRollen(s);
+    const ereignisse = simuliere(w, SCHRITT);
+    if (bereit && !s.puffer) {
+      if (ausweichen === 'schritt') schritte++;
+      else rollen++;
+    }
+    for (const e of ereignisse) {
       if (lebenVorher && e.schaden > 0) {
         if (e.von === 's') { const i = alle.findIndex(k => k.id === e.auf);
           opt.ereignis!({ t, art: 'treffer', auf: e.auf, schlag: s.schlag.name ?? '', schaden: e.schaden, leben: lebenVorher[i], lebenMax: alle[i].werte.lebenMax, gebrochen: e.gebrochen, toedlich: e.toedlich });
@@ -528,7 +598,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     if (kleid) s.ausdauer = ausdauerSchritt(s.ausdauer, SCHRITT, 0, kleid.erholung);
     t += SCHRITT;
   }
-  const raus: Ergebnis = { sieg: !alle.some(kaempft), zeit: t, erlitten: s.werte.lebenMax - s.leben, treffer, paraden, blocks, brueche };
+  const raus: Ergebnis = { sieg: !alle.some(kaempft), zeit: t, erlitten: s.werte.lebenMax - s.leben, treffer, paraden, blocks, brueche, schritte, rollen };
   if (opt.aufgabe) {
     raus.aufgegeben = alle.filter(g => g.aufgegeben !== undefined).length;
     raus.verschont = alle.filter(g => g.ausgang === 'verschont').length;
@@ -549,38 +619,49 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   return raus;
 }
 
-export interface Zeile { gegner: string; waffe: WaffenArt; profil: string; siege: number; zeit: number; erlitten: number; paraden: number; blocks: number }
+export interface Zeile { gegner: string; waffe: WaffenArt; profil: string; siege: number; zeit: number; erlitten: number; paraden: number; blocks: number; schritte: number; rollen: number }
 
 export function messe(kaempfe = 200, opt?: BotOptionen): Zeile[] {
   const zeilen: Zeile[] = [];
   for (const [name, werte] of Object.entries(GEGNER)) for (const waffe of Object.keys(WAFFEN) as WaffenArt[]) {
     for (const p of PROFILE) {
-      let siege = 0, zeit = 0, erlitten = 0, paraden = 0, blocks = 0;
+      let siege = 0, zeit = 0, erlitten = 0, paraden = 0, blocks = 0, schritte = 0, rollen = 0;
       for (let i = 0; i < kaempfe; i++) {
         const e = kampf(werte, waffe, p, 1000 + i, undefined, 1, undefined, undefined, opt);
         if (e.sieg) { siege++; zeit += e.zeit; }
         erlitten += e.erlitten; paraden += e.paraden; blocks += e.blocks;
+        schritte += e.schritte; rollen += e.rollen;
       }
       zeilen.push({ gegner: name, waffe, profil: p.name, siege: siege / kaempfe, zeit: siege ? zeit / siege : NaN, erlitten: erlitten / kaempfe,
-        paraden: paraden / kaempfe, blocks: blocks / kaempfe });
+        paraden: paraden / kaempfe, blocks: blocks / kaempfe, schritte: schritte / kaempfe, rollen: rollen / kaempfe });
     }
   }
   return zeilen;
 }
 
 if (process.argv[1]?.endsWith('kampfbot.ts')) {
-  const n = Number(process.argv[2] ?? 200);
+  const argumente = process.argv.slice(2);
+  const angabe = argumente.find(a => a.startsWith('--rollendauer='));
+  const tempo = argumente.find(a => a.startsWith('--renntempo='));
+  const renntempo = tempo ? Number(tempo.slice('--renntempo='.length).replace(',', '.')) : undefined;
+  const schritt = argumente.includes('--schritt=1');
+  const [anzahl, optionen = ''] = argumente.filter(a => a !== angabe && a !== tempo && a !== '--schritt=1' && a !== '--schritt=0');
+  const n = Number(anzahl ?? 200);
+  const rollendauer = spielregel(angabe ? Number(angabe.split('=')[1].replace(',', '.')) : undefined).rolle.dauer;
   // D1246: Gemessen wird wie im Spiel, mit Folgeansage, festen Körpern und 0,7 s nach der Parade; `parade45` ohne diese, `altbild` ganz ohne (`?zeichen=0&kampfbild=0`).
   // D407: `alt` misst mit dem Bot von D171 (geht nur, kein Laufangriff) — für den Vergleich davor/danach.
-  const w = (process.argv[3] ?? '').split(',');
+  const w = optionen.split(',');
+  if (tempo && w.includes('alt')) throw new Error('Der Bot „alt“ rennt nicht.');
   const bild: BotOptionen = w.includes('altbild') ? {} : { folgeAnsage: true, feste: true, ...(w.includes('parade45') ? {} : { paradeOffen: GEGNERBILD.zeichen.paradeOffen }) };
   const opt: BotOptionen = w.includes('alt') ? BOT_D171
     : { ...bild, ...(w.includes('lauf') ? { nachsetzen: 'lauf' as const } : {}), ...(w.includes('abbruch') ? { abbruch: true } : {}),
         ...(w.includes('schritt') ? { reichweite: 'schritt' as const } : {}) };
-  console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m${process.argv[3] ? `, Bot: ${process.argv[3]}` : ''}`);
-  console.log('Gegner           Waffe   Profil       Siege   Zeit bis Sieg   Schaden erlitten');
-  for (const z of messe(n, opt)) {
+  const sprint = tempo || opt.nachsetzen ? `, Nachsetzen mit ${renntempo ?? RENNEN} m/s` : '';
+  console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m, Rollendauer ${rollendauer} s${schritt ? ', mit Ausweichschritt' : ''}${sprint}${optionen ? `, Bot: ${optionen}` : ''}`);
+  console.log('Gegner           Waffe   Profil       Siege   Zeit bis Sieg   Schaden erlitten   Schritte   Rollen je Kampf');
+  for (const z of messe(n, { ...opt, rollendauer, schritt, renntempo })) {
     console.log(`${z.gegner.padEnd(16)} ${z.waffe.padEnd(7)} ${z.profil.padEnd(12)} ${(z.siege * 100).toFixed(0).padStart(4)} %`
-      + `   ${Number.isNaN(z.zeit) ? '   –' : z.zeit.toFixed(1).padStart(5) + ' s'}        ${z.erlitten.toFixed(0).padStart(4)}`);
+      + `   ${Number.isNaN(z.zeit) ? '   –' : z.zeit.toFixed(1).padStart(5) + ' s'}        ${z.erlitten.toFixed(0).padStart(4)}`
+      + `            ${z.schritte.toFixed(2).padStart(6)}   ${z.rollen.toFixed(2).padStart(6)}`);
   }
 }
