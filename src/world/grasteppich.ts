@@ -30,7 +30,7 @@ import { baueHalmsohle, halmsohleGlsl } from './halmsohle.js';
 import { BODENRAUSCHEN_GLSL, BODENSCAN_LAGE_GLSL, GRASNARBE_AN, GRASNARBEN_ALBEDO } from './bodenmaterial.js';
 import { feldwegNarbe } from './strassenbrache.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
-import { WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
+import { TUERSPERRE_GLSL, WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
 import { gesperrt, wiesenanteil } from './bauwerke.js';
 import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
@@ -221,6 +221,7 @@ export function baueGrasteppich(
   const foto = GRAS_FEIN || nurWiesenbereich;
   const wildwiese = MILBINGERDETAIL_AN && nurWiesenbereich;
   const kontakt = wildwiese ? wiesenbereich?.kontakt : undefined;
+  const tuersperre = wildwiese ? wiesenbereich?.tuersperre : undefined;
   const viel = GRAS_VIEL || foto;
   const echt = GRAS_ECHT || viel;
   // D255: gezielte Vergleichsprobe; ohne Parameter bleibt der bestehende Look.
@@ -367,6 +368,7 @@ centroid varying vec2 vKartenUv;${dorfwiese ? '\ncentroid varying float vDorfwie
       uHofGrasRahmen: HOF_UNIFORM.grasRahmen,
     });
     if (wiesenbereich) shader.uniforms.uWiesenbereich = { value: wiesenbereich.rahmen };
+    if (tuersperre) Object.assign(shader.uniforms, { uTuersperre: { value: tuersperre.textur }, uTuersperreUrsprung: { value: tuersperre.ursprung } });
     if (kontakt) Object.assign(shader.uniforms, {
       uWiesenKontakt: { value: kontakt.textur }, uWiesenKontaktRahmen: { value: kontakt.rahmen },
       uWiesenKontaktTeil: { value: kontakt.wiesenTeil },
@@ -397,7 +399,7 @@ ${wegsohle ? halmsohleGlsl(fernbild) : ''}
 ${strassenmaske ? 'uniform sampler2D uStrassenGras;\nuniform vec4 uStrassenGrasRahmen;' : ''}
 ${wiesenbereich ? WIESENBEREICH_GLSL : ''}
 ${wildwiese ? WIESENWUCHS_GLSL : ''}
-${kontakt ? wiesenKontaktGlsl() : ''}
+${kontakt ? wiesenKontaktGlsl() : ''}${tuersperre ? TUERSPERRE_GLSL : ''}
 ${halmfenster ? 'attribute vec3 aFenster;' : 'attribute vec2 aZelle;'}
 uniform float uZeit;
 uniform sampler2D uFeld;${dorfwiese ? '\nuniform sampler2D uRasenwechsel;' : ''}
@@ -524,7 +526,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   float tritt = smoothstep(.52,.93,haus.r);
   dicht = mix(dicht,max(dicht,boden.g*(.17 + .71*wuchs.x)),tritt);
   dicht *= 1.0 - smoothstep(.13,.55,haus.g);
-  stroh = mix(stroh,max(stroh,.50),tritt*.78);` : ''}
+  stroh = mix(stroh,max(stroh,.50),tritt*.78);` : ''}${tuersperre ? '\n  dicht *= 1.0 - tuersperre(ort);' : ''}
   ${foto ? `
   // D272: Kachel je Weltzelle — grüne Büschel im Normalfall, trockene in den Strohflecken.
   // D272: Kachel je Weltzelle — grüne Büschel im Normalfall, trockene in Strohflecken, Kraut in Krautflecken
@@ -925,7 +927,7 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
   if (foto || wiesengras) { material.alphaTest = HORST_SCHWELLE; material.alphaToCoverage = true; }
   if (wildwiese) {
     const basis = material.customProgramCacheKey;
-    material.customProgramCacheKey = () => basis() + (kontakt ? '-wildwiese-kontakt' : '-wildwiese');
+    material.customProgramCacheKey = () => basis() + (kontakt ? '-wildwiese-kontakt' : '-wildwiese') + (tuersperre ? '-tuerfrei' : '');
   }
   const teile: {
     mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; x: number; z: number; breite: number; tiefe: number;

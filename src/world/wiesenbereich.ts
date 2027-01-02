@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { nurAufDerKarte } from './bildspeicher.js';
 import { rastereBodenkontakt } from './hofbodenkontakt.js';
 import type { Weltdaten } from './osm.js';
+import { RASENRASTER } from './dorfrasen.js';
+import { TUERFREI_AN } from './echt.js';
 
 const AUSLAUF = 9;
 const KONTAKTWEITE = 2.15;
@@ -14,8 +16,38 @@ export function baueWiesenbereich(strassenrahmen: THREE.Vector4, kontakt?: Wiese
   const gewicht = (x: number, z: number) => THREE.MathUtils.smoothstep(
     Math.min(x - rahmen.x, z - rahmen.y, rahmen.z - x, rahmen.w - z), 0, AUSLAUF,
   );
-  return { rahmen, gewicht, kontakt };
+  return { rahmen, gewicht, kontakt, tuersperre: TUERFREI_AN ? baueTuersperre(rahmen) : undefined };
 }
+/**
+ * D1856. Der Kontaktatlas nimmt die Tür in der Mitte der längsten Wand an. Wo sie wirklich sitzt, meldet erst der Hausbau;
+ * diese kleine Karte übernimmt die Zellen aus `rasenzugaenge` für den Grasteppich, ein Bildpunkt je Rasenzelle.
+ */
+export function baueTuersperre(rahmen: THREE.Vector4) {
+  const i0 = Math.floor(rahmen.x / RASENRASTER), j0 = Math.floor(rahmen.y / RASENRASTER);
+  const breite = Math.floor(rahmen.z / RASENRASTER) - i0 + 1, tiefe = Math.floor(rahmen.w / RASENRASTER) - j0 + 1;
+  const daten = new Uint8Array(breite * tiefe), textur = new THREE.DataTexture(daten, breite, tiefe, THREE.RedFormat);
+  textur.unpackAlignment = 1;
+  textur.needsUpdate = true;
+  return {
+    textur, ursprung: new THREE.Vector2(i0, j0),
+    tuer(t: { x: number; z: number; breite: number }, belegt: (i: number, j: number) => boolean) {
+      const weit = Math.ceil((3 + t.breite) / RASENRASTER), i = Math.floor(t.x / RASENRASTER) - i0, j = Math.floor(t.z / RASENRASTER) - j0;
+      let neu = false;
+      for (let b = Math.max(0, j - weit); b <= Math.min(tiefe - 1, j + weit); b++) for (let a = Math.max(0, i - weit); a <= Math.min(breite - 1, i + weit); a++)
+        if (!daten[b * breite + a] && belegt(a + i0, b + j0)) { daten[b * breite + a] = 255; neu = true; }
+      if (neu) textur.needsUpdate = true;
+    },
+  };
+}
+export const TUERSPERRE_GLSL = /* glsl */ `
+uniform sampler2D uTuersperre;
+uniform vec2 uTuersperreUrsprung;
+float tuersperre(vec2 ort) {
+  ivec2 zelle = ivec2(floor(ort / ${RASENRASTER}) - uTuersperreUrsprung), masse = textureSize(uTuersperre, 0);
+  if (any(lessThan(zelle, ivec2(0))) || any(greaterThanEqual(zelle, masse))) return 0.0;
+  return texelFetch(uTuersperre, zelle, 0).r;
+}
+`;
 export type Wiesenbereich = ReturnType<typeof baueWiesenbereich>;
 
 export function baueWiesenHauskontakt(welt: Weltdaten,

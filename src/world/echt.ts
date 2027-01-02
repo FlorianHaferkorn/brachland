@@ -45,6 +45,8 @@ export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
 export const HOFKRAUT_AN = suche.get('hofkraut') !== '0';
 /** D1852: Asphalt reißt an Naht, Radspur und Rand statt in gleich große Vielecke (`?strassenrisse=1`). */
 export const STRASSENRISSE_AN = suche.get('strassenrisse') === '1';
+/** D1856: Auch die Hauswiese lässt den Antritt der Haustür frei, wo die Tür wirklich sitzt (`?tuerfrei=1`). */
+export const TUERFREI_AN = suche.get('tuerfrei') === '1';
 /** D748: graugrüne Silberweide (`?weidenton=0` zeigt das alte satte Grün). */
 export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 /** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */

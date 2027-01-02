@@ -91,9 +91,11 @@ export const RASENRASTER = rasen.rasterM;
 const r = RASENRASTER, halb = r/2, rand = Math.SQRT2*halb;
 const schluessel = (i:number,j:number) => i*65536+j;
 
-export function rasenzugaenge() {
+/** `sperre` liest dieselben Zellen für den Grasteppich mit (D1856). */
+export function rasenzugaenge(sperre?:{ tuer(t:Tuer,belegt:(i:number,j:number)=>boolean):void }) {
   const sperren = new Set<number>();
   let stand = 0;
+  const belegt = (i:number,j:number) => sperren.has(schluessel(i,j));
   return {
     get stand() { return stand; },
     eingang(t:Tuer) {
@@ -108,8 +110,9 @@ export function rasenzugaenge() {
           if(v>=-rand && v<=vor && Math.abs(z*t.nx-x*t.nz)<=seite) sperren.add(schluessel(i,j));
         }
       stand=sperren.size;
+      sperre?.tuer(t,belegt);
     },
-    belegt:(i:number,j:number) => sperren.has(schluessel(i,j)),
+    belegt,
   };
 }
 

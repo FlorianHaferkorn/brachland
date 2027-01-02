@@ -43,6 +43,6 @@ assert.ok(bleibt.length > frei.length * .8, 'abseits der Türen bleibt das Kraut
 for (let i = 0; i < 500; i++) for (const v of [krautbestand(i * 1.7, i * .9, 3), offeneErde(i * 1.7, i * .9)]) assert.ok(v >= 0 && v <= 1);
 // Der Dorfrasen steht nur im Œntal, das Kraut in jeder Region. Die Türen müssen deshalb auch ohne Dorfrasen gemeldet werden.
 const szene = readFileSync(new URL('../src/scenes/RegionsSzene.tsx', import.meta.url), 'utf8');
-assert.match(szene, /zugaenge = useMemo\(\(\) => DORFWIESE_AN \|\| HOFKRAUT_AN \? rasenzugaenge\(\)/, 'Türsperre in jeder Region');
+assert.match(szene, /zugaenge = useMemo\(\(\) => DORFWIESE_AN \|\| HOFKRAUT_AN \|\| wiesenbereich\?\.tuersperre \? rasenzugaenge\(/, 'Türsperre in jeder Region');
 assert.match(szene, /rasenort = useMemo\(\(\) => DORFWIESE_AN && zugaenge/, 'der Dorfrasen bleibt im Œntal');
 console.log(`Hofkraut: ${(anteil * 100).toFixed(1)} % der Meterzellen bewachsen`);
