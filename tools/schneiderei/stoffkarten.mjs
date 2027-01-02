@@ -8,7 +8,7 @@
 import sharp from 'sharp';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SEITE = 1024, ANZAHL = SEITE ** 2;
 const QUELLE = fileURLToPath(new URL('../../.cache/stoffscans/', import.meta.url));
@@ -26,6 +26,10 @@ const STOFFE = [
 ];
 
 function quelle(name, kanal) {
+  if (name === 'hessian_380') {
+    const ordner = process.env.MENSCHEN ?? '.cache/cc0/menschen';
+    return sharp(resolve(ordner,name,name+'_'+['diff','nor_gl','rough'][kanal]+'_2k.jpg'));
+  }
   const datei = /^[A-Z]/.test(name)
     ? name + '_2K-JPG_' + ['Color', 'NormalGL', 'Roughness'][kanal]
     : ['Diffuse', 'nor_gl', 'arm'][kanal];
@@ -151,4 +155,82 @@ async function baueKarten() {
   }
 }
 
-await baueKarten();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await baueKarten();
+
+/** D1841 · Dieselben Karten auch im Bildstapel der spielbaren Figuren.
+ * Kachelgröße kommt aus der Schnittbahn. R im Rauheitsstapel ist der
+ * inverse Faserschein von lagenstoff.ts. Streuung und Verstärkung sind
+ * gestalterische Setzungen, keine gemessenen Reflexionskoeffizienten. */
+// Gewebeteilung nach 13-nah. Der CC0-Köper hat bei 1024 Pixeln
+// 84 × 79 Diagonalrapporte mit je vier Fäden. 21 × 20 ganze
+// Rapporte auf 100 mm ergeben 1,19 × 1,25 mm Fadenabstand.
+// Die Vorzugsrichtung folgt der Kette des Scans (Spalten).
+async function jackenkoeper(b) {
+  const d=await sharp('public/figuren/held/schneider/wollkoeper.webp')
+    .extract({left:384,top:382,width:256,height:259})
+    .resize(b,b,{fit:'fill'}).ensureAlpha().raw().toBuffer();
+  const hell=i=>d[4*i];
+  const kette=new Float32Array(b*b);
+  for(let y=0;y<b;y++) for(let x=0;x<b;x++) {
+    // Mittlere Faserhelligkeit längs der Kette gegen den
+    // Nachbarfaden. Die einzelnen Flottungen bleiben erhalten.
+    const i=y*b+x;
+    let laengs=0;
+    for(let k=-3;k<=3;k++) {
+      const o=((y+b+k)%b)*b;
+      laengs+=hell(o+x)-.5*(hell(o+(x+b-3)%b)+hell(o+(x+3)%b));
+    }
+    kette[i]=laengs/7;
+  }
+  for(let i=0;i<kette.length;i++)
+    d[4*i]=Math.min(255,Math.max(0,Math.round(hell(i)+.55*kette[i])));
+  return d;
+}
+
+export async function scanlagen(b) {
+  const proben = new Map();
+  return async (art, rauheit, flaum, tiefe, kontrast, maschen) => {
+    if (!proben.has(art)) {
+      const quelle = art === 'hessian'
+        ? await kachel(art,'hessian_380',.19,.90,12,16)
+        : resolve('public/figuren/held/schneider',art+'.webp');
+      const d = art==='jackenkoeper' ? await jackenkoeper(b) :
+        await sharp(quelle).resize(b,b).ensureAlpha().raw().toBuffer();
+      const mittel = [0,3].map(c=>{
+        let summe=0;
+        for (let i=c;i<d.length;i+=4) summe+=d[i];
+        return summe/(b*b);
+      });
+      proben.set(art,{d,mittel});
+    }
+    const {d,mittel:[hell,rauMittel]} = proben.get(art);
+    // D1845. Nur die Feinfarbe der Scans. Bei 271 mm Rapport
+    // entspricht der Filter einer Breite von 4 mm bei halbem Maximum.
+    // Auf dem kleineren Hemd entsprechend feiner. Umlaufende Ränder.
+    let grund;
+    if(['leinen','wollkoeper','leder','jackenkoeper'].includes(art)) {
+      const rand=Math.ceil(b*.022);
+      const breit=b+2*rand, streifen=Buffer.alloc(breit*breit);
+      for(let y=0;y<breit;y++) for(let x=0;x<breit;x++)
+        streifen[y*breit+x]=d[4*(((y+b-rand)%b)*b+(x+b-rand)%b)];
+      grund=await sharp(streifen,{raw:{width:breit,height:breit,channels:1}})
+        .blur(b*4/(271*2.355)).extract({left:rand,top:rand,width:b,height:b}).greyscale().raw().toBuffer();
+    }
+    const farbe=Buffer.alloc(b*b*3), normale=Buffer.alloc(b*b*3), rau=Buffer.alloc(b*b*3);
+    const byte = x => Math.max(0,Math.min(255,Math.round(x)));
+    for(let i=0;i<b*b;i++) {
+      const o=3*i;
+      // Zwei Schenkel pro Masche aus magdkleid, darauf der Flor der Wolle.
+      const h=(maschen?.farbe[o] ?? 200)*(1+kontrast*(d[4*i]-(grund?.[i]??hell))/hell);
+      const achse = c => (d[4*i+c+1]/127.5-1)*tiefe +
+        (maschen ? maschen.normale[o+c]/127.5-1 : 0);
+      const n=[achse(0),achse(1),1], l=Math.hypot(...n);
+      for(let j=0;j<3;j++) {
+        farbe[o+j]=byte(h);
+        normale[o+j]=byte(127.5*(1+n[j]/l));
+      }
+      rau.set([byte(255*(1-flaum)),byte(255*rauheit+d[4*i+3]-rauMittel),0],o);
+    }
+    return {farbe,normale,rau};
+  };
+}

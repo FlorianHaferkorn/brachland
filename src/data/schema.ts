@@ -2107,7 +2107,56 @@ function handebene({ richtung: [x, y, z], innen: [a, b, c] }: z.infer<typeof han
 const handlage = handachsen.refine(handebene, 'Handachsen bestimmen keine Ebene');
 const stuetzarm = z.object({ schulterVor: grad(35), senken: grad(10), pol: z.number().positive().max(3) }).strict();
 const abmessung = z.number().positive().max(3);
+const Armweite = z.object({ oberGrad: grad(35), unterGrad: z.number().min(-35).max(35), handEinGrad: grad(35), auswaertsGrad: grad(35) }).strict();
+
+/** D1840. Ein Stoff pro Bahn. Die Richtungswerte gelten für eine quadratische Masche. */
+export const Stoffwert = z.object({
+  masse: z.number().positive().describe('Flächenmasse trocken in kg/m²'),
+  biegelaenge: z.number().positive().describe('Kragverfahren nach DIN 53362, m'),
+  laengs: z.number().positive().describe('Kette, N/m'),
+  quer: z.number().positive().describe('Schuss, N/m'),
+  schraeg: z.number().positive().describe('Diagonale, N/m'),
+  daempfung: z.number().nonnegative().describe('Dämpfungsrate in 1/s'),
+  reibungStoff: z.number().nonnegative(),
+  reibungLeder: z.number().nonnegative(),
+  dicke: z.number().positive().describe('Wirksame Kontaktdicke in m'),
+}).strict();
+export type Stoffwert = z.infer<typeof Stoffwert>;
+
+const Saumkette = z.object({
+  zahl: z.number().int().positive(), ansatz: z.number().positive(), saum: z.number().positive(), weg: z.number().positive(),
+}).strict();
+export const StoffgangDaten = z.object({
+  radienM: z.object({ schenkel: z.number().positive(), oberarm: z.number().positive(), becken: z.number().positive(), rumpf: z.number().positive() }),
+  kontakt: z.string().min(1),
+  herkunft: z.string().min(1),
+  kettenQuelle: z.string().min(1),
+  ruecklaufS: z.object({ jacke:z.number().positive(), hemd:z.number().positive(), tuch:z.number().positive() }).strict(),
+  festM: z.number().min(.08),
+  hemdMehr: z.number().min(0).max(1),
+  ketten: z.object({
+    huefte: Saumkette.extend({ zahl: z.number().int().min(10).max(12) }),
+    tuch: Saumkette.extend({ zahl: z.literal(8) }),
+    kapuze: Saumkette.extend({ zahl: z.literal(1) }),
+  }).strict().refine(k=>Object.values(k).every(v=>v.ansatz-v.saum>v.weg)),
+  tascheKg: z.number().positive(),
+  widerstand: z.number().positive().describe('Widerstandsbeiwert der angeströmten Fläche'),
+  nassZuschlag: z.number().min(0).max(.4),
+  naeheM: z.number().positive().max(15),
+  stoffe: z.object({
+    feldjacke: Stoffwert, schultertuch: Stoffwert, kapuze: Stoffwert,
+    leinenhemd: Stoffwert, hose: Stoffwert, strick: Stoffwert,
+  }).strict(),
+}).strict();
+export type StoffgangDaten = z.infer<typeof StoffgangDaten>;
+
 export const Figurlaufzeit = z.object({
+  stoffschatten: z.object({
+    herkunft: z.string().min(1),
+    ton: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
+    sonnenanteil: z.number().positive().describe('Verhältnis der direkten diffusen zur indirekten Leuchtdichte, ab dem die Korrektur ausläuft'),
+  }).strict(),
+  stoffgang: StoffgangDaten,
   standbewegung: z.object({
     herkunft: z.string().min(1), wechsel: z.number().min(8).max(20), weg: z.number().positive().max(.04),
     kippen: grad(2), atem: grad(2), blick: grad(25), vorlage: grad(20), wischen: z.number().min(0).max(.08),
@@ -2175,6 +2224,7 @@ export const Figurlaufzeit = z.object({
     neigung: z.object({ schub: z.number().min(0).max(1), vorGrad: grad(30), zurueckGrad: grad(20), imLaufGrad: z.number().min(0).max(20), halbwert: sek(.5), ausklang: sek(.5), hang: z.number().min(0).max(.5), kopf: z.number().min(0).max(1), bremsTief: z.number().min(0).max(.12) }).strict(),
     laufhaltung: z.object({ vorGrad: grad(25), imSprint: z.number().min(0).max(1), ab: z.number().positive().max(9), voll: z.number().positive().max(9), kopf: z.number().min(0).max(1) }).strict(),
     schritt: z.object({ streuung: z.number().min(0).max(.1), streuungUneben: z.number().min(0).max(.2), unebenAb: z.number().positive().max(.5), bergauf: z.number().min(0).max(1), min: z.number().min(.6).max(1), halbwert: sek(.5) }).strict(),
+    brachgaengerin: z.object({ Idle: Armweite, Auf_Stand: Armweite, quelle: z.string().min(1) }).strict(),
     arme: z.object({ immer: z.number().min(0).max(1), antritt: z.number().min(0).max(1), schulterVorGrad: grad(30), abspreizGrad: grad(35), einwaertsGrad: grad(45), daumenGrad: grad(80), vorGrad: grad(30), unterarm: z.number().min(0).max(1), stand: z.number().min(0).max(1), imSprint: z.number().min(0).max(1), halbwert: sek(.5), auspendeln: sek(1.5) }).strict(),
     warum: z.string().min(1),
   }).strict(),

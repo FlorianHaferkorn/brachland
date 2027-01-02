@@ -27,7 +27,7 @@
  */
 import * as THREE from 'three';
 import { loescheVersatz, neueTraegheit, starteUebergang, wendeAn, type Traegheit } from './inertial.js';
-import { teileSpuren, type Rigplan } from './ebenen.js';
+import { RIG_MENSCH, teileSpuren, type Rigplan } from './ebenen.js';
 import { paarHoehe, rumpfLage, seitLage, type Rumpflage, type RumpfWerte } from './vierbeiner.js';
 import type { Zusatz } from './ansage.js';
 import type { Figurlaufzeit } from '../data/schema.js';
@@ -308,6 +308,8 @@ export interface FeinEingabe {
   lebendig?: boolean; steigung?: number;
   /** D1336: Beide Arme sind frei (Gehen, Laufen, Stehen ohne Last und ohne eigene Armbewegung). */
   armeFrei?: boolean;
+  /** D1839 · Abweichung der freien Arme der Figur vom jeweiligen Standclip. */
+  armweite?: Figurlaufzeit['nachschwung']['brachgaengerin']['Idle'];
   /**
    * D1333, Schritte mit Blick auf ein Ziel (`schrittRichtung`): Drehung der Hüfte gegen den Blick, und der Winkel, um den
    * die Füsse zusätzlich quer gesetzt werden (rad). Schultern und Kopf bleiben beim Ziel.
@@ -590,19 +592,28 @@ export class Koerperfein {
    */
   private stelleArme(d: number, e: FeinEingabe): void {
     const a = FIGUR.nachschwung.arme, h = FIGUR.nachschwung.laufhaltung;
-    const f = federSchritt(this.freieArme, e.lebendig && e.armeFrei ? e.staerke : 0, a.halbwert, d);
+    const f = federSchritt(this.freieArme, (e.lebendig || e.armweite) && e.armeFrei ? e.staerke : 0, a.halbwert, d);
     if (f < 1e-3) return;
     const lauf = klemme((this.tempoGlatt.x - h.ab) / (h.voll - h.ab), 0, 1), schnell = klemme((this.tempoGlatt.x - 4.3) / 4, 0, 1);
-    const m = f * (a.stand + (1 - a.stand) * lauf) * (1 + (a.imSprint - 1) * schnell), g = this.aus.huefte + this.schulter;
+    // Die Armweite des Standes bleibt im Schritt erhalten. Bis zum Lauf übernimmt die Haltung aus D1337.
+    const m = f * (e.armweite ? lauf : a.stand + (1 - a.stand) * lauf) * (1 + (a.imSprint - 1) * schnell), g = this.aus.huefte + this.schulter;
     const rx = Math.cos(g), rz = -Math.sin(g), hx = Math.sin(g), hz = Math.cos(g), vor = a.vorGrad * GRAD * m * lauf + this.haltung.x * f;
+    const stand = e.armweite ? GRAD * f * (1 - lauf) : 0;
     for (const { seite, schluessel, ober, unter, hand } of this.arme) {
+      if (e.armweite && lauf < 1) {
+        const winkel = seite * stand;
+        dreheWelt(ober, hx, 0, hz, e.armweite.oberGrad * winkel);
+        dreheWelt(unter, hx, 0, hz, e.armweite.unterGrad * winkel);
+        dreheWelt(hand, hx, 0, hz, -e.armweite.handEinGrad * winkel);
+      }
       dreheWelt(schluessel, 0, 1, 0, seite * a.schulterVorGrad * GRAD * m);
       dreheWelt(ober, 0, 1, 0, -seite * a.schulterVorGrad * GRAD * m); // der Arm selbst dreht nicht mit ein
       dreheWelt(ober, hx, 0, hz, seite * a.abspreizGrad * GRAD * m);
       dreheWelt(ober, rx, 0, rz, vor); dreheWelt(unter, rx, 0, rz, -vor * a.unterarm);
       // Der Oberarm dreht sich um die eigene Achse nach innen: Ellbogen aussen, Hände wieder vor dem Körper.
       _v.copy(unter.position).applyQuaternion(ober.getWorldQuaternion(_qp)).normalize();
-      dreheWelt(ober, _v.x, _v.y, _v.z, -seite * a.einwaertsGrad * GRAD * m);
+      const aussen = (e.armweite?.auswaertsGrad ?? 0) * stand;
+      dreheWelt(ober, _v.x, _v.y, _v.z, seite * (aussen - a.einwaertsGrad * GRAD * m));
       // Handfläche zum Körper, Daumen oben: Drehung um den Unterarm, nur im Lauf.
       _v.copy(hand.position).applyQuaternion(unter.getWorldQuaternion(_qp)).normalize();
       dreheWelt(hand, _v.x, _v.y, _v.z, seite * a.daumenGrad * GRAD * m * lauf);
@@ -804,5 +815,55 @@ export class Koerperfein {
         }
       }
     }
+  }
+}
+
+/** D1845 · Messbild und Schnittprobe. Den unveränderten Clip halten und dieselbe
+ * Feder wie im Spiel einschwingen lassen. Hiebe und Kampfstand behalten ihre Pose. */
+export function stelleGangarme(scene: THREE.Object3D, clip: string, frei = true) {
+  const stand = clip.startsWith('Auf_') ? 'Auf_Stand' : 'Idle';
+  const stufen = stand === 'Idle' ? FIGUR.gang.stufen : FIGUR.gang.aufnahmen;
+  const tempo = clip === stand ? 0 : stufen.find(s => s.clip === clip)?.tempo;
+  if (tempo === undefined) { scene.updateMatrixWorld(true); return; }
+  const fein = new Koerperfein(scene, RIG_MENSCH);
+  const pose = sammleKnochen(scene).map(k => ({ k, q: k.quaternion.clone() }));
+  const e: FeinEingabe = { gier: 0, tempo, rennen: FIGUR.gang.rennen, straff: 0, fokus: null, steht: !tempo, fuesse: false, halten: false,
+    staerke: 1, weite: 1, armeFrei: frei, armweite: FIGUR.nachschwung.brachgaengerin[stand] };
+  for (let i = 0; i < 120; i++) {
+    for (const { k, q } of pose) k.quaternion.copy(q);
+    fein.schritt(1 / 60, e); fein.knochen(1 / 60, e);
+  }
+  scene.updateMatrixWorld(true);
+}
+
+/**
+ * D1845 · Die Klinge ist einhändig. Griff und Finger werden auf der ursprünglichen
+ * Aufnahme gelöst. Anschliessend folgt die geschlossene Faust samt Klinge dem
+ * freien Ober- und Unterarm. Vor dem Lösen die Griffpose wiederherstellen, damit
+ * weder der Griff noch die Inertialisierung die Korrektur ins nächste Bild tragen.
+ */
+export class Klingenarm {
+  private readonly teile;
+  private gesetzt = false;
+  constructor(figur: THREE.Object3D) {
+    this.teile = ['upperarm_r', 'lowerarm_r', 'hand_r'].map(name => ({
+      q: figur.getObjectByName(name)!.quaternion, roh: new THREE.Quaternion(),
+      weit: new THREE.Quaternion(), griff: new THREE.Quaternion(),
+    }));
+  }
+  vorPose() {
+    for (const t of this.teile) t.roh.copy(t.q);
+  }
+  vorGriff() {
+    for (const t of this.teile) { t.weit.copy(t.q); t.q.copy(t.roh); }
+  }
+  nachGriff() {
+    for (const t of this.teile) { t.griff.copy(t.q); t.q.copy(t.weit); }
+    this.gesetzt = true;
+  }
+  loese() {
+    if (!this.gesetzt) return;
+    for (const t of this.teile) if (t.q.equals(t.weit)) t.q.copy(t.griff);
+    this.gesetzt = false;
   }
 }

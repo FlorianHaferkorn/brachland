@@ -105,6 +105,55 @@
     "neigungMaxGrad": 22,
     "hang": { "fuss": 0.015, "traegtBis": 0.12, "becken": 0.05, "koerper": 0.06, "federMax": 0.2, "warum": "D1332, Vorgabe, ?aufnahmen=0 schaltet ab. Ein Bein in der Luft traegt nicht: ab 12 cm ueber dem Boden zieht es das Becken nicht mehr hinab. fuss, becken und koerper sind Halbwertszeiten in s; der Koerper federt Unebenheiten bis 20 cm ab, die Fuesse stehen genau auf dem Boden." }
   },
+  "stoffschatten": {
+    "herkunft": "D1845, Runde 21. Messung der Leitung am Jackenstoff in spiel21, im Schatten linear 0,017/0,017/0,021. Farbverhältnis des ausgebleichten Hofstrohs nach src/world/grasteppich.ts, vHofstroh bei voller Deckung. Nur das Umgebungslicht der Kleidung angleichen und wie in src/world/milbingerlicht.ts die Leuchtdichte erhalten. Setzung für den Übergang in die Sonne bei gleich viel direktem wie indirektem Licht. Das ist eine Bildkorrektur, keine geänderte Rückstrahlung des Gewebes.",
+    "ton": [1.52, 1.16, 0.91],
+    "sonnenanteil": 1.0
+  },
+  "stoffgang": {
+    "herkunft": "D1840, nur ?stoffgang=1. Setzungen aus dem Auftrag für Flächenmasse in kg/m² und Biegelänge in m nach DIN 53362, Taschenmasse, Nässezuschlag und Nahgrenze. Keine Messwerte. Werkzeuge des Projekts als Vorlage für Zug, Kontakt und Dicke. Jacke, Tuch und Kapuze aus tools/stofffall.mjs (STOFF), Hemd und Hose aus tools/foersterfall.mjs (STOFFE). Steifen in N/m aus dem Kehrwert der Nachgiebigkeit, längs und quer wie im Bau gleich, schräg aus schraeg bzw. scher. Reibung auf Stoff aus reib, wirksame Dicke in m aus dick. Für den Strick fehlen eigene Zug- und Reibversuche. Die ruhende Wolllage übernimmt diese Werte von der Wollhose und den 5-mm-Abstand des Pullovers aus tools/gaengerkleid.mjs. Für Leder gilt die Reibung an fester Auflage aus tools/schneiderei/fall.py. Luftwiderstandsbeiwert nach docs/PHYSIK.md D1531. Dämpfung in 1/s als Setzung aus der geforderten Ausschwingzeit. Für die Hüllkurve des schwach gedämpften Pendels gilt 2 ln(100)/t bis auf ein Prozent, t nach Flächenmasse linear von 0,8 s beim Hemd bis 1,3 s bei der Jacke.",
+    "kettenQuelle": "D1840, Leitung 01.01.2027, Setzung 12 Hüftketten und 8 Tuchketten. Gemeinsamer Anstieg über das untere Drittel der Feldjacke, Kontaktanschlag für den Umschlag. Ausschlaggrenze als Sehne bis zur Obergrenze des geforderten Wegs in m. Kapuze wie bisher, Gurt und Tasche bis zur halben Taschentiefe. Ansatz und Saum in m aus den Höhen im gepackten D1845-Schnitt. Der gemeinsame zweite Saumknochen richtet sich vom Knick zurück ins Lot, das Hemd nimmt 42 % des Winkels mit (Setzung nach 78 mm Mehrlänge gegenüber 200 mm Jackenbahn, im ersten Gang mit 39 % nur 19,85 mm Weg). D1845, Runde 20. Rücklaufzeiten in s als Setzung für den viskoelastischen Abbau der Auslenkung auf 1/e. Aus dem geforderten Nachlauf bis 1 mm bei rund 25 mm Jackenweg, 20 mm zusätzlichem Hemdweg und 6 mm Tuchweg nach Gang. Gelenkweg 56 mm am gestreckten 200-mm-Streifen, am geknickten Saum entsprechend weniger. Fester Auslauf am oberen Rand 8 cm.",
+    "ruecklaufS": { "jacke": 0.14, "hemd": 0.255, "tuch": 0.54 },
+    "festM": 0.08,
+    "hemdMehr": 0.42,
+    "ketten": {
+      "huefte": { "zahl": 12, "ansatz": 1.099, "saum": 0.899, "weg": 0.056 },
+      "tuch": { "zahl": 8, "ansatz": 1.508, "saum": 1.331, "weg": 0.04 },
+      "kapuze": { "zahl": 1, "ansatz": 1.550, "saum": 1.309, "weg": 0.04 }
+    },
+    "tascheKg": 2,
+    "radienM": { "schenkel": 0.097, "oberarm": 0.057, "becken": 0.097, "rumpf": 0.105 },
+    "kontakt": "Ersatzradien in m. tools/mess/gliedmass.json D1818, Umfang 610 und 359 mm / 2π für Oberschenkel bis Hüfte und Oberarm. Rumpf nach Tiefe der Stricklage am Brustbein im gepackten Kleid bis spine_03.",
+    "widerstand": 1,
+    "nassZuschlag": 0.4,
+    "naeheM": 15,
+    "stoffe": {
+      "feldjacke": {
+        "masse": 0.52, "biegelaenge": 0.030, "laengs": 500000, "quer": 500000, "schraeg": 1666.67,
+        "daempfung": 7.08, "reibungStoff": 0.35, "reibungLeder": 0.55, "dicke": 0.006
+      },
+      "schultertuch": {
+        "masse": 0.40, "biegelaenge": 0.025, "laengs": 500000, "quer": 500000, "schraeg": 500,
+        "daempfung": 8.20, "reibungStoff": 0.30, "reibungLeder": 0.55, "dicke": 0.007
+      },
+      "kapuze": {
+        "masse": 0.45, "biegelaenge": 0.025, "laengs": 500000, "quer": 500000, "schraeg": 166.67,
+        "daempfung": 7.69, "reibungStoff": 0.30, "reibungLeder": 0.55, "dicke": 0.009
+      },
+      "leinenhemd": {
+        "masse": 0.18, "biegelaenge": 0.020, "laengs": 33333.33, "quer": 33333.33, "schraeg": 500,
+        "daempfung": 11.51, "reibungStoff": 0.36, "reibungLeder": 0.55, "dicke": 0.003
+      },
+      "hose": {
+        "masse": 0.40, "biegelaenge": 0.027, "laengs": 50000, "quer": 50000, "schraeg": 1000,
+        "daempfung": 8.20, "reibungStoff": 0.46, "reibungLeder": 0.55, "dicke": 0.005
+      },
+      "strick": {
+        "masse": 0.35, "biegelaenge": 0.015, "laengs": 50000, "quer": 50000, "schraeg": 1000,
+        "daempfung": 8.77, "reibungStoff": 0.46, "reibungLeder": 0.55, "dicke": 0.005
+      }
+    }
+  },
   "nachschwung": {
     "ruecken": { "hz": 2.8, "daempfung": 0.28, "querGrad": 6, "tiefGrad": 2.5, "hubHz": 4.6, "hubDaempfung": 0.35, "hubMax": 0.018 },
     "guertel": { "hz": 1.9, "daempfung": 0.3, "querGrad": 2.5, "tiefGrad": 9, "hubHz": 4.6, "hubDaempfung": 0.4, "hubMax": 0.01 },
@@ -112,6 +161,11 @@
     "neigung": { "schub": 0.7, "vorGrad": 14, "zurueckGrad": 8, "imLaufGrad": 0, "halbwert": 0.07, "ausklang": 0.16, "hang": 0.12, "kopf": 0.6, "bremsTief": 0.05 },
     "laufhaltung": { "vorGrad": 11, "imSprint": 0.4, "ab": 1.2, "voll": 3.2, "kopf": 0.65 },
     "schritt": { "streuung": 0.02, "streuungUneben": 0.08, "unebenAb": 0.08, "bergauf": 0.3, "min": 0.8, "halbwert": 0.07 },
+    "brachgaengerin": {
+      "Idle": { "oberGrad": 8, "unterGrad": 2, "handEinGrad": 19, "auswaertsGrad": 0 },
+      "Auf_Stand": { "oberGrad": 12.5, "unterGrad": -7.5, "handEinGrad": 28, "auswaertsGrad": 14 },
+      "quelle": "D1839. G150, brachgaengerin-studie-01, Zeilen 130 bis 300 vorn und hinten, 3,107 mm je Bildpunkt. Zusatzwinkel je Standclip auf dem Skelett der Frau gegen die Aussenkanten von Oberarm, Aermelbund und Hand eingepasst. Positiv vom Rumpf weg, an der Hand zurueck zum Oberschenkel. Auswaertsdrehung um die Oberarmachse nach Stellung der Ellenbeuge und sichtbarer Aermelbreite. Ab dem Gang Uebergang zu D1337."
+    },
     "arme": { "immer": 0.1, "antritt": 0.35, "schulterVorGrad": 14, "abspreizGrad": 24, "einwaertsGrad": 24, "daumenGrad": 45, "vorGrad": 12, "unterarm": 0.7, "stand": 0.25, "imSprint": 0.5, "halbwert": 0.12, "auspendeln": 0.55 },
     "warum": "D1335, nur ?lebendig=1, nur Darstellung. Masse folgt dem Koerper an einer Feder: ruecken (Speer, Axt), guertel (Klinge), hand (freie Haende). hz und daempfung sind Arbeitswerte fuer Last im Riemen; tief begrenzt das Kippen in den Koerper. neigung: Anteil von atan(a/g); bei 10 m/s2 verlangt die Physik 45 Grad, gezeigt werden hoechstens 14, weil die Figur das Tempo in 0,42 s erreicht (benannte Abweichung). Zurueckgelehnt wird nur zum Stehen hin; wer weiterlaeuft, bleibt mindestens aufrecht (imLaufGrad). laufhaltung: Flo, 26.12.2026, der Oberkoerper sei beim langsamen Laufen zu weit nach hinten geneigt. Der Laufclip biegt den oberen Ruecken gegen den unteren zurueck; der obere kommt um vorGrad nach vorn, der Kopf bleibt aufgerichtet. arme: Flo, 26.12.2026, die Schultern laegen zu eng an und seien zu weit zurueckgezogen. Schluesselbein nach vorn, Oberarm vom Koerper ab und nach vorn (dazu die Laufhaltung, sonst zoege der geneigte Rumpf die Ellbogen nach hinten), der Unterarm gibt anteilig nach; auspendeln: beim Stehenbleiben fielen beide Arme in 0,2 s herunter, jetzt sinken sie in dieser Zeit; Mass sind sechs Laeuferinnen von vorn (Fotos, von Hand abgemessen, etwa 5 Grad genau): Oberarm im Mittel 22 Grad nach aussen, Ellbogenabstand 1,5-mal Schulterabstand; einwaerts fuehrt die Haende wieder vor den Koerper, daumen dreht die Handflaeche zum Koerper. schritt: Laenge und Schrittzahl gleichen sich aus, das Tempo bleibt; bergauf kuerzer und schneller, uneben ungleicher. arme: Anteil der Sprintarme im Lauf und zusaetzlich beim Antritt."
   },

@@ -1,5 +1,19 @@
 /** Sekundärbewegung am freien Tunika-Saum der quantisierten Quaternius-Gestalten. */
 import * as THREE from 'three';
+import { H, Kapsel, Saumpendel, setze } from '../figur/stoffgang.js';
+import { FIGUR, G } from '../figur/werte.js';
+import { bindeStoffknochen } from './lagenstoff.js';
+
+export const stoffgangGewaehlt = (suche: string) => new URLSearchParams(suche).get('stoffgang') === '1';
+export const STOFFGANG = typeof location !== 'undefined' && stoffgangGewaehlt(location.search);
+const daten = FIGUR.stoffgang;
+
+export interface Kleiderfall {
+  schritt(dt: number, ort: THREE.Vector3, gier: number, wetter?: {windX: number; windZ: number}, nass?: number): void;
+  loese(): void;
+  verforme?(m: THREE.SkinnedMesh, i: number, p: THREE.Vector3): void;
+  rechnung?: Stoffgang;
+}
 
 const an = typeof location === 'undefined' || new URLSearchParams(location.search).get('kleiderfall') !== '0';
 const formen = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
@@ -67,17 +81,44 @@ function saumGeometrie(original: THREE.BufferGeometry): THREE.BufferGeometry {
 
 function mitSaum(figur: THREE.Object3D): THREE.SkinnedMesh | undefined {
   let netz: THREE.SkinnedMesh | undefined;
-  figur.traverse(o => { if (o instanceof THREE.SkinnedMesh && o.geometry.getAttribute('_saum')) netz = o; });
+  figur.traverse(o => { if (o instanceof THREE.SkinnedMesh && (o.geometry.getAttribute('_saum') || STOFFGANG && o.userData.stoffgang)) netz = o; });
   return netz;
 }
 
-export function baueKleiderfall(figur: THREE.Object3D) {
+// Bewohner ohne den passenden Schnitt gehen gar nicht erst in die Auswahl. Die
+// beiden Plätze werden beim Verlassen der Reichweite wieder frei.
+let belegt = 0;
+export function naherKleiderfall(figur: THREE.Object3D, ziel: { current: THREE.Object3D | null }, aktiv = STOFFGANG): Kleiderfall | null {
+  const netz = aktiv && mitSaum(figur);
+  if (!netz || !passt(netz)) return baueKleiderfall(figur,false);
+  const v = new THREE.Vector3();
+  let fall = baueKleiderfall(figur,false), nah = false;
+  return {
+    get rechnung() { return fall?.rechnung; },
+    schritt(dt,ort,gier,wetter,nass) {
+      const an = !!ziel.current && (nah || belegt<2)
+        && figur.getWorldPosition(v).distanceToSquared(ziel.current.position)<daten.naeheM**2;
+      if (an!==nah) {
+        fall?.loese();
+        fall = an ? neuerFall(figur,netz) : baueKleiderfall(figur,false);
+        belegt += an ? 1 : -1;
+        nah = an;
+      }
+      fall?.schritt(dt,ort,gier,wetter,nass);
+    },
+    loese() { if (nah) belegt--; nah = false; fall?.loese(); fall = null; },
+  };
+}
+
+export function baueKleiderfall(figur: THREE.Object3D, aktiv = STOFFGANG): Kleiderfall | null {
   if (!an) return null;
   const rock = figur.getObjectByName('Female_Ranger_Body') ?? figur.getObjectByName('Male_Ranger_Body')
     ?? figur.getObjectByName('Female_Peasant_Body') ?? figur.getObjectByName('Male_Peasant_Body') ?? mitSaum(figur);
   if (!(rock instanceof THREE.SkinnedMesh)) return null;
   const original = rock.geometry;
   if (original.morphAttributes.position?.length) return null;
+  if (aktiv && passt(rock)) return neuerFall(figur, rock);
+  if (passt(rock) && typeof location!=='undefined' && new URLSearchParams(location.search).get('stoffgang')==='0') return null;
   rock.geometry = saumGeometrie(original);
   rock.updateMorphTargets();
   const gewicht = rock.morphTargetInfluences!;
@@ -130,5 +171,373 @@ export function baueKleiderfall(figur: THREE.Object3D) {
       rock.morphTargetInfluences = undefined;
       rock.morphTargetDictionary = undefined;
     },
+  };
+}
+
+// D1840 · Erst D1845 bezeichnet auch die aufgesetzten Stücke eindeutig.
+// Alle anderen Schnitte behalten die sechs Saumformen.
+const { huefte, kapuze } = daten.ketten;
+const glatt = THREE.MathUtils.smoothstep;
+function passt(m: THREE.SkinnedMesh) {
+  return !!m.geometry.attributes._stueck && m.userData.stuecke?.includes('Hemdschoss')
+    && m.userData.stoffgang?.radius>0;
+}
+
+type Art = 'huefte' | 'tuch' | 'kapuze' | 'gurt' | 'tasche';
+const teile = (name: string): Art | undefined => {
+  if (/^(Feldjacke|Hemdschoss|Tasche|Klappe|Belege|Knopfloecher|Naehte|Knoepfe|Stiche)/.test(name)) return 'huefte';
+  if (name==='Schultertuch') return 'tuch';
+  if (/^(Kapuze|Kordel)/.test(name)) return 'kapuze';
+  if (/^(BL_Taschenklappe|BL_Faltmass|Deckenrolle)/.test(name)) return 'tasche';
+  if (name==='Riemen' || name==='Schnallen') return 'gurt';
+};
+
+const hoch = new THREE.Vector3(0,1,0);
+class Stoffkette {
+  readonly oben = new THREE.Bone();
+  readonly unten?: THREE.Bone;
+  readonly rahmen = new THREE.Matrix4();
+  readonly ansatz = new THREE.Vector3();
+  readonly sitz = new THREE.Matrix4();
+  readonly aussen = new THREE.Vector3();
+  readonly achse = new THREE.Vector3();
+  readonly vorher = new THREE.Vector3();
+  readonly tempo = new THREE.Vector3();
+  readonly radial = new THREE.Vector3();
+  readonly lot = new THREE.Vector3();
+  readonly pendel: Saumpendel;
+  readonly spitze?: Saumpendel;
+  readonly ruhe: THREE.Matrix4;
+  readonly mitte = new THREE.Matrix4();
+  readonly drehung = new THREE.Matrix4();
+  readonly glied = new THREE.Matrix4();
+  readonly nummer: number;
+  private readonly v = new THREE.Vector3();
+  private readonly druck = new THREE.Vector3();
+  private readonly ort = new THREE.Vector3();
+  private readonly beschleunigung = new THREE.Vector3();
+  kontakt = 0;
+  ecke = -1;
+  private basis = 0;
+  private ruecklauf = 0;
+  private nachlauf = 0;
+  winkel = 0;
+  ende = 0;
+  constructor(readonly art: Art, readonly eltern: THREE.Bone, bindung: THREE.Matrix4,
+    anfang: THREE.Vector3, ende: THREE.Vector3, richtung: THREE.Vector3,
+    weg: number, last: number, knochen: THREE.Bone[]) {
+    const {feldjacke,leinenhemd,schultertuch,kapuze} = daten.stoffe;
+    const stoff = art==='tuch' ? schultertuch : art==='kapuze' ? kapuze : feldjacke;
+    const innen = art==='huefte' ? leinenhemd : undefined;
+    this.aussen.copy(richtung);
+    this.achse.crossVectors(richtung,hoch);
+    this.ansatz.copy(anfang);
+    const l=anfang.distanceTo(ende), grenze=2*Math.asin(Math.min(1,weg/(2*l)));
+    this.pendel=new Saumpendel(l,grenze,stoff,innen,last,last ? 4*weg*l : 1);
+    this.nummer=knochen.length;
+    this.sitz.copy(bindung);
+    this.ruhe=bindung.clone().multiply(this.mitte.makeTranslation(anfang));
+    this.oben.name='stoff_'+art+'_'+this.nummer;
+    this.oben.matrixAutoUpdate=false;
+    this.oben.matrix.copy(this.ruhe);
+    eltern.add(this.oben);
+    knochen.push(this.oben);
+    if (!last) {
+      this.spitze=new Saumpendel(l/2,grenze,stoff,innen);
+      this.unten=new THREE.Bone();
+      this.unten.name=this.oben.name+'_saum';
+      this.unten.position.subVectors(ende,anfang).multiplyScalar(.5);
+      this.oben.add(this.unten);
+      knochen.push(this.unten);
+    }
+  }
+
+  treibe(netz: THREE.SkinnedMesh, dt: number, n: number, windX: number, windZ: number, nass: number, kapseln: Kapsel[]) {
+    const {rahmen,ort,radial,tempo,vorher,v,pendel,spitze,lot,beschleunigung}=this;
+    rahmen.multiplyMatrices(this.eltern.matrixWorld,this.ruhe);
+    ort.setFromMatrixPosition(rahmen);
+    radial.copy(this.aussen).transformDirection(rahmen);
+    lot.copy(hoch).transformDirection(rahmen);
+    // Kontakt am angehobenen Saum nach der ersten Haut, einschließlich
+    // der Hüftkorrektur, vor beiden Pendeln. Die Grundhaut trägt die
+    // Auflage im Stand bereits, nur zusätzlicher Druck treibt die Kette.
+    let druck=0;
+    if(this.art==='huefte') {
+      netz.getVertexPosition(this.ecke,v).applyMatrix4(netz.matrixWorld);
+      this.druck.copy(v);
+      for(let j=1;j<=2;j++) kapseln[j].stoss(this.druck);
+      druck=Math.max(0,this.druck.sub(v).dot(radial));
+    }
+    if (!dt) {
+      this.basis=druck;
+      this.ruecklauf=this.nachlauf=0;
+      pendel.ruecksetzen(); spitze?.ruecksetzen();
+      vorher.copy(ort); tempo.setScalar(0); this.kontakt=0; return;
+    }
+    v.subVectors(ort,vorher).multiplyScalar(1/dt);
+    beschleunigung.subVectors(v,tempo).multiplyScalar(1/dt);
+    tempo.copy(v); vorher.copy(ort);
+    const luft=windX*radial.x+windZ*radial.z-tempo.dot(radial);
+    // In einer ruhenden Pose enthält die erste Haut schon die statische
+    // Auflage unter Eigengewicht. Ohne Luftzug oder bewegte Aufhängung
+    // bleibt nur die Rückstellkraft (Lot) mit dem gespeicherten Schwung.
+    const ruht=tempo.lengthSq()===0 && beschleunigung.lengthSq()===0 && !windX && !windZ;
+    const antrieb=ruht ? 0 : -beschleunigung.dot(radial)-G*radial.y;
+    const g=G*lot.y+beschleunigung.dot(lot);
+    const l=pendel.laenge;
+    // Druck am Knick und am freien Ende wird als Drehmoment um das
+    // Scharnier wirksam. Die Hüfte berührt Becken und Beine, der
+    // Schulterbereich den Rücken und die beiden Oberarme.
+    const unten=this.art==='huefte' || this.art==='tasche';
+    let anschlag=Math.asin(Math.min(1,Math.max(0,druck-this.basis)/l));
+    if(this.art!=='huefte') for (let j=1; j<=2; j++) {
+      const arm=l*j/2;
+      v.copy(ort).addScaledVector(lot,-arm);
+      this.druck.copy(v);
+      for (let k=unten ? 0 : 3; k<(unten ? 3 : 6); k++) kapseln[k].stoss(this.druck);
+      const hub=this.druck.sub(v).dot(radial);
+      anschlag=Math.max(anschlag,Math.asin(Math.min(1,Math.max(0,hub/arm))));
+    }
+    if(ruht) anschlag=0;
+    for (let i=1; i<=n; i++) {
+      const grenze=this.kontakt+(anschlag-this.kontakt)*i/n;
+      pendel.schritt(antrieb,g,luft,nass,grenze);
+      spitze?.schritt(antrieb,g,luft,nass,grenze);
+    }
+    this.kontakt=anschlag;
+    // Das innere Gleiten der Lagen baut die Biegung beim Entlasten
+    // exponentiell ab. Beim Andrücken gilt der Anschlag sofort.
+    const {jacke,hemd,tuch}=daten.ruecklaufS;
+    this.ruecklauf=Math.max(pendel.winkel,this.ruecklauf*Math.exp(-dt/(unten?jacke:tuch)));
+    this.nachlauf=Math.max(spitze?.winkel??0,this.nachlauf*Math.exp(-dt/(unten?hemd:tuch)));
+  }
+
+  get schub() { return this.ruecklauf; }
+  get saum() { return this.nachlauf; }
+
+  stelle(invers: THREE.Matrix4[], palette: THREE.Matrix4[], lokal: THREE.Matrix4) {
+    const {oben,unten,spitze,nummer,glied,achse,drehung}=this;
+    const w=this.winkel;
+    oben.matrix.multiplyMatrices(this.ruhe,drehung.makeRotationAxis(achse,w));
+    if (unten && spitze) {
+      // Das Hemd hängt über die Jacke hinaus. Nach dem Knick läuft
+      // die gemeinsame Bahn annähernd senkrecht weiter.
+      const ende=this.ende;
+      // Das Hemd kann auf dem zweiten Glied noch höchstens den
+      // zugelassenen Anteil mitnehmen. Der gemeinsame Knick trägt beide.
+      const weiter=this.art==='huefte' ? ende*daten.hemdMehr
+        : this.art==='tuch' ? Math.min(ende,w)/2 : ende;
+      unten.quaternion.setFromAxisAngle(achse,weiter-w);
+    }
+    oben.updateMatrixWorld(true);
+    // Inverse der mitbewegten Bindepose. Die erste Haut bringt die
+    // aufgezeichnete Körperbewegung bereits vollständig mit.
+    glied.multiplyMatrices(lokal,this.rahmen);
+    invers[nummer].copy(glied).invert();
+    palette[nummer].multiplyMatrices(lokal,oben.matrixWorld).multiply(invers[nummer]);
+    if (unten) {
+      glied.multiply(this.mitte.makeTranslation(unten.position));
+      invers[nummer+1].copy(glied).invert();
+      palette[nummer+1].multiplyMatrices(lokal,unten.matrixWorld).multiply(invers[nummer+1]);
+    }
+  }
+}
+
+class Stoffgang {
+  readonly ketten: Stoffkette[]=[];
+  readonly skelett: THREE.Skeleton;
+  readonly palette: THREE.Matrix4[];
+  readonly kapseln: Kapsel[]=[];
+  readonly sitz=[new THREE.Matrix4(),new THREE.Matrix4()];
+  readonly schnitt: THREE.Vector4[]=[];
+  readonly weite=new THREE.Vector4();
+  readonly anfang: Record<Art,number>={huefte:0,tuch:0,kapuze:0,gurt:0,tasche:0};
+  private readonly enden: THREE.Object3D[]=[];
+  private readonly v=new THREE.Vector3();
+  private readonly raum=new THREE.Matrix4();
+  private readonly vorher=new THREE.Vector3();
+  private rest=0;
+  private da=false;
+  private zeit=0;
+  readonly mitte=new THREE.Vector3();
+  readonly gurt=new THREE.Vector3();
+  readonly tasche=new THREE.Vector3();
+  constructor(readonly figur: THREE.Object3D, readonly m: THREE.SkinnedMesh) {
+    const {position:p,_stueck:id}=m.geometry.attributes;
+    const namen:string[]=m.userData.stuecke, knochen: THREE.Bone[]=[];
+    const teile=['Feldjacke','Schultertuch','Kapuzensack'];
+    const grenzen=teile.map(()=>new THREE.Box3());
+    for (let i=0;i<p.count;i++) {
+      const k=teile.indexOf(namen[id.getX(i)]);
+      if (k>=0) grenzen[k].expandByPoint(this.v.fromBufferAttribute(p,i));
+    }
+    grenzen[0].getCenter(this.mitte);
+    const binde=(art: Art, a: THREE.Vector3,b: THREE.Vector3,r: THREE.Vector3, weg: number, last=0)=>{
+      const eltern=figur.getObjectByName(art==='huefte' || art==='tasche' ? 'pelvis' : 'spine_03') as THREE.Bone;
+      const bindung=m.skeleton.boneInverses[m.skeleton.bones.indexOf(eltern)].clone().multiply(m.bindMatrix);
+      this.ketten.push(new Stoffkette(art,eltern,bindung,a,b,r,weg,last,knochen));
+    };
+    for (const [k,art] of (['huefte','tuch','kapuze'] as const).entries()) {
+      const {zahl,ansatz,saum,weg}=daten.ketten[art];
+      this.anfang[art]=knochen.length;
+      for(let j=0;j<zahl;j++) {
+        const winkel=2*Math.PI*j/zahl, r=new THREE.Vector3(Math.sin(winkel),0,Math.cos(winkel));
+        // Am offenen Vorderteil zählt der nächste tatsächlich vorhandene
+        // Saum. Keine Hilfsfläche über den Zwischenraum spannen.
+        let min=Infinity, ecke=-1;
+        for(let i=0;i<p.count;i++) if(namen[id.getX(i)]===teile[k]) {
+          const v=this.v.fromBufferAttribute(p,i).sub(this.mitte);
+          v.y=0;
+          const d=v.normalize().distanceToSquared(r)+((p.getY(i)-saum)/(ansatz-saum))**2;
+          if(d<min) { min=d; ecke=i; }
+        }
+        const b=new THREE.Vector3().fromBufferAttribute(p,ecke).setY(saum);
+        binde(art,b.clone().setY(ansatz),b,r,weg);
+        this.ketten[this.ketten.length-1].ecke=ecke;
+      }
+    }
+    const beutel=m.userData.stoffgang;
+    this.gurt.fromBufferAttribute(p,beutel.schulter);
+    this.tasche.fromBufferAttribute(p,beutel.tasche);
+    const r=this.tasche.clone().sub(this.mitte).setY(0).normalize();
+    const oese=this.tasche.clone().setY(huefte.ansatz);
+    // Hintere freie Breite in der Höhe des jeweiligen Saums. Die
+    // Kapuze bewegt sich erst hinter dem Hals, nicht am Umschlag vorne.
+    this.weite.set(this.mitte.x,this.mitte.z,grenzen[1].max.z-this.mitte.z,grenzen[2].max.z-this.mitte.z);
+    for(const art of ['huefte','tuch','kapuze'] as const) {
+      const d=daten.ketten[art];
+      this.schnitt.push(new THREE.Vector4(this.anfang[art],d.zahl,d.saum,d.ansatz));
+    }
+    this.anfang.gurt=knochen.length;
+    binde('gurt',this.gurt,oese,r,beutel.radius,daten.tascheKg);
+    this.anfang.tasche=knochen.length;
+    binde('tasche',oese,this.tasche,r,beutel.radius,daten.tascheKg);
+    this.skelett=new THREE.Skeleton(knochen,knochen.map(()=>new THREE.Matrix4()));
+    this.palette=knochen.map(()=>new THREE.Matrix4());
+    const kapsel=(a:string,b:string,r:number)=>{
+      this.enden.push(figur.getObjectByName(a)!,figur.getObjectByName(b)!);
+      this.kapseln.push(new Kapsel(r));
+    };
+    const rad=daten.radienM;
+    kapsel('thigh_l','thigh_r',rad.becken);
+    for(const s of ['l','r']) kapsel('thigh_'+s,'calf_'+s,rad.schenkel);
+    kapsel('spine_01','spine_03',rad.rumpf);
+    for(const s of ['l','r']) kapsel('upperarm_'+s,'lowerarm_'+s,rad.oberarm);
+  }
+
+  schritt(dt:number, ort:THREE.Vector3, windX:number, windZ:number, nass:number) {
+    this.figur.updateWorldMatrix(true,false);
+    this.figur.updateMatrixWorld(true);
+    if(!this.da || !(dt>0) || dt>.25 || this.vorher.distanceToSquared(ort)>2.5**2) {
+      dt=0; this.rest=this.zeit=0; this.da=true;
+    }
+    this.vorher.copy(ort);
+    this.raum.copy(this.m.matrixWorld).invert();
+    for(let j=0;j<2;j++) {
+      const k=this.ketten[j ? huefte.zahl : 0];
+      this.sitz[j].multiplyMatrices(this.raum,k.eltern.matrixWorld).multiply(k.sitz).invert();
+    }
+    for(let i=0;i<this.kapseln.length;i++) {
+      const k=this.kapseln[i];
+      setze(k.a,this.v.setFromMatrixPosition(this.enden[2*i].matrixWorld));
+      setze(k.b,this.v.setFromMatrixPosition(this.enden[2*i+1].matrixWorld));
+    }
+    this.rest+=Math.min(4,dt/H);
+    const n=Math.floor(this.rest+1e-8);
+    this.rest=Math.max(0,this.rest-n);
+    this.zeit+=dt;
+    for(let i=0;i<this.ketten.length;i++) {
+      const k=this.ketten[i];
+      if(n || !dt) k.treibe(this.m,this.zeit,n,windX,windZ,nass,this.kapseln);
+      else k.rahmen.multiplyMatrices(k.eltern.matrixWorld,k.ruhe);
+    }
+    if(n) this.zeit=0;
+    for(let i=0;i<this.ketten.length;i++) {
+      const k=this.ketten[i];
+      // Über die beiden halben Nachbarfelder mitteln. Kein unabhängiger
+      // Anschlag eines Streifens darf die durchgehende Naht abknicken.
+      const zahl=k.art==='huefte' || k.art==='tuch' ? daten.ketten[k.art].zahl : 1;
+      const ring=zahl>1, von=ring ? this.anfang[k.art]/2 : i;
+      k.winkel=k.ende=0;
+      for(let j=ring?-1:0;j<=(ring?1:0);j++) {
+        const feld=this.ketten[von+(i-von+j+zahl)%zahl];
+        const f=ring ? (j ? .25 : .5) : 1;
+        k.winkel+=f*feld.schub;
+        k.ende+=f*feld.saum;
+      }
+      k.stelle(this.skelett.boneInverses,this.palette,this.raum);
+    }
+  }
+  loese() {
+    for(const k of this.ketten) k.oben.removeFromParent();
+    this.skelett.dispose();
+  }
+}
+
+/** Zwei benachbarte Ketten mit je zwei Gelenken. Das Hemd erhält
+ * dieselbe Verteilung wie die Jacke und alle aufgenähten Stücke. */
+function bindeHaut(m: THREE.SkinnedMesh, r: Stoffgang, huelle: boolean) {
+  const g=m.geometry, {position:p,_stueck:id}=g.attributes;
+  const namen:string[]=m.userData.stuecke ?? [];
+  const haut=new THREE.BufferGeometry();
+  haut.index=g.index; haut.attributes={...g.attributes};
+  haut.boundingBox=g.boundingBox; haut.boundingSphere=g.boundingSphere;
+  haut.groups=g.groups; haut.drawRange=g.drawRange;
+  // Nur die Zugehörigkeit zur Kette bleibt fest. Gleiche Orte der
+  // bewegten Haut erhalten dieselbe Mischung bis in die enge Kniebeuge.
+  const zone=new THREE.Float32BufferAttribute(new Float32Array(p.count*2),2);
+  for(let i=0;i<p.count;i++) {
+    const y=p.getY(i), z=p.getZ(i);
+    const art=huelle ? (y<huefte.saum ? undefined : y<huefte.ansatz ? 'huefte'
+      : y<kapuze.saum || y>kapuze.ansatz ? undefined : z>r.tasche.z ? 'kapuze' : 'tuch') : teile(namen[id.getX(i)]);
+    if (!art) continue;
+    if(art==='tasche' || art==='gurt') {
+      zone.setXY(i,-1-r.anfang[art],art==='tasche' ? 1 : z>r.mitte.z ? 1-glatt(y,huefte.ansatz,r.gurt.y) : 0);
+    } else if(art!=='huefte' || y<huefte.ansatz+(huefte.ansatz-huefte.saum)) {
+      const fest=1-glatt(y,daten.ketten[art].ansatz-daten.festM,daten.ketten[art].ansatz);
+      zone.setXY(i,art==='huefte' ? 1 : art==='tuch' ? 2 : 3,fest);
+    }
+  }
+  haut.setAttribute('saumZone',zone);
+  m.geometry=haut;
+  const frei=bindeStoffknochen(m,r.palette,r.sitz,r.schnitt,r.weite,daten.radienM.becken,huelle);
+  return ()=>{
+    frei(); m.geometry=g; haut.dispose();
+  };
+}
+
+function neuerFall(figur: THREE.Object3D, m: THREE.SkinnedMesh): Kleiderfall {
+  const rechnung=new Stoffgang(figur,m), h=figur.getObjectByName('Schattenhuelle');
+  const frei=bindeHaut(m,rechnung,false);
+  const schatten=h instanceof THREE.SkinnedMesh ? bindeHaut(h,rechnung,true) : undefined;
+  const v=new THREE.Vector3(), a=new THREE.Vector3();
+  const mische=(p:THREE.Vector3,i:number,f:number)=>{
+    if(f) p.addScaledVector(v.copy(a).applyMatrix4(rechnung.palette[i]).sub(a),f);
+  };
+  return {
+    rechnung,
+    schritt(dt,ort,_gier,wetter,nass=0) {
+      rechnung.schritt(dt,ort,wetter?.windX ?? 0,wetter?.windZ ?? 0,nass);
+    },
+    // Gleiche zweite Haut wie in lagenstoff für Messwerkzeuge ohne Grafikkarte.
+    verforme(netz,i,p) {
+      if(netz!==m && netz!==h) return;
+      const zone=netz.geometry.attributes.saumZone, art=zone.getX(i);
+      if(!art) return;
+      a.copy(p);
+      if(art<0) { mische(p,-1-art,zone.getY(i)); return; }
+      const {x:start,y:n,z:saum,w:ansatz}=rechnung.schnitt[art-1], w=rechnung.weite;
+      v.copy(p).applyMatrix4(rechnung.sitz[art===1?0:1]);
+      const x=v.x-w.x,z=v.z-w.y;
+      const t=(1+Math.atan2(x,z)/(2*Math.PI))*n, j=Math.floor(t);
+      const b=start+2*(j%n), c=start+2*((j+1)%n);
+      const f=1-glatt(v.y,saum,ansatz);
+      const frei=art===1 ? glatt(Math.sqrt(x*x+z*z),0,daten.radienM.becken) : glatt(z,0,art===2 ? w.z : w.w);
+      const unten=glatt(f,0,1), rechts=glatt(t-j,0,1);
+      const last=f*frei*zone.getY(i), l=last*(1-rechts), r=last*rechts;
+      mische(p,b,l*(1-unten)); mische(p,b+1,l*unten);
+      mische(p,c,r*(1-unten)); mische(p,c+1,r*unten);
+    },
+    loese() { frei(); schatten?.(); rechnung.loese(); },
   };
 }

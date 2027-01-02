@@ -99,10 +99,10 @@
  },
  {
   "datei": "held/gangkleid/w-waldlaeufer-fein.glb",
-  "rolle": "Brachgängerin, neu geschneidert (D1818)",
+  "rolle": "Brachgängerin, neu geschneidert (D1818, D1839, D1845, D1841)",
   "autor": "BRACHLAND-Eigenbau auf Quaternius, MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier), thunk3d.scanner, Alexander Antipov und Google (GNM Head)",
   "lizenz": "CC BY 4.0 (Kopf), Apache 2.0 (Kopfform), übrige Teile CC0",
-  "quelle": "Wie held/w-waldlaeufer-fein.glb, dazu Ärmel und Hose aus assets/kleid/brachgaengerin/gang/ (Eigenbau), nur hinter ?gangkleid=1"
+  "quelle": "Wie held/w-waldlaeufer-fein.glb, dazu Ärmel, Hose, Schultertuch und Kapuze aus assets/kleid/brachgaengerin/gang/ (Eigenbau), Stofflagen aus hessian_380, rough_linen, poly_wool_herringbone und caban von colormass und Rico Cilliers (Poly Haven) sowie Leather014 und Fabric034 (ambientCG, Lennart Demes), CC0, Bearbeitung und Verwendung im Spiel frei, Maße unten bei D1841, nur hinter ?gangkleid=1"
  },
  {
   "datei": "held/m-waldlaeufer-fein.glb",
