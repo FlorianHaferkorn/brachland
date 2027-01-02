@@ -620,7 +620,8 @@
       "fremd": [
         "tools/schneiderei/halskragen.mjs#halskragen",
         "tools/schneiderei/schnitt.py#_kragen",
-        "tools/schneiderei/tragbar.py#kragen_innen", "tools/stubenstoffe.py#kragen"
+        "tools/schneiderei/tragbar.py#kragen_innen", "tools/stubenstoffe.py#kragen",
+        "tools/schneiderei/tresen/kleid.py#kragen_anlegen"
       ]
     },
     {
@@ -675,7 +676,9 @@
           "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
         }
       ],
-      "fremd": []
+      "fremd": [
+        "tools/schneiderei/tresen/kleid.py#weste_ruhig"
+      ]
     },
     {
       "id": "hemd",

@@ -23,7 +23,7 @@ d.createExtension(EXTTextureWebP).setRequired(true); d.createExtension(KHRMeshQu
 d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 const bild = async (name, pfad, guete) => d.createTexture(name).setMimeType('image/webp').setImage(await sharp(pfad).removeAlpha().webp({ quality: guete, smartSubsample: true }).toBuffer());
 const stoff = d.createMaterial('Tresenkleid').setRoughnessFactor(.92).setMetallicFactor(0)
-  .setBaseColorTexture(await bild('Tresenkleid Farbe', farbe, 84)).setNormalTexture(await bild('Tresenkleid Form', form, 78));
+  .setBaseColorTexture(await bild('Tresenkleid Farbe', farbe, 82)).setNormalTexture(await bild('Tresenkleid Form', form, 78));
 const kleid = d.createPrimitive().setMaterial(stoff).setIndices(acc('SCALAR', Uint32Array.from(feld('I'))))
   .setAttribute('POSITION', acc('VEC3', grob(feld('P')))).setAttribute('NORMAL', acc('VEC3', feld('N'))).setAttribute('TEXCOORD_0', acc('VEC2', feld('U')))
   .setAttribute('JOINTS_0', acc('VEC4', Uint8Array.from(feld('G')))).setAttribute('WEIGHTS_0', acc('VEC4', Uint8Array.from(feld('W'))).setNormalized(true));

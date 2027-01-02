@@ -5,7 +5,7 @@
 set -e
 Z=${0:A:h}; export TRESEN_ARBEIT=${TRESEN_ARBEIT:-$PWD/.cache/tresen}; mkdir -p $TRESEN_ARBEIT
 clang -O3 -shared -o $TRESEN_ARBEIT/rast.dylib $Z/rast.c
-[[ -f $TRESEN_ARBEIT/mittel.json ]] || cp $Z/mittel.json $TRESEN_ARBEIT/
+cp $Z/mittel.json $TRESEN_ARBEIT/   # Immer der eingecheckte Stand; neue Werte aus mittel.py erst hierher zurückkopieren, dann bauen
 node --import tsx $Z/stand.ts $TRESEN_ARBEIT/stand ausgang
 cd $TRESEN_ARBEIT
 for s in kopfbild kopflage pose form haltung; do python3 -B $Z/$s.py; done   # Haltung lösen und in content/lebendig.json eintragen
