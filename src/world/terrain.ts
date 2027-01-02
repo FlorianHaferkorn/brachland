@@ -15,7 +15,7 @@ import { amtlichesZubehoer, dachzubehoer, regenfass, werkstatthof, nutzbeet } fr
 import type { Blockhaut, Dorfaufnahme, Dorfteil, Giebelwuchs } from './dorfteil.js';
 import { HAUSFUSS_AN, HAUSZUGANG_AN } from './echt.js';
 import { HAUSFUSS, planeHausfuss } from './hausfuss.js';
-import { baueGelaender, baueSockelkante, baueStufe, baueVordach, vordachfolge } from './eingangsbau.js';
+import { baueSockelkante, baueStufe, baueVordach, sicherePodest, vordachfolge } from './eingangsbau.js';
 import { baueFreitreppe, baueSteinzugang, vorfeld } from './freitreppe.js';
 import type { Hausplanum } from './hausplanum.js';
 import { bessererTuereingang, freieTuerwand } from './haustuerstandort.js';
@@ -2279,7 +2279,7 @@ export function baueGebaeude(
         const hoehe = nahboden ?? terrain.hoeheAn;
         const ab = positionen.length;
         const zahl = baueSteinzugang(!wieGebaut ? quadNach : (a,b,c,d,f,aussen) => { quadNach(a,b,c,d,f,aussen); if (aussen[1] === 1) melde([a,b,c,d]); }, tuer, probe, terrain.tiefsteWand ??
-          ((ax,az,bx,bz,hub = 0) => Math.min(hoehe(ax,az), hoehe(bx,bz)-hub)), SOCKEL, zufahrt);
+          ((ax,az,bx,bz,hub = 0) => Math.min(hoehe(ax,az), hoehe(bx,bz)-hub)), wieGebaut ? SICHTBETON : SOCKEL, zufahrt); // Der Sockelstoff zieht auf Trittflächen Streifen.
         meldeZugang(ab, zahl === 1 ? 'podest' : zufahrt ? 'rampe' : 'treppe');
         return zahl;
       };
@@ -2370,9 +2370,10 @@ export function baueGebaeude(
             [wx, wz], tuerBreite / 2 + (garage ? 0 : .22), y0, nahboden ?? terrain.hoeheAn, SOCKEL, garage) : 0);
         meldeZugang(abTreppe, garage ? 'rampe' : 'treppe');
         if (wieGebaut && !garage && !tennentor) {
-          if (podest && antritt && antritt.luft > HAUSFUSS.gelaender.abM) baueGelaender(quadNach, [cx,cz], [wandRichtung[0],wandRichtung[1]], [wx,wz], .6, y0, podest, antritt.grund, GUSSEISEN);
+          if (podest && antritt && antritt.luft > HAUSFUSS.gelaender.abM) sicherePodest(quadNach, [cx,cz], [wandRichtung[0],wandRichtung[1]], [wx,wz], .6, y0, podest, antritt.grund, GUSSEISEN,
+            Math.floor(glutHash(cx, 18.61, cz) * 4294967295));
           grasfrei.push([[-.7,-.6],[.7,-.6],[.7,.1],[-.7,.1]].map(([u,v]) => [cx + wandRichtung[0]*u + wx*v, cz + wandRichtung[1]*u + wz*v] as const));
-          const auftritt = podest ? undefined : baueStufe(quadNach, [cx,cz], [wandRichtung[0],wandRichtung[1]], [wx,wz], tuerBreite, y0, grund, zeit === 'hof' ? FELDSTEIN : SICHTBETON, MOOSFUGE);
+          const auftritt = podest ? undefined : baueStufe(quadNach, [cx,cz], [wandRichtung[0],wandRichtung[1]], [wx,wz], tuerBreite, y0, grund, SICHTBETON, MOOSFUGE);
           if (auftritt) melde(auftritt);
         }
         HAUSSITZPROBE.liste?.push({ haus: g, art: 'tuer', x: cx, z: cz, nx: wx, nz: wz, halb: tuerBreite / 2, y: y0, stufen });

@@ -16,7 +16,7 @@
   "steine": { "kiesM": [0.022, 0.052], "jeM2": 270, "sichtM": [7, 10], "pflasterM": [0.15, 0.23], "pflasterSichtM": [22, 30] },
   "sichtM": [44, 60],
   "stufe": { "ueberM": 0.1, "tiefeM": 0.42, "plattenM": 0.05, "vorM": 0.03, "faseM": 0.012, "abM": 0.05 },
-  "gelaender": { "abM": 0.5, "hoeheM": 0.9 },
+  "gelaender": { "abM": 0.5 },
   "vordach": {
     "tiefeM": 0.95, "seiteM": 0.35,
     "anteil": {

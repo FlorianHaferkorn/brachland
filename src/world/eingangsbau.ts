@@ -8,6 +8,7 @@ import type { Bauzeit } from './dorfheute.js';
 import { ausAnteil } from './hausfuss.js';
 import { fassadenKasten, type HausQuad } from './hausbauteil.js';
 import { AUFTRITT, PODEST } from './freitreppe.js';
+import { rohrgelaender } from './rohrgelaender.js';
 
 type Lage = readonly [number, number];
 type P3 = [number, number, number];
@@ -113,18 +114,25 @@ export function baueStufe(quad: HausQuad, ort: Lage, t: Lage, n: Lage, tuerBreit
   return rand;
 }
 
-/** Geländer beiderseits von Podest und Treppe, wo es mehr als einen halben Meter hinuntergeht. */
-export function baueGelaender(quad: HausQuad, ort: Lage, t: Lage, n: Lage, halb: number, oben: number, stufen: number,
-  grund: (u: number, v: number) => number, farbe: Color): void {
-  const { stab, K } = rahmen(quad, ort, t, n), h = daten.gelaender.hoeheM, ende = PODEST + (stufen - 1) * AUFTRITT;
+/** Beidseitiges Geländer am Podest: das Stammstück vom Wehr, der Podestkante und den Stufen nachgeführt, samt Alter aus der Saat. */
+export function sicherePodest(quad: HausQuad, ort: Lage, t: Lage, n: Lage, halb: number, oben: number, stufen: number,
+  grund: (u: number, v: number) => number, farbe: Color, saat: number): void {
+  const { P, N } = rahmen(quad, ort, t, n), ende = PODEST + (stufen - 1) * AUFTRITT, knick = PODEST - .06;
   const unten = stufen > 1 ? oben - (oben - grund(0, ende)) * (stufen - 1) / stufen : oben;
+  const netz = { rohr(punkte: readonly P3[], r: number) {
+    for (let i = 1; i < punkte.length; i++) {
+      const a = punkte[i - 1]!, b = punkte[i]!, d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, [x, y, z] = d.map(w => w / l) as P3;
+      // Zwei Achsen quer zum Rohr; senkrechte Pfosten nehmen die Wandrichtung.
+      const q: P3 = Math.abs(y) > .9 ? [1, 0, 0] : [-z / Math.hypot(x, z), 0, x / Math.hypot(x, z)], s: P3 = [y * q[2] - z * q[1], z * q[0] - x * q[2], x * q[1] - y * q[0]];
+      const k = (e: P3, w: number) => { const f = Math.cos(w) * r, g = Math.sin(w) * r; return P(e[0] + q[0] * f + s[0] * g, e[1] + q[1] * f + s[1] * g, e[2] + q[2] * f + s[2] * g); };
+      for (let m = 0; m < 4; m++) { const w = m * Math.PI / 2, v = w + Math.PI / 2, h = w + Math.PI / 4, f = Math.cos(h), g = Math.sin(h);
+        quad(k(a, w), k(b, w), k(b, v), k(a, v), farbe, N(q[0] * f + s[0] * g, q[1] * f + s[1] * g, q[2] * f + s[2] * g)); }
+    }
+  } };
   for (const s of [-1, 1]) {
     const u = s * (halb - .05);
-    for (const v of [.06, PODEST - .06]) K(u - .02, u + .02, oben - .02, oben + h, v - .02, v + .02, farbe);
-    for (const y of [h, h * .5]) stab(u, [oben + y, .02], [oben + y, PODEST - .04], .04, .04, farbe);
-    if (stufen < 2) continue;
-    K(u - .02, u + .02, unten - .02, unten + h, ende - .1, ende - .06, farbe);
-    for (const y of [h, h * .5]) stab(u, [oben + y, PODEST - .06], [unten + y, ende - .08], .04, .04, farbe);
+    rohrgelaender(netz, u, .06, knick, () => oben, saat + s);
+    if (stufen > 1) rohrgelaender(netz, u, knick, ende - .08, z => oben + (unten - oben) * (z - knick) / (ende - .08 - knick), saat + 7 + s);
   }
 }
 

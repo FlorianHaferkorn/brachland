@@ -4090,7 +4090,7 @@ export const HausfussDaten = z.object({
   steine: z.object({ kiesM: spanneFuss, jeM2: z.number().int().positive().max(400), sichtM: spanneFuss, pflasterM: spanneFuss, pflasterSichtM: spanneFuss }).strict(),
   sichtM: spanneFuss,
   stufe: z.object({ ueberM: z.number().positive().max(.3), tiefeM: z.number().min(.27).max(.9), plattenM: z.number().positive().max(.1), vorM: z.number().positive().max(.05), faseM: z.number().positive().max(.03), abM: z.number().positive().max(.15) }).strict(),
-  gelaender: z.object({ abM: z.number().positive().max(.5), hoeheM: z.number().min(.9).max(1.2) }).strict(),
+  gelaender: z.object({ abM: z.number().positive().max(.5) }).strict(),
   vordach: z.object({ tiefeM: z.number().min(.6).max(1.2), seiteM: z.number().positive().max(.5), anteil: jeBauzeit(z.object({ holz: anteilFuss.optional(), beton: anteilFuss.optional(), stahl: anteilFuss.optional() }).strict().refine(summeEins)) }).strict(),
   sockel: z.object({ vorM: z.number().positive().max(.05), profilM: z.number().positive().max(.05) }).strict(),
   standrohr: z.object({ hoeheM: z.number().min(.5).max(2), radiusM: z.number().min(.05).max(.08), abgerissen: jeZustand }).strict(),

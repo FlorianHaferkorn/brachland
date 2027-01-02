@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { HausfussDaten } from '../src/data/schema.js';
 import { ausAnteil, HAUSFUSS, planeHausfuss, steineImFeld } from '../src/world/hausfuss.js';
-import { baueGelaender, baueSockelkante, baueStufe, baueVordach, vordachfolge, type Vordachart } from '../src/world/eingangsbau.js';
+import { baueSockelkante, baueStufe, baueVordach, sicherePodest, vordachfolge, type Vordachart } from '../src/world/eingangsbau.js';
 import { fuelleViereck, MASCHE, MASKE } from '../src/world/fussmaske.js';
 import { rasenzugaenge, RASENRASTER } from '../src/world/dorfrasen.js';
 import type { HausQuad } from '../src/world/hausbauteil.js';
@@ -85,7 +85,11 @@ assert.match(readFileSync('src/world/terrain.ts', 'utf8'), /if \(!wieGebaut && w
   assert.ok(Math.abs(Math.max(...punkte.map(p => p[0])) - .6) < 1e-9);
   assert.equal(netz(q => baueStufe(q, [0, 0], [1, 0], [0, 1], 1, .03, () => 0, farbe, farbe)).r, undefined);
 }
-assert.ok(Math.max(...netz(q => baueGelaender(q, [0, 0], [1, 0], [0, 1], .6, 1, 4, () => 0, farbe)).punkte.map(p => p[1])) >= 1 + HAUSFUSS.gelaender.hoeheM);
+// Geländer: Stammstück vom Wehr, mindestens 90 cm über dem Podest. Verbogene Pfosten ragen höchstens 21 cm herein, 60 cm Durchgang bleiben.
+for (let saat = 0; saat < 40; saat++) for (const stufen of [1, 2, 4]) {
+  const { punkte } = netz(q => sicherePodest(q, [0, 0], [1, 0], [0, 1], .6, 1, stufen, () => 0, farbe, saat));
+  assert.ok(Math.max(...punkte.map(p => p[1])) >= 1.9 && punkte.every(p => Math.abs(p[0]) > .3));
+}
 for (const gedaemmt of [true, false]) for (const p of netz(q => baueSockelkante(q, [0, 0], [1, 0], [0, 1], 8, [3, 4.2], 0, .5, gedaemmt, farbe, farbe)).punkte)
   assert.ok(!(p[0] > 3.001 && p[0] < 4.199) && p[2] >= 0 && p[2] <= .03, 'Sockelkante spart die Tür aus');
 

@@ -16,6 +16,7 @@ import { steinlagen, rundsteine, senkentiefen } from './wehrumgebung.js';
 import { spaltfuellung } from './flutpegel.js';
 import { mulberry } from './props.js';
 import { treibholz, treibplatte } from './treibholz.js';
+import { rohrgelaender } from './rohrgelaender.js';
 import { baueWehr, Netz, recht, type P, type Tafelmass, type Wehrbau } from './wehrbau.js';
 
 export interface Strahl { /** Letzte Lücke zwischen den Stämmen und Auftreffen auf Bach oder Kies. */ von: P; nach: P; /** Geschwindigkeit am Austritt in m/s, Flugzeit in s. */ v: P; zeit: number; breit: number;
@@ -119,20 +120,6 @@ export function schuetztafel(n: Zielnetz, m: number, halb: number, hoch: number,
     if (hoch > 1.5) n.stab(am(a, hoch * .52, s * .07), am(b, hoch * .52, s * .07), .1, .1);
     for (let i = 0; i < rippen; i++) { const z = a + (b - a) * (i + .5) / rippen; n.stab(am(z, .16, s * .06), am(z, hoch - .12, s * .06), .08, .07, true); }
   }
-}
-
-/** Stammstück Rohrgeländer: Pfosten und zwei Holme als Rohr, einzelne verbogen, abgerissen oder fehlend. `boden(z)`: Höhe des Stegs, `null` heisst weggebrochen. */
-export function rohrgelaender(n: Zielnetz, ab: number, von: number, bis: number, boden: (z: number) => number | null, saat: number) {
-  const w = mulberry(saat), zahl = Math.round(Math.abs(bis - von) / 1.45); let holm: P[][] = [[], []];
-  const lege = () => { for (const h of holm) if (h.length > 1) n.rohr(h, .027, 4); holm = [[], []]; };
-  for (let i = 0; i <= zahl; i++) {
-    const z = von + (bis - von) * i / zahl, y = boden(z), krumm = w(), schief = (krumm < .22 ? (w() - .5) * .7 : (w() - .5) * .07), hoch = 1.05 - Math.abs(schief) * .35;
-    const oben: P = [ab + schief * .6 * Math.sign(ab), (y ?? boden(von)!) + hoch - (y === null ? .5 : 0), z + schief * .5], fuss: P = [ab, (y ?? oben[1]) - .04, z];
-    if (y !== null && w() > .08) n.rohr([fuss, oben], .03, 4);
-    const fehlt = w() < .1 && i > 1 && i < zahl; if (fehlt) lege();
-    for (const [k, t] of [[0, 1], [1, .52]] as const) { const p = misch(fuss, oben, t), vor = holm[k]!.at(-1); if (vor) { const d = misch(vor, p, .5); holm[k]!.push([d[0], d[1] - .05 * w() - (krumm < .22 ? .1 : 0), d[2]]); } if (!(k === 1 && w() < .12)) holm[k]!.push(p); }
-  }
-  lege();
 }
 
 /** Stammstück Dachstück: abgerissene Ecke eines Ziegeldachs, jede Reihe liegt über der unteren. `am(a, b, h)`: quer, dachaufwärts, darüber; Meter. */

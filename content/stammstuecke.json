@@ -1938,11 +1938,12 @@
       "auch": [
         "gelaender"
       ],
-      "stamm": "src/world/wehrziel.ts#rohrgelaender",
+      "stamm": "src/world/rohrgelaender.ts#rohrgelaender",
       "varianten": [
         "Länge",
         "Verlauf des Bodens",
-        "Verbiegung über die Saat"
+        "Verbiegung über die Saat",
+        "Podest vor der Haustür: `eingangsbau.ts#sicherePodest` (D1859)"
       ],
       "alt": [
         {
