@@ -604,7 +604,7 @@ owns: *.ts, *.tsx
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
 | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |
-| `world/ruecklicht.ts` | D1087: mischt aus den Stützzeiten von `tools/ruecklicht.ts` die Rückstrahlung besonnter Flächen für den aktuellen Sonnenstand (`?rueckstrahl=1`). |
+| `world/ruecklicht.ts` | D1087: mischt aus den Stützzeiten von `tools/ruecklicht.ts` die Rückstrahlung besonnter Flächen für den aktuellen Sonnenstand (aus mit `?rueckstrahl=0`). |
 | `world/laubstreu.ts` | D742: Umriss, Rippen und Farbwechsel des Falllaubs in Zielbild-Orten; Flächen aus `tools/laubstreu.ts` |
 | `world/regionslicht.ts` | D567 liest das gemeinsame Binärformat und packt Himmelslicht und Sonnenreflexe der aktuellen Karte in eine 3D-Textur. |
 | `world/feldwegrelief.ts` | Standortfeste Höhe von Fahrspuren, Rücken und Schultern auf unbefestigten Feldwegen. |
@@ -615,7 +615,7 @@ owns: *.ts, *.tsx
 | `world/bodenmaterial.ts` | Seit D201 glatt schattiert (Normalen aus dem Höhenfeld, `lod.ts`), Fels und Schutt nach Hangneigung; `?bodenkantig=1` stellt das alte Flat Shading für den Vergleich her. Bodenmaterial mit prozeduraler Oberflächenvariation im Shader — zwei Oktaven Rauschen aus der Weltposition, null Bytes Textur; D157: gefiltertes Normalenrelief von 8 mm |
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. D1666 · Lokale Aufnahme der Regenumgebung über sechs Bilder. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
-| `scenes/Hofkraut.tsx` | D1635 · Hoher Saum am Wohnblock mit `dorfheute=1`. D747 zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `scenes/Hofkraut.tsx` | D1635 · Hoher Saum am Wohnblock mit `dorfheute=1`. D747 zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe, aus mit `?hofkraut=0`). |
 | `scenes/Bergwiese.tsx` | D1461 (Vorgabe, `?bergwiese=0` aus): stellt den Bestand um die Spielfigur, 34 m weit, nah und fern getrennt. D1536 mit Grasfluss eigener Auslauf für Rispen und Altgras. |
 | `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe seit D1834, `?wirtshof=0` schaltet ab). |
 | `engine/bachfein.ts` | D1705–D1708 · Gebietsspeicher, Abflussgrenze, Lichtverlust und Schaumtransport. |
@@ -634,7 +634,7 @@ owns: *.ts, *.tsx
 | `world/lichtung.ts` | D756: Lichtung um den Wolfsposten: Altbäume weichen, Jungwuchs und liegendes Holz bleiben (`?stueck=1`). |
 | `world/kronenzweig.ts` | D755: Laub der dichten Felsmuldenkronen: gewölbtes Licht, Durchlicht, Wind, Schatten (`?kronendicht=1`). |
 | `world/muldenhang.ts` | D755: Sträucher und junge Buchen am Hang über der Felsmulde, eigener Zufallsstrom (`?muldenstoff=1`). |
-| `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (`?uferlicht=1`). |
+| `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (aus mit `?uferlicht=0`). |
 | `world/tageslicht.ts` | D1532 · Tageslauf nach Uhr, mit `?sonnenstand=1` nach Sonnenhöhe, Dämmerungssaum und Mondlicht. |
 | `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
 | `world/dorfdeckung.ts` | D1621 · Dachfelder, überdeckte Pfannen und Rinnenquerschnitt in Metern. D1828 ergänzt Scanmaß, Hohlprofil, Kappen, pfannenweise Alterung und Moospolster an sieben Häusern sowie den Bruchrand an Haus 1724. |
@@ -701,7 +701,7 @@ owns: *.ts, *.tsx
 | `world/torfstadelmaterial.ts` | D1430: Materialien dazu: Bretter und Torf mit Laternenschein und Moos, nasser Torfboden mit gerechneter Spiegelung, Laternenglas. |
 | `world/dachbewuchs.ts` | D1434: Moosrechnung für Dächer, danach gestreute Moospolster und Grasbüschel; bisher nur am Torfstadel. |
 | `world/moornebel.ts` | D1430: Bodennebel mit Laternenschein als Strahlgang im Volumennebel von `Kontur.tsx`. |
-| `scenes/Hofzufahrt.tsx` | D1420: Hofzufahrt an der oberen Milbinger Straße mit Decke, Bewuchs, Steinen und Putzhaus (Vorgabe aus, `?milbingerhof=1`). |
+| `scenes/Hofzufahrt.tsx` | D1420: Hofzufahrt an der oberen Milbinger Straße mit Decke, Bewuchs, Steinen und Putzhaus (Vorgabe, aus mit `?milbingerhof=0`). |
 | `world/hofzufahrt.ts` | D1420: Lagen dazu: Radspuren, Kies, Mittelstreifen, Bruchkante der Decke, Risse, Schollen und Grus, Blütengruppen, Steine, Laub, Pfad zur Haustür, Graswuchs, Aufmaß des Putzhauses, Efeu. |
 | `world/hofzufahrtbau.ts` | D1420: Netze dazu: Decke mit Radspuren und ausgebrochenem Rand, Rissbild, lose Schollen, Gräser und Blüten, Steine, Laub, Fensterläden und Vordach. |
 | `world/hofzufahrtmaterial.ts` | D1420: Decke aus altem Asphalt mit eingetieften Rissen, Kies über feuchter Erde und Kanaldeckel. |

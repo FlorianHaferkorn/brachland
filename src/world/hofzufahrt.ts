@@ -1,5 +1,5 @@
 /**
- * Hofzufahrt an der oberen Milbinger Straße (D1420, `?milbingerhof=1`) nach dem von Flo freigegebenen Zielbild (26.12.2026).
+ * Hofzufahrt an der oberen Milbinger Straße (D1420, Vorgabe, aus mit `?milbingerhof=0`) nach dem von Flo freigegebenen Zielbild (26.12.2026).
  *
  * Lagen im System der Einfahrt: Ursprung an der Bordkante der Straße in der Mitte der vermessenen Zufahrt (Station 139,65),
  * `u` läuft an der Straße entlang nach Nordnordwesten, `v` von ihr weg in den Hof. Meter. Kein three.js: Grasteppich,

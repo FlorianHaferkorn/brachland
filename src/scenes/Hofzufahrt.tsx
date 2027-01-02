@@ -1,4 +1,4 @@
-/** D1420: Hofzufahrt an der oberen Milbinger Straße (`?milbingerhof=1`): Decke, Bewuchs, Steine und das Putzhaus aus dem Altbau-Baukasten. */
+/** D1420: Hofzufahrt an der oberen Milbinger Straße (Vorgabe, aus mit `?milbingerhof=0`): Decke, Bewuchs, Steine und das Putzhaus aus dem Altbau-Baukasten. */
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';

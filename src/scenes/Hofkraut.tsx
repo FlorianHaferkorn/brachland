@@ -7,8 +7,9 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { SPIELPAUSE, useSpielbild } from './spielbild.js';
 import { useGLTF } from '@react-three/drei';
-import { KRAUTARTEN, KRAUT_NAH, KRAUT_WEIT, krautInZelle, type Krautpflanze, type Krautstandort } from '../world/hofkraut.js';
+import { KRAUTARTEN, KRAUT_NAH, KRAUT_WEIT, krautInZelle, krautVorTuer, type Krautpflanze, type Krautstandort } from '../world/hofkraut.js';
 import dorf from '../../content/dorfheute.json';
+import { RASENRASTER, type rasenzugaenge } from '../world/dorfrasen.js';
 import { blockpflanzen } from '../world/dorfwiese.js';
 import { HORST_SCHWELLE, wiesengrasTextur } from '../world/grashorst.js';
 import { blendeFerne } from './Dorfpfannen.js';
@@ -39,7 +40,7 @@ export function krautMaterial(basis: THREE.MeshStandardMaterial, zeit: { value: 
   return mitLiegegras(m);
 }
 
-export function Hofkraut({ ort, ziel }: { ort: Krautstandort; ziel: React.RefObject<THREE.Object3D | null> }) {
+export function Hofkraut({ ort, ziel, zugaenge }: { ort: Krautstandort; ziel: React.RefObject<THREE.Object3D | null>; zugaenge?: ReturnType<typeof rasenzugaenge> }) {
   const { scene } = useGLTF(PFAD);
   const { gruppe, netze, zeit } = useMemo(() => {
     const zeit = { value: 0 }, gruppe = new THREE.Group(), materialien = new Map<THREE.Material, THREE.MeshStandardMaterial>();
@@ -63,7 +64,7 @@ export function Hofkraut({ ort, ziel }: { ort: Krautstandort; ziel: React.RefObj
     for (const n of netze.flat()) n.dispose();
   }, [netze]);
   const zellen = useMemo(() => new Map<string, Krautpflanze | null>(), [ort]);
-  const lauf = useRef({ x: Infinity, z: Infinity, ort: null as Krautstandort | null, pflanzen: [] as Krautpflanze[] });
+  const lauf = useRef({ x: Infinity, z: Infinity, tueren: -1, ort: null as Krautstandort | null, pflanzen: [] as Krautpflanze[] });
   const hilfe = useMemo(() => ({ sicht: new THREE.Frustum(), pv: new THREE.Matrix4(), kugel: new THREE.Sphere(), m: new THREE.Matrix4(),
     p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), auf: new THREE.Vector3(0, 1, 0) }), []);
 
@@ -71,15 +72,17 @@ export function Hofkraut({ ort, ziel }: { ort: Krautstandort; ziel: React.RefObj
     if (!SPIELPAUSE.an) zeit.value += dt;
     const mitte = ziel.current?.position, l = lauf.current;
     if (!mitte) return;
-    if (l.ort !== ort || Math.hypot(l.x - mitte.x, l.z - mitte.z) >= NEU_AB) {
-      l.x = mitte.x; l.z = mitte.z; l.ort = ort; l.pflanzen = [];
+    // Die Haustüren melden sich erst, wenn ihre Kachel gebaut ist.
+    const tueren = zugaenge?.stand ?? 0;
+    if (l.ort !== ort || l.tueren !== tueren || Math.hypot(l.x - mitte.x, l.z - mitte.z) >= NEU_AB) {
+      l.x = mitte.x; l.z = mitte.z; l.ort = ort; l.tueren = tueren; l.pflanzen = [];
       const weit = KRAUT_WEIT + NEU_AB, gesehen = new Set<string>();
       for (let ix = Math.floor(l.x - weit); ix <= l.x + weit; ix++) for (let iz = Math.floor(l.z - weit); iz <= l.z + weit; iz++) {
         const schluessel = ix + ',' + iz;
         gesehen.add(schluessel);
         let p = zellen.get(schluessel);
         if (p === undefined) { p = krautInZelle(ix, iz, ort); zellen.set(schluessel, p); }
-        if (p) l.pflanzen.push(p);
+        if (p && !(zugaenge && krautVorTuer(p, RASENRASTER, zugaenge.belegt))) l.pflanzen.push(p);
       }
       for (const k of zellen.keys()) if (!gesehen.has(k)) zellen.delete(k);
     }

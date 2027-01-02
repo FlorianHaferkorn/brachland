@@ -52,6 +52,13 @@ function zellHash(ix: number, iz: number): number {
   return (h ^ (h >>> 15)) >>> 0;
 }
 
+/** Steht der Horst im Antritt einer Haustür? Auch die Blätter am Rand des bis 1,2 m breiten Horsts bleiben draußen. */
+export function krautVorTuer(p: { x: number; z: number }, raster: number, belegt: (i: number, j: number) => boolean): boolean {
+  for (const [dx, dz] of [[0, 0], [.45, 0], [-.45, 0], [0, .45], [0, -.45]])
+    if (belegt(Math.floor((p.x + dx) / raster), Math.floor((p.z + dz) / raster))) return true;
+  return false;
+}
+
 /** Pflanze der Meterzelle oder nichts. Höchstens eine je m²; ein Horst ist bis 1,2 m breit, benachbarte schliessen sich. */
 export function krautInZelle(ix: number, iz: number, ort: Krautstandort): Krautpflanze | null {
   let h = zellHash(ix, iz) || 1;

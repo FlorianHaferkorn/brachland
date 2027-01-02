@@ -1301,7 +1301,7 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
       {STREU_AN && kronen && <StreuSchicht hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} standort={streuStandort} />}
       {BODEN_AN && kronen && <BodenSchicht gesperrt={bodenSperre} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
 
-      {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
+      {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} zugaenge={zugaenge} /></Suspense>}
       {DORFHEUTE_AN && region === 'oental' && strassenwuchs &&
         <Dorfrand feld={feld} satz={satz} wuchs={strassenwuchs} />}
       {DORFWIESE_AN && wiesenort && aufWeg.zurWegkante && <Suspense fallback={null}><Blocksaum ort={wiesenort} wegkante={aufWeg.zurWegkante} /></Suspense>}

@@ -12,7 +12,7 @@ const welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'u
 // Der Bachplatz gilt als bewohnt: dort ist die Aufgabe null.
 const feld = baueStrassenwuchsfeld(welt, [], [[-64, 21]]);
 
-test('Schalter wirken einzeln', () => { assert.ok(WEGSAUM_AN); assert.ok(!FELDBLUMEN_AN && !RUECKSTRAHL_AN); });
+test('Schalter wirken einzeln', () => { assert.ok(WEGSAUM_AN); assert.ok(!FELDBLUMEN_AN && RUECKSTRAHL_AN); });
 
 test('Querprofil am Bach: Decke frei, Kante licht, Narbe nach einem Meter fast geschlossen', () => {
   let decke = 0, kante = 0, narbe = 0;

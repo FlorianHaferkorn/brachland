@@ -8,9 +8,9 @@ const { lichtungswuchs } = await import('../src/world/grasteppich.js');
 const { gesperrt, wiesenanteil } = await import('../src/world/bauwerke.js');
 const { ziegelfarbe } = await import('../src/world/hausausbau.js');
 
-test('Behebungen sind Vorgabe, das Wiesengras nicht', () => {
+test('Behebungen und Wiesengras sind Vorgabe', () => {
   assert.ok(PFLANZENLICHT_AN && DACHFARBE_AN && LAUB_NUR_AM_BAUM);
-  assert.ok(!LICHTUNGSGRAS_AN && !BODENLICHT_AN);
+  assert.ok(LICHTUNGSGRAS_AN && BODENLICHT_AN);
 });
 
 test('Dächer mit Dunststich im Luftbild bleiben braun bis grau', () => {

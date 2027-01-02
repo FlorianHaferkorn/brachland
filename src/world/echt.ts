@@ -41,8 +41,8 @@ export const TAGLICHT_AN = suche.get('taglicht') !== '0';
 export const KRONENLICHT_AN = suche.get('kronenlicht') !== '0';
 /** D743: Verlassene Höfe und Vorgärten wachsen zu; `?hofnarbe=0` zeigt den kahlen Stand davor. */
 export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
-/** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen; Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hofkraut=1` zeigt es. */
-export const HOFKRAUT_AN = suche.get('hofkraut') === '1' || suche.get('hausausbau') === '1' && suche.get('hofkraut') !== '0';
+/** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen. Vorgabe seit 02.01.2027 (Flo: „Die Bildverbesserungen können rein“); `?hofkraut=0` zeigt den Stand davor. */
+export const HOFKRAUT_AN = suche.get('hofkraut') !== '0';
 /** D748: graugrüne Silberweide (`?weidenton=0` zeigt das alte satte Grün). */
 export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 /** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */
@@ -64,8 +64,8 @@ export const TORFSTADEL_AN = suche.get('torfstadel') !== '0';
 export const TORFNEBEL_AN = TORFSTADEL_AN && suche.get('torfnebel') !== '0';
 export const TORFPFUETZEN_AN = TORFSTADEL_AN && suche.get('torfpfuetzen') !== '0';
 export const TORFLATERNE_AN = TORFSTADEL_AN && suche.get('torflaterne') !== '0';
-/** D1420: Hofzufahrt an der oberen Milbinger Straße nach Zielbild. Vorgabe aus, bis Flo den Vergleich gesehen hat; `?milbingerhof=1` zeigt sie. */
-export const MILBINGERHOF_AN = suche.get('milbingerhof') === '1';
+/** D1420: Hofzufahrt an der oberen Milbinger Straße nach Zielbild. Vorgabe seit 02.01.2027 (Flo: „Hofzufahrt kann rein“); `?milbingerhof=0` zeigt den Stand davor. */
+export const MILBINGERHOF_AN = suche.get('milbingerhof') !== '0';
 /** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe an seit der Freigabe vom 26.12.2026; `?bergwiese=0` zeigt den Stand davor. */
 export const BERGWIESE_AN = suche.get('bergwiese') !== '0';
 /** D1535–D1542: Fließender Übergang in Bewegung und Halme bis in die Ferne. Vorgabe seit der Freigabe vom 27.12.2026; `?grasfluss=0&grasfern=0` zeigt den Stand davor. */
@@ -76,8 +76,8 @@ export const GRASFERN_AN = suche.get('grasfern') !== '0';
 export const DACHBEWUCHS_AN = TORFSTADEL_AN && suche.get('dachbewuchs') !== '0';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */
 export const DACHFARBE_AN = HAUSAUSBAU_AN || suche.get('dachfarbe') !== '0';
-/** D1093: Wiesengras auf Lichtungen und Wiesen, die im Geländeraster als Wald oder Gebüsch stehen, und im Dorf. Vorgabe aus. */
-export const LICHTUNGSGRAS_AN = suche.get('lichtungsgras') === '1';
+/** D1093: Wiesengras auf Lichtungen und Wiesen, die im Geländeraster als Wald oder Gebüsch stehen, und im Dorf. Vorgabe seit 02.01.2027 (Flo: „Die Bildverbesserungen können rein“); `?lichtungsgras=0` zeigt den Stand davor. */
+export const LICHTUNGSGRAS_AN = suche.get('lichtungsgras') !== '0';
 /** D1092: Falllaub liegt nur, wo Bäume in der Nähe stehen. Fehlerbehebung, Vorgabe an; `?laubfern=1` zeigt vorher. */
 export const LAUB_NUR_AM_BAUM = suche.get('laubfern') !== '1';
 /** D1081: Straßenband über Kuppen fein geteilt, erdige Uferböschung am Bachplatz. Beides mit dem Stück, das Band auch mit dem Hausausbau. */
@@ -85,10 +85,10 @@ export const LAUB_NUR_AM_BAUM = suche.get('laubfern') !== '1';
 export const wildbachAn = (parameter: URLSearchParams) => parameter.get('wildbach') !== '0';
 export const WILDBACH_AN = wildbachAn(suche);
 export const BACHPLATZ_AN = suche.get('stueck') === '1';
-/** D1083: Triebe am Waldboden lassen Licht durch, der Bodenscan läuft in der Ferne in seinen Mittelton aus statt Rippen zu zeigen. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?bodenlicht=1` zeigt es (im Stück an). */
+/** D1083: Triebe am Waldboden lassen Licht durch, der Bodenscan läuft in der Ferne in seinen Mittelton aus statt Rippen zu zeigen. Vorgabe seit 02.01.2027 (Flo: „Die Bildverbesserungen können rein“); `?bodenlicht=0` zeigt den Stand davor. */
 /** D1089: Nur der Lichtfehler der stehenden Bodenpflanzen aus D1083, als Fehlerbehebung Vorgabe an; `?bodenlicht=0` zeigt ihn. */
 export const PFLANZENLICHT_AN = suche.get('bodenlicht') !== '0';
-export const BODENLICHT_AN = suche.get('bodenlicht') === '1' || BACHPLATZ_AN && suche.get('bodenlicht') !== '0';
+export const BODENLICHT_AN = suche.get('bodenlicht') !== '0';
 /** D1085: Blumen als wirkliche Wiesenpflanzen statt Kegel auf Stäben. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?feldblumen=1` zeigt es (im Stück an). */
 export const FELDBLUMEN_AN = suche.get('feldblumen') === '1' || BACHPLATZ_AN && suche.get('feldblumen') !== '0';
 /** D1088: Etwa jedes sechste Dorfhaus trägt Efeu über eine Hausecke, wie im Zielbild. Hängt an `?hausausbau=1` (Vorgabe aus, Bildregel); `?hausefeu=0` nimmt ihn dort weg. */
@@ -325,10 +325,10 @@ const gebackeneKronen = LOOK_FELS_AN || WELTZIELBAU_AN;
 export const SCAN_BUESCHEL_AN = gebackeneKronen && scanStufe === '2';
 /** D755: Mauern, Moos und Felsen der Felsmulde nach dem Zielbild. Vorgabe aus (Bildregel); `?muldenstoff=1`. */
 export const MULDENSTOFF_AN = suche.get('muldenstoff') === '1';
-/** D1087: Rückstrahlung besonnter Mauern zu jeder Tageszeit statt nur beim Sonnenstand des Zielbilds. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?rueckstrahl=1` zeigt es (im Stück an). */
-export const RUECKSTRAHL_AN = suche.get('rueckstrahl') === '1' || BACHPLATZ_AN && suche.get('rueckstrahl') !== '0';
-/** D757: Kaustik im Felsmuldenbecken und nasse Ufersteine. Vorgabe aus (Bildregel); `?uferlicht=1`. */
-export const UFERLICHT_AN = suche.get('uferlicht') === '1';
+/** D1087: Rückstrahlung besonnter Mauern zu jeder Tageszeit statt nur beim Sonnenstand des Zielbilds. Vorgabe seit 02.01.2027 (Flo: „Die Bildverbesserungen können rein“); `?rueckstrahl=0` zeigt den Stand davor. */
+export const RUECKSTRAHL_AN = suche.get('rueckstrahl') !== '0';
+/** D757: Kaustik im Felsmuldenbecken und nasse Ufersteine. Vorgabe seit 02.01.2027 (Flo: „Die Bildverbesserungen können rein“); `?uferlicht=0` zeigt den Stand davor. */
+export const UFERLICHT_AN = suche.get('uferlicht') !== '0';
 /** D758: Sonne und Mond auf ihrer wirklichen Bahn. Fehlerbehebung, deshalb Vorgabe an; `?sonnenlauf=0` zeigt die alten Punkte. */
 export const SONNENLAUF_AN = SONNENSTAND_AN || typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
 /** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Von Flo freigegeben, Vorgabe an; `?mittag=0` und das alte Licht `?taglicht=0` zeigen vorher. */
@@ -352,8 +352,8 @@ export const VORLAGELAUB_AN = suche.get('vorlagelaub') === '1' ||
   (suche.get('musterhaus') === '2' && an('reihenende') && suche.get('vorlagelaub') !== '0');
 /** D1732: Rinde der Regionsbäume ab 14 m mit einem statt vier Kartenzugriffen (`windmaterial.ts`). Vorgabe an seit der Abnahme vom 31.12.2026; `?rindespar=0` zeigt vorher. */
 export const RINDESPAR_AN = suche.get('rindespar') !== '0';
-/** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
-export const HAUFENWOLKEN_AN = suche.get('haufenwolken') === '1';
+/** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe seit 02.01.2027 (Flo: „Die Bildverbesserungen können rein“); `?haufenwolken=0` zeigt den Stand davor. */
+export const HAUFENWOLKEN_AN = suche.get('haufenwolken') !== '0';
 /** D755: dichte, bewegte Kronen aus Zweigkarten statt 115 Büschelkarten je Baum. Vorgabe aus (Bildregel); `?kronendicht=1`. */
 export const KRONENDICHT_AN = SCAN_BUESCHEL_AN && suche.get('kronendicht') === '1';
 export const SCAN_BAEUME_AN = gebackeneKronen && (scanStufe === '1' || SCAN_BUESCHEL_AN);
