@@ -578,7 +578,8 @@
         }
       ],
       "fremd": [
-        "tools/schneiderei/wirt.mjs#setzeTaschen"
+        "tools/schneiderei/wirt.mjs#setzeTaschen",
+        "tools/kimodonetz.ts#tasche"
       ]
     },
     {
@@ -1893,6 +1894,21 @@
         "Höhe",
         "Schieflage",
         "Zahl der Rippen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "gitterleuchte",
+      "auch": [
+        "ovalleuchte",
+        "schiffsarmatur",
+        "kellerleuchte"
+      ],
+      "stamm": "src/scenes/Flutkampf.tsx#gitterleuchte",
+      "varianten": [
+        "Ort",
+        "Helligkeit"
       ],
       "alt": [],
       "fremd": []

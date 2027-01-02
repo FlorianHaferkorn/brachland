@@ -203,6 +203,76 @@
   "quelle": "doi.org/10.1145/3522618, zenodo.org/records/8127870 (Neutral_ID, Neutral_FW); CMU 16_45, 16_46; umgerechnet mit tools/aufnahmeclips.mjs"
  },
  {
+  "datei": "held/held-clips-antritt.glb (D1338/1339, nur ?kimodo=1)",
+  "rolle": "Ganzkörperantritt aus CMU 143_03, Bilder 122 bis 239 (nullbasiert), 60 Hz nativ laut Fallprobe in .cache/referenz/cmu-lauf/QUELLEN.md trotz 120 Hz im BVH-Kopf, alle 118 Bilder gefiltert und übertragen, gespiegelt für den anderen Startfuß, Meshopt mit Quantisierung",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH-Fassung von Bruce Hahne (cgspeed). The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "CMU erlaubt die Nutzung auch in verkauften Produkten. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": "tools/aufnahmeclips.mjs --antritt, Beleg .cache/referenz/cmu-lauf/QUELLEN.md. Die Zeitbasis beträgt 60 Hz. 104_54 bis Runde 14, 104_53 und 127_03 beim Antritt nur zum Vergleich."
+ },
+ {
+  "datei": "held/held-clips-schritt.glb und Beckenstützen in content/bewegung.json (D1462, nur ?kimodo=1)",
+  "rolle": "CMU mit 120 Bildern/s, nullbasiert. Seite 102_24 Bilder 24–96 und 168–300, schräg vorwärts 102_25 54–120 und 190–292, jeweils 20 Bilder Überlappung. Rückwärts 76_11 42–198 durchgehend. Beinlänge 0,876 m, einfaches Tempo bei 60 Hz, teils gespiegelt. Schließen der Füße nach Ballenweg und Sohlenhub derselben Dateien (276–294, 216–234 bzw. 48–114) in content/figurlaufzeit.json, angepasst an den verbleibenden Weg und die Rückkehr in Stand oder Hut. Flughöhe der Sohlen aus dem jeweiligen Schnitt. Zusätzliche Bindungen derselben drei Aufnahmen für sieben Richtungen und vier Ausgangsstellungen am Maß der Waldläuferin. Anschlussmaße aus Auf_Stand (100STYLE, Neutral_ID, Urheber und CC BY 4.0 siehe held-clips-aufnahmen) und den drei Waffenhaltungen aus held-clips. Waffenarme aus der jeweiligen Hut, Finger aus Idle (Quaternius, CC0). Vergleichspunkte relativ zur Hüftmitte in mm und Winkelgrenzen der ungeschnittenen Teilstücke in Grad.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne (cgspeed), [Kopie](https://github.com/una-dinosauria/cmu-mocap) unter data/076 und data/102. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "Nutzung im Spiel auch in verkauften Produkten erlaubt. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": "Lokal mit Flos Ja vom 28.12.2026, .cache/referenz/cmu-ausweichen/QUELLEN.md, .cache/referenz/cmu-lauf/QUELLEN.md. Nur umgerechnete, quantisierte Meshopt-Fassung im Spiel. node tools/aufnahmeclips.mjs --ausweichen."
+ },
+ {
+  "datei": "../content/anatomie.json (D1463, nur ?kimodo=1)",
+  "rolle": "Kinnbewegung in der Rolle. Grad zwischen Spine1 und Head aus 127_24, Bild 57 bis 169 in Viererschritten. Neutralstellungen aus eigener Spielaufzeichnung der Leitung.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "CMU erlaubt die Nutzung im Spiel auch kommerziell. Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": ".cache/referenz/cmu-sprung/QUELLEN.md, ../docs/KIMODO_GELENKE.md."
+ },
+ {
+  "datei": "held/held-clips-sprung.glb (D1338/1339, nur ?kimodo=1)",
+  "rolle": "Standsprung 16_02, langsamer Vorwärtssprung 16_07, Laufsprung 49_05 und Rolle 127_24, je eine CMU-Aufnahme vom 120-Hz-Raster ab Bild 5 auf das Spielrig bei 60 Hz übertragen. Finger in Ruhe wie bei Auf_Lauf aus Idle (Quaternius, CC0).",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH-Fassung von Bruce Hahne (cgspeed). The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "CMU erlaubt die Nutzung auch in verkauften Produkten. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": "node tools/aufnahmeclips.mjs --sprung, Beleg .cache/referenz/cmu-sprung/QUELLEN.md. Geladen mit Flos Ja am 27.12.2026."
+ },
+ {
+  "datei": "held/held-clips-sprung.glb → Auf_Axt_Hieb, Auf_Axt_Rueck (D1463, nur ?kimodo=1)",
+  "rolle": "Eigene generierte Bewegung vom 31.12.2026, 6 s bei 30 Bildern/s, Bilder 40–85 (Beine ab 41), für Auf_Axt_Rueck nur Beine und Beckenhöhe 81–126. Zeitkurve, Segmentrichtungen, Becken und Hände auf das Spielmaß übertragen, Vergleichsvektoren vor der Griffkorrektur, Fingergrundlage Idle (Quaternius, CC0). Meshopt, Rotationen 16 Bit.",
+  "autor": "[NVIDIA Kimodo](https://huggingface.co/spaces/nvidia/Kimodo), Kimodo-SOMA-RP-v1",
+  "lizenz": "Modell unter [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/). Gewerblich nutzbar, NVIDIA beansprucht kein Eigentum an Ausgaben. Nur Ausgaben verarbeitet.",
+  "quelle": "Kostenlos erzeugt mit Flos Ja vom 31.12.2026, Beleg .cache/referenz/kimodo/QUELLEN.md. Eingabe „A person takes a big step forward into a deep lunge while swinging a sledgehammer with both hands from the right shoulder diagonally down to the left.“ Bau mit node tools/aufnahmeclips.mjs --axt."
+ },
+ {
+  "datei": "held/held-clips-sprung.glb → Auf_Axt_Rueck, Rumpf, Kopf und Arme (D1463, nur ?kimodo=1)",
+  "rolle": "CMU 02_07 Bilder 1684–1800, 120 Hz, gespiegelt. Übertragung wie die leichten Hiebe.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne (cgspeed), [Kopie](https://github.com/una-dinosauria/cmu-mocap) unter data/002. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "Nutzung auch in verkauften Spielen erlaubt. Daten auch umgerechnet nicht als solche weiterverkaufen.",
+  "quelle": "Lokal unter .cache/referenz/cmu-klinge-alltag/. Nur im Spielclip ausliefern. Bau mit node tools/aufnahmeclips.mjs --axt."
+ },
+ {
+  "datei": "held/held-clips-sprung.glb → Auf_Axt_Schwer (D1463, nur ?kimodo=1)",
+  "rolle": "CMU 124_07 Bilder 237–417, Bild 0 nach der T-Pose, 120 Hz. Übertragung wie die leichten Hiebe.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne (cgspeed), [Kopie](https://github.com/una-dinosauria/cmu-mocap) unter data/124. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "Nutzung auch in verkauften Spielen erlaubt. Daten auch umgerechnet nicht als solche weiterverkaufen.",
+  "quelle": "Lokal mit Flos Ja vom 31.12.2026, .cache/referenz/cmu-schwung/. Nur im Spielclip ausliefern. Bau mit node tools/aufnahmeclips.mjs --axt."
+ },
+ {
+  "datei": "held/held-clips-sprung.glb → Auf_Lauf09 (D1463, nur ?kimodo=1)",
+  "rolle": "CMU 09_04 [30,118) und 09_06 [16,104), nullbasiert bei 120 Hz. Zwei Doppelschritte, Beinlänge 0,876 m, T-Kalibrierung, 88 Schlüssel und Naht auf 1,40 s. Meshopt, Rotationen 16 Bit. Fingergrundlage Idle (Quaternius, CC0). Im Sprint kommen die Arme aus 104_53.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne (cgspeed), [Kopie](https://github.com/una-dinosauria/cmu-mocap) unter data/009. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "Frei nutzbar, auch im verkauften Spiel. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": "Lokal mit Flos Ja vom 26.12.2026, .cache/referenz/cmu-lauf/QUELLEN.md. Einzelbau mit node tools/aufnahmeclips.mjs --lauf09, Gesamtbau mit --sprung."
+ },
+ {
+  "datei": "held/held-clips-sprung.glb → Auf_Sprint (D1463, nur ?kimodo=1)",
+  "rolle": "CMU 104_53, Doppelschritt [209,286) nullbasiert bei 120 Hz, Beinlänge 0,876 m, T-Kalibrierung, Übertragung aller Körpersegmente, Finger in Ruhe aus Idle (Quaternius, CC0). Schnitt mit zwölf überblendeten Bildern, Meshopt, Rotationen auf 16 Bit quantisiert.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne (cgspeed), [Kopie](https://github.com/una-dinosauria/cmu-mocap) unter data/104. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "Nutzung im Spiel auch in verkauften Produkten erlaubt. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": "Lokal mit Flos Ja vom 26.12.2026, .cache/referenz/cmu-lauf/QUELLEN.md. node tools/aufnahmeclips.mjs --sprint. Die Fallprobe ergibt bei 143_01, 143_02, 141_01, 141_02 60 statt deklarierter 120 Hz. Alle vier zeigen Trab. Die alte Werkzeugauswahl 143_01 ist in der ausgelieferten Laufbank nicht enthalten."
+ },
+ {
+  "datei": "held/held-clips-kimodo.glb (D1338, nur ?kimodo=1)",
+  "rolle": "Eigene generierte Bewegungen vom 26.12.2026 auf dem vorhandenen Skelett von held-clips.glb. Anlauf, Schleife und Auslauf aus loslaufen_anhalten, Wenden aus wende.",
+  "autor": "[NVIDIA Kimodo](https://huggingface.co/spaces/nvidia/Kimodo), Kimodo-SOMA-RP-v1, 30 Bilder/s, je 6 s",
+  "lizenz": "Modell unter [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/). Laut mitgelieferter Quellenangabe gewerblich nutzbar, NVIDIA beansprucht kein Eigentum an Ausgaben. Nur Ausgaben verarbeitet.",
+  "quelle": "tools/kimodoclips.mjs und tools/kimododaten.mjs, lokale Eingaben unter .cache/referenz/kimodo/daten/, Beleg .cache/referenz/kimodo/QUELLEN.md. Eingaben „A person stands still, starts jogging forward at a relaxed pace, then slows down and stops.“ und „A person jogs forward, then makes a sharp turn around to the left and jogs back.“"
+ },
+ {
   "datei": "held/m-waldlaeufer-leicht.glb, held/m-bauer-leicht.glb, held/w-waldlaeufer-leicht.glb, held/w-bauer-leicht.glb",
   "rolle": "Leichte Gestalten für Bewohner (D176)",
   "autor": "Quaternius",

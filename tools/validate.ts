@@ -8,7 +8,7 @@ import { LOHN } from '../src/spiel/regentenlohn.js';
 import { pruefeSatzliste } from './satzliste.js';
 import { Reihengarten } from '../src/data/reihengarten.js';
 import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
-import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, BlickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
+import { Anatomie, Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, BlickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
 import { Bewohner, Gespraech, Koerpergroessen, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
@@ -304,7 +304,7 @@ console.log('\nBewegung (D412):');
     if (!existsSync(join('content/auftraege', `${b.tragtier.auftrag}.json`))) fehlt.push(`tragtier.auftrag '${b.tragtier.auftrag}' fehlt`);
     if (fehlt.length) { for (const f of fehlt) console.log(`  ✗ bewegung.json: ${f}`); fehler += fehlt.length; }
     else {
-      console.log(`  ✓ bewegung.json: Rennen ${b.laufen.rennen} m/s (Probe ${b.laufen.rennenProbe.join(' / ')}), Reiten ${b.reiten.gehen} / ${b.reiten.rennen}, Klettern ${b.klettern.tempo}, Fall ${b.fall.schadlosBis}–${b.fall.toedlichAb} m; Tauchen und Tragtier Entwurf`);
+      console.log(`  ✓ bewegung.json: Rennen ${b.laufen.rennen.standard} m/s, Kimodo ${b.laufen.rennen.kimodo} m/s (Probe ${b.laufen.rennenProbe.join(' / ')}), Reiten ${b.reiten.gehen} / ${b.reiten.rennen}, Klettern ${b.klettern.tempo}, Fall ${b.fall.schadlosBis}–${b.fall.toedlichAb} m; Tauchen und Tragtier Entwurf`);
       ok++;
     }
   }
@@ -321,6 +321,14 @@ console.log('\nClipmarken (D456, nur Darstellung):');
 }
 
 console.log('\nLaufzeit der Bewegung (D457, nur Darstellung):');
+{
+  const r = Anatomie.safeParse(JSON.parse(readFileSync('content/anatomie.json', 'utf8')));
+  if (!r.success) {
+    console.log('  ✗ anatomie.json', r.error.issues); fehler++;
+  } else {
+    console.log('  ✓ anatomie.json: Gelenke, Mitbewegung und Referenzlagen'); ok++;
+  }
+}
 {
   const r = Figurlaufzeit.safeParse(JSON.parse(readFileSync('content/figurlaufzeit.json', 'utf8')));
   if (!r.success) {

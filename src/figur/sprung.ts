@@ -10,15 +10,35 @@
  *   oder eine Bodenwelle ist kein Flug, und die Füsse folgen dort ohnehin dem Boden;
  * - am Boden nichts: Das Aufsetzen ist die Landung (`landung.ts`, D458).
  *
- * **Kein Spielwert:** Absprungtempo, Schwerkraft und Sprunghöhe stehen in `content/bewegung.json` und werden hier
- * nicht gelesen. **Benannte Abweichung (D398):** Die Regel hebt die Figur im Bild des Tastendrucks ab — sie geht nicht
- * erst in die Knie. Der Abdruck-Clip läuft deshalb, während sie schon steigt; ein echter Absprung braucht 0,2–0,3 s
- * Beugen und Strecken am Boden. Das zu zeigen hiesse, den Sprung zu verzögern (Spielwert) — hier nicht gebaut.
+ * Die Vorgabe löst den Sprung sofort aus. D1339 puffert nur bei
+ * ?kimodo=1 den Standabsprung für die Hocke. Die Bewegung entscheidet
+ * über die Freigabe und bucht die Ausdauer beim tatsächlichen Absprung.
  */
+import { BEWEGUNG } from '../spieler/tempo.js';
 import type { Figurlaufzeit } from '../data/schema.js';
 
 /** Was die Szene der Figur meldet: `nr` zählt Flüge (ein neuer Wert heisst: Clip von vorn). */
-export interface Luft { nr: number; inLuft: boolean; absprung: boolean; seit: number }
+export interface Luft { nr: number; inLuft: boolean; absprung: boolean; seit: number; einfedern?: number }
+
+/** D1339 · Ein einmaliger Tastendruck bleibt während des Einfederns gültig.
+ * Doppeltes Drücken startet die Uhr nicht neu. Beim Verlust des Bodens
+ * oder einer Sperre verfällt er. Ausdauer erst beim tatsächlichen Impuls. */
+export function kimodoAbdruck(l: Luft, dt: number, druck: boolean, erlaubt: boolean, tempo: number) {
+  const w = BEWEGUNG.sprung;
+  if (!erlaubt) { l.einfedern = undefined; return false; }
+  if (l.einfedern === undefined) {
+    if (!druck) return false;
+    if (tempo >= w.standBis || !w.vorlaufStand) return true;
+    l.einfedern = 0;
+  }
+  // Bei z. B. 24 Hz den letzten vollen Zeitschritt vor 100 ms wählen.
+  if (l.einfedern + 1e-9 >= w.vorlaufStand || l.einfedern + dt > w.vorlaufStand + 1e-9) {
+    l.einfedern = undefined;
+    return true;
+  }
+  l.einfedern += dt;
+  return false;
+}
 
 export const neueLuft = (): Luft => ({ nr: 0, inLuft: false, absprung: false, seit: 0 });
 

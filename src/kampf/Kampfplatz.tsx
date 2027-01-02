@@ -34,10 +34,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { SPIELPAUSE, useSpielbild } from '../scenes/spielbild.js';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { KIMODO } from '../spieler/aufnahmen.js';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
-  SPIELERIN, neuerKaempfer, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
-  aktiviereKampffluss, merkeWechsel, puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, drehe, blickAuf, frei,
+  SPIELERIN, KIMODO_SPIELERIN, neuerKaempfer, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
+  aktiviereKampffluss, merkeWechsel, puffere, kannSchreiten, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, drehe, blickAuf, frei,
   WAFFEN, gefuehrteWaffe, ruesteAus, type Waffe, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, schlingeAnlegen, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
 } from './echtzeit.js';
@@ -106,8 +107,8 @@ import { CONTROLLER } from '../spieler/controller.js';
 import { aktionenVon, aktiv, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
 import { gleicheAb, merke, type Abgleich } from './lebensvorrat.js';
 import { freieWaffenwahl, kampfEntschieden, neuerKampfdruck, naechsteWaffe, rollrichtung, unterbrichFreieAktion } from './freieaktionen.js';
-import type { Rollenzustand } from './rollenvorrang.js';
-import { padAchsen, verwerfePadTipp } from '../spieler/gamepad.js';
+import { ausweichtaste, type Ausweichdruck, type Ausweichen, type Ausweichwechsel, type Rollenzustand } from './rollenvorrang.js';
+import { bindePadAusweichen, padAchsen, verwerfePadTipp } from '../spieler/gamepad.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { Koerperfein, PosenTraegheit, elternkarte, fussKnoten, messeGang, sammleKnochen, teileClip, type FeinEingabe } from '../figur/laufzeit.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
@@ -344,9 +345,11 @@ export interface KampfFigur {
   /** Gesamtdauer von Schlag und Rolle in Sekunden — daran wird der Clip gestreckt. */
   schlagDauer: number;
   rolleDauer: number;
+  /** Wahl beim Loslassen bleibt auch beim Nachführen des Blicks fest. */
+  ausweichschritt?: { sektor:number; blick:number };
   /** D953: Parade nach dem Angriff und der gewählten Linie, nicht mit `?videoclips=0`. */
   deckungsart?: Deckungsart;
-  /** Blickrichtung der laufenden Rolle, oder null für eine Rolle auf der Stelle. */
+  /** Bewegungsrichtung von Rolle oder Schritt, null für eine Rolle auf der Stelle. */
   rolleBlick: number | null;
   /** Wie viele Gegner noch stehen (D796: Zweikampfkamera nur gegen einen). */
   gegner?: number;
@@ -1027,7 +1030,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const ende = useRef<number | null>(null);
   /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
   const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
-  const absicht = useRef(neueKampfabsicht());
+  const absicht = useRef({ ...neueKampfabsicht(), ausweichen: null as Ausweichen | null, druckblick: undefined as number | undefined });
   /** D417: Fassung für die Anzeige (abgeleitet im Spielstand, `spiel/marke.ts`). */
   const fassung = marke?.fassung ?? neueMarke().ladung;
   /** D906/D907: was Kleidung und Kraut gerade zur Verwundbarkeit im Griff beitragen. Ein Schluck mitten im Kampf ändert es. */
@@ -1080,6 +1083,24 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const tasten = useRef(new Set<string>());
   const eingabeVerwerfen = useRef(false);
   const rollendruck = useRef(-Infinity);
+  const gehalten = useRef<Ausweichdruck>(null);
+  useLayoutEffect(() => {
+    const rollen = rollenzustand?.current;
+    if (!KIMODO || !rollen) return;
+    // Spieler läuft vor dem Kampf. Bis dieser den kurzen Druck verarbeitet
+    // hat, darf auch beim Loslassen kein einzelnes Gangbild dazwischenkommen.
+    rollen.warteblick = () => gehalten.current?.blick ?? (absicht.current.ausweichen === 'schritt' ? absicht.current.druckblick : undefined);
+    return () => { rollen.warteblick = undefined; };
+  }, [rollenzustand]);
+  const ausweichen = (wechsel: Ausweichwechsel) => {
+    const n = ausweichtaste(gehalten.current, wechsel, performance.now(),
+      KIMODO ? KIMODO_SPIELERIN.schritt!.halteschwelle : undefined, gier.current);
+    gehalten.current = n.druck;
+    if (n.aktion) {
+      absicht.current.ausweichen = n.aktion;
+      absicht.current.druckblick = n.blick;
+    }
+  };
   const meldung = useRef({ text: '', seit: 0 });
   /** Ist ein Ziel aufgeschaltet? Die Maus wählt dann die Linie (D175). */
   const aufgeschaltet = useRef(false);
@@ -1114,7 +1135,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Zielwechsel liegt auf Q/E wie Drehen — der Wechsel wirkt nur mit Ziel, das Drehen nur ohne.
     const druck = (code: string, ev?: Event) => {
       los.current = true;
-      if (kampfdruck(absicht.current, code, freiInWelt, GERAETEPROBE || GERAETE_AN, KAMPFFLUSS)) ev?.preventDefault();
+      const a = absicht.current;
+      if (kampfdruck(a, code, freiInWelt, GERAETEPROBE || GERAETE_AN, KAMPFFLUSS)) ev?.preventDefault();
+      // D1462: Mit Kimodo entscheidet erst die Haltedauer zwischen Schritt und Rolle.
+      if (a.rolle) { a.rolle = false; ausweichen({ art: 'druck', code }); }
     };
     // D1282: Was in der Pause gedrückt oder gezogen wird, gehört dem Menü und schlägt nicht danach zu.
     const freiErlaubt = () => !SPIELPAUSE.an && document.hasFocus() && (!freiInWelt || !!aktiveFreieEingabe.current?.());
@@ -1138,7 +1162,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       if (weltTasteHatVorrang(code)) return;
       if (neuerKampfdruck(tasten.current, code)) druck(code);
     };
-    const losgelassen = (ev: PointerEvent) => { if (ev.pointerType === 'mouse') tasten.current.delete(`Maus${ev.button}`); };
+    const loesePad = KIMODO ? bindePadAusweichen(() => !SPIELPAUSE.an && document.hasFocus()) : undefined;
+    const loslassen = (code: string) => {
+      tasten.current.delete(code);
+      if (gehalten.current?.code === code) ausweichen(freiErlaubt() ? { art: 'los', code } : { art: 'abbruch' });
+    };
+    const losgelassen = (ev: PointerEvent) => { if (ev.pointerType === 'mouse') loslassen(`Maus${ev.button}`); };
     // D175 (ADR-0009, Frage 1): Mit aufgeschaltetem Ziel wählt die Maus die Linie — ein Zug von
     // 40 px in eine Richtung, die stärkere Achse gewinnt. Die Kamera rahmt dann ohnehin das Ziel.
     const zug = { x: 0, y: 0 };
@@ -1154,8 +1183,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       if (!freiInWelt || (freiErlaubt() && ev.target instanceof HTMLCanvasElement
           && !weltTasteHatVorrang('Maus2') && aktionenVon('Maus2').includes('block'))) ev.preventDefault();
     };
-    const hoch = (ev: KeyboardEvent) => { tasten.current.delete(ev.code); };
+    const hoch = (ev: KeyboardEvent) => loslassen(ev.code);
     const weg = () => {
+      if (gehalten.current) ausweichen({ art: 'abbruch' });
       tasten.current.clear();
       umgeschaltet.blocken = false;
       eingabeVerwerfen.current = true;
@@ -1164,8 +1194,16 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       if (rollen) rollen.verbrauche(rollen.druck());
     };
     const beiFokus = () => verwerfePadTipp('Pad:B:tippen');
+    // Das künstliche Keyup beim Trennen ist kein kurzer Druck.
+    const padVerloren = () => {
+      if (!gehalten.current?.code.startsWith('Pad:')) return;
+      ausweichen({ art: 'abbruch' });
+      const rollen = rollenzustand?.current;
+      if (rollen) rollen.verbrauche(rollen.druck());
+    };
     const mausAbbruch = (ev: PointerEvent) => {
       if (ev.pointerType === 'mouse') {
+        if (gehalten.current?.code.startsWith('Maus')) gehalten.current = null;
         for (const code of tasten.current) if (code.startsWith('Maus')) tasten.current.delete(code);
       }
     };
@@ -1174,11 +1212,13 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     window.addEventListener('blur', weg);
     if (CONTROLLER) window.addEventListener('padverlust', weg);
     window.addEventListener('focus', beiFokus);
+    if (KIMODO) window.addEventListener('gamepaddisconnected', padVerloren);
     window.addEventListener('pointerdown', beruehrt);
     window.addEventListener('pointerup', losgelassen);
     window.addEventListener('pointercancel', mausAbbruch);
     window.addEventListener('contextmenu', keinMenue);
     return () => {
+      loesePad?.();
       window.removeEventListener('pointerup', losgelassen);
       window.removeEventListener('pointercancel', mausAbbruch);
       window.removeEventListener('pointermove', bewegt);
@@ -1189,6 +1229,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       window.removeEventListener('blur', weg);
       if (CONTROLLER) window.removeEventListener('padverlust', weg);
       window.removeEventListener('focus', beiFokus);
+      if (KIMODO) window.removeEventListener('gamepaddisconnected', padVerloren);
     };
   }, [freiInWelt, rollenzustand]);
 
@@ -1229,6 +1270,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       tasten.current.clear();
       umgeschaltet.blocken = false;
       const a = absicht.current;
+      gehalten.current = null; a.ausweichen = null;
       a.schlag = a.danach = null; a.blockTipp = false; a.rolle = false; a.waffe = null; a.linie = null;
       a.zielen = false; a.wechsel = 0; a.reinigen = false; a.geraet = false; a.gurt = null;
       if (CONTROLLER) a.trinken = false;
@@ -1254,6 +1296,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (!welt.current) {
       welt.current = regent ? stelleRegent(regent, p.x, p.z, gier.current) : stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);
+      if (KIMODO) welt.current.spielerin.werte = KIMODO_SPIELERIN;
       if (nurErloesen) for (const g of welt.current.gegner) g.nurErloesen = true;
       if (KAMPFFLUSS) aktiviereKampffluss(welt.current);
       welt.current.spielerin.ausdauerFremd = true;
@@ -1384,6 +1427,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Rennen wie in `steuerung.ts`: Rennen und eine Richtung. Dann wird J zum Laufangriff.
     const rennt = einstellungen().wert('rennen-modus') as Haltemodus === 'umschalten' ? umgeschaltet.rennen : aktiv('rennen', t);
     s.rennt = (bewegung?.rennen ?? rennt) && (vor !== 0 || seit !== 0);
+    if (KIMODO) s.gehwunsch = vor !== 0 || seit !== 0;
     // Gepuffert (D171): ausgeführt im nächsten Teilschritt, in dem es geht — auch aus der Erholung.
     if (a.linie) { s.linie = a.linie; a.linie = null; }
     s.technik = kleidung?.technik; // D914
@@ -1403,15 +1447,16 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     } else if (blockt) { if (s.phase !== 'block') setzeBlockAn(s); } else loeseBlock(s);
     const rollen = rollenzustand?.current;
     if (rollen?.landung) {
-      a.rolle = false;
-      if (s.puffer?.art === 'rolle') s.puffer = null;
-    }
-    if (a.rolle) {
-      a.rolle = false;
+      gehalten.current = null;
+      a.ausweichen = null;
+      if (s.puffer?.art === 'rolle' || s.puffer?.art === 'schritt') s.puffer = null;
+    } else if (gehalten.current) ausweichen({ art: 'bild' });
+    if (a.ausweichen) {
       rollendruck.current = rollen?.druck() ?? -Infinity;
-      const [rx, rz] = rollrichtung(s.blick, vor, seit);
-      // D417: Im Griff heisst Rolle erst lösen (0,2 s), dann rollt sie aus dem Puffer.
-      rolleImGriff(w, rx, rz);
+      const [rx, rz] = rollrichtung(a.druckblick ?? s.blick, vor, seit);
+      // D417: Im Griff erst lösen, danach aus dem Puffer ausweichen.
+      rolleImGriff(w, rx, rz, a.ausweichen, a.druckblick);
+      a.ausweichen = null;
     }
     if (gurt) {
       if (!w.gurt) {
@@ -1464,7 +1509,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const zielK = w.ziel ? w.gegner.find(g => g.id === w.ziel) : undefined;
     if (zielK) {
       const merk = s.blick;
-      drehe(s, blickAuf(s.x, s.z, zielK.x, zielK.z), ZIELEN.drehrate, dt);
+      // Beim Schritt führt die Regel den Blick in festen Teilschritten nach.
+      if (!rollen?.wartetImStand && s.phase !== 'schritt' && !(s.puffer?.art === 'schritt' && kannSchreiten(s))) drehe(s, blickAuf(s.x, s.z, zielK.x, zielK.z), ZIELEN.drehrate, dt);
       gier.current += s.blick - merk;
       if (Math.hypot(zielK.x - s.x, zielK.z - s.z) > ZIELEN.reichweite * 1.3) w.ziel = null;
     }
@@ -1477,6 +1523,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     };
     zeichnung?.spritzer.schritt(dt);
     const warRolle = s.phase === 'rolle';
+    const schrittZeit = s.phase === 'schritt' ? s.zeit : Infinity;
     const rl = regent && regentenlauf.current;
     let ereignisse: Treffer[] = [];
     if (los.current && rl) {
@@ -1490,6 +1537,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       if (lernbogen && wildplaetze?.[0]?.id === lernbogen.fuchs.id) w.friedlich = GALERIE || lernbogen.wartet(w);
       ereignisse = simuliere(w, dt, schiebe);
     }
+    if (KIMODO && zielK) gier.current = s.blick;
     if (s.kampffluss && s.waffe && s.waffe !== waffeWahl.current) {
       waffeWahl.current = s.waffe;
       if (waffenwahl) waffenwahl.current = s.waffe;
@@ -1497,14 +1545,19 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       else melde(WAFFEN[s.waffe].name);
     }
     lernbogen?.beobachte(w, ereignisse);
-    if (!warRolle && s.phase === 'rolle') rollen?.verbrauche(rollendruck.current);
+    // Zwei Schritte können direkt aufeinanderfolgen, ohne Phasenwechsel.
+    const schrittBegonnen = s.phase === 'schritt' && s.zeit < schrittZeit;
+    if ((!warRolle && s.phase === 'rolle') || schrittBegonnen) {
+      rollen?.verbrauche(rollendruck.current);
+    }
     // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
     // lässt sie `Spieler` (`ausdauerFremd`).
     ausdauer.current = s.ausdauer;
     if (lebensvorrat) lebensvorrat.current = merke(vorratAbgleich.current, s);
     // Eine Eingabe, die im Stand nicht ausgeführt wurde, scheitert an der Ausdauer.
     if (s.puffer && s.phase === 'bereit' && !s.kampffluss?.wechsel) {
-      const kosten = s.puffer.art === 'rolle' ? s.werte.rolle.kosten : naechsterSchlag(s, s.puffer.art).schlag.kosten;
+      const kosten = s.puffer.art === 'rolle' ? s.werte.rolle.kosten
+        : s.puffer.art === 'schritt' ? s.werte.schritt!.kosten : naechsterSchlag(s, s.puffer.art).schlag.kosten;
       if (!reicht(s.ausdauer, kosten)) { melde('zu erschöpft'); if (!s.kampffluss) s.puffer = null; }
     }
     if (!gurt && w.geraet && w.geraet.fuellung !== gasVorher) {
@@ -1514,6 +1567,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         + (kurz ? ' · Kürzerer Nachbrand im Regen' : ''));
     }
     if (freiInWelt && !s.schlag.geraet && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'block')) gezogen.current = true;
+    const ausweichschritt = s.phase === 'schritt' ? {
+      sektor: s.schrittSektor!, blick: s.schrittBlick!,
+    } : undefined;
     p.x = s.x; p.z = s.z;
     gesperrt.current = !frei(s) || s.phase === 'gefallen';
     // D417: Was die Marke getan hat — lesen und leeren (die Liste gehört der Szene, `echtzeit.ts`).
@@ -1622,6 +1678,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       spieleKampfton({ art: 'rolle' });
       if (!spielerschritte.mitSohle()) spieleKampfton({ art: 'schritt' }, s.werte.rolle.dauer * KAMPFTON.schrittNachRolle);
     }
+    if (ausweichschritt) {
+      const w = FIGUR.kimodo.ausweichschritt, d = Math.abs(ausweichschritt.sektor);
+      const auf = (d === 1 ? w.schraeg[0] : d === 2 ? w.seite[0] : w.zurueck[1]) / 60;
+      if ((schrittBegonnen || schrittZeit + 1e-9 < auf) && s.zeit + 1e-9 >= auf) spieleKampfton({ art: 'schritt' });
+    }
     tz.phase = s.phase;
     // D957: Ausholen und Schwung bewaffneter Gegner sind zu hören; der Wolf hat seine eigene Stimme.
     if (KAMPFBILD) for (const [i, g] of w.gegner.entries()) {
@@ -1662,6 +1723,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (!onEnde && ende.current !== null && jetzt - ende.current > NEUSTART * 1000) {
       welt.current = stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);
+      if (KIMODO) welt.current.spielerin.werte = KIMODO_SPIELERIN;
       if (nurErloesen) for (const g of welt.current.gegner) g.nurErloesen = true;
       if (KAMPFFLUSS) aktiviereKampffluss(welt.current);
       welt.current.spielerin.ausdauerFremd = true;
@@ -1799,6 +1861,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         clip: sl.clip ?? 'Sword_Slash', hieb: sl.hieb ?? null, haltung: waffe.haltung, gesetzt: z.gesetzt,
         stossGesetzt, stossErlitten, trefferVon,
       };
+      if (ausweichschritt) figur.current.ausweichschritt = ausweichschritt;
     }
 
     if (stand) {

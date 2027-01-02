@@ -40,7 +40,7 @@ export function Eimertraeger({ anschluss, ziel, gier, schritt, kampf, imKampf, h
     const zaehler = { spruenge: h.spruenge, treffer: k?.getroffen ?? 0, stuerze: h.stuerze };
     // Beim Aufnehmen wird die Waffe erst weggesteckt; bis dahin gilt sie nicht als gezogen.
     const waffe = !!k && !k.waffeVerstaut && !anschluss.waffeWeg.current;
-    const tat = h.tat ?? (imKampf ? 'kampf' : k?.phase === 'rolle' ? 'rolle' : waffe ? 'waffe' : null);
+    const tat = h.tat ?? (imKampf || k?.phase === 'schritt' ? 'kampf' : k?.phase === 'rolle' ? 'rolle' : waffe ? 'waffe' : null);
     const ort = [p.x, p.z] as const, tempo = schritt.current.tempo;
     const n = trageschritt(anschluss.regeln, anschluss.lauf.current, { ort, tempo, tat, ...zaehler }, alt.current ?? zaehler, Math.min(dt, .1), abstellort(p.x, p.z, gier.current));
     alt.current = zaehler;

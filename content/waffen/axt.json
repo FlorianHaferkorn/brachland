@@ -2,6 +2,13 @@
   "id": "axt",
   "name": "Axt",
   "haltung": "Axt_Stand",
+  "kimodo": {
+    "leicht": [
+      {"clip": "Auf_Axt_Hieb", "ordner": "kimodo", "quelle": "axt5", "zeit": [[[0, 43], [36, 59], [50, 63], [72, 67], [130, 85]]], "unten": [[0, 41], [15, 44], [27, 47], [36, 51], [50, 61], [72, 67], [130, 85]], "wurzel": [-0.12, 0.15], "fest": [[-0.145, -0.01], null], "steht": [null, [30, 128]], "hebt": [null, [0, 26]], "vorlauf": 36, "aktiv": 28, "erholung": 66, "stiel": {"ab": 12, "grad": 0}, "schritt": 0.25, "schrittAb": 0, "quer": [0.983, 0.182, -0.025]},
+      {"clip": "Auf_Axt_Rueck", "ordner": "kimodo", "quelle": "axt5", "zeit": [[[0, 81], [12, 84], [31, 96], [40, 102], [62, 110], [110, 126]]], "oben": {"ordner": "cmu-klinge-alltag", "quelle": "02_07", "spiegeln": true, "zeit": [[0, 1684], [31, 1742], [60, 1774], [110, 1800]], "blick": [1703, 1709]}, "stiel": {"ab": 0, "grad": 5}, "wurzel": [-0.12, 0.4], "fest": [[-0.145, 0.24], [0.174, -0.492]], "vorlauf": 31, "aktiv": 29, "erholung": 50, "schritt": 0, "quer": [0.157, -0.962, -0.221]}
+    ],
+    "schwer": { "clip": "Auf_Axt_Schwer", "steht": [[84, 180], [106, 180]], "ordner": "cmu-schwung", "quelle": "124_07", "spiegeln": false, "tempo": 1, "start": 237, "vorlauf": 104, "aktiv": 25, "erholung": 51, "schritt": 0.38, "quer": [0.387, -0.821, -0.419] }
+  },
   "leicht": [
     {
       "name": "Axthieb",
