@@ -41,10 +41,26 @@ export function bodenlage(u: number, v: number): Bodenlage {
   const kies = (1 - stufe(4.6, 7.6, v + 1.8 * (breit - .5))) * (1 - .75 * ecke) * (1 - .45 * stufe(halb - .75, halb, ab));
   return { belag, kies, rad, mitte };
 }
+/** Löcher in der Asphaltdecke: Mitte und Halbmesser. */
+const LOECHER = [[-5.1, -3.3, .42], [5.6, -2.5, .55], [-6.3, -1.2, .50], [4.3, -3.95, .34], [6.3, -.75, .40]] as const;
+/**
+ * Abstand zur Bruchkante der Asphaltdecke in Metern, innen positiv. Die Decke ist ein späterer Überzug: An beiden Enden und am Rand
+ * gegenüber ist sie weggebrochen, darunter liegt die ältere Straße mit ihren Schollen. Ab u = 8 liegt die alte Straße höher als die Decke.
+ */
+export function bruchabstand(u: number, v: number): number {
+  const bucht = 2.3 * (wertrauschen(u * .42 + 7, v * .62 + 3, 1441) - .5), zacke = .60 * (wertrauschen(u * 1.9, v * 1.9, 1442) - .5) + .42 * (wertrauschen(u * 4.4, v * 4.4, 1443) - .5);
+  let d = Math.min(u + 6.9 + bucht, 6.7 - u + bucht, v + 4.22 + .22 * bucht) + zacke * (v < bordkante(u) ? 1 : 0);
+  for (const [a, b, r] of LOECHER) d = Math.min(d, Math.hypot((u - a) * .78, v - b) - r + .8 * zacke);
+  return Math.min(d, u - DECKE.u0 - .3, DECKE.u1 - 2 - u, v - DECKE.v0 - .1);
+}
+/** Höhe des Bodens über dem Gelände auch neben der Decke: Die alte Straße liegt 1,8 cm auf, an ihrem Rand beginnt die Wiese. */
+export const bodenhub = (u: number, v: number): number => v > bordkante(u) || bruchabstand(u, v) > 0 ? deckenhub(u, v) : v > -4.4 ? .018 : 0;
+
 /** Höhe der Decke über dem Gelände in Metern: Kies liegt auf, die Räder haben ihn 3 bis 4 cm eingedrückt und zur Mitte geschoben. */
 export function deckenhub(u: number, v: number): number {
   const { belag, kies, rad, mitte } = bodenlage(u, v);
-  if (v < bordkante(u)) return .032;
+  // Zur Bruchkante hin haben Wurzeln und Frost den Überzug leicht angehoben.
+  if (v < bordkante(u)) return .032 + .016 * (1 - stufe(.1, 1.6, bruchabstand(u, v)));
   return .012 + belag * (.022 + .020 * kies) * (1 - .92 * rad) + .016 * mitte + .006 * (wertrauschen(u * 5, v * 5, 1423) - .5);
 }
 
@@ -55,7 +71,7 @@ const nah = (x: number, z: number): [number, number] | null => {
 /** Auf der neuen Decke entfallen Bewuchs und Splitt des Straßenbausatzes und die Laubstreu. */
 export function aufDecke(x: number, z: number): boolean {
   const o = nah(x, z);
-  return !!o && o[0] > DECKE.u0 && o[0] < DECKE.u1 && o[1] > DECKE.v0 && o[1] < DECKE.v1 && (o[1] < bordkante(o[0]) + .25 || bodenlage(...o).belag > .3);
+  return !!o && o[0] > DECKE.u0 && o[0] < DECKE.u1 && o[1] > DECKE.v0 && o[1] < DECKE.v1 && ((o[1] < bordkante(o[0]) + .25 && bruchabstand(...o) > .05) || bodenlage(...o).belag > .3);
 }
 
 /** Dreiecke des alten Straßennetzes ohne die alte Einfahrt; `null`, wenn hier nichts zu tun ist. */
@@ -126,6 +142,58 @@ export function steine(): { gross: Stein[]; kies: Stein[] } {
     if (wurf() < auf * (1 - .93 * l.rad) * (1 - .6 * l.mitte)) kies.push({ u, v, r: .007 + .017 * wurf() ** 2.2, dreh: wurf() * 6.283, ton: .55 + .85 * wurf() });
   }
   return { gross, kies };
+}
+export interface Risslinie { /** Punkte mit halber Breite in Metern */ punkte: readonly (readonly [number, number, number])[]; /** Anteil Moos im Grund */ moos: number }
+/**
+ * Risse der Asphaltdecke als Linienzüge. Lange Risse laufen mit der Fahrtrichtung und einen halben Meter neben der Kante, kurze zweigen ab;
+ * zwischen ihnen bleibt die Decke heil. Zu den Bruchkanten hin werden es mehr, sie klaffen weiter und tragen Moos.
+ */
+export function risse(): Risslinie[] {
+  const wurf = mulberry(1444), aus: Risslinie[] = [];
+  const zug = (u: number, v: number, richtung: number, lang: number, halb: number, zweige: number) => {
+    const punkte: [number, number, number][] = []; let w = richtung, s = 0, moos = 0;
+    while (s < lang) {
+      const d = bruchabstand(u, v); if (d < -.05 || v > bordkante(u) + .1) { punkte.push([u, v, halb]); break; }
+      // Zu den Enden klafft der Riss, im heilen Teil läuft er in einen Haarriss aus.
+      const locker = 1 - stufe(.1, 1.7, d), auf = Math.min(1, (lang - s) / (.35 * lang)) * (.45 + 1.1 * wertrauschen(u * 2.1, v * 2.1, 1445));
+      punkte.push([u, v, halb * auf * (1 + .9 * locker)]); moos = Math.max(moos, locker);
+      if (zweige > 0 && s > .25 && wurf() < .07) zug(u, v, w + (wurf() < .5 ? -1 : 1) * (.7 + .8 * wurf()), lang * (.14 + .30 * wurf()), halb * .68, zweige - 1);
+      // Der Bruch läuft in kurzen geraden Stücken um die Körner herum und kehrt immer wieder in seine Richtung zurück.
+      const schritt = .04 + .16 * wurf() ** 2; w += (richtung - w) * .7 + (wurf() - .5) * 1.9; u += Math.cos(w) * schritt; v += Math.sin(w) * schritt; s += schritt;
+    }
+    if (punkte.length > 2) aus.push({ punkte, moos });
+  };
+  for (const [u, v, w, l, b] of [[-6.5, -.62, .02, 5.2, .0055], [.2, -.50, -.05, 2.6, .0045], [3.0, -.72, -.04, 3.9, .0055], [-5.6, -2.15, .03, 4.3, .0045], [.6, -2.30, -.03, 5.6, .0050], [-3.6, -3.45, .02, 3.6, .0040], [2.2, -3.6, .05, 3.4, .0045]] as const) zug(u, v, w, l, b, 2);
+  for (const [u, b] of [[-5.3, .0060], [-3.1, .0045], [-.9, .0035], [1.9, .0045], [4.2, .0055], [5.5, .0060]] as const) zug(u, bordkante(u), -1.571 + (wurf() - .5) * .5, 1.5 + 2.8 * wurf(), b, 2);
+  // Netzrisse an der Kante zum Kies und rund um die Ausbrüche.
+  for (let i = 0; i < 20; i++) { const u = -6 + 12 * wurf(); zug(u, bordkante(u), -1.571 + (wurf() - .5) * 1.7, .25 + .75 * wurf() ** 2, .0032, 1); }
+  for (let i = 0; i < 240; i++) { const u = DECKE.u0 + (DECKE.u1 - DECKE.u0) * wurf(), v = DECKE.v0 + 4.6 * wurf(), d = bruchabstand(u, v); if (d > 0 && d < .12 && v < bordkante(u) - .05) { const e = .05, gu = bruchabstand(u + e, v) - bruchabstand(u - e, v), gv = bruchabstand(u, v + e) - bruchabstand(u, v - e); zug(u, v, Math.atan2(gv, gu) + (wurf() - .5) * 1.3, .4 + 1.3 * wurf(), .0060, 1); } }
+  return aus;
+}
+
+export interface Scholle extends Stein { kipp: number; beton?: boolean }
+/** Was aus der Decke brach: lose Schollen und Grus vor der Bruchkante, Gras in den Rissen und unter der Kante. Eigene Saat, damit die übrigen Lagen bleiben. */
+export function bruchzone(): { schollen: Scholle[]; grus: Stein[]; gras: Pflanze[] } {
+  const wurf = mulberry(1446), schollen: Scholle[] = [], grus: Stein[] = [], gras: Pflanze[] = [];
+  // Ein Trampelpfad in der Mitte der alten Straße bleibt frei von Brocken und hohem Gras.
+  const gang = (u: number, v: number) => Math.exp(-(((v + 2.1 + .25 * Math.sin(u * .8)) / .55) ** 2));
+  for (let i = 0; i < 26000; i++) {
+    const u = DECKE.u0 + (DECKE.u1 - 1.6 - DECKE.u0) * wurf(), v = -4.75 + 4.75 * wurf(), z = wurf(), d = bruchabstand(u, v); if (v > bordkante(u) - .12) continue;
+    const g = gang(u, v), vor = d < 0 ? Math.exp(d / .34) : 0;
+    if (d < -.05 && schollen.length < 150 && z < .045 * vor * (1 - .9 * g)) schollen.push({ u, v, r: .045 + .15 * wurf() ** 2, dreh: wurf() * 6.283, ton: .8 + .4 * wurf(), kipp: (wurf() - .5) * .34 });
+    else if (d < .25 && grus.length < 1500 && z < .30 * (d < 0 ? vor : .25) * (1 - .6 * g)) grus.push({ u, v, r: .006 + .022 * wurf() ** 2, dreh: wurf() * 6.283, ton: .6 + .8 * wurf() });
+    else if (d < 0 && d > -.9 && z > 1 - .055 * (1 - .96 * g) * (v < -3.7 ? 1.5 : 1)) gras.push({ art: wurf() < .30 && g < .1 ? 'saum' : 'rasen', u, v, mass: .55 + .65 * wurf(), dreh: wurf() * 6.283 });
+  }
+  for (const r of risse()) for (const [u, v, b] of r.punkte) if (v < bordkante(u) - .05 && wurf() < (b - .0045) * 26 * r.moos * (1 - .9 * gang(u, v))) gras.push({ art: 'rasen', u, v, mass: .32 + .42 * wurf(), dreh: wurf() * 6.283 });
+  // Büschel an der Naht zwischen Asphalt und Kies, außer dort, wo die Räder laufen.
+  for (let i = 0; i < 90; i++) { const u = -3.2 + 6.4 * wurf(), v = bordkante(u) - .16 + .22 * wurf(); if (bodenlage(u, v + .5).rad < .3 && wurf() < .25 + .6 * wertrauschen(u * 1.7, 2, 1447)) gras.push({ art: 'rasen', u, v, mass: .35 + .5 * wurf(), dreh: wurf() * 6.283 }); }
+  // Beiderseits der Einfahrt endet der Gehweg; seine Platten sind dort abgebrochen und überwachsen.
+  for (const s of [-1, 1]) for (let i = 0; i < 46; i++) {
+    const v = bordkante(s * 3.4) + .05 + 1.95 * wurf(), ab = wurf(), u = s * (3.62 - .62 * ab);
+    if (i % 2) schollen.push({ u, v, r: .07 + .13 * wurf() * (1 - .5 * ab), dreh: wurf() * 6.283, ton: .85 + .3 * wurf(), kipp: (wurf() - .5) * .8, beton: true });
+    gras.push({ art: wurf() < .55 ? 'saum' : 'rasen', u: s * (3.5 - .5 * wurf()), v, mass: .7 + .5 * wurf(), dreh: wurf() * 6.283 });
+  }
+  return { schollen, grus, gras };
 }
 /** Verstecktes: vier Murmeln neben dem größten Stein. */
 export const MURMELN = [[-2.03, 2.50, 0], [-2.055, 2.535, 1], [-2.00, 2.545, 2], [-2.10, 2.44, 3]] as const;
