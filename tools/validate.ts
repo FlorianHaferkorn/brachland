@@ -8,7 +8,7 @@ import { LOHN } from '../src/spiel/regentenlohn.js';
 import { pruefeSatzliste } from './satzliste.js';
 import { Reihengarten } from '../src/data/reihengarten.js';
 import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
-import { Anatomie, Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, BlickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
+import { Anatomie, Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, BlickDaten, HausfussDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
 import { Bewohner, Gespraech, Koerpergroessen, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
@@ -370,6 +370,9 @@ console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
 }
 
 {
+  const f = HausfussDaten.safeParse(JSON.parse(readFileSync('content/hausfuss.json', 'utf8')));
+  if (f.success) { console.log('  ✓ hausfuss.json'); ok++; }
+  else { console.log('  ✗ hausfuss.json', f.error.issues); fehler++; }
   const r = HauszugangDaten.safeParse(JSON.parse(readFileSync('content/hauszugang.json', 'utf8')));
   if (r.success) { console.log('  ✓ hauszugang.json'); ok++; }
   else { console.log('  ✗ hauszugang.json', r.error.issues); fehler++; }

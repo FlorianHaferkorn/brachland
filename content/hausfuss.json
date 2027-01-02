@@ -1,0 +1,31 @@
+{
+  "quelle": "D1859, Flo 02.01.2027: Häuser wie echt gebaut. Streifen 30–50 cm, Körnung 16/32 mm und Randstein nach sanier.de, fertighaus.de und bosch-diy.com (Ratgeber, keine Norm, nicht belegt). Gehwegplatten 40 × 40 × 5 cm und Randsteine 100 × 5 × 20 cm sind Handelsmaße. Vordachtiefe 90–105 cm nach obi.de (Ratgeber). Geländer ab 50 cm Absturz nach Art. 36 BayBO. Anteile, Verfall und Farben sind Setzungen.",
+  "ausgenommen": [506, 507, 1017, 1018, 1683, 1684, 1716, 1719],
+  "streifen": {
+    "breiteM": 0.42, "feldM": 0.5, "hubM": 0.02, "maxGefaelle": 0.35,
+    "randstein": { "laengeM": 1.0, "breiteM": 0.05, "hoeheM": 0.2, "ueberM": 0.05 },
+    "platteM": 0.4,
+    "anteil": {
+      "hof": { "pflaster": 0.62 },
+      "nachkrieg": { "kies": 0.52, "platten": 0.3 },
+      "siebziger": { "kies": 0.74, "platten": 0.14 },
+      "neu": { "kies": 0.9 }
+    },
+    "luecke": [0.03, 0.17, 0.3], "gekippt": [0.05, 0.2, 0.34], "erde": [0.16, 0.44, 0.62]
+  },
+  "steine": { "kiesM": [0.022, 0.052], "jeM2": 270, "sichtM": [7, 10], "pflasterM": [0.15, 0.23], "pflasterSichtM": [22, 30] },
+  "sichtM": [44, 60],
+  "stufe": { "ueberM": 0.1, "tiefeM": 0.42, "plattenM": 0.05, "vorM": 0.03, "faseM": 0.012, "abM": 0.05 },
+  "gelaender": { "abM": 0.5, "hoeheM": 0.9 },
+  "vordach": {
+    "tiefeM": 0.95, "seiteM": 0.35,
+    "anteil": {
+      "hof": { "holz": 1 },
+      "nachkrieg": { "holz": 0.8, "beton": 0.2 },
+      "siebziger": { "beton": 0.68, "holz": 0.32 },
+      "neu": { "stahl": 0.72, "holz": 0.28 }
+    }
+  },
+  "sockel": { "vorM": 0.025, "profilM": 0.022 },
+  "standrohr": { "hoeheM": 1.0, "radiusM": 0.064, "abgerissen": [0, 0.16, 0.34] }
+}

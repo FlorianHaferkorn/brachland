@@ -30,6 +30,7 @@ import { baueHalmsohle, halmsohleGlsl } from './halmsohle.js';
 import { BODENRAUSCHEN_GLSL, BODENSCAN_LAGE_GLSL, GRASNARBE_AN, GRASNARBEN_ALBEDO } from './bodenmaterial.js';
 import { feldwegNarbe } from './strassenbrache.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
+import { FUSSMASKE, FUSSMASKE_GLSL } from './fussmaske.js';
 import { TUERSPERRE_GLSL, WIESENBEREICH_GLSL, wiesenKontaktGlsl, WIESENWUCHS_GLSL, type Wiesenbereich } from './wiesenbereich.js';
 import { gesperrt, wiesenanteil } from './bauwerke.js';
 import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
@@ -48,7 +49,7 @@ import { mitLiegegras, grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende
 import { ORTSWIESE } from './milbingerlicht.js';
 import { wehrdeckung } from './ufersicht.js';
 import { spielblick } from './pflanzensicht.js';
-import { WEHRZIEL_AN, FOERSTERVORLAGE_AN, ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { HAUSFUSS_AN, WEHRZIEL_AN, FOERSTERVORLAGE_AN, ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { dorfatlas, wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -359,7 +360,7 @@ centroid varying float vQ;
 centroid varying vec2 vKartenUv;${dorfwiese ? '\ncentroid varying float vDorfwiese, vHofstroh; centroid varying vec3 vTrieb;' : ''}`;
   material.onBeforeCompile = (shader) => {
     mitWindfeld(shader);
-    Object.assign(shader.uniforms, uniforms, feld.trittweg?.uniforms);
+    Object.assign(shader.uniforms, uniforms, feld.trittweg?.uniforms, HAUSFUSS_AN ? FUSSMASKE : undefined);
     if (dorfwiese) shader.uniforms.uRasenwechsel = RASENWECHSEL;
     if (hofkarte) shader.uniforms.uHofkarte = hofkarte;
     if (narbenkontakt) shader.uniforms.uGrasnarbenAlbedo = GRASNARBEN_ALBEDO;
@@ -397,7 +398,7 @@ vec3 narbeAmHalm(vec2 ort) {
 ${feld.trittweg?.glsl ?? ''}
 ${wegsohle ? halmsohleGlsl(fernbild) : ''}
 ${strassenmaske ? 'uniform sampler2D uStrassenGras;\nuniform vec4 uStrassenGrasRahmen;' : ''}
-${wiesenbereich ? WIESENBEREICH_GLSL : ''}
+${wiesenbereich ? WIESENBEREICH_GLSL : ''}${HAUSFUSS_AN ? FUSSMASKE_GLSL : ''}
 ${wildwiese ? WIESENWUCHS_GLSL : ''}
 ${kontakt ? wiesenKontaktGlsl() : ''}${tuersperre ? TUERSPERRE_GLSL : ''}
 ${halmfenster ? 'attribute vec3 aFenster;' : 'attribute vec2 aZelle;'}
@@ -540,6 +541,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   bool strohKachel = kachel >= ${HORST_GRUEN} && kachel < ${HORST_GRUEN + HORST_STROH};
   bool blumeKachel = kachel >= ${HORST_GRUEN + HORST_STROH + HORST_KRAUT};` : ''}
   // Dichte als Schwelle: stabil am Ort, kein Flackern beim Nachziehen.
+  ${HAUSFUSS_AN ? 'dicht *= 1.0 - fussmaske(ort);' : ''}
   float da = step(h3, dicht)${randProbe || fluss ? '' : ' * rand'};
   ${wiesenbereich ? `da *= step(halmHash(zelleW + 66.1), ${nurWiesenbereich ? 'ortsgewicht' : '1.0 - ortsgewicht'});` : ''}
 
@@ -925,6 +927,7 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
 
   // D272: Halmkarten mit Alpha-Test; mit MSAA (Kontur) weiche Kanten über alphaToCoverage.
   if (foto || wiesengras) { material.alphaTest = HORST_SCHWELLE; material.alphaToCoverage = true; }
+  if (HAUSFUSS_AN) { const basis = material.customProgramCacheKey; material.customProgramCacheKey = () => basis() + '-hausfuss'; }
   if (wildwiese) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + (kontakt ? '-wildwiese-kontakt' : '-wildwiese') + (tuersperre ? '-tuerfrei' : '');

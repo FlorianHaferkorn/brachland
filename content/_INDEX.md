@@ -69,6 +69,7 @@ owns: *.json
 | `milbinger-substanz.json` | D347: Gartensäume entlang der im DOP20 erkennbaren Pflanzstreifen und örtliche Verfallsstufen der LoD2-Häuser. Dachschäden und Relikte gehören zur Spielwelt. |
 | `dorfheute.json` | D1621–D1635 · Annahmen für Epochen, Pflege und Verfall, Bewuchs, Ausrüstung und Asphalt. `muster` benennt Halle 1684, Saat, Nahabstand, Werkbankleuchte, Fotokarten, Putzaufbau, Wiesenmaße, Halmdichten und Wechsel der Rasenstufen. D1700–D1702 ergänzen Ausblendweiten, Giebelefeu und Maße für Hochpass, Regen und Ausbesserung. Schema `Dorfheute`. |
 | `massstab.json` | D352: reale Referenzmaße mit Quelle (Efeublatt, Figur, Bordhöhe, Baumhöhen), Schema `MassReferenz`; `../tools/massstab.ts` prüft die gebaute Geometrie dagegen, `../src/world/hausbewuchs.ts` liest die Efeugrösse daraus. Neue Zeile: Spanne, Quelle, `belegt`. |
+| `hausfuss.json` | D1859: Spritzschutz, Stufe, Geländer, Vordach, Sockelkante und Standrohr mit Maßen, Anteilen je Bauzeit, Verfall und Quellen; `ausgenommen` nennt freigegebene Häuser. Schema `HausfussDaten`. |
 | `geraetewerte.json` | D1586–D1590 · Physik und Setzungen für die Geräteprobe, Rauch und Kältenebel, Betriebsstoffe und Übungsbestand. Einsätze in `geraete.json`, Schema `Geraetewerte`. |
 | `gegnersinn.json` | D1556–D1560 · Kraft, Reibung, Abstand und Reaktion je Jagdweise mit `?gegnersinn=1`. Massen aus `fussspuren.json`. |
 | `kampffluss.json` | D1594 · Gleitreibung, Winkel der Schläge und Waffenfamilien der Gegner für `?kampffluss=1`, Schema `KampfflussDaten`. |

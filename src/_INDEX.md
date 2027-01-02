@@ -778,6 +778,10 @@ owns: *.ts, *.tsx
 | `ui/benutzeKraeuter.ts` | D907 · Anschluss der Kräuter: meldet die Sammelstelle in Griffweite, zählt die Wirkung nach dem Schluck herunter und heilt außerhalb des Kampfs nach. |
 | `world/hausplanum.ts` | D740 · Bauplätze: Gelände und Fußbodenhöhe jedes Hauses gemeinsam, Wege und Gewässer unberührt. |
 | `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. D1498 · `?hauszugang=1` prüft das Vorfeld und gründet Podeste, Stufen und Rampen im Geländenetz. |
+| `world/eingangsbau.ts` | D1859 · Eingang mit `?hausfuss=1`: Vordach aus Holz, Beton oder Stahl mit Tragwerk, Trittstufe, Geländer am Podest, Sockelkante. Alles im Hausnetz. |
+| `world/hausfuss.ts` | D1859 · Plan des Spritzschutzes je Haus aus Grundriss, Gelände und Saat: Kiesbett mit Randstein, Platten oder Traufpflaster. |
+| `world/fussmaske.ts` | D1859 · Karte um die Kamera, 64 m bei 12,5 cm: hält Spritzschutz, Stufe und Podest frei vom Grasteppich. |
+| `scenes/Hausfuss.tsx` | D1859 · Zeichnet den Spritzschutz in drei Aufrufen: Bett, Randsteine und Platten, lose Steine in der Nähe. |
 | `world/haussitz.ts` | D712 · Antritt auf festen, trockenen Boden und vorhandenes Fundament begrenzen. |
 | `world/haustuerstandort.ts` | D712 · Prüft den Antritt an alternativen Eingangswänden. |
 | `world/zwischenland.ts` | D712 · Geländerelief zwischen Nahkacheln und Fernring. |

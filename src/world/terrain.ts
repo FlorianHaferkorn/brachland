@@ -13,7 +13,9 @@ import { halbrinne, dachaufbau, dachwetter, zeichneDeckung, type Deckfeld } from
 import { blockdach, blockwand, blocklaibung, haustuer, bankkontakt, werklicht, sturzriss, fluegelfenster, fensterbruch, innenraum, sektionaltor, betonbalkon } from './dorfwand.js';
 import { amtlichesZubehoer, dachzubehoer, regenfass, werkstatthof, nutzbeet } from './dorfzubehoer.js';
 import type { Blockhaut, Dorfaufnahme, Dorfteil, Giebelwuchs } from './dorfteil.js';
-import { HAUSZUGANG_AN } from './echt.js';
+import { HAUSFUSS_AN, HAUSZUGANG_AN } from './echt.js';
+import { ausAnteil, HAUSFUSS, planeHausfuss } from './hausfuss.js';
+import { baueGelaender, baueSockelkante, baueStufe, baueVordach, type Vordachart } from './eingangsbau.js';
 import { baueFreitreppe, baueSteinzugang, vorfeld } from './freitreppe.js';
 import type { Hausplanum } from './hausplanum.js';
 import { bessererTuereingang, freieTuerwand } from './haustuerstandort.js';
@@ -514,6 +516,8 @@ export function baueGebaeude(
   const ALTES_BLECH = new THREE.Color('#51463c');
   const REPARATUR_BLECH = new THREE.Color('#67737a');
   const BLECHFALZ = new THREE.Color('#8a9290');
+  /** D1859: gestrichener Guss und Stahl, Moos in der Fuge zwischen Stufe und Wand. */
+  const GUSSEISEN = new THREE.Color('#4b4a46'), MOOSFUGE = new THREE.Color('#4f5632');
   const ERSATZHOLZ = new THREE.Color('#a2835d');
   const FASSADEN_ERSATZHOLZ = new THREE.Color('#786957');
   const TUERLACK = new THREE.Color('#394d48');
@@ -719,7 +723,7 @@ export function baueGebaeude(
   const profile = istMilbingerRegion(welt) ? milbingerProfilhaeuser : [];
   const milbingerInhalt = MILBINGERSUBSTANZ_AN && istMilbingerRegion(welt);
   function* hausKoerper(): Generator<{ haus: Haus; amtlich?: LoD2Koerper;
-    hausverfall?: ReturnType<typeof milbingerHausverfall>; hauptkoerper?: boolean }> {
+    hausverfall?: ReturnType<typeof milbingerHausverfall>; hauptkoerper?: boolean; umriss?: Haus['punkte'] }> {
     for (const haus of auswahl) {
       hausanfaenge?.push(positionen.length / 3);
       if (schieberhausKoerper(haus.punkte)) {
@@ -738,7 +742,7 @@ export function baueGebaeude(
         // aus LoD2. Weststraßenhäuser mit eigener Alterung behalten ihr Profil.
         const { t, f, d, w } = amtlich;
         yield { haus: { ...haus, punkte: amtlich.grundriss, lod2: { t, f, d, w, c: haus.lod2?.c, koerper } }, amtlich,
-          hausverfall, hauptkoerper: amtlich === koerper[0] };
+          hausverfall, hauptkoerper: amtlich === koerper[0], umriss: haus.punkte };
       }
     }
   }
@@ -766,7 +770,7 @@ export function baueGebaeude(
   };
 
   const referenzen: readonly HausReferenz[] = !referenz ? [] : Array.isArray(referenz) ? referenz : [referenz as HausReferenz];
-  for (const { haus: g, amtlich, hausverfall, hauptkoerper } of hausKoerper()) {
+  for (const { haus: g, amtlich, hausverfall, hauptkoerper, umriss } of hausKoerper()) {
     grundrissHoehen.clear();
     if (dorfAn) { WAND.set(PALETTE.haus.wand); dorfkalkJetzt=dorfrankenJetzt=false; }
     const profil = hauptkoerper ? hausverfall?.profil : undefined;
@@ -1073,6 +1077,11 @@ export function baueGebaeude(
     const stark = kalk && stufeJetzt===2 && glutHash(mx0,93.71,mz0)<dorf.kalk.stark;
     if(kalk && hauptkoerper!==false) aufnahme?.kalk?.(stark);
     const bewohntHaus = stufeJetzt === 0;
+    // D1859: nur die gewöhnlichen Häuser des Generators. Freigegebene Vorlagen bleiben ganz, auch ihr Antritt.
+    const bleibt = HAUSFUSS_AN && istMilbingerRegion(welt) && HAUSFUSS.ausgenommen.some(i => welt.gebaeude[i]?.punkte === (umriss ?? g.punkte));
+    const wieGebaut = HAUSFUSS_AN && !bleibt && kalk && !!zeit, zugangNeu = HAUSZUGANG_AN && !bleibt;
+    const fussluecken: ([number, number] | undefined)[] = [], grasfrei: (readonly [number, number])[][] = [];
+    const melde = (e: readonly (readonly [number, number, number])[]) => { aufnahme?.tritt?.(e); grasfrei.push(e.map(q => [q[0], q[2]] as const)); };
     // Das Haus teilt sich das Alter. Erst nach Wahl des Dachkörpers
     // ist klar, welche Triebe die Traufe überschreiten dürfen.
     const wildwaende:Efeuwand[] | undefined = WILDWUCHS_AN && !bewohntHaus && pflegeabstand>=wild.pflegeM &&
@@ -1667,7 +1676,7 @@ export function baueGebaeude(
         const deckung = ueberdeckung({ art: 'tuer', x: eingangX, z: eingangZ, nx: wx, nz: wz, halb: tuerBreite / 2, y: eingangBoden + .02 }, nahboden);
         if (deckung > .25 && eingangBoden + deckung + tuerHoehe <= oben - sturzM) eingangBoden += deckung;
       }
-      const antritt = HAUSZUGANG_AN && hatTuer ? vorfeld({ x: eingangX, z: eingangZ, nx: wx, nz: wz,
+      const antritt = zugangNeu && hatTuer ? vorfeld({ x: eingangX, z: eingangZ, nx: wx, nz: wz,
         unten: eingangBoden + .02, oben, breite: tuerBreite }, nahboden ?? terrain.hoeheAn) : undefined;
       if (antritt?.noetig && !betontor && !referenzHaus && !lokaleSchwelle)
         eingangBoden = Math.max(eingangBoden, Math.min(antritt.schwelle - .02, oben - sturzM - tuerHoehe));
@@ -1747,7 +1756,7 @@ export function baueGebaeude(
       const tennentor = stallWand && lochLaenge >= 5 && traufseitig
         ? { u0: lochLaenge/2 - 1.8, u1: lochLaenge/2 + 1.8, y0: boden, y1: Math.min(boden + 3.4, oben - .10) }
         : undefined;
-      const torprobe = HAUSZUGANG_AN && tennentor && !hatTuer ? vorfeld({ x: (x1+x2)/2, z: (z1+z2)/2,
+      const torprobe = zugangNeu && tennentor && !hatTuer ? vorfeld({ x: (x1+x2)/2, z: (z1+z2)/2,
         nx: wx, nz: wz, unten: boden, oben, breite: 3.6 }, nahboden ?? terrain.hoeheAn) : undefined;
       if (tennentor && torprobe?.noetig) {
         tennentor.y0 = torprobe.schwelle;
@@ -1755,6 +1764,7 @@ export function baueGebaeude(
       }
       const zugang = tennentor ?? tuerLoch;
       if (zugang) wandLoch.push(zugang);
+      if (wieGebaut && zugang) fussluecken[k] = [zugang.u0 - .16, zugang.u1 + .16];
       // Kapillarfeuchte löst Kalkschollen unter der Fensterbank. Das Mauerwerk sitzt
       // im ausgesparten Wandfeld zurück. Die dünne Bruchkante wirft eigenen Schatten.
       const anzahlOeffnungen = wandLoch.length;
@@ -1884,6 +1894,8 @@ export function baueGebaeude(
       }
       wandLoch.length = anzahlOeffnungen;
       regenlauf = null;
+      if (wieGebaut && modern && lochLaenge >= .5)
+        baueSockelkante(quadNach, [x1,z1], [wandRichtung[0],wandRichtung[1]], [wx,wz], lochLaenge, zugang && [zugang.u0 - .03, zugang.u1 + .03], fuss, boden + modern.sockel, zeit === 'neu', SICHTBETON, RINNE);
 
       const wandLaenge = Math.hypot(x2 - x1, z2 - z1);
       if (milbingerBoden && !modern) baueFeldsteinsockel(quadNach, p, k, fuss, terrain.hoeheAn, FELDSTEIN, sockelNachbarn,
@@ -2266,7 +2278,7 @@ export function baueGebaeude(
       const steinzugang = (tuer: Oeffnung, zufahrt: boolean, probe: ReturnType<typeof vorfeld>) => {
         const hoehe = nahboden ?? terrain.hoeheAn;
         const ab = positionen.length;
-        const zahl = baueSteinzugang(quadNach, tuer, probe, terrain.tiefsteWand ??
+        const zahl = baueSteinzugang(!wieGebaut ? quadNach : (a,b,c,d,f,aussen) => { quadNach(a,b,c,d,f,aussen); if (aussen[1] === 1) melde([a,b,c,d]); }, tuer, probe, terrain.tiefsteWand ??
           ((ax,az,bx,bz,hub = 0) => Math.min(hoehe(ax,az), hoehe(bx,bz)-hub)), SOCKEL, zufahrt);
         meldeZugang(ab, zahl === 1 ? 'podest' : zufahrt ? 'rampe' : 'treppe');
         return zahl;
@@ -2290,8 +2302,8 @@ export function baueGebaeude(
         const platten = (ort: readonly number[]) => {
           if (podest) return;
           const ab = positionen.length;
-          baueHoftrittplatten(quadNach, HAUSZUGANG_AN ? [cx,cz] : ort, [wx,wz],
-            HAUSZUGANG_AN && nahboden ? nahboden : terrain.hoeheAn, Math.floor(glutHash(cx,y0,cz)*4294967295), SOCKEL);
+          baueHoftrittplatten(quadNach, zugangNeu ? [cx,cz] : ort, [wx,wz],
+            zugangNeu && nahboden ? nahboden : terrain.hoeheAn, Math.floor(glutHash(cx,y0,cz)*4294967295), SOCKEL);
           meldeZugang(ab, 'platten');
         };
         const rolltor = heute && garage && !g.fassade && !tuerAusgebaut;
@@ -2353,10 +2365,16 @@ export function baueGebaeude(
         if (reparatur && tuerAusgebaut && !referenzHaus) platten([cx,cz]);
         // D740: Freitreppe, wo das Gelände vor der Schwelle tiefer liegt (meist an der Straßenseite, die unverändert bleibt).
         const abTreppe = positionen.length;
-        const stufen = podest || (!HAUSZUGANG_AN && altTreppe
+        const stufen = podest || (!zugangNeu && altTreppe
           ? baueFreitreppe(quadNach, [cx, cz], [wandRichtung[0], wandRichtung[1]],
             [wx, wz], tuerBreite / 2 + (garage ? 0 : .22), y0, nahboden ?? terrain.hoeheAn, SOCKEL, garage) : 0);
         meldeZugang(abTreppe, garage ? 'rampe' : 'treppe');
+        if (wieGebaut && !garage && !tennentor) {
+          if (podest && antritt && antritt.luft > HAUSFUSS.gelaender.abM) baueGelaender(quadNach, [cx,cz], [wandRichtung[0],wandRichtung[1]], [wx,wz], .6, y0, podest, antritt.grund, GUSSEISEN);
+          grasfrei.push([[-.7,-.6],[.7,-.6],[.7,.1],[-.7,.1]].map(([u,v]) => [cx + wandRichtung[0]*u + wx*v, cz + wandRichtung[1]*u + wz*v] as const));
+          const auftritt = podest ? undefined : baueStufe(quadNach, [cx,cz], [wandRichtung[0],wandRichtung[1]], [wx,wz], tuerBreite, y0, grund, zeit === 'hof' ? FELDSTEIN : SICHTBETON, MOOSFUGE);
+          if (auftritt) melde(auftritt);
+        }
         HAUSSITZPROBE.liste?.push({ haus: g, art: 'tuer', x: cx, z: cz, nx: wx, nz: wz, halb: tuerBreite / 2, y: y0, stufen });
         /**
          * Vordach über der Haustür — ein kleines Pultdach auf zwei Kopfbändern.
@@ -2368,7 +2386,10 @@ export function baueGebaeude(
          * Kopfbänder heller — sie stehen im Licht, das die Untersicht nicht
          * bekommt. Zehn Dreiecke.
          */
-        if (wohnhaus && !schaulaubeSteht && (!dorfmass || y1+.74 < oben)) {
+        const vordach = wieGebaut && wohnhaus && !schaulaubeSteht && (!!tennentor || baueVordach(quadNach, [cx,cz], [wandRichtung[0],wandRichtung[1]], [wx,wz],
+          ausAnteil<Vordachart>(HAUSFUSS.vordach.anteil[zeit], glutHash(cx, 18.59, cz)) ?? 'holz', tuerBreite, y1, oben,
+          { dach: reparatur ? REPARATUR_BLECH : DACH, holz: SPARREN, schalung: SPARREN, beton: SICHTBETON, blech: RINNE, stahl: GUSSEISEN }));
+        if (!vordach && wohnhaus && !schaulaubeSteht && (!dorfmass || y1+.74 < oben)) {
           const dx = (x2 - x1) / wandLaenge, dz = (z2 - z1) / wandLaenge;
           const P = (a: number, y: number, vor: number): [number, number, number] =>
             [cx + dx * a + wx * vor, y, cz + dz * a + wz * vor];
@@ -2662,6 +2683,13 @@ export function baueGebaeude(
           }
         }
       }
+    }
+    // D1859: Spritzschutz vor allen Wänden, unabhängig von der Dachform.
+    if (wieGebaut && teile) {
+      const fussplan = planeHausfuss(p, fussluecken, zeit, stufeJetzt, glutHash(mx0, 18.59, mz0), grund, frei);
+      const gruppe = aufnahme?.gruppen?.find(q => q.teile === teile);
+      if (gruppe && grasfrei.length) gruppe.grasfrei = grasfrei;
+      if (fussplan && gruppe) { gruppe.hausfuss = fussplan; aufnahme?.streifen?.(fussplan); }
     }
 
     bewuchsWandJetzt = false;
@@ -3747,10 +3775,17 @@ export function baueGebaeude(
               quadNach(mitte,punkt(i,h),punkt(i+1,h),mitte,RINNE,[0,1,0]);
             }
           }
-          const fussRohr = fass ?? (dachruine ? y - 1.04 : terrain.hoeheAn(sx,sz) + (reparatur ? .14 : .30));
+          const standrohr = wieGebaut && fass === undefined && !dachruine && !reparatur;
+          const abgerissen = standrohr && glutHash(sx, 7.31, sz) < HAUSFUSS.standrohr.abgerissen[Math.min(2, Math.floor(stufeJetzt))];
+          const rohrBoden = terrain.hoeheAn(sx,sz), { hoeheM: standHoch, radiusM: standRadius } = HAUSFUSS.standrohr;
+          if (standrohr) {
+            baueFassadenFallrohr(quadNach, welt3, u, [[rohrBoden + standHoch, rohr], [rohrBoden - .12, rohr]], GUSSEISEN, standRadius);
+            baueFassadenFallrohr(quadNach, welt3, u, [[rohrBoden + standHoch + .02, rohr], [rohrBoden + standHoch - .08, rohr]], GUSSEISEN, standRadius + .012);
+          }
+          const fussRohr = standrohr ? rohrBoden + (abgerissen ? standHoch + .5 + .9 * glutHash(sz, 3.17, sx) : standHoch - .04) : fass ?? (dachruine ? y - 1.04 : terrain.hoeheAn(sx,sz) + (reparatur ? .14 : .30));
           if (fussRohr < y - .63) {
             const verlauf: [number, number][] = [[y, vRinne], [y-.18, vRinne], [y-.48, rohr], [fussRohr, rohr]];
-            if (!dachruine) verlauf.push([fussRohr-.06, rohr+seite*.15]);
+            if (!dachruine && !standrohr) verlauf.push([fussRohr-.06, rohr+seite*.15]);
             if (fass!==undefined) verlauf.push([fussRohr-.24,rohr+seite*.20]);
             baueFassadenFallrohr(quadNach, welt3, u, verlauf, blech);
             if (heute) markierePutz(ersteEcke)(welt3(u,y,vWand),[tx,tz],[tz,-tx]);

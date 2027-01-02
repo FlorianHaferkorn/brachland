@@ -39,7 +39,7 @@ import { baueTerrain, baueGebaeude, GROESSE, MASSSTAB, type TerrainErgebnis } fr
 import { bachfilter } from '../world/bachlicht.js';
 import { BACHFEIN } from '../spiel/bachfein.js';
 import { mitWildbach } from '../world/wildbach.js';
-import { WILDBACH_AN } from '../world/echt.js';
+import { HAUSFUSS_AN, WILDBACH_AN } from '../world/echt.js';
 import { Wildbach } from './Wildbach.js';
 import { WASSER_UEBER_GRUND, zerlegeBaender, baueWegKachel, baueWasserKachel, baueBeckentiefe, baueBeckendeckel, baueFallKachel, senkePegel, type Pegelsenke,
          baueGartenKachel, type Bandsatz } from '../world/baender.js';
@@ -63,6 +63,7 @@ import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
 import { stelleRuecklicht, useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
+import { Hausfuss } from './Hausfuss.js';
 import { Kameradach } from '../spieler/kameradach.js';
 import { KAMERAFREI_AN, Kamerafahrt, nahgrenze } from '../spieler/kamerafrei.js';
 import { mitKameralaub, setzeKameralaub } from '../world/kameralaub.js';
@@ -1448,7 +1449,8 @@ function LodBaender({ kronen, zugaenge, regenschutz, kameradach, gras, welt, fel
   const haussicht = BILDZEIT_AN || TEILSICHT_AN || (DORF_SICHT && !moor);
   const sichtgrenzen = haussicht || !!feinMaterial;
   /** D358: Efeukarten je Hauskachel; `stand` zählt Änderungen, die Schicht baut danach neu. */
-  const dorfteile = useRef({ je: new Map<string, Dorfgruppe[]>(), stand: 0 });
+  const dorfteile = useRef({ je: new Map<string, Dorfgruppe[]>(), stand: 0 }), hausstufen = useRef(new Map<string, () => void>());
+  useEffect(() => { const m = hausstufen.current; return () => { for (const ab of m.values()) ab(); m.clear(); }; }, []);
   const fensterplaetze = useRef({ je: new Map<string, Fensterplatz[]>(), stand: 0 });
   const efeuKarten = useRef({ je: new Map<string, EfeuKarte[]>(), stand: 0 });
   // D1847. Die Wand in denselben Vorrat wie alle übrigen Häuser aufnehmen.
@@ -1561,6 +1563,7 @@ function LodBaender({ kronen, zugaenge, regenschutz, kameradach, gras, welt, fel
     const fenster: Fensterplatz[] = [];
     if (HAUSAUSBAU_AN) setzeFenstersammler(f => { fenster.push(f); });
     const gruppen: Dorfgruppe[] | undefined = DORFHEUTE_AN ? [] : undefined;
+    const tritte: number[] = [];
     const geb = baueGebaeude(welt, boden, indizes.map(i => {
       const g = welt.gebaeude[i];
       // D291: Fassaden-Steckbrief, dessen Punkt im Grundriss liegt.
@@ -1571,11 +1574,15 @@ function LodBaender({ kronen, zugaenge, regenschutz, kameradach, gras, welt, fel
       mitte: HOF_UNIFORM.mitte.value.toArray(),
       vorne: [-HOF_UNIFORM.achse.value.y, HOF_UNIFORM.achse.value.x],
     } : undefined), moor, undefined, gruppen && { gruppen, lichtAmDach: kronen ? (x,z) => kronenlicht(kronen,x,z) : undefined, blockputz: true, eingang: zugaenge?.eingang,
+      streifen: zugaenge?.streifen, tritt: ([a,b,c,d]) => { tritte.push(...a,...b,...c,...a,...c,...d); },
       amWeg: (x,z) => !!imGebaeude?.(x,z) || (strassenwuchs?.probe(x,z,true)?.rand ?? Infinity) < .75 });
     if (gruppen) {
       dorfteile.current.je.set(`${k.ix}:${k.iz}`, gruppen);
       dorfteile.current.stand++;
     }
+    // D1859: Auf Stufe und Podest steht die Figur, statt hindurchzugehen.
+    hausstufen.current.get(`${k.ix}:${k.iz}`)?.();
+    if (tritte.length) hausstufen.current.set(`${k.ix}:${k.iz}`, trittflaeche(_feld).anmelden([new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(tritte, 3))], true, UNTERGRUND_AN ? () => 'stein' : undefined));
     if (HAUSAUSBAU_AN) {
       setzeFenstersammler(null);
       fensterplaetze.current.je.set(`${k.ix}:${k.iz}`, fenster);
@@ -1784,6 +1791,7 @@ function LodBaender({ kronen, zugaenge, regenschutz, kameradach, gras, welt, fel
         key={fein ? `fein${i}` : `h${i}`} geometry={g} material={fein || hausMaterial}
         renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />;
     })}
+    {DORFHEUTE_AN && HAUSFUSS_AN && <Hausfuss quelle={dorfteile} licht={mitRegionslicht} />}
     {DORFHEUTE_AN && <Dorfteile hausMaterial={hausMaterial} quelle={dorfteile} licht={mitRegionslicht} />}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}

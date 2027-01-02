@@ -112,6 +112,12 @@ export function rasenzugaenge(sperre?:{ tuer(t:Tuer,belegt:(i:number,j:number)=>
       stand=sperren.size;
       sperre?.tuer(t,belegt);
     },
+    /** D1859: Zellen, deren Fläche der Spritzschutz längs durchläuft. */
+    streifen(plan:import('./hausfuss.js').Hausfuss) {
+      for(const {von,bis} of plan.felder) for(const t of [0,.25,.5,.75,1])
+        sperren.add(schluessel(Math.floor((von[1][0]+(bis[1][0]-von[1][0])*t)/r),Math.floor((von[1][2]+(bis[1][2]-von[1][2])*t)/r)));
+      stand=sperren.size;
+    },
     belegt,
   };
 }

@@ -23,7 +23,9 @@ export const WELTPROGRAMME_AN = weltteil('ortsvorlauf') && suche.get('programmvo
 /** D540: Der reguläre Weltstandard zeigt den Zustand Jahrzehnte nach dem Kollaps. */
 export const KOLLAPS_AN = WELTVERFALL_AN && suche.get('kollaps') !== '0';
 /** D1498–D1500: Gegründete Zugänge. Die Sichtseite der Laibungen gilt immer. */
-export const HAUSZUGANG_AN = an('hauszugang');
+/** D1859: Häuser wie gebaut: Spritzschutz am Wandfuß, Sockelkante, Stufe, Vordach mit Tragwerk, Standrohr (`?hausfuss=1`). Schaltet `hauszugang` und `tuerfrei` mit ein. */
+export const HAUSFUSS_AN = suche.get('hausfuss') === '1';
+export const HAUSZUGANG_AN = an('hauszugang') || (HAUSFUSS_AN && suche.get('hauszugang') !== '0');
 /** Messhilfe für `tools/geometrie.ts`: `?hausheil=1` baut jedes Haus unbeschädigt, auch Ruinen aus `content/`. Trennt gewollte Löcher von Baufehlern. */
 export const HAUS_HEIL = suche.get('hausheil') === '1';
 export const GARTENVERFALL_AN = (WELTVERFALL_AN && suche.get('gartenverfall') !== '0') || an('gartenverfall');
@@ -44,7 +46,7 @@ export const HOFNARBE_AN = suche.get('hofnarbe') !== '0';
 /** D747: Nesselherde, trockenes Gras und offene Erde an verlassenen Höfen. Vorgabe seit 02.01.2027 (Flo: „Die Bildverbesserungen können rein“); `?hofkraut=0` zeigt den Stand davor. */
 export const HOFKRAUT_AN = suche.get('hofkraut') !== '0';
 /** D1856: Auch die Hauswiese lässt den Antritt der Haustür frei, wo die Tür wirklich sitzt (`?tuerfrei=1`). */
-export const TUERFREI_AN = suche.get('tuerfrei') === '1';
+export const TUERFREI_AN = suche.get('tuerfrei') === '1' || (HAUSFUSS_AN && suche.get('tuerfrei') !== '0');
 /** D748: graugrüne Silberweide (`?weidenton=0` zeigt das alte satte Grün). */
 export const WEIDENTON_AN = suche.get('weidenton') !== '0';
 /** D742: Feinzeichnung im gebackenen Ortsboden; `?bodenfein=0` zeigt den Stand davor. */

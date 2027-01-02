@@ -51,10 +51,17 @@ export interface Dorfgruppe {
   ranklaub?: boolean;
   efeu?: Giebelwuchs;
   putz?: import('./dorfkalk.js').Putzstelle[];
+  hausfuss?: import('./hausfuss.js').Hausfuss;
+  /** D1859: Grundflächen von Stufe und Podest, dort wächst kein Gras. */
+  grasfrei?: (readonly (readonly [number, number])[])[];
 }
 export interface Dorfaufnahme {
   lichtAmDach?: (x: number, z: number) => number;
   eingang?: (tuer: import('./hausaufnahme.js').Oeffnung) => void;
+  /** D1859: Spritzschutz am Wandfuß, für die Grassperre. */
+  streifen?: (plan: import('./hausfuss.js').Hausfuss) => void;
+  /** D1859: Oberseiten begehbarer Stufen und Podeste, vier Ecken je Fläche. */
+  tritt?: (ecken: readonly (readonly [number, number, number])[]) => void;
   gruppen?: Dorfgruppe[];
   blockputz?: boolean;
   /** Für den Datenvergleich, einmal je gezeichnetem Hauptkörper. */

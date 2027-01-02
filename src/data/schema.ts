@@ -4072,6 +4072,30 @@ export const HauszugangDaten = z.object({
   quelle: z.string().min(1),
 }).strict();
 
+/** D1859: Hausfuß, Eingang und Standrohr wie gebaut. */
+const anteilFuss = z.number().min(0).max(1), jeZustand = z.tuple([anteilFuss, anteilFuss, anteilFuss]), spanneFuss = z.tuple([z.number().positive(), z.number().positive()]).refine(([a, b]) => a < b);
+const jeBauzeit = <T extends z.ZodTypeAny>(art: T) => z.object({ hof: art, nachkrieg: art, siebziger: art, neu: art }).strict();
+const summeEins = (o: Record<string, number | undefined>) => Object.values(o).reduce<number>((a, b) => a + (b ?? 0), 0) <= 1 + 1e-9;
+export const HausfussDaten = z.object({
+  quelle: z.string().min(1),
+  /** Gebäudenummern im Œntal, die Flo freigegeben hat oder die gerade in Arbeit sind. */
+  ausgenommen: z.array(z.number().int().nonnegative()),
+  streifen: z.object({
+    breiteM: z.number().min(.3).max(.5), feldM: z.number().min(.3).max(1), hubM: z.number().positive().max(.05), maxGefaelle: z.number().positive().max(.6),
+    randstein: z.object({ laengeM: z.number().positive().max(1), breiteM: z.number().min(.04).max(.1), hoeheM: z.number().min(.15).max(.3), ueberM: z.number().positive().max(.08) }).strict(),
+    platteM: z.number().min(.3).max(.5),
+    anteil: jeBauzeit(z.object({ kies: anteilFuss.optional(), platten: anteilFuss.optional(), pflaster: anteilFuss.optional() }).strict().refine(summeEins)),
+    luecke: jeZustand, gekippt: jeZustand, erde: jeZustand,
+  }).strict(),
+  steine: z.object({ kiesM: spanneFuss, jeM2: z.number().int().positive().max(400), sichtM: spanneFuss, pflasterM: spanneFuss, pflasterSichtM: spanneFuss }).strict(),
+  sichtM: spanneFuss,
+  stufe: z.object({ ueberM: z.number().positive().max(.3), tiefeM: z.number().min(.27).max(.9), plattenM: z.number().positive().max(.1), vorM: z.number().positive().max(.05), faseM: z.number().positive().max(.03), abM: z.number().positive().max(.15) }).strict(),
+  gelaender: z.object({ abM: z.number().positive().max(.5), hoeheM: z.number().min(.9).max(1.2) }).strict(),
+  vordach: z.object({ tiefeM: z.number().min(.6).max(1.2), seiteM: z.number().positive().max(.5), anteil: jeBauzeit(z.object({ holz: anteilFuss.optional(), beton: anteilFuss.optional(), stahl: anteilFuss.optional() }).strict().refine(summeEins)) }).strict(),
+  sockel: z.object({ vorM: z.number().positive().max(.05), profilM: z.number().positive().max(.05) }).strict(),
+  standrohr: z.object({ hoeheM: z.number().min(.5).max(2), radiusM: z.number().min(.05).max(.08), abgerissen: jeZustand }).strict(),
+}).strict();
+
 /** D1506: Die abgetastete Kugelhülle muss ins vorhandene Wandraster passen (0,35 m). */
 export const KamerafahrtDaten = z.object({
   radius: z.number().positive().max(0.31),
