@@ -27,6 +27,10 @@ export interface Krautstandort {
   belegt: (x: number, z: number) => boolean;
 }
 
+/** D1857: Derselbe Standort ohne Fahrbahn, Decke und ausgetretene Mitte. `sperre` 0 frei bis 1 gesperrt. */
+export const nebenDerDecke = <T extends Krautstandort>(ort: T, sperre: (x: number, z: number) => number): T =>
+  ({ ...ort, belegt: (x: number, z: number) => ort.belegt(x, z) || sperre(x, z) > .5 });
+
 const weich = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Dichte des Krautherds 0 bis 1. Zur Wand hin nimmt sie zu, unter dem Dachüberstand bleibt es trocken. */

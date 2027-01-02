@@ -1,7 +1,7 @@
 /** D747: Kraut an verlassenen Höfen — ortsfest, frei von Wegen und Wänden, in Herden und in realer Grösse. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { krautInZelle, krautVorTuer, krautbestand, offeneErde, type Krautpflanze, type Krautstandort } from '../src/world/hofkraut.js';
+import { krautInZelle, krautVorTuer, krautbestand, nebenDerDecke, offeneErde, type Krautpflanze, type Krautstandort } from '../src/world/hofkraut.js';
 
 const ort: Krautstandort = { hoehe: () => 10, biom: () => 'siedlung', aufgabe: () => 1, wandabstand: () => Infinity, belegt: () => false };
 const feld = (o: Krautstandort) => {
@@ -19,6 +19,13 @@ for (const p of frei) {
 assert.equal(feld({ ...ort, aufgabe: () => 0 }).length, 0, 'gepflegte Höfe bleiben gemäht');
 assert.equal(feld({ ...ort, biom: () => 'wiese' }).length, 0);
 assert.equal(feld({ ...ort, belegt: () => true }).length, 0, 'Wege und Bauplätze bleiben frei');
+// D1857: Eine aufgegebene Straße, 5 m breit entlang x. Für Gras ist sie offen, für Krauthorste nicht.
+const { pflanzensperre } = await import('../src/world/bodenpflanzen.js');
+const strasse = Object.assign(() => false, { zurWegkante: (_x: number, z: number) => Math.abs(z - 60) - 2.5 });
+const aufDecke = (p: Krautpflanze) => Math.abs(p.z - 60) < 2.5;
+const neben = feld(nebenDerDecke(ort, pflanzensperre(strasse)));
+assert.ok(frei.filter(aufDecke).length > 20 && !neben.some(aufDecke), 'kein Horst wurzelt in der Fahrbahn');
+assert.ok(neben.length > frei.length * .9, 'daneben bleibt der Bestand');
 assert.equal(feld({ ...ort, wandabstand: () => .3 }).length, 0, 'unter dem Dachüberstand steht nichts');
 assert.ok(feld({ ...ort, wandabstand: () => 1.6 }).length > frei.length * 1.2, 'an der Hauswand ist der Boden nährstoffreicher');
 assert.ok(krautVorTuer({ x: 5.2, z: 5.2 }, .37, (i, j) => i === 14 && j === 14) && krautVorTuer({ x: 5.2 + .45, z: 5.2 }, .37, (i, j) => i === 14 && j === 14), 'auch der Blattrand hält den Antritt frei');

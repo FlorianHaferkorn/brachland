@@ -81,7 +81,9 @@ owns: *.jpg, *.png
 | [`g150-brachgaenger-schraeg-01.jpg`](g150-brachgaenger-schraeg-01.jpg) | Brachgänger schräg | Gesicht | – |
 | [`g150-wirt-vorn-01.jpg`](g150-wirt-vorn-01.jpg) | Wirt, vorn | Gesicht | – |
 | [`g150-wirt-profil-01.jpg`](g150-wirt-profil-01.jpg) | Wirt, Seite | Gesicht | – |
-| [`g150-wirt-ganz-01.jpg`](g150-wirt-ganz-01.jpg) | Wirt, ganz | Körperbau, Proportionen, Kleidung | – |
+| [`g150-wirt-bogen-koerper-01.jpg`](g150-wirt-bogen-koerper-01.jpg) | Wirt, Körperbogen | Körperbau, Proportionen, Kleidung und Rückseite in vier Ansichten; Kopf rund 14,6 % der Körperhöhe (Flo, D1855) | Gesichtsform, dafür gelten „Wirt, vorn“ und „Wirt, Seite“ |
+| [`g150-wirt-bogen-mimik-01.jpg`](g150-wirt-bogen-mimik-01.jpg) | Wirt, Mimikbogen | acht Gesichtsausdrücke für Gespräche (Flo, D1855) | Grundform des Gesichts im Ruhezustand |
+| [`g150-wirt-ganz-01.jpg`](g150-wirt-ganz-01.jpg) | Wirt, ganz (abgelöst) | nur noch Vergleich | Körperbau, Proportionen und Kleidung, dafür gilt „Wirt, Körperbogen“; der Kopf ist hier mit 16,8 % zu groß |
 | [`g150-foerster-vorn-01.jpg`](g150-foerster-vorn-01.jpg) | Förster, vorn | Gesicht | – |
 | [`g150-foerster-profil-01.jpg`](g150-foerster-profil-01.jpg) | Förster, Seite | Gesicht | – |
 | [`g150-foerster-ganz-01.jpg`](g150-foerster-ganz-01.jpg) | Förster, ganz | Körperbau, Proportionen, Kleidung | – |
@@ -96,7 +98,7 @@ owns: *.jpg, *.png
 | [`g150-bursche-ganz-01.jpg`](g150-bursche-ganz-01.jpg) | Bursche, ganz | Körperbau, Proportionen, Kleidung | – |
 | [`g150-magd-vorn-01.jpg`](g150-magd-vorn-01.jpg) | Magd, vorn | Gesicht | – |
 | [`g150-magd-profil-01.jpg`](g150-magd-profil-01.jpg) | Magd, Seite | Gesicht | – |
-| [`haltung-wirt.jpg`](haltung-wirt.jpg) | Haltung Wirt | nur Haltung und Hände | Schultern, Gesicht und Kleidung, dafür gilt „Wirt, ganz“ |
+| [`haltung-wirt.jpg`](haltung-wirt.jpg) | Haltung Wirt | nur Haltung und Hände | Schultern, Gesicht und Kleidung, dafür gilt „Wirt, Körperbogen“ |
 | [`haltung-schmiedin.jpg`](haltung-schmiedin.jpg) | Haltung Schmiedin | nur Haltung und Hände | Gesicht und Raum |
 | [`haltung-foerster.jpg`](haltung-foerster.jpg) | Haltung Förster | nur Haltung | Raum, dafür gilt „Försterstube“ |
 

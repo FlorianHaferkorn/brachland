@@ -1,6 +1,7 @@
 import type { Hausbestand, Hauspaket } from './Hausmodell.js';
 import { PHYSIK_AKTIV, LICHTABFALL_AN } from '../engine/physik.js';
 import { windtempo } from '../engine/windphysik.js';
+import { nebenDerDecke } from '../world/hofkraut.js';
 import { WINDZEIT } from '../world/windfeld.js';
 import { bodenFolgt, driftSchritt, eimerlast, fallSchritt, gleitbahn, hangtempo, lenkeMitLast } from '../spieler/wegphysik.js';
 import { Marionette } from './Marionette.js';
@@ -1251,7 +1252,9 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
       // Gehwege und befestigte Zufahrten liegen neben der Wegkante. Dort wächst nur, was in den Fugen steht.
       || !!strassenmaske?.enthaelt(x,z),
   } : undefined, [pflanzort, zugaenge, feld, aufWeg, strassenmaske]);
-  const krautort = HOFKRAUT_AN ? pflanzort : null, wiesenort = HOHE_WIESE && !moor ? pflanzort : null;
+  // D1857: `aufWeg` lässt Gras in die Fugen aufgegebener Straßen. Ein Krauthorst ist bis 1,2 m breit und braucht Boden neben der Decke.
+  const krautort = useMemo(() => HOFKRAUT_AN && pflanzort ? nebenDerDecke(pflanzort, bodenSperre) : null, [pflanzort, bodenSperre]);
+  const wiesenort = HOHE_WIESE && !moor ? pflanzort : null;
   /**
    * Bänder einmal zerlegen, dann je Kachel bauen.
    *
