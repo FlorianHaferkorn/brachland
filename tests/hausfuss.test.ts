@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { HausfussDaten } from '../src/data/schema.js';
 import { ausAnteil, HAUSFUSS, planeHausfuss, steineImFeld } from '../src/world/hausfuss.js';
-import { baueGelaender, baueSockelkante, baueStufe, baueVordach, type Vordachart } from '../src/world/eingangsbau.js';
+import { baueGelaender, baueSockelkante, baueStufe, baueVordach, vordachfolge, type Vordachart } from '../src/world/eingangsbau.js';
 import { fuelleViereck, MASCHE, MASKE } from '../src/world/fussmaske.js';
 import { rasenzugaenge, RASENRASTER } from '../src/world/dorfrasen.js';
 import type { HausQuad } from '../src/world/hausbauteil.js';
@@ -67,6 +67,16 @@ for (const art of ['holz', 'beton', 'stahl'] as Vordachart[]) {
   const schraeg = ecken.filter(e => { const [a, b, c] = e.map(p => new THREE.Vector3(...p as [number, number, number])), n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(); return Math.abs(Math.abs(n.y) - Math.SQRT1_2) < .12 && Math.abs(n.x) < .01; }).flat();
   assert.ok(Math.min(...schraeg.map(p => p[2])) < .1 && Math.max(...schraeg.map(p => p[2])) > .6, 'Kopfband zwischen Stiel und Kragholz');
 }
+
+// Niedrige Wand: Passt die geloste Bauart nicht, kommt eine andere derselben Bauzeit oder keine. Das alte Vordach ohne Tragwerk nie.
+for (const zeit of ['hof', 'nachkrieg', 'siebziger', 'neu'] as const) for (const wurf of [.05, .5, .95]) {
+  const folge = vordachfolge(zeit, wurf);
+  assert.deepEqual([...folge].sort(), Object.keys(HAUSFUSS.vordach.anteil[zeit]).sort(), 'nur Bauarten der Bauzeit, jede einmal');
+  assert.equal(folge[0], ausAnteil<Vordachart>(HAUSFUSS.vordach.anteil[zeit], wurf));
+  const gebaut = folge.find(art => netz(q => baueVordach(q, [0, 0], [1, 0], [0, 1], art, 1, 2.1, 2.1 + .78, stoff)).r);
+  assert.equal(gebaut, zeit === 'nachkrieg' || zeit === 'siebziger' ? 'beton' : undefined);
+}
+assert.match(readFileSync('src/world/terrain.ts', 'utf8'), /if \(!wieGebaut && wohnhaus && !schaulaubeSteht/);
 
 // Stufe: 10 cm breiter als die Öffnung je Seite, unter der Schwelle, mit Gründung. Auf gleicher Höhe keine.
 {

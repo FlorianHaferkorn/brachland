@@ -1,6 +1,6 @@
 {
   "quelle": "D1859, Flo 02.01.2027: Häuser wie echt gebaut. Streifen 30–50 cm, Körnung 16/32 mm und Randstein nach sanier.de, fertighaus.de und bosch-diy.com (Ratgeber, keine Norm, nicht belegt). Gehwegplatten 40 × 40 × 5 cm und Randsteine 100 × 5 × 20 cm sind Handelsmaße. Vordachtiefe 90–105 cm nach obi.de (Ratgeber). Geländer ab 50 cm Absturz nach Art. 36 BayBO. Anteile, Verfall und Farben sind Setzungen.",
-  "ausgenommen": [506, 507, 1017, 1018, 1683, 1684, 1716, 1719],
+  "ausgenommen": [506, 507, 1002, 1011, 1017, 1018, 1020, 1023, 1683, 1684, 1716, 1719],
   "streifen": {
     "breiteM": 0.42, "feldM": 0.5, "hubM": 0.02, "maxGefaelle": 0.35,
     "randstein": { "laengeM": 1.0, "breiteM": 0.05, "hoeheM": 0.2, "ueberM": 0.05 },

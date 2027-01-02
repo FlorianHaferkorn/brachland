@@ -4,6 +4,8 @@
  */
 import type { Color } from 'three';
 import daten from '../../content/hausfuss.json';
+import type { Bauzeit } from './dorfheute.js';
+import { ausAnteil } from './hausfuss.js';
 import { fassadenKasten, type HausQuad } from './hausbauteil.js';
 import { AUFTRITT, PODEST } from './freitreppe.js';
 
@@ -26,6 +28,12 @@ function rahmen(quad: HausQuad, ort: Lage, t: Lage, n: Lage) {
     quad(e(-1, b, -1), e(1, b, -1), e(1, b, 1), e(-1, b, 1), farbe, N(0, dy, dv));
   };
   return { P, N, stab, K: fassadenKasten(quad, ort, t, n) };
+}
+
+/** Bauarten der Bauzeit in der Reihenfolge, in der sie versucht werden: erst die geloste, dann die übrigen. */
+export function vordachfolge(zeit: Bauzeit, wurf: number): Vordachart[] {
+  const anteil: Partial<Record<Vordachart, number>> = daten.vordach.anteil[zeit], erste = ausAnteil(anteil, wurf);
+  return [...new Set([...(erste ? [erste] : []), ...Object.keys(anteil) as Vordachart[]])];
 }
 
 /**

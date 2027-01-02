@@ -14,8 +14,8 @@ import { blockdach, blockwand, blocklaibung, haustuer, bankkontakt, werklicht, s
 import { amtlichesZubehoer, dachzubehoer, regenfass, werkstatthof, nutzbeet } from './dorfzubehoer.js';
 import type { Blockhaut, Dorfaufnahme, Dorfteil, Giebelwuchs } from './dorfteil.js';
 import { HAUSFUSS_AN, HAUSZUGANG_AN } from './echt.js';
-import { ausAnteil, HAUSFUSS, planeHausfuss } from './hausfuss.js';
-import { baueGelaender, baueSockelkante, baueStufe, baueVordach, type Vordachart } from './eingangsbau.js';
+import { HAUSFUSS, planeHausfuss } from './hausfuss.js';
+import { baueGelaender, baueSockelkante, baueStufe, baueVordach, vordachfolge } from './eingangsbau.js';
 import { baueFreitreppe, baueSteinzugang, vorfeld } from './freitreppe.js';
 import type { Hausplanum } from './hausplanum.js';
 import { bessererTuereingang, freieTuerwand } from './haustuerstandort.js';
@@ -2386,10 +2386,11 @@ export function baueGebaeude(
          * Kopfbänder heller — sie stehen im Licht, das die Untersicht nicht
          * bekommt. Zehn Dreiecke.
          */
-        const vordach = wieGebaut && wohnhaus && !schaulaubeSteht && (!!tennentor || baueVordach(quadNach, [cx,cz], [wandRichtung[0],wandRichtung[1]], [wx,wz],
-          ausAnteil<Vordachart>(HAUSFUSS.vordach.anteil[zeit], glutHash(cx, 18.59, cz)) ?? 'holz', tuerBreite, y1, oben,
+        // Reicht die Wandhöhe für die gewählte Bauart nicht, kommt eine flachere derselben Bauzeit, sonst keine.
+        if (wieGebaut && wohnhaus && !schaulaubeSteht && !tennentor) vordachfolge(zeit, glutHash(cx, 18.59, cz)).some(art => baueVordach(quadNach, [cx,cz], [wandRichtung[0],wandRichtung[1]], [wx,wz],
+          art, tuerBreite, y1, oben,
           { dach: reparatur ? REPARATUR_BLECH : DACH, holz: SPARREN, schalung: SPARREN, beton: SICHTBETON, blech: RINNE, stahl: GUSSEISEN }));
-        if (!vordach && wohnhaus && !schaulaubeSteht && (!dorfmass || y1+.74 < oben)) {
+        if (!wieGebaut && wohnhaus && !schaulaubeSteht && (!dorfmass || y1+.74 < oben)) {
           const dx = (x2 - x1) / wandLaenge, dz = (z2 - z1) / wandLaenge;
           const P = (a: number, y: number, vor: number): [number, number, number] =>
             [cx + dx * a + wx * vor, y, cz + dz * a + wz * vor];
